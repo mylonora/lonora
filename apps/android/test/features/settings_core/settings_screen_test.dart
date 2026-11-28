@@ -1,5 +1,5 @@
-// The Settings page pushed from Me: its three groups, the rows that moved from Me, the in-place
-// pickers (home screen, appearance), and goldens.
+// The Settings page pushed from Me: its groups, the rows that moved from Me, the in-place
+// pickers (home screen, appearance), and goldens. The app lock's rows: lock_settings_test.dart.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/settings_core
 import 'dart:ui' show Tristate;
@@ -66,10 +66,10 @@ void main() {
   }
 
   testWidgets('notifications on a card of its own, then the phone\'s '
-      'preferences, «Outage and recovery», then About and the version; groups '
-      '32 dp apart', (tester) async {
+      'preferences, the app lock, «Outage and recovery», then About and the '
+      'version; groups 32 dp apart', (tester) async {
     await pumpSettings(tester);
-    expect(find.byType(FTileGroup), findsNWidgets(4));
+    expect(find.byType(FTileGroup), findsNWidgets(5));
     expect(groupRows(tester, 0), ['Notifications and contact']);
     expect(groupRows(tester, 1), [
       'Home screen',
@@ -79,12 +79,13 @@ void main() {
       'Voice',
       'Clear cache',
     ]);
-    expect(groupRows(tester, 2), ['Outage and recovery']);
-    expect(groupRows(tester, 3), ['About Lonora', 'App version']);
+    expect(groupRows(tester, 2), ['Lock the app with a code']);
+    expect(groupRows(tester, 3), ['Outage and recovery']);
+    expect(groupRows(tester, 4), ['About Lonora', 'App version']);
     final cards = [
-      for (var i = 0; i < 4; i++) tester.getRect(find.byType(FTileGroup).at(i)),
+      for (var i = 0; i < 5; i++) tester.getRect(find.byType(FTileGroup).at(i)),
     ];
-    for (var i = 1; i < 4; i++) {
+    for (var i = 1; i < 5; i++) {
       expect(cards[i].top - cards[i - 1].bottom, LnSpace.xxl);
     }
   });
@@ -169,7 +170,7 @@ void main() {
       of: find.text('Follow system'),
       matching: find.byType(FTileGroup),
     );
-    expect(groupRows(tester, 4), ['Follow system', 'العربية', 'English']);
+    expect(groupRows(tester, 5), ['Follow system', 'العربية', 'English']);
     expect(
       find.descendant(
         of: sheet,
@@ -185,7 +186,7 @@ void main() {
     );
     expect(store.state.prefs.locale, 'ar');
     expect(devicePrefs.getString('lonora.locale'), 'ar');
-    expect(find.byType(FTileGroup), findsNWidgets(4));
+    expect(find.byType(FTileGroup), findsNWidgets(5));
     expect(find.text('اللغة'), findsOneWidget);
     expect(find.text('العربية'), findsOneWidget);
 
@@ -194,7 +195,7 @@ void main() {
     await tapAndSettle(tester, find.text('حسب النظام'));
     expect(devicePrefs.getString('lonora.locale'), isNull);
     expect(store.state.prefs.locale, 'en');
-    expect(find.byType(FTileGroup), findsNWidgets(4));
+    expect(find.byType(FTileGroup), findsNWidgets(5));
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Follow system'), findsOneWidget);
   });
@@ -361,7 +362,8 @@ void main() {
     await pumpSettings(tester);
     await tapAndSettle(tester, find.text('Chat experience'));
     expect(find.text('Chat experience'), findsNWidgets(2));
-    expect(find.byType(LnSwitch), findsNWidgets(4));
+    // The sheet's four, and the app lock's on the page behind it.
+    expect(find.byType(LnSwitch), findsNWidgets(5));
   });
 
   testWidgets('clear cache asks first and keeps the outbox', (tester) async {

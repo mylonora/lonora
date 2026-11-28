@@ -68,6 +68,8 @@ dependencies:
   collection: 1.19.1
   uuid: 4.6.0
   crypto: 3.0.8
+  webview_flutter: 4.14.1
+  local_auth: 3.0.2
 
 dev_dependencies:
   flutter_test:
@@ -80,3 +82,6 @@ flutter:
     - assets/svg/
     - assets/brand/
     - assets/l10n/
+    # The market chart's page: KLineChart 10.1.1 as vendored in apps/chart-renderer.
+    - assets/chart/
+    - assets/chart/vendor/

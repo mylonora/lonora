@@ -1,9 +1,14 @@
 // Lonora's persistent market charts (`/api/charts`, apps/mobile lib/charts.ts): the catalog,
 // the stored scene (`GET /charts/{id}/scene`: candles, quote, indicator series, annotations),
-// a refresh request and chart creation (`POST /charts`, as the Expo app's Save does).
+// a refresh request, chart creation (`POST /charts`, as the Expo app's Save does) and the owner's
+// edits of its timeframe, indicators and drawings (`PUT /charts/{id}`, as the Web chart workspace
+// does: apps/web hooks/useCharts.ts `update`).
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../app/services.dart';
+import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../market/market_data.dart';
 
@@ -48,41 +53,49 @@ class ChartRow {
   String get symbol => asStr(payload['symbol']);
   String get timeframe => asStr(payload['timeframe']);
   DateTime? get updatedAt => asDate(raw['updated_at']);
+
+  /// The row's version: an edit names it, and the server draws a scene of it (`revision`).
+  int get version => asInt(raw['version']) ?? 0;
+
+  /// `{name, period}` of each indicator, in order.
+  List<Json> get indicators => asJsonList(payload['indicators']);
+
+  /// The saved drawings, the agent's and the owner's.
+  List<Json> get annotations => asJsonList(payload['annotations']);
+
+  /// The drawings the server puts in this chart's scene (lonora_charts scene.py `chart_scene`):
+  /// those of its account and market, on its timeframe.
+  List<Json> get sceneAnnotations => [
+    for (final a in annotations)
+      if (asStr(asJson(a['scope'])['account_id'], accountId) == accountId &&
+          asStr(asJson(a['scope'])['symbol'], symbol) == symbol &&
+          (a['timeframes'] is! List ||
+              (a['timeframes'] as List).contains(timeframe)))
+        a,
+  ];
 }
 
-/// One indicator of a scene: its name, period and series (key → values aligned to candles).
+/// The indicators the server computes (lonora_core chart_indicator `SUPPORTED`).
+const chartIndicators = ['sma', 'ema', 'bollinger', 'rsi', 'macd', 'atr'];
+
+/// «EMA 20».
+String indicatorLabel(Json indicator) => [
+  asStr(indicator['name']).toUpperCase(),
+  ?asInt(indicator['period'])?.toString(),
+].join(' ');
+
+/// One indicator of a scene: its name and period (the page draws its series).
 @immutable
 class SceneIndicator {
-  const SceneIndicator({
-    required this.name,
-    required this.period,
-    required this.series,
-  });
+  const SceneIndicator({required this.name, required this.period});
 
   factory SceneIndicator.fromJson(Json j) => SceneIndicator(
     name: asStr(j['name']).toLowerCase(),
     period: asInt(j['period']),
-    series: {
-      for (final e in asJson(j['series']).entries)
-        if (e.value is List)
-          e.key: [for (final v in e.value as List) asDouble(v)],
-    },
   );
 
   final String name;
   final int? period;
-  final Map<String, List<double?>> series;
-
-  /// Drawn over the candles (lonora_charts scene_snapshot: SMA, EMA, Bollinger); every
-  /// other indicator (RSI, MACD, ATR) gets its own pane under them.
-  bool get overlay =>
-      const {'ema', 'sma', 'bollinger_bands', 'bollinger'}.contains(name);
-
-  /// Its pane is the fixed 0–100 scale with 30 / 70 guides (RSI); other panes span their
-  /// own values.
-  bool get bounded => name == 'rsi';
-
-  String get label => [name.toUpperCase(), ?period?.toString()].join(' ');
 }
 
 /// `GET /charts/{id}/scene` (apps/mobile lib/charts.ts `ChartScene`).
@@ -99,11 +112,13 @@ class ChartScene {
     this.indicators = const [],
     this.annotations = const [],
     this.updatedAt,
+    this.raw = const {},
   });
 
   factory ChartScene.fromJson(Json j) {
     final quote = asJson(j['quote']);
     return ChartScene(
+      raw: j,
       chartId: asStr(j['chart_id']),
       revision: asInt(j['revision']) ?? 0,
       sceneVersion: asInt(j['scene_version']) ?? 0,
@@ -130,6 +145,9 @@ class ChartScene {
   final List<Json> annotations;
   final DateTime? updatedAt;
 
+  /// The scene as the server sent it: the chart page draws it as the server's renderer does.
+  final Json raw;
+
   /// Whether [next] may replace this scene: an older revision or scene version never does
   /// (apps/mobile app/charts.tsx scene refresh).
   bool acceptsUpdate(ChartScene next) =>
@@ -137,8 +155,7 @@ class ChartScene {
       (next.revision >= revision && next.sceneVersion >= sceneVersion);
 
   /// The drawings of this chart on [accountId]: those scoped to another chart, market or
-  /// account, or to other timeframes, are left out (apps/web lib/tradingview-drawings.ts
-  /// `drawingVisible`).
+  /// account, or to other timeframes, are left out (the web client's `drawingVisible`).
   List<ChartDrawing> drawings({String? accountId}) => [
     for (final a in annotations)
       if (_visible(a, accountId)) ?ChartDrawing.fromJson(a),
@@ -196,12 +213,8 @@ const chartDrawingKinds = {
   'scenario',
 };
 
-/// A Fibonacci drawing's levels when it names none (lonora_core `FIBONACCI_LEVELS`).
-const fibonacciLevels = [0.0, 0.236, 0.382, 0.5, 0.618, 1.0];
-
-/// One saved drawing in time and price, with its inert style. Levels (`price`,
-/// `horizontal_line`) and notes have a price (a note may also have a time); the other kinds
-/// run from [start] to [end] (a channel adds [parallel], a scenario its [stop]).
+/// One saved drawing, as the charts screen lists it: its kind, label, author and anchor. The
+/// chart page draws it from the scene itself.
 @immutable
 class ChartDrawing {
   const ChartDrawing({
@@ -209,14 +222,6 @@ class ChartDrawing {
     this.label = '',
     this.price,
     this.time,
-    this.start,
-    this.end,
-    this.parallel,
-    this.stop,
-    this.levels = fibonacciLevels,
-    this.color,
-    this.lineWidth = 1,
-    this.lineStyle = 'solid',
     this.byAgent = false,
   });
 
@@ -225,34 +230,17 @@ class ChartDrawing {
   static ChartDrawing? fromJson(Json a) {
     final kind = asStr(a['type']);
     if (!chartDrawingKinds.contains(kind)) return null;
-    final style = asJson(a['style']);
-    final hex = asString(style['color']);
-    final color = hex != null && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex)
-        ? 0xFF000000 | int.parse(hex.substring(1), radix: 16)
-        : null;
     final start = ChartPoint.fromJson(a['start']);
     final end = ChartPoint.fromJson(a['end']);
     final price = asDouble(a['price']);
     final line = kind == 'price' || kind == 'horizontal_line';
     if (line && price == null) return null;
     if (!line && kind != 'note' && (start == null || end == null)) return null;
-    final levels = [
-      for (final v in a['levels'] is List ? a['levels'] as List : const [])
-        ?asDouble(v),
-    ];
     return ChartDrawing(
       kind: kind,
       label: asString(a['label']) ?? asString(a['text']) ?? '',
       price: price,
       time: asDate(a['time']),
-      start: start,
-      end: end,
-      parallel: ChartPoint.fromJson(a['parallel']),
-      stop: asDouble(a['stop']),
-      levels: levels.length >= 2 ? levels : fibonacciLevels,
-      color: color,
-      lineWidth: (asDouble(style['line_width']) ?? 1).clamp(1, 5).toDouble(),
-      lineStyle: asString(style['line_style']) ?? 'solid',
       byAgent: a['source'] == 'agent',
     );
   }
@@ -261,75 +249,61 @@ class ChartDrawing {
   final String label;
   final double? price;
   final DateTime? time;
-  final ChartPoint? start;
-  final ChartPoint? end;
-  final ChartPoint? parallel;
-  final double? stop;
-  final List<double> levels;
-
-  /// `#RRGGBB` of the drawing's style as an opaque ARGB value, or null (the chart's own).
-  final int? color;
-  final double lineWidth;
-
-  /// `solid`, `dashed` or `dotted`.
-  final String lineStyle;
   final bool byAgent;
 
-  /// Drawn on the chart; a note without a time and a price is listed under it instead.
+  /// Anchored on the chart; a note without a time and a price is listed under it as well.
   bool get onChart => kind != 'note' || (time != null && price != null);
-
-  /// Every price the drawing reaches (the chart's price range covers them).
-  List<double> get prices => [
-    ?price,
-    ?start?.price,
-    ?end?.price,
-    ?parallel?.price,
-    ?stop,
-  ];
 }
 
-/// The last [count] candles (all when null or larger), and each series cut the same way so
-/// that values stay aligned with their candle.
-({List<MarketCandle> candles, List<List<double?>> series}) visibleWindow(
-  List<MarketCandle> candles,
-  List<List<double?>> series,
-  int? count,
-) {
-  final n = count == null || count >= candles.length ? candles.length : count;
-  final start = candles.length - n;
-  return (
-    candles: candles.sublist(start),
-    series: [
-      for (final s in series)
-        // A series aligned to the candles ends with the last candle.
-        s.length >= n
-            ? s.sublist(s.length - n)
-            : [...List.filled(n - s.length, null), ...s],
-    ],
+/// The scene to draw for [row]: the server's, except that when the owner saved the row after the
+/// server drew this scene, its drawings are the row's (as the server will draw them), so a
+/// drawing appears, or goes, as soon as it is saved. A new timeframe or new indicators wait for
+/// the server's next scene.
+Json sceneToDraw(ChartScene scene, ChartRow? row) {
+  if (row == null ||
+      row.id != scene.chartId ||
+      row.version <= scene.revision ||
+      row.symbol != scene.symbol ||
+      row.timeframe != scene.timeframe) {
+    return scene.raw;
+  }
+  return {...scene.raw, 'annotations': row.sceneAnnotations};
+}
+
+/// Whether [row] asks for a timeframe or indicators that [scene] does not have yet (the server
+/// prepares the next scene).
+bool sceneReshaping(ChartScene scene, ChartRow row) {
+  if (row.id != scene.chartId || row.version <= scene.revision) return false;
+  String key(String name, int? period) => '${name.toLowerCase()}:$period';
+  return row.timeframe != scene.timeframe ||
+      !const ListEquality<String>().equals(
+        [
+          for (final i in row.indicators)
+            key(asStr(i['name']), asInt(i['period'])),
+        ],
+        [for (final i in scene.indicators) key(i.name, i.period)],
+      );
+}
+
+/// The annotation the owner saves for a drawing placed on the chart (chart_bridge.dart
+/// `ChartPageDrawn`): its own id, the owner as source, and a note's [text].
+Json ownerDrawing(Json drawing, {String? text}) => {
+  'id': const Uuid().v4(),
+  ...drawing,
+  'source': 'user',
+  if (text != null && text.trim().isNotEmpty)
+    drawing['type'] == 'note' ? 'text' : 'label': text.trim(),
+};
+
+/// [annotations] without [drawing] (its first identical copy: an agent's drawing may have no id).
+List<Json> withoutDrawing(List<Json> annotations, Json drawing) {
+  final i = annotations.indexWhere(
+    (a) => const DeepCollectionEquality().equals(a, drawing),
   );
-}
-
-/// The price range of [candles] and the [extra] prices in view (overlay values, drawings),
-/// padded by 7 % as the Expo chart is.
-({double min, double max}) priceRange(
-  List<MarketCandle> candles, {
-  List<double> extra = const [],
-}) {
-  var lo = double.infinity, hi = double.negativeInfinity;
-  for (final c in candles) {
-    if (c.low < lo) lo = c.low;
-    if (c.high > hi) hi = c.high;
-  }
-  for (final v in extra) {
-    if (!v.isFinite) continue;
-    if (v < lo) lo = v;
-    if (v > hi) hi = v;
-  }
-  if (!lo.isFinite || !hi.isFinite) return (min: 0, max: 1);
-  final range = (hi - lo) > 0
-      ? hi - lo
-      : (lo.abs() * 0.001).clamp(1e-9, double.infinity);
-  return (min: lo - range * 0.07, max: hi + range * 0.07);
+  return [
+    for (final (n, a) in annotations.indexed)
+      if (n != i) a,
+  ];
 }
 
 Future<List<ChartRow>> fetchCharts({String? threadId}) async =>
@@ -343,6 +317,29 @@ Future<ChartScene> fetchScene(String id) async => ChartScene.fromJson(
 
 Future<void> requestChartRefresh(String id) async {
   await api.post('/charts/${Uri.encodeComponent(id)}/refresh', const {});
+}
+
+/// `PUT /charts/{id}` with [change] made to the row's payload. When the chart changed meanwhile
+/// (an agent's edit: `version_conflict`), the same change is made once to the chart as it is now.
+Future<ChartRow> saveChart(
+  ChartRow row,
+  Json Function(Json payload) change,
+) async {
+  final path = '/charts/${Uri.encodeComponent(row.id)}';
+  Future<ChartRow> put(ChartRow current) async => ChartRow(
+    asJson(
+      await api.put(path, {
+        'version': current.version,
+        'payload': change(current.payload),
+      }),
+    ),
+  );
+  try {
+    return await put(row);
+  } on ApiError catch (e) {
+    if (e.code != 'version_conflict') rethrow;
+    return put(ChartRow(asJson(await api.get(path))));
+  }
 }
 
 /// `POST /charts` with an empty set of indicators and annotations (the Expo app's Save).

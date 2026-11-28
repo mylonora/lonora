@@ -1,9 +1,19 @@
 name: Lonora Android
 on:
   push:
-    paths: ['apps/android/**', '.github/workflows/android.yml']
+    paths:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
+      # The chart page test reads the server renderer and the third-party notices.
+      - 'apps/chart-renderer/chart-runtime/**'
+      - 'THIRD_PARTY_NOTICES.md'
   pull_request:
-    paths: ['apps/android/**', '.github/workflows/android.yml']
+    paths:
+      - 'apps/android/**'
+      - '.github/workflows/android.yml'
+      # The chart page test reads the server renderer and the third-party notices.
+      - 'apps/chart-renderer/chart-runtime/**'
+      - 'THIRD_PARTY_NOTICES.md'
   workflow_dispatch:
     inputs:
       release:

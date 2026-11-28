@@ -146,6 +146,14 @@ Charts, Copyright (c) 2019 TradingView, Inc., also under the Apache License 2.0.
 unmodified build, its LICENSE, NOTICE and the Lightweight Charts license are in
 apps/chart-renderer/chart-runtime/vendor/ (klinecharts.min.js SHA-256
 18fc369aa3ba17a9e190559e12c2c8b60270087817d3b06df78fd7dc77977ad3).
+The Android app's market chart bundles that same build, unmodified and byte for byte,
+with its LICENSE, NOTICE and the Lightweight Charts license, as app assets in
+apps/android/assets/chart/vendor/ (copied from apps/chart-renderer/chart-runtime/vendor/;
+klinecharts.min.js SHA-256
+18fc369aa3ba17a9e190559e12c2c8b60270087817d3b06df78fd7dc77977ad3). Its page,
+apps/android/assets/chart/lonora-chart.js, keeps renderer.js's scene mapping unchanged and
+runs in the app's local WebView (webview_flutter, BSD-3-Clause, Copyright 2013 The Flutter
+Authors).
 Voice uses browser WebRTC and the OpenAI GPT-Live API.
 Python dependencies retain their distributions' license notices.
 

@@ -30,6 +30,8 @@ const _strings = <String, List<String>>{
   'vc_ongoing': ['مكالمة جارية', 'Ongoing call'],
   'vc_returnToCall': ['العودة إلى المكالمة', 'Return to the call'],
   'vc_openSettings': ['فتح الإعدادات', 'Open settings'],
+  // The call's transcript (apps/web CallCard.tsx in its catalogs).
+  'vc_transcript': ['نص المكالمة', 'Transcript'],
   // Incoming calls (apps/mobile/lib/incoming-call-labels.json).
   'vc_incomingTitle': ['لونورا يريد التحدث معك', 'Lonora would like to talk'],
   'vc_answer': ['رد', 'Answer'],

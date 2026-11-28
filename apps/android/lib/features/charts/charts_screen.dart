@@ -1,12 +1,15 @@
-// Lonora's persistent market charts (apps/mobile app/charts.tsx, components/candlestick-chart.tsx):
-// the charts of a conversation or an agent as chips «SYMBOL · TF», the stored scene drawn natively
-// (candles, indicator overlays and panes, every drawing kind, notes), its quote, a refresh request,
-// live updates (`cloud_charts.scene_updated`) and chart creation (account, exact broker symbol —
-// never auto-picked — and one of the 21 MT5 intervals). Interactions: a crosshair that reads one
-// candle and a range selector. Composed from the kit.
+// Lonora's persistent market charts (apps/mobile app/charts.tsx): the charts of a conversation or
+// an agent as chips «SYMBOL · TF», the stored scene drawn by KLineChart as the server draws it for
+// the agent (kline_chart.dart: candles, the server's indicator series, every saved drawing), a
+// light toolbar (timeframe, indicators, drawings, full screen) whose edits are saved as the Web
+// chart workspace saves them (`PUT /charts/{id}`), its quote, a refresh request, live updates
+// (`cloud_charts.scene_updated`) and chart creation (account, exact broker symbol — never
+// auto-picked — and one of the 21 MT5 intervals). Composed from the kit.
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
+import 'package:collection/collection.dart';
+import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
@@ -15,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
+import '../../core/json.dart';
 import '../../core/models/models.dart';
 import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
@@ -26,14 +30,25 @@ import '../market/market_kit.dart';
 import '../market/market_widgets.dart' show FactRow, FactsCard;
 import '../settings/settings_common.dart'
     show ChoiceTile, LnRefresh, LoadFailure, errorMessage, showErrorToast;
-import 'candle_chart.dart';
+import 'chart_toolbar.dart';
 import 'charts_data.dart';
+import 'kline_chart.dart';
+import 'sparkline.dart' show readoutTime;
 
 class ChartsScreen extends StatefulWidget {
-  const ChartsScreen({super.key, this.threadId, this.agentId, this.chartId});
+  const ChartsScreen({
+    super.key,
+    this.threadId,
+    this.agentId,
+    this.chartId,
+    this.chartSurface,
+  });
   final String? threadId;
   final String? agentId;
   final String? chartId;
+
+  /// The chart page's WebView (a fake in tests); the app's WebView by default.
+  final ChartSurface Function()? chartSurface;
 
   /// How often the open scene and the list are read again while in front (the Expo app polls
   /// every 5 s; events make most reads immediate).
@@ -43,8 +58,6 @@ class ChartsScreen extends StatefulWidget {
   State<ChartsScreen> createState() => _ChartsScreenState();
 }
 
-const _ranges = [30, 60, 120, 0];
-
 class _ChartsScreenState extends State<ChartsScreen>
     with WidgetsBindingObserver {
   List<ChartRow>? _charts;
@@ -53,8 +66,6 @@ class _ChartsScreenState extends State<ChartsScreen>
   ChartScene? _scene;
   Object? _sceneError;
   bool _requesting = false;
-  int _range = 60;
-  int? _cursor;
   bool _foreground = true;
   bool _sceneBusy = false;
   bool _sceneDirty = false;
@@ -62,9 +73,23 @@ class _ChartsScreenState extends State<ChartsScreen>
   int _ticks = 0;
   StreamSubscription<LonoraEvent>? _events;
 
+  /// The chart page, kept while its view moves between the page and full screen.
+  late final ChartPageController _page;
+  final _chartKey = GlobalKey();
+
+  /// The drawing type the owner's taps place, or null.
+  String? _tool;
+
+  /// An edit of the chart is being saved.
+  bool _saving = false;
+  bool _fullscreen = false;
+
   @override
   void initState() {
     super.initState();
+    _page = ChartPageController(surface: widget.chartSurface)
+      ..onDrawn = _onDrawn
+      ..onUnplaced = _onUnplaced;
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadList());
     _timer = Timer.periodic(ChartsScreen.sceneEvery, (_) {
@@ -86,6 +111,10 @@ class _ChartsScreenState extends State<ChartsScreen>
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     unawaited(_events?.cancel());
+    _page.dispose();
+    if (_fullscreen) {
+      unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    }
     super.dispose();
   }
 
@@ -110,6 +139,8 @@ class _ChartsScreenState extends State<ChartsScreen>
     return StoreProvider.state<AppState>(context).shell.agents[id];
   }
 
+  ChartRow? get _row => _charts?.where((r) => r.id == _selected).firstOrNull;
+
   /// The agent's own market only, when it is bound to one (apps/mobile app/charts.tsx load).
   List<ChartRow> _filter(List<ChartRow> all) {
     final agent = _agent;
@@ -126,8 +157,16 @@ class _ChartsScreenState extends State<ChartsScreen>
 
   Future<void> _loadList() async {
     try {
-      final rows = _filter(await fetchCharts(threadId: widget.threadId));
+      final fetched = _filter(await fetchCharts(threadId: widget.threadId));
       if (!mounted) return;
+      // A read that started before the owner's own save keeps the saved row.
+      final rows = [
+        for (final r in fetched)
+          switch (_charts?.firstWhereOrNull((o) => o.id == r.id)) {
+            final ChartRow o when o.version > r.version => o,
+            _ => r,
+          },
+      ];
       final keep = rows.any((r) => r.id == _selected);
       final next = keep
           ? _selected
@@ -151,7 +190,7 @@ class _ChartsScreenState extends State<ChartsScreen>
       _selected = id;
       _scene = null;
       _sceneError = null;
-      _cursor = null;
+      _tool = null;
     });
     unawaited(_loadScene());
   }
@@ -173,7 +212,6 @@ class _ChartsScreenState extends State<ChartsScreen>
         final old = _scene;
         if (old == null || old.acceptsUpdate(scene)) _scene = scene;
         _sceneError = null;
-        if (_scene!.candles.length <= 30 && _range != 0) _range = 0;
       });
     } on SessionRequestCancelled {
       return;
@@ -224,10 +262,178 @@ class _ChartsScreenState extends State<ChartsScreen>
     if (mounted) _select(created.id);
   }
 
+  // ---- The owner's edits: saved as the agent's are, then drawn from the server's next scene ----
+
+  /// Saves [change] to the selected chart; the armed tool and a placed drawing end with it.
+  Future<void> _save(Json Function(Json payload) change) async {
+    final row = _row;
+    if (row == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final saved = await saveChart(row, change);
+      if (!mounted) return;
+      setState(() {
+        _charts = [
+          for (final r in _charts ?? const <ChartRow>[])
+            r.id == saved.id ? saved : r,
+        ];
+      });
+    } on SessionRequestCancelled {
+      return;
+    } catch (e) {
+      if (mounted) showErrorToast(context, e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _tool = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _onDrawn(Json drawing) async {
+    if (_saving || _row == null) return;
+    String? text;
+    if (drawing['type'] == 'note') {
+      text = await showLnSheet<String>(
+        context,
+        title: context.t('ch_kind_note'),
+        builder: (_) => const NoteSheet(),
+      );
+      if (!mounted) return;
+      if (text == null) {
+        setState(() => _tool = null);
+        return;
+      }
+    }
+    await _save(
+      (payload) => {
+        ...payload,
+        'annotations': [
+          ...asJsonList(payload['annotations']),
+          ownerDrawing(drawing, text: text),
+        ],
+      },
+    );
+  }
+
+  /// The page did not send the owner's points, which the server would refuse: why, and the tool
+  /// stays armed.
+  void _onUnplaced(String code) {
+    if (mounted) LnToast.show(context, context.t('ch_unplaced_$code'));
+  }
+
+  Future<void> _pickTimeframe(ChartRow row) async {
+    final tf = await showLnSheet<String>(
+      context,
+      title: context.t('timeframe'),
+      builder: (_) => TimeframeSheet(current: row.timeframe),
+    );
+    if (tf == null || tf == row.timeframe || !mounted) return;
+    await _save((payload) => {...payload, 'timeframe': tf});
+  }
+
+  Future<void> _editIndicators(ChartRow row) async {
+    final list = await showLnSheet<List<Json>>(
+      context,
+      title: context.t('ch_indicators'),
+      maxHeightFraction: 0.94,
+      builder: (_) => IndicatorsSheet(indicators: row.indicators),
+    );
+    if (list == null || !mounted) return;
+    await _save((payload) => {...payload, 'indicators': list});
+  }
+
+  Future<void> _openDrawings(ChartRow row) async {
+    final choice = await showLnSheet<DrawingChoice>(
+      context,
+      title: context.t('ch_drawings'),
+      maxHeightFraction: 0.94,
+      builder: (_) => DrawingsSheet(
+        annotations: row.sceneAnnotations,
+        canAdd: row.annotations.length < 100,
+      ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case PlaceDrawing(:final tool):
+        setState(() => _tool = tool);
+      case AddLevel(:final price, :final label):
+        await _save(
+          (payload) => {
+            ...payload,
+            'annotations': [
+              ...asJsonList(payload['annotations']),
+              ownerDrawing({
+                'type': 'horizontal_line',
+                'price': price,
+              }, text: label),
+            ],
+          },
+        );
+      case RemoveDrawing(:final annotation):
+        await _save(
+          (payload) => {
+            ...payload,
+            'annotations': withoutDrawing(
+              asJsonList(payload['annotations']),
+              annotation,
+            ),
+          },
+        );
+      case null:
+        break;
+    }
+  }
+
+  void _setFullscreen(bool on) {
+    if (on == _fullscreen) return;
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(
+        on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+      ),
+    );
+    setState(() => _fullscreen = on);
+  }
+
+  Widget _toolbar(ChartRow row) => ChartToolbar(
+    timeframe: row.timeframe,
+    tool: _tool,
+    saving: _saving,
+    fullscreen: _fullscreen,
+    onTimeframe: () => _pickTimeframe(row),
+    onIndicators: () => _editIndicators(row),
+    onDrawings: () => _openDrawings(row),
+    onFullscreen: () => _setFullscreen(!_fullscreen),
+    onCancelTool: () => setState(() => _tool = null),
+  );
+
+  /// The chart; without [scene] veiled, and kept with its WebView while the next scene loads.
+  Widget _chart(ChartRow row, ChartScene? scene) => KLineChartView(
+    key: _chartKey,
+    controller: _page,
+    scene: scene == null ? null : sceneToDraw(scene, row),
+    accountId: row.accountId,
+    tool: _tool,
+    allTouches: _fullscreen || _tool != null,
+    semanticLabel: scene == null
+        ? null
+        : '${scene.symbol} · ${scene.timeframe}',
+  );
+
   @override
   Widget build(BuildContext context) {
     ensureWpfStrings(context);
     final charts = _charts;
+    final row = _row;
+    final scene = _scene;
+    if (_fullscreen &&
+        row != null &&
+        scene != null &&
+        scene.candles.isNotEmpty) {
+      return _fullscreenPage(row, scene);
+    }
     final Widget body;
     if (charts == null && _listError != null) {
       body = LoadFailure(
@@ -269,6 +475,33 @@ class _ChartsScreenState extends State<ChartsScreen>
         ),
       ],
       body: body,
+    );
+  }
+
+  /// The chart and its toolbar across the screen, the system bars hidden; back leaves full screen.
+  Widget _fullscreenPage(ChartRow row, ChartScene scene) {
+    final c = context.ln.colors;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _setFullscreen(false);
+      },
+      child: Scaffold(
+        backgroundColor: c.bg,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: LnSpace.xs,
+                ),
+                child: _toolbar(row),
+              ),
+              Expanded(child: _chart(row, scene)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -386,9 +619,22 @@ class _ChartsScreenState extends State<ChartsScreen>
     const gutter = EdgeInsetsDirectional.symmetric(
       horizontal: LnSpace.pageGutter,
     );
+    bool initializing(Object? e) =>
+        e is ApiError && e.code == 'chart_initializing';
+    final height = (MediaQuery.sizeOf(context).height * 0.52).clamp(
+      320.0,
+      480.0,
+    );
+    // No chart to draw: the chart stays in the tree, hidden and still, so its WebView is not
+    // dropped and made again for the next scene (a chart switch, an empty chart, a failed read).
+    Widget hidden() => Visibility(
+      visible: false,
+      maintainState: true,
+      child: SizedBox(height: height, child: _chart(current, null)),
+    );
     if (scene == null) {
       final error = _sceneError;
-      if (error is ApiError && error.code == 'chart_initializing') {
+      if (initializing(error)) {
         return [
           const SizedBox(height: 60),
           const Center(child: LnSpinner(size: 24)),
@@ -399,6 +645,7 @@ class _ChartsScreenState extends State<ChartsScreen>
               style: ln.text.caption.copyWith(color: c.fgMuted),
             ),
           ),
+          hidden(),
         ];
       }
       if (error != null) {
@@ -411,11 +658,13 @@ class _ChartsScreenState extends State<ChartsScreen>
               unawaited(_loadScene());
             },
           ),
+          hidden(),
         ];
       }
       return [
         const SizedBox(height: 80),
         const Center(child: LnSpinner(size: 28)),
+        hidden(),
       ];
     }
     if (scene.candles.isEmpty) {
@@ -425,118 +674,33 @@ class _ChartsScreenState extends State<ChartsScreen>
           icon: FIcons.chartCandlestick,
           title: context.t('chartDataEmpty'),
         ),
+        hidden(),
       ];
     }
-    final overlays = [
-      for (final i in scene.indicators)
-        if (i.overlay) ...i.series.values,
-    ];
-    final panes = [
-      for (final i in scene.indicators)
-        if (!i.overlay) i,
-    ];
-    final count = _range == 0 ? null : _range;
-    final window = visibleWindow(scene.candles, overlays, count);
-    final candles = window.candles;
-    final cursor = _cursor != null && _cursor! < candles.length
-        ? _cursor
-        : null;
-    final shown = cursor == null ? candles.last : candles[cursor];
-    final span = priceRange(candles);
-    final digits = priceDecimals(span.max - span.min);
-    String p(double v) => v.toStringAsFixed(digits);
-    final readout =
-        '${readoutTime(shown.time)} · O ${p(shown.open)}  H ${p(shown.high)}  L ${p(shown.low)}  C ${p(shown.close)}';
-    final stale = _sceneError == null
+    // A later read failed (broker gone, offline): the chart shown is the last one read. While the
+    // server prepares a new timeframe or new indicators, the chart shown is the last one too; so
+    // it is while the server prepares an edit the screen has not read yet (the agent's). The
+    // owner's own drawings are shown at once (sceneToDraw), so the server preparing them is not.
+    final error = _sceneError;
+    final preparing =
+        sceneReshaping(scene, current) ||
+        (initializing(error) && current.version <= scene.revision);
+    final stale = error == null || initializing(error)
         ? null
-        : errorMessage(context, _sceneError!);
+        : errorMessage(context, error);
     final notes = scene.notes(accountId: current.accountId);
     return [
-      // A later read failed (broker gone, offline): the chart shown is the last one read.
-      if (stale != null) Footnote(stale, icon: FIcons.triangleAlert),
+      if (stale != null)
+        Footnote(stale, icon: FIcons.triangleAlert)
+      else if (preparing)
+        Footnote(context.t('chartInitializing'), icon: FIcons.hourglass),
       Padding(
-        padding: gutter,
-        child: Semantics(
-          liveRegion: cursor != null,
-          child: Text(
-            readout,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textDirection: TextDirection.ltr,
-            style: ln.text.small.copyWith(
-              color: cursor == null ? c.fgMuted : c.fg,
-              letterSpacing: 0,
-            ),
-          ),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: LnSpace.pageGutter - 4,
         ),
+        child: _toolbar(current),
       ),
-      const SizedBox(height: LnSpace.xs),
-      Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          LnSpace.pageGutter - 4,
-          0,
-          LnSpace.xs,
-          0,
-        ),
-        child: CandleChart(
-          candles: candles,
-          timeframe: scene.timeframe,
-          overlays: window.series,
-          drawings: scene.drawings(accountId: current.accountId),
-          height: 300,
-          semanticLabel: '${scene.symbol} · ${scene.timeframe}',
-          cursor: cursor,
-          onCursor: (i) => setState(() => _cursor = i),
-        ),
-      ),
-      for (final o in panes) ...[
-        const SizedBox(height: LnSpace.sm),
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            LnSpace.pageGutter - 4,
-            0,
-            LnSpace.xs,
-            0,
-          ),
-          child: IndicatorPane(
-            label: o.label,
-            bounded: o.bounded,
-            series: Map.fromIterables(
-              o.series.keys,
-              visibleWindow(
-                scene.candles,
-                o.series.values.toList(),
-                count,
-              ).series,
-            ),
-            cursor: cursor,
-          ),
-        ),
-      ],
-      const SizedBox(height: LnSpace.md),
-      Padding(
-        padding: gutter,
-        child: Semantics(
-          label: context.t('ch_range'),
-          child: LnSegmented<int>(
-            segments: [
-              for (final r in _ranges)
-                LnSegment(
-                  value: r,
-                  label: r == 0 ? context.t('sh_fAll') : '$r',
-                ),
-            ],
-            selected: _range,
-            onChanged: (r) {
-              HapticFeedback.selectionClick();
-              setState(() {
-                _range = r;
-                _cursor = null;
-              });
-            },
-          ),
-        ),
-      ),
+      SizedBox(height: height, child: _chart(current, scene)),
       Footnote(context.t('ch_crosshair'), icon: FIcons.move),
       if (scene.quote != null) ...[
         const SizedBox(height: LnSpace.sm),
@@ -588,7 +752,7 @@ class _ChartsScreenState extends State<ChartsScreen>
       ],
       if (scene.updatedAt != null)
         Footnote(
-          // A date: in the date digits; the axes and the crosshair readout stay Latin.
+          // A date: in the date digits; the chart's own axes stay Latin.
           '${context.t('chartUpdated')} · '
           '${ltr(dateDigits(readoutTime(scene.updatedAt!), context.l10n.lang))}',
         ),

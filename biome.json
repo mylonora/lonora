@@ -8,7 +8,8 @@
       "!!**/.venv",
       "!!**/.runtime",
       "!!backups",
-      "!!apps/chart-renderer/chart-runtime/vendor"
+      "!!apps/chart-renderer/chart-runtime/vendor",
+      "!!apps/android/assets/chart/vendor"
     ]
   },
   "formatter": {

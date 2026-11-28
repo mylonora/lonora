@@ -3,7 +3,8 @@
 // (apps/mobile/components/voice-overlay.tsx), error states with Retry, the conversation's trade
 // approvals under the controls (the fixed card: only the owner's tap on it decides), three Ø72
 // controls Speaker · End call · Mute, and the ⌄ circle that minimizes it. Minimized, the call is a
-// pill at the top that brings it back.
+// pill at the top that brings it back. As Lonora's Web client: the call's transcript under
+// «Transcript», which opens to its last exchanges.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -21,6 +22,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../cards/trade_approval_card.dart';
+import 'call_transcript.dart';
 import 'voice_api.dart';
 import 'voice_strings.dart';
 
@@ -73,6 +75,8 @@ class VoiceCallView extends StatelessWidget {
     this.onRetry,
     this.onClose,
     this.onOpenSettings,
+    this.transcriptOpen = false,
+    this.onTranscript,
     this.approvals,
     this.animate = true,
   });
@@ -87,6 +91,10 @@ class VoiceCallView extends StatelessWidget {
   final VoidCallback? onRetry;
   final VoidCallback? onClose;
   final VoidCallback? onOpenSettings;
+
+  /// The transcript shows its exchanges (else only its «Transcript» row).
+  final bool transcriptOpen;
+  final VoidCallback? onTranscript;
 
   /// The approval cards under the controls (built by the page; null in goldens).
   final Widget? approvals;
@@ -197,6 +205,15 @@ class VoiceCallView extends StatelessWidget {
                         text: l10n.errorText(s.error),
                         onRetry: s.canRetry && !s.openSettings ? onRetry : null,
                         onOpenSettings: s.openSettings ? onOpenSettings : null,
+                      ),
+                    ],
+                    if (s.transcript.isNotEmpty) ...[
+                      const SizedBox(height: LnSpace.lg),
+                      _CallTranscript(
+                        exchanges: s.transcript,
+                        agentName: name,
+                        open: transcriptOpen,
+                        onToggle: onTranscript,
                       ),
                     ],
                     if (approvals != null) ...[
@@ -387,6 +404,129 @@ class _AvatarRings extends StatelessWidget {
             ),
           ),
           child,
+        ],
+      ),
+    );
+  }
+}
+
+/// «Transcript»: a row that opens to the call's last exchanges (the owner's and the agent's, each
+/// in its own reading direction), newest at the bottom, scrolling within 240 dp.
+class _CallTranscript extends StatelessWidget {
+  const _CallTranscript({
+    required this.exchanges,
+    required this.agentName,
+    required this.open,
+    this.onToggle,
+  });
+
+  final List<VoiceExchange> exchanges;
+  final String agentName;
+  final bool open;
+  final VoidCallback? onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final ln = context.ln;
+    final c = ln.colors;
+    final l10n = context.l10n;
+    final direction = Directionality.of(context);
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(maxWidth: LnSize.cardMaxWidth + 40),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: const BorderRadius.all(Radius.circular(LnRadius.card)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Semantics(
+              expanded: open,
+              child: LnTappable(
+                onTap: onToggle,
+                semanticLabel: l10n.t('vc_transcript'),
+                excludeChildSemantics: true,
+                child: SizedBox(
+                  height: LnSize.minTouch,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: LnSpace.cardPadding,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(FIcons.captions, size: 18, color: c.fgMuted),
+                        const SizedBox(width: LnSpace.xs),
+                        Expanded(
+                          child: Text(
+                            l10n.t('vc_transcript'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ln.text.captionStrong.copyWith(color: c.fg),
+                          ),
+                        ),
+                        Icon(
+                          open ? FIcons.chevronUp : FIcons.chevronDown,
+                          size: 18,
+                          color: c.fgMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (open)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 240),
+              child: SingleChildScrollView(
+                // Starts at the newest exchange, at the bottom.
+                reverse: true,
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  LnSpace.cardPadding,
+                  0,
+                  LnSpace.cardPadding,
+                  LnSpace.sm,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final e in exchanges)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: LnSpace.xs),
+                        child: MergeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                e.side == VoiceSide.input
+                                    ? l10n.t('you')
+                                    : agentName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: ln.text.smallStrong.copyWith(
+                                  color: c.fgMuted,
+                                ),
+                              ),
+                              Text(
+                                e.text.trim(),
+                                textDirection: textDirectionFor(
+                                  e.text,
+                                  direction,
+                                ),
+                                style: ln.text.caption.copyWith(color: c.fg),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -668,6 +808,8 @@ class _CallPage extends StatefulWidget {
 }
 
 class _CallPageState extends State<_CallPage> {
+  bool _transcriptOpen = false;
+
   @override
   void dispose() {
     final gone = widget.onGone;
@@ -708,6 +850,9 @@ class _CallPageState extends State<_CallPage> {
                 onRetry: () => unawaited(controller.retry()),
                 onClose: controller.dismiss,
                 onOpenSettings: () => unawaited(openAppSettings()),
+                transcriptOpen: _transcriptOpen,
+                onTranscript: () =>
+                    setState(() => _transcriptOpen = !_transcriptOpen),
                 approvals: threadId == null || s.approvalIds.isEmpty
                     ? null
                     : Column(

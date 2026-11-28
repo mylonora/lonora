@@ -12,6 +12,7 @@ import '../../app/routes.dart';
 import '../../avatar/avatar.dart';
 import '../../core/models/models.dart';
 import '../../design/design.dart';
+import '../../features/lock/lock_screen.dart' show AppLockGate;
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../navigation.dart';
@@ -309,6 +310,8 @@ class _HeadsUpLayerState extends State<HeadsUpLayer> {
 
   void _announce(ShownBanner shown) {
     if (!mounted || _shown?.serial != shown.serial) return;
+    // Under the app lock the banner is not read out.
+    if (AppLockGate.hides(context)) return;
     final label = _label;
     final view = View.maybeOf(context);
     if (label == null || view == null) return;

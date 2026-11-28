@@ -1,6 +1,6 @@
 // PlatformServices against a real store and fakes: the background check's heartbeat (and
 // none while the app is away), an opened conversation's notification, the notification
-// prompt asked once, and sign-out.
+// prompt asked once, the app-open report on each foreground, and sign-out.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -184,6 +184,81 @@ void main() {
     expect(polls.state!.notified, isEmpty);
     stopTimers();
   });
+
+  testWidgets('each return to the front reports an open, once per owner day', (
+    tester,
+  ) async {
+    var day = DateTime(2026, 11, 27, 8, 30);
+    AppOpens.zone = () async => 'Asia/Riyadh';
+    AppOpens.clock = () => day;
+    await boot(tester);
+    addTearDown(() => shutdown(tester));
+    List<Object?> opens() => [
+      for (final c in api.calls)
+        if (c.method == 'POST' && c.path == '/app-opens') c.body,
+    ];
+    expect(opens(), [
+      {'timezone': 'Asia/Riyadh'},
+    ], reason: 'signed in with the app in front');
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(opens(), hasLength(1), reason: 'the same owner day');
+
+    day = DateTime(2026, 11, 28, 7);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(opens(), hasLength(1), reason: 'never from the background');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(opens(), hasLength(2));
+    stopTimers();
+  });
+
+  testWidgets(
+    'another owner signing in with the app in front reports their open',
+    (tester) async {
+      AppOpens.zone = () async => 'Asia/Riyadh';
+      AppOpens.clock = () => DateTime(2026, 11, 27, 8, 30);
+      await boot(tester);
+      addTearDown(() => shutdown(tester));
+      int opens() => api.calls
+          .where((c) => c.method == 'POST' && c.path == '/app-opens')
+          .length;
+      expect(opens(), 1);
+
+      // Sign-out and the next owner's sign-in, all in the same foreground.
+      app.dispatch(
+        _Set(
+          (s) => s.copyWith(
+            session: const SessionState(status: SessionStatus.signedOut),
+          ),
+        ),
+      );
+      await tester.pump();
+      for (final hook in List.of(signOutHooks)) {
+        await hook();
+      }
+      app.dispatch(
+        _Set(
+          (s) => s.copyWith(
+            session: const SessionState(
+              status: SessionStatus.signedIn,
+              server: 'https://lonora.example.com',
+              owner: Owner(id: 'owner-2', email: 'p@example.com'),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      expect(opens(), 2);
+      stopTimers();
+    },
+  );
 
   testWidgets('the notification prompt is asked once', (tester) async {
     await boot(tester);

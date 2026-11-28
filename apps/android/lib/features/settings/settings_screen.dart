@@ -1,7 +1,7 @@
 // The Settings page (Routes.settings), pushed from the Me tab's «الإعدادات» card: how Lonora
 // reaches the owner on a card of its own, then this phone's preferences (home screen, language,
-// appearance, chat experience, voice, clear cache), «التعطل والاستعادة», then About and the app
-// version. The home
+// appearance, chat experience, voice, clear cache), «قفل التطبيق», «التعطل والاستعادة», then About
+// and the app version. The home
 // screen and the appearance are chosen in place, from a popover at the row.
 import 'dart:async';
 
@@ -23,6 +23,7 @@ import '../me/me_data.dart';
 import '../trading/trading_strings.dart';
 import 'appearance_screen.dart' show themeModeIcon, themeModeLabel;
 import 'language.dart';
+import 'lock_section.dart';
 import 'settings_common.dart';
 
 /// «آخر محادثة» / «كل المحادثات».
@@ -211,6 +212,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
+        const SectionGap(),
+        const LockSettingsSection(),
         const SectionGap(),
         // «التعطل والاستعادة»: each broker connection's recovery state.
         LnSection(

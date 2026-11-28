@@ -4,7 +4,8 @@
 // call circle when the agent can take a call now. A tap on the capsule opens the conversation's
 // actions, Lonora's thread menu (apps/mobile/app/thread.tsx ActionMenu) led by the agent's
 // profile or the group's settings: charts, routines, files, chat experience, agent/group
-// settings.
+// settings. Under the capsule, an agent conversation's safety pill (safety_pill.dart) while an
+// operation's broker result is unconfirmed.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
@@ -23,15 +24,18 @@ import '../chats/chats_home.dart' show unreadElsewhere;
 import '../chats/chats_strings.dart';
 import '../voice/voice_api.dart';
 import 'conversation_strings.dart';
+import 'safety_pill.dart' show SafetyPill;
 
-/// Height from the screen top to the first message (22 dp under the capsule).
-double conversationHeaderExtent(BuildContext context) =>
+/// Height from the screen top to the first message (22 dp under the capsule, or under the
+/// safety pill when [safety]).
+double conversationHeaderExtent(BuildContext context, {bool safety = false}) =>
     MediaQuery.paddingOf(context).top +
     ScreenHeader.topGapDefault -
     2 +
     2 +
     TitleCapsule.height +
-    22;
+    22 +
+    (safety ? SafetyPill.extent(context) : 0);
 
 /// The header circles' bottom: the canvas hides the transcript down to here.
 double _circlesBottom(BuildContext context) =>
@@ -39,9 +43,10 @@ double _circlesBottom(BuildContext context) =>
     ScreenHeader.topGapDefault +
     LnSize.headerCircle;
 
-/// Where the header's fade ends: the transcript is fully visible ≈64 dp under the capsule.
-double conversationFadeExtent(BuildContext context) =>
-    conversationHeaderExtent(context) - 22 + 64;
+/// Where the header's fade ends: the transcript is fully visible ≈64 dp under the capsule (or
+/// under the safety pill when [safety]).
+double conversationFadeExtent(BuildContext context, {bool safety = false}) =>
+    conversationHeaderExtent(context, safety: safety) - 22 + 64;
 
 class ConversationHeader extends StatelessWidget {
   const ConversationHeader({
@@ -54,6 +59,7 @@ class ConversationHeader extends StatelessWidget {
     this.avatarState = LonoraAvatarState.idle,
     this.callable = false,
     this.home = false,
+    this.safety,
   });
 
   final String threadId;
@@ -71,6 +77,9 @@ class ConversationHeader extends StatelessWidget {
   /// This conversation is the Chats tab's last-conversation home: the start circle opens the
   /// chat drawer instead of going back.
   final bool home;
+
+  /// The agent conversation's safety pill ([SafetyPill]), under the capsule while shown.
+  final Widget? safety;
 
   @override
   Widget build(BuildContext context) {
@@ -127,16 +136,17 @@ class ConversationHeader extends StatelessWidget {
         onTap: () => _back(context),
       );
     }
+    final fade = conversationFadeExtent(context, safety: safety != null);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         // Content scrolls beneath the transparent chrome: the canvas hides it down to the
-        // circles' bottom, then fades it in over the ≈64 dp under the capsule.
+        // circles' bottom, then fades it in over the ≈64 dp under the capsule (or the pill).
         Positioned(
           left: 0,
           right: 0,
           top: 0,
-          height: conversationFadeExtent(context),
+          height: fade,
           child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -144,37 +154,40 @@ class ConversationHeader extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [c.bg, c.bg, c.bg.withValues(alpha: 0)],
-                  stops: [
-                    0,
-                    _circlesBottom(context) / conversationFadeExtent(context),
-                    1,
-                  ],
+                  stops: [0, _circlesBottom(context) / fade, 1],
                 ),
               ),
             ),
           ),
         ),
-        ScreenHeader(
-          leading: leading,
-          center: Builder(
-            builder: (capsule) => TitleCapsule(
-              avatar: avatar,
-              title: title,
-              semanticHint: _actionsLabel(l10n),
-              onTap: () => _actions(capsule),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenHeader(
+              leading: leading,
+              center: Builder(
+                builder: (capsule) => TitleCapsule(
+                  avatar: avatar,
+                  title: title,
+                  semanticHint: _actionsLabel(l10n),
+                  onTap: () => _actions(capsule),
+                ),
+              ),
+              trailing: a != null && callable
+                  ? CircleIconButton(
+                      icon: const Icon(FIcons.phone),
+                      semanticLabel: l10n.t('callAgent'),
+                      onTap: () => VoiceCalls.start(
+                        context,
+                        agentId: a.id,
+                        threadId: threadId,
+                      ),
+                    )
+                  : null,
             ),
-          ),
-          trailing: a != null && callable
-              ? CircleIconButton(
-                  icon: const Icon(FIcons.phone),
-                  semanticLabel: l10n.t('callAgent'),
-                  onTap: () => VoiceCalls.start(
-                    context,
-                    agentId: a.id,
-                    threadId: threadId,
-                  ),
-                )
-              : null,
+            ?safety,
+          ],
         ),
       ],
     );

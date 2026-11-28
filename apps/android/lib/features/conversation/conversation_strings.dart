@@ -57,5 +57,10 @@ void registerConversationStrings([L10n? l10n]) {
     // The «/» list (Web's wording).
     'conv_noCommand': ['لا يوجد أمر بهذا الاسم', 'No command by that name'],
     'conv_skillsOf': ['مهارات {0}', "{0}'s skills"],
+    // The safety sheet's button on an operation awaiting the broker: it opens the operation's
+    // resolve card (Web's wording, AgentSheet.tsx).
+    'conv_resolve': ['حسم', 'Resolve'],
+    // Its spoken label, naming the operation: «حسم: شراء XAUUSD».
+    'conv_resolveOp': ['حسم: {0}', 'Resolve: {0}'],
   });
 }

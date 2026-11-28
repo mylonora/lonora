@@ -112,6 +112,40 @@ String tradingReadinessLine(
   return '';
 }
 
+/// One signed grant on the sheet's row of its account: which markets (full delegation, every
+/// pair, or the pairs), until when, and whether the owner's own positions are included, from
+/// the sheet's labels (trading-readiness.ts:29-69). [grant] is one `TradingReadiness.grants`
+/// item. Android's own composition: the line counts several accounts' grants and the sheet
+/// names each (lonora_db.trading_readiness `account_count`).
+String readinessGrantLine(
+  Map<String, Object?> grant,
+  String locale,
+  DateTime now,
+) {
+  final text = tradingSafetyText(locale);
+  // Full delegation already says every pair, every action and the owner's positions.
+  final full = truthy(grant['full_delegation']);
+  final markets = full
+      ? text.fullDelegation
+      : grant['symbol_scope'] == 'account'
+      ? text.allPairs
+      : strings(grant['symbols']).map(isolate).join(listSeparator(locale));
+  final validUntil = grant['valid_until'];
+  final until = truthy(validUntil)
+      ? '${text.until} ${readinessTime(validUntil!, locale, now)}'
+      : text.untilStopped;
+  final manual = full
+      ? ''
+      : truthy(grant['allow_manual_positions'])
+      ? text.manualIncluded
+      : text.manualExcluded;
+  return [
+    markets,
+    until,
+    manual,
+  ].where((part) => part.isNotEmpty).join(dotSeparator);
+}
+
 /// The pill's tone: ready, asks, held or idle (trading-readiness.ts:152-166).
 String tradingReadinessTone(Map<String, Object?> readiness) =>
     switch (readiness['state']) {

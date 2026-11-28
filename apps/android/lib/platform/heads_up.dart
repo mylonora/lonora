@@ -1,8 +1,8 @@
 // The platform layer of the app: the overlay above every screen (heads-up banners, the
 // incoming call, the call page / minimized call pill) and the services that run while the
 // owner is signed in (notification channels and taps, the background check, incoming calls,
-// update checks), all stopped on sign-out. The lonora.io build's automatic update
-// (updates/self_update.dart) follows the app's lifecycle from the start, signed in or not.
+// update checks, the app-open report), all stopped on sign-out. The lonora.io build's automatic
+// update (updates/self_update.dart) follows the app's lifecycle from the start, signed in or not.
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -27,6 +27,7 @@ import 'heads_up/heads_up_controller.dart';
 import 'navigation.dart';
 import 'notifications/local_notifications.dart';
 import 'notifications/notification_payload.dart';
+import 'platform_bridge.dart';
 import 'platform_strings.dart';
 import 'updates/self_update.dart';
 import 'updates/update_service.dart';
@@ -138,6 +139,7 @@ abstract final class PlatformServices {
     IncomingCallController.instance.start(app, realtime.events);
     PlatformNavigation.flush();
     await BackgroundSync.schedule();
+    if (_inForeground) unawaited(AppOpens.report(app.state.session));
     await _heartbeat(app.state, force: true);
     await _askNotificationsOnce();
     unawaited(_checkForUpdate(app.state.prefs.locale));
@@ -300,6 +302,7 @@ abstract final class PlatformServices {
     SelfUpdate.instance.foregrounded();
     final app = appStore;
     if (!app.state.session.signedIn) return;
+    unawaited(AppOpens.report(app.state.session));
     unawaited(_heartbeat(app.state, force: true));
     unawaited(HeadsUpController.instance.refreshRules(force: true));
     IncomingCallController.instance.setForeground(true);
@@ -308,6 +311,7 @@ abstract final class PlatformServices {
 
   static void _paused() {
     SelfUpdate.instance.backgrounded();
+    AppOpens.left();
     final app = appStore;
     IncomingCallController.instance.setForeground(false);
     HeadsUpController.instance.dismiss();
@@ -327,6 +331,8 @@ abstract final class PlatformServices {
     HeadsUpController.instance.stop();
     IncomingCallController.instance.stop();
     PlatformNavigation.clear();
+    // The next owner's sign-in with the app in front is their open.
+    AppOpens.left();
     await BackgroundSync.cancel();
     await store.clear();
     await LnNotifications.cancelAll();
@@ -349,6 +355,72 @@ abstract final class PlatformServices {
     _beatAt = null;
     signOutHooks.remove(_signOut);
     UpdateService.instance.readyToRestart.removeListener(_updateDownloaded);
+    clock = DateTime.now;
+    AppOpens.resetForTest();
+  }
+}
+
+/// «The owner opened the app» (`POST /app-opens` with the phone's IANA zone; VISION 11.1: the
+/// morning brief's time is learned from it), as packages/core/src/app-open.ts reports it: when
+/// the app comes to the front from the background (the notification shade closing is not an
+/// open), at most once per foreground and once per owner day (from 04:00 on the phone's clock,
+/// the day the server files an open under: it keeps only the first one); a failed post is
+/// ignored, and that day's next foreground posts again. Only the activity's engine reports (the
+/// background isolate never runs [PlatformServices], and has no zone channel).
+abstract final class AppOpens {
+  /// The owner day of a moment on the phone's clock (app-open.ts `OWNER_DAY_START_HOUR`).
+  static const dayStartHour = 4;
+
+  @visibleForTesting
+  static Future<String?> Function() zone = PlatformBridge.timeZone;
+
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
+  /// The owner and owner day last reported (or being reported).
+  static String? _reported;
+
+  /// The app has been in the background since the last report.
+  static bool _away = true;
+
+  /// The app went to the background: its next return to the front is an open.
+  static void left() => _away = true;
+
+  /// The owner day (YYYY-MM-DD) of [at] on the phone's clock: its date, or the day before
+  /// until 04:00 (app-open.ts `ownerDay`).
+  static String ownerDay(DateTime at) {
+    final local = at.toLocal();
+    final day = local.hour >= dayStartHour
+        ? DateTime(local.year, local.month, local.day)
+        : DateTime(local.year, local.month, local.day - 1);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${day.year.toString().padLeft(4, '0')}-${two(day.month)}-${two(day.day)}';
+  }
+
+  static Future<void> report(SessionState session) async {
+    final owner = session.owner;
+    if (!_away || !session.signedIn || owner == null) return;
+    _away = false;
+    final key = '${session.server}|${owner.id}|${ownerDay(clock())}';
+    if (_reported == key) return;
+    _reported = key;
+    try {
+      final timezone = await zone();
+      if (timezone == null || timezone.isEmpty) {
+        if (_reported == key) _reported = null;
+        return;
+      }
+      await api.post('/app-opens', {'timezone': timezone});
+    } catch (_) {
+      if (_reported == key) _reported = null;
+    }
+  }
+
+  @visibleForTesting
+  static void resetForTest() {
+    _reported = null;
+    _away = true;
+    zone = PlatformBridge.timeZone;
     clock = DateTime.now;
   }
 }

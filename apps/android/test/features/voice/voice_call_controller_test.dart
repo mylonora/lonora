@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/api/api_error.dart';
+import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/features/cards/cards_actions.dart';
+import 'package:lonora/features/voice/call_transcript.dart';
 import 'package:lonora/features/voice/voice_api.dart';
 import 'package:lonora/features/voice/voice_transport.dart';
 import 'package:lonora/state/actions/thread_actions.dart';
@@ -17,10 +21,12 @@ void main() {
   late int hidden;
   late Store<AppState> store;
   late List<bool> proximity;
+  late StreamController<LonoraEvent> feed;
   var mic = MicPermission.granted;
 
   VoiceCallController controller({
     Duration approvalsEvery = const Duration(hours: 1),
+    Duration snapshotEvery = const Duration(hours: 1),
   }) {
     api = FakeApi()
       ..on('GET /voice/status', (_) => {'transport_configured': true})
@@ -31,7 +37,9 @@ void main() {
     hidden = 0;
     proximity = [];
     store = voiceStore();
-    return VoiceCallController(
+    feed = StreamController.broadcast();
+    addTearDown(feed.close);
+    final c = VoiceCallController(
       api: () => api,
       store: () => store,
       transport: (callbacks, client) =>
@@ -43,7 +51,42 @@ void main() {
       proximity: (on) async => proximity.add(on),
       endedLinger: const Duration(milliseconds: 20),
       approvalsEvery: approvalsEvery,
+      snapshotEvery: snapshotEvery,
+      events: () => feed.stream,
     );
+    // Its timers never outlive the test (they read the next test's fake API).
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  LonoraEvent said(
+    String session,
+    String channel,
+    String id,
+    num start,
+    String delta,
+  ) => LonoraEvent(
+    cursor: 1,
+    kind: 'voice.transcript',
+    threadId: 't-sara',
+    payload: {
+      'session_id': session,
+      'channel': channel,
+      'event_id': id,
+      'start_ms': start,
+      'end_ms': start + 50,
+      'delta': delta,
+    },
+  );
+
+  Future<VoiceCallController> connectedCall({
+    Duration snapshotEvery = const Duration(hours: 1),
+  }) async {
+    final c = controller(snapshotEvery: snapshotEvery);
+    await c.start(agentId: 'a-sara', threadId: 't-sara');
+    transport!.sessionId = 's1';
+    transport!.callbacks.onConnected();
+    return c;
   }
 
   setUp(() => mic = MicPermission.granted);
@@ -261,5 +304,134 @@ void main() {
     await c.toggleSpeaker();
     await c.end();
     expect(proximity, [true, false, true, false]);
+  });
+
+  group('the transcript', () {
+    test('this session\'s voice.transcript events, each once', () async {
+      final c = await connectedCall();
+      feed.add(said('s1', 'input', 'i1', 0, 'Is gold up?'));
+      feed.add(said('other', 'output', 'x', 10, 'Not this call'));
+      feed.add(
+        const LonoraEvent(
+          cursor: 2,
+          kind: 'run.delta',
+          payload: {'session_id': 's1'},
+        ),
+      );
+      feed.add(said('s1', 'output', 'o1', 100, 'Yes, '));
+      feed.add(said('s1', 'output', 'o2', 200, 'by 1%.'));
+      feed.add(said('s1', 'output', 'o2', 200, 'by 1%.'));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.state.transcript, const [
+        VoiceExchange(
+          id: 'input:i1',
+          side: VoiceSide.input,
+          text: 'Is gold up?',
+        ),
+        VoiceExchange(
+          id: 'output:o1',
+          side: VoiceSide.output,
+          text: 'Yes, by 1%.',
+        ),
+      ]);
+      await c.end();
+      // The ended call keeps its words until it closes; the next call starts empty.
+      expect(c.state.transcript, hasLength(2));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await c.start(agentId: 'a-sara', threadId: 't-sara');
+      expect(c.state.transcript, isEmpty);
+      await c.end();
+    });
+
+    test(
+      'the snapshot brings what the feed missed, then nothing twice',
+      () async {
+        final c = await connectedCall(
+          snapshotEvery: const Duration(milliseconds: 5),
+        );
+        api.on(
+          'GET /voice/sessions/s1',
+          (_) => {
+            'session_id': 's1',
+            'status': 'connected',
+            'input': [
+              {'event_id': 'i1', 'start_ms': 0, 'end_ms': 40, 'delta': 'Hello'},
+            ],
+            'output': [
+              {
+                'event_id': 'o1',
+                'start_ms': 60,
+                'end_ms': 90,
+                'delta': 'Hi there',
+              },
+            ],
+          },
+        );
+        feed.add(said('s1', 'output', 'o1', 60, 'Hi there'));
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(c.state.transcript.map((e) => e.text), ['Hello', 'Hi there']);
+        expect(
+          api.calls.where((x) => x.path == '/voice/sessions/s1'),
+          isNotEmpty,
+        );
+        await c.end();
+        final reads = api.calls
+            .where((x) => x.path == '/voice/sessions/s1')
+            .length;
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        // Stopped with the call.
+        expect(
+          api.calls.where((x) => x.path == '/voice/sessions/s1').length,
+          reads,
+        );
+      },
+    );
+
+    test(
+      'no snapshot before the session exists; a failed read changes nothing',
+      () async {
+        final c = controller(snapshotEvery: const Duration(milliseconds: 5));
+        await c.start(agentId: 'a-sara', threadId: 't-sara');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(
+          api.calls.where((x) => x.path.startsWith('/voice/sessions/')),
+          isEmpty,
+        );
+        transport!.sessionId = 's1';
+        transport!.callbacks.onConnected();
+        api.on(
+          'GET /voice/sessions/s1',
+          (_) => ApiError(status: 502, code: 'bad_gateway'),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(c.state.phase, CallPhase.connected);
+        await c.end();
+      },
+    );
+
+    test('a session the server failed ends the call with its reason', () async {
+      final c = await connectedCall(
+        snapshotEvery: const Duration(milliseconds: 5),
+      );
+      api.on(
+        'GET /voice/sessions/s1',
+        (_) => {'status': 'failed', 'error': 'voice_provider_failed'},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.state.phase, CallPhase.failed);
+      expect(c.state.error, 'voice_provider_failed');
+      expect(transport!.closed, isTrue);
+    });
+
+    test('a session the server closed ends the call', () async {
+      final c = await connectedCall(
+        snapshotEvery: const Duration(milliseconds: 5),
+      );
+      api.on('GET /voice/sessions/s1', (_) => {'status': 'closed'});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(c.state.phase, isNot(CallPhase.connected));
+      expect(c.state.error, isNull);
+      expect(transport!.closed, isTrue);
+    });
   });
 }

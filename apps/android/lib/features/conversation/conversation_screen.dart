@@ -1,8 +1,8 @@
-// The conversation (Lonora apps/mobile/app/thread.tsx): header with the avatar + name capsule, the
-// transcript (newest at the bottom, older pages on scroll up, `around` landing with a flash), live
-// reply previews from the fenced stream, run rows, questions, cards of the cards feature, the
-// outbox, the run banner and the composer above the floating tab bar (on the keyboard while it is
-// open).
+// The conversation (Lonora apps/mobile/app/thread.tsx): header with the avatar + name capsule (and
+// an agent's safety pill while an operation's broker result is unconfirmed), the transcript
+// (newest at the bottom, older pages on scroll up, `around` landing with a flash), live reply
+// previews from the fenced stream, run rows, questions, cards of the cards feature, the outbox,
+// the run banner and the composer above the floating tab bar (on the keyboard while it is open).
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -31,7 +31,8 @@ import '../../state/reply_stream.dart';
 import '../cards/owner_action_card.dart' show TimelineCardJumpNotification;
 import '../cards/thread_cards.dart';
 import '../rich/rich_content_view.dart';
-import '../rich/rich_parts.dart' show CallPart, validateRichContent;
+import '../rich/rich_parts.dart' show CallPart, drawnSlots, validateRichContent;
+import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
 import 'conversation_actions.dart';
 import 'conversation_composer.dart';
@@ -42,6 +43,7 @@ import 'message_menu.dart';
 import 'message_widgets.dart';
 import 'question_card.dart';
 import 'run_rows.dart';
+import 'safety_pill.dart';
 
 /// The jump button's touch target reaches this far beyond its disc.
 const double _jumpTouchMargin = (LnSize.minTouch - LnSize.jumpButton) / 2;
@@ -163,6 +165,12 @@ class _ConversationScreenState extends State<ConversationScreen>
   final Map<String, DateTime> _retryAt = {};
   bool _stopping = false;
 
+  /// A trading agent's conversation's readiness (its safety pill); none in a group, the inbox
+  /// or another agent's conversation.
+  AgentReadiness? _safety;
+  bool _safetyShown = false;
+  bool _safetySignedIn = false;
+
   String get _threadId => widget.threadId;
 
   @override
@@ -233,6 +241,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     _flashTimer?.cancel();
     _backTimer?.cancel();
     _hide();
+    _safety?.dispose();
     _events.dispose();
     _scroll.dispose();
     super.dispose();
@@ -241,6 +250,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    _updateSafety();
   }
 
   bool get _signedIn => _store?.state.session.signedIn ?? false;
@@ -262,11 +272,15 @@ class _ConversationScreenState extends State<ConversationScreen>
       ..add(this);
     _setOpenThread(_threadId);
     if (mounted) setState(() {});
+    _updateSafety();
   }
 
   /// Off screen (another tab, a page over it, closed): the open thread is the conversation
-  /// still on screen, if any.
+  /// still on screen, if any. The safety sheet goes with it.
   void _hide() {
+    _safety
+      ?..active = false
+      ..closeSheets();
     if (!_shown.remove(this)) return;
     _setOpenThread(_shown.isEmpty ? null : _shown.last._threadId);
   }
@@ -276,6 +290,99 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (store != null && store.state.openThreadId != id) {
       store.dispatch(SetOpenThreadAction(id));
     }
+  }
+
+  /// The readiness of [agentId]'s conversation (null: a group, the inbox or an agent without
+  /// the pill), read while the conversation is on screen, the app in the front and the owner
+  /// signed in. A replaced readiness closes its sheet.
+  void _syncSafety(String? agentId, bool signedIn) {
+    if (_safety?.agentId != agentId) {
+      _safety?.dispose();
+      _safety = agentId == null
+          ? null
+          : (AgentReadiness(agentId)..addListener(_onSafety));
+      _safetyShown = false;
+    }
+    _safetySignedIn = signedIn;
+    if (_safety != null && _safety!.active != _safetyWanted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _updateSafety();
+      });
+    }
+  }
+
+  bool get _safetyWanted =>
+      _safetySignedIn && _foreground && (_visible ?? true);
+
+  void _updateSafety() => _safety?.active = _safetyWanted;
+
+  void _onSafety() {
+    final shown = _safety?.showsPill ?? false;
+    if (mounted && shown != _safetyShown) setState(() => _safetyShown = shown);
+  }
+
+  /// «أمان التداول»: the pill's sheet. Its rows open the agent's settings (the mandate),
+  /// the account's outage and recovery page, or an operation's resolve card.
+  void _openSafety(Agent? agent) {
+    final safety = _safety;
+    if (safety == null) return;
+    unawaited(
+      showSafetySheet(
+        context,
+        controller: safety,
+        agent: agent,
+        onMandate: () {
+          if (!mounted) return;
+          unawaited(context.push(Routes.agentSettings(safety.agentId)));
+        },
+        onRecovery: (account) {
+          if (!mounted) return;
+          unawaited(context.push(recoveryLocation(account: account)));
+        },
+        onResolve: _resolve,
+      ),
+    );
+  }
+
+  /// «حسم»: this conversation rests on the card when it holds it (its own row, or the agent's
+  /// message that draws it as a slot); otherwise the card's conversation opens around it
+  /// (AgentSheet.tsx `openCard`), this one too when the card is outside the loaded page.
+  void _resolve(ResolveCard card) {
+    if (!mounted) return;
+    final thread = asStr(card['thread_id']);
+    final seq = asInt(card['timeline_seq']);
+    if (thread.isEmpty) return;
+    if (thread == _threadId) {
+      final key = _cardRow(asStr(card['id']));
+      if (key != null) {
+        _jumpTo(_rows, key);
+        return;
+      }
+      if (seq != null && seq == widget.around) {
+        // Already opened around it (the route would not change): land on it again.
+        _jumpedAround = null;
+        setState(() => _following = false);
+        _load();
+        return;
+      }
+    }
+    context.go(Routes.thread(thread, around: seq));
+  }
+
+  /// The row that shows owner-action card [id] here: its own row, or the agent's message
+  /// whose drawn slots hold it (thread_cards.dart `cardAnchors` gives that card no row).
+  String? _cardRow(String id) {
+    final own = 'c:owner_action:$id';
+    if (_rows.any((r) => r.item.key == own)) return own;
+    final t = _store?.state.threads[_threadId];
+    final undrawn = t == null ? const <String>{} : undrawnMessages(t);
+    final slots = {for (final slot in slotOwnerActionKinds.keys) '$slot:$id'};
+    for (final row in _rows) {
+      final item = row.item;
+      if (item is! MessageItem || undrawn.contains(item.message.id)) continue;
+      if (drawnSlots([item.message]).any(slots.contains)) return item.key;
+    }
+    return null;
   }
 
   void _load() {
@@ -678,6 +785,11 @@ class _ConversationScreenState extends State<ConversationScreen>
         : null;
     final group = groupId == null ? null : view.groups[groupId];
     final agent = agentId == null ? null : view.agents[agentId];
+    _syncSafety(
+      agent != null && hasSafetyPill(agent) ? agent.id : null,
+      view.signedIn,
+    );
+    final safety = _safety;
     final members = [
       for (final id in group?.memberIds ?? const <String>[]) ?view.agents[id],
     ];
@@ -758,7 +870,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                   retryLabel: l10n.t('retry'),
                   onRetry: _load,
                 )
-              : const _ConversationSkeleton())
+              : _ConversationSkeleton(safety: _safetyShown))
         : rows.isEmpty
         ? _empty(context, agent, group, members)
         : _list(context, view, t, rows, agent, group, members);
@@ -805,6 +917,12 @@ class _ConversationScreenState extends State<ConversationScreen>
                           callable:
                               agent != null && !agent.paused && !unavailable,
                           home: widget.home,
+                          safety: safety != null && _safetyShown
+                              ? SafetyPill(
+                                  controller: safety,
+                                  onTap: () => _openSafety(agent),
+                                )
+                              : null,
                         ),
                       ),
                     ),
@@ -1193,7 +1311,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           fadeDuration: LnMotion.medium,
           timeToFade: const Duration(milliseconds: 900),
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(context),
+            top: conversationHeaderExtent(context, safety: _safetyShown),
             bottom: LnSpace.md,
           ),
           child: ListView.builder(
@@ -1201,7 +1319,7 @@ class _ConversationScreenState extends State<ConversationScreen>
             reverse: true,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.only(
-              top: conversationHeaderExtent(context),
+              top: conversationHeaderExtent(context, safety: _safetyShown),
               bottom: LnSpace.md,
               left: LnSpace.pageGutter,
               right: LnSpace.pageGutter,
@@ -1520,7 +1638,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     final l10n = context.l10n;
     final a = agent;
     return Padding(
-      padding: EdgeInsets.only(top: conversationHeaderExtent(context)),
+      padding: EdgeInsets.only(
+        top: conversationHeaderExtent(context, safety: _safetyShown),
+      ),
       child: EmptyState(
         illustration: a != null
             ? LonoraAvatar(
@@ -1541,7 +1661,9 @@ class _ConversationScreenState extends State<ConversationScreen>
   Widget _unavailable(BuildContext context) {
     final l10n = context.l10n;
     return Padding(
-      padding: EdgeInsets.only(top: conversationHeaderExtent(context)),
+      padding: EdgeInsets.only(
+        top: conversationHeaderExtent(context, safety: _safetyShown),
+      ),
       child: EmptyState(
         icon: FIcons.messageCircleOff,
         title: l10n.t('conv_unavailable'),
@@ -1705,7 +1827,10 @@ class _Notice extends StatelessWidget {
 
 /// Bubble-shaped placeholders while the first snapshot loads (shimmer, as the list skeleton).
 class _ConversationSkeleton extends StatelessWidget {
-  const _ConversationSkeleton();
+  const _ConversationSkeleton({required this.safety});
+
+  /// The safety pill is under the header: the placeholders start under it.
+  final bool safety;
 
   @override
   Widget build(BuildContext context) {
@@ -1756,7 +1881,7 @@ class _ConversationSkeleton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Padding(
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(context),
+            top: conversationHeaderExtent(context, safety: safety),
             left: LnSpace.pageGutter,
             right: LnSpace.pageGutter,
           ),

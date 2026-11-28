@@ -1,6 +1,9 @@
 // Voice calls with an agent (GPT-Live over WebRTC, `POST /voice/sessions`), as Lonora's Expo client
 // runs them (apps/mobile/lib/voice-session.tsx). Controls: Speaker · Mute · End call · Minimize;
-// Calling… → connected timer → Call ended; error states.
+// Calling… → connected timer → Call ended; error states. As Lonora's Web client
+// (apps/web/src/hooks/useVoice.ts): the live transcript, from the event feed's `voice.transcript`
+// events and the `GET /voice/sessions/{id}` snapshot every 2 s (whose closed or failed status also
+// ends the call).
 //
 // A call starts only from an explicit owner tap (header, profile, call-back row, an answered
 // incoming call); it is provisional speech and never approves, settles or switches anything.
@@ -21,13 +24,16 @@ import '../../app/services.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
+import '../../core/realtime/lonora_event.dart';
 import '../../l10n/l10n.dart';
 import '../../platform/notifications/local_notifications.dart';
 import '../../platform/platform_bridge.dart';
 import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
+import '../../state/realtime.dart';
 import '../cards/cards_actions.dart'
     show SideKeys, mergeApproval, mergeSideRows, sideList;
+import 'call_transcript.dart';
 import 'voice_strings.dart';
 import 'voice_transport.dart';
 
@@ -68,6 +74,7 @@ class VoiceCallState {
     this.error,
     this.openSettings = false,
     this.approvalIds = const [],
+    this.transcript = const [],
   });
 
   final CallPhase phase;
@@ -94,6 +101,9 @@ class VoiceCallState {
   /// Trade approvals of the call's conversation shown under the controls (newest last).
   final List<String> approvalIds;
 
+  /// What was said so far (the last 16 exchanges, oldest first).
+  final List<VoiceExchange> transcript;
+
   /// Connecting, ringing or connected (the public [VoiceCalls.active]).
   bool get active =>
       phase == CallPhase.calling ||
@@ -118,6 +128,7 @@ class VoiceCallState {
     Object? error = _k,
     bool? openSettings,
     List<String>? approvalIds,
+    List<VoiceExchange>? transcript,
   }) => VoiceCallState(
     phase: phase ?? this.phase,
     agentId: agentId,
@@ -138,6 +149,7 @@ class VoiceCallState {
     error: identical(error, _k) ? this.error : error as String?,
     openSettings: openSettings ?? this.openSettings,
     approvalIds: approvalIds ?? this.approvalIds,
+    transcript: transcript ?? this.transcript,
   );
 }
 
@@ -169,8 +181,10 @@ class VoiceCallController extends ChangeNotifier {
     Future<void> Function()? hideOngoing,
     Future<void> Function(bool on)? proximity,
     DateTime Function()? clock,
+    Stream<LonoraEvent> Function()? events,
     this.endedLinger = const Duration(milliseconds: 1600),
     this.approvalsEvery = const Duration(seconds: 2),
+    this.snapshotEvery = const Duration(seconds: 2),
   }) : _api = api ?? (() => sl<ApiClient>()),
        _store = store ?? (() => appStore),
        _transport = transport ?? WebRtcVoiceTransport.new,
@@ -179,7 +193,8 @@ class VoiceCallController extends ChangeNotifier {
        _showOngoing = showOngoing ?? _ongoingNotification,
        _hideOngoing = hideOngoing ?? LnNotifications.stopCall,
        _proximity = proximity ?? PlatformBridge.proximityScreenOff,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _events = events ?? _feed;
 
   final ApiClient Function() _api;
   final Store<AppState> Function() _store;
@@ -190,8 +205,12 @@ class VoiceCallController extends ChangeNotifier {
   final Future<void> Function() _hideOngoing;
   final Future<void> Function(bool on) _proximity;
   final DateTime Function() _clock;
+  final Stream<LonoraEvent> Function() _events;
   final Duration endedLinger;
   final Duration approvalsEvery;
+
+  /// How often the session's snapshot is read (its transcript and status).
+  final Duration snapshotEvery;
 
   VoiceCallState _state = const VoiceCallState();
   VoiceCallState get state => _state;
@@ -204,6 +223,9 @@ class VoiceCallController extends ChangeNotifier {
   Timer? _linger;
   Timer? _approvals;
   final Set<String> _callRequests = {};
+  final CallTranscript _transcript = CallTranscript();
+  StreamSubscription<LonoraEvent>? _transcriptEvents;
+  Timer? _snapshots;
 
   void _set(VoiceCallState next) {
     _state = next;
@@ -233,6 +255,7 @@ class VoiceCallController extends ChangeNotifier {
     final generation = ++_generation;
     _starting = true;
     _callRequests.clear();
+    _transcript.clear();
     _set(
       VoiceCallState(
         phase: CallPhase.calling,
@@ -305,6 +328,7 @@ class VoiceCallController extends ChangeNotifier {
       );
       _join = join;
       _startApprovals(threadId);
+      _startTranscript(join);
       await join.connect(
         agentId: agentId,
         threadId: threadId,
@@ -325,6 +349,7 @@ class VoiceCallController extends ChangeNotifier {
     final join = _join;
     _join = null;
     _stopApprovals();
+    _stopTranscript();
     _set(
       _state.copyWith(
         phase: CallPhase.failed,
@@ -350,6 +375,7 @@ class VoiceCallController extends ChangeNotifier {
     }
     _set(_state.copyWith(phase: CallPhase.ending));
     _stopApprovals();
+    _stopTranscript();
     try {
       await join.close(finalize: finalize);
     } catch (_) {}
@@ -363,6 +389,7 @@ class VoiceCallController extends ChangeNotifier {
   void _finish() {
     final connected = _state.connectedAt;
     _stopApprovals();
+    _stopTranscript();
     _set(
       _state.copyWith(
         phase: CallPhase.ended,
@@ -507,6 +534,79 @@ class VoiceCallController extends ChangeNotifier {
     _approvals = null;
   }
 
+  // The transcript (useVoice.ts): `voice.transcript` events of this session from the feed, and
+  // the session's snapshot every 2 s, which also brings what the feed missed (it is closed in the
+  // background). Both wait for the session id; fragments are kept once.
+  void _startTranscript(VoiceTransport join) {
+    _stopTranscript();
+    try {
+      _transcriptEvents = _events().listen((event) {
+        if (event.kind != 'voice.transcript' || _join != join) return;
+        final id = join.sessionId;
+        if (id == null || event.payload['session_id'] != id) return;
+        if (_transcript.add(
+          asString(event.payload['channel']),
+          event.payload,
+        )) {
+          _showTranscript();
+        }
+      });
+    } on Error {
+      // No event feed (a test without one): the snapshot still brings the transcript.
+    }
+    Future<void> tick() async {
+      final id = join.sessionId;
+      if (id == null || _join != join) return;
+      try {
+        final snapshot = asJson(
+          await _api().get('/voice/sessions/${Uri.encodeComponent(id)}'),
+        );
+        if (_join != join ||
+            (_state.phase != CallPhase.calling &&
+                _state.phase != CallPhase.connected)) {
+          return;
+        }
+        var changed = false;
+        for (final side in const ['input', 'output']) {
+          for (final fragment in asJsonList(snapshot[side])) {
+            if (_transcript.add(side, fragment)) changed = true;
+          }
+        }
+        if (changed) _showTranscript();
+        final status = asString(snapshot['status']);
+        if (status == 'closing' || status == 'closed' || status == 'failed') {
+          final error = asString(snapshot['error']);
+          if (error != null) {
+            _fail(error);
+          } else {
+            unawaited(end());
+          }
+        }
+      } catch (_) {
+        // The call does not depend on this read: the next one tries again.
+      }
+    }
+
+    _snapshots = Timer.periodic(snapshotEvery, (_) => unawaited(tick()));
+  }
+
+  void _showTranscript() {
+    final exchanges = _transcript.exchanges;
+    if (!listEquals(exchanges, _state.transcript)) {
+      _set(_state.copyWith(transcript: exchanges));
+    }
+  }
+
+  void _stopTranscript() {
+    unawaited(_transcriptEvents?.cancel());
+    _transcriptEvents = null;
+    _snapshots?.cancel();
+    _snapshots = null;
+  }
+
+  /// The owner event feed (lib/state/realtime.dart), once main() made it.
+  static Stream<LonoraEvent> _feed() => realtime.events;
+
   static Future<void> _wakelock(bool on) async {
     try {
       await (on ? WakelockPlus.enable() : WakelockPlus.disable());
@@ -533,6 +633,7 @@ class VoiceCallController extends ChangeNotifier {
   void dispose() {
     _linger?.cancel();
     _stopApprovals();
+    _stopTranscript();
     super.dispose();
   }
 }

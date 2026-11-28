@@ -15,7 +15,7 @@ import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/realtime.dart';
-import '../charts/candle_chart.dart';
+import '../charts/sparkline.dart';
 import '../settings/settings_common.dart'
     show ChoiceTile, errorMessage, LoadFailure;
 import 'market_data.dart';

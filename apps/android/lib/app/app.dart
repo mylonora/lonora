@@ -8,6 +8,8 @@ import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../design/design.dart';
+import '../features/lock/app_lock.dart';
+import '../features/lock/lock_screen.dart';
 import '../features/share/share_picker.dart';
 import '../l10n/l10n.dart';
 import '../platform/heads_up.dart';
@@ -128,13 +130,10 @@ class _LonoraAppState extends State<LonoraApp> with WidgetsBindingObserver {
                 data: LnThemeData.fromPalette(palette),
                 child: FTheme(
                   data: lnForuiTheme(palette),
-                  child: FToaster(
-                    child: PlatformOverlayHost(
-                      child: ShareListener(
-                        navigatorKey: rootNavigatorKey,
-                        child: child ?? const SizedBox.shrink(),
-                      ),
-                    ),
+                  child: appOverlays(
+                    lock: AppLock.controller,
+                    navigatorKey: rootNavigatorKey,
+                    child: child ?? const SizedBox.shrink(),
                   ),
                 ),
               );
@@ -145,3 +144,19 @@ class _LonoraAppState extends State<LonoraApp> with WidgetsBindingObserver {
     );
   }
 }
+
+/// What lies over the pages ([child]), top first: the app lock over everything, then the toasts,
+/// the call page and pill, the incoming call and the heads-up banners, and the shared-content
+/// picker.
+Widget appOverlays({
+  required AppLockController lock,
+  required GlobalKey<NavigatorState> navigatorKey,
+  required Widget child,
+}) => AppLockGate(
+  controller: lock,
+  child: FToaster(
+    child: PlatformOverlayHost(
+      child: ShareListener(navigatorKey: navigatorKey, child: child),
+    ),
+  ),
+);

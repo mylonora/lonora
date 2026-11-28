@@ -6,6 +6,7 @@ import '../features/charts/charts_strings.dart';
 import '../features/chats/chats_strings.dart';
 import '../features/conversation/conversation_strings.dart';
 import '../features/files/files_strings.dart';
+import '../features/lock/lock_strings.dart';
 import '../features/market/market_strings.dart';
 import '../features/me/me_strings.dart';
 import '../features/rich/rich_strings.dart';
@@ -53,5 +54,6 @@ void registerAllStrings() {
   registerChartsStrings(l10n);
   registerFilesStrings(l10n);
   registerVoiceStrings(l10n);
+  registerLockStrings(l10n);
   registerPlatformStrings(l10n);
 }
