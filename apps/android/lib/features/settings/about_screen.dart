@@ -1,7 +1,7 @@
 // About: this app's version and build (AppInfo), «Check for updates» (or «Update available»
-// once one was found, lib/platform/updates), the server's version (`GET /version`), the
-// open-source licenses (read from Flutter's LicenseRegistry, shown in the app's own pages)
-// and the way to Lonora on the web.
+// once one was found, lib/platform/updates), the server's version (`GET /version`) and the
+// open-source licenses (read from Flutter's LicenseRegistry, shown in the app's own pages).
+// The server no longer serves a web app (commit 58e8edb), so nothing here links to one.
 import 'dart:async';
 import 'dart:collection';
 
@@ -161,14 +161,6 @@ class _AboutScreenState extends State<AboutScreen> {
         const SectionGap(),
         LnSection(
           children: [
-            if (server != null)
-              // Leaves the app: the up-right arrow instead of the chevron.
-              LnListTile(
-                icon: FIcons.globe,
-                title: context.t('set_openWeb'),
-                external: true,
-                onTap: () => openExternalUrl(context, Uri.parse('$server/app')),
-              ),
             LnListTile(
               icon: FIcons.scrollText,
               title: context.t('set_licenses'),

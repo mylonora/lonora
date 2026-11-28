@@ -2,8 +2,8 @@
 // runs them (apps/mobile/lib/voice-session.tsx). Controls: Speaker · Mute · End call · Minimize;
 // Calling… → connected timer → Call ended; error states. As Lonora's Web client
 // (apps/web/src/hooks/useVoice.ts): the live transcript, from the event feed's `voice.transcript`
-// events and the `GET /voice/sessions/{id}` snapshot every 2 s (whose closed or failed status also
-// ends the call).
+// events and the `GET /voice/sessions/{id}` snapshot 2 s after the last one ended (whose closed or
+// failed status also ends the call).
 //
 // A call starts only from an explicit owner tap (header, profile, call-back row, an answered
 // incoming call); it is provisional speech and never approves, settles or switches anything.
@@ -222,10 +222,16 @@ class VoiceCallController extends ChangeNotifier {
   bool _screenOffNear = false;
   Timer? _linger;
   Timer? _approvals;
+
+  /// The running approvals poll; a read that ends after the poll stopped arms nothing.
+  Object? _approvalsPoll;
   final Set<String> _callRequests = {};
   final CallTranscript _transcript = CallTranscript();
   StreamSubscription<LonoraEvent>? _transcriptEvents;
   Timer? _snapshots;
+
+  /// The running snapshot poll; a read that ends after the poll stopped arms nothing.
+  Object? _snapshotPoll;
 
   void _set(VoiceCallState next) {
     _state = next;
@@ -469,8 +475,9 @@ class VoiceCallController extends ChangeNotifier {
     }
   }
 
-  // Trade approvals of the call's conversation (voice-session.tsx:95-153): read every 2 s
-  // into the conversation's side store so the fixed approval card shows under the controls.
+  // Trade approvals of the call's conversation (voice-session.tsx:95-153): read 2 s after the
+  // last read ended (one at a time on a slow network) into the conversation's side store so
+  // the fixed approval card shows under the controls.
   // Merged as the cards merge them (`mergeApproval`): a read that left before the owner's tap
   // never takes a decided card back to pending. Only the owner's tap on that card decides;
   // the call itself never does.
@@ -525,18 +532,27 @@ class VoiceCallController extends ChangeNotifier {
       }
     }
 
-    unawaited(tick());
-    _approvals = Timer.periodic(approvalsEvery, (_) => unawaited(tick()));
+    final poll = _approvalsPoll = Object();
+    Future<void> read() async {
+      await tick();
+      if (identical(_approvalsPoll, poll)) {
+        _approvals = Timer(approvalsEvery, () => unawaited(read()));
+      }
+    }
+
+    unawaited(read());
   }
 
   void _stopApprovals() {
+    _approvalsPoll = null;
     _approvals?.cancel();
     _approvals = null;
   }
 
   // The transcript (useVoice.ts): `voice.transcript` events of this session from the feed, and
-  // the session's snapshot every 2 s, which also brings what the feed missed (it is closed in the
-  // background). Both wait for the session id; fragments are kept once.
+  // the session's snapshot 2 s after the last one ended (useVoice.ts:204: one read at a time),
+  // which also brings what the feed missed (it is closed in the background). Both wait for the
+  // session id; fragments are kept once.
   void _startTranscript(VoiceTransport join) {
     _stopTranscript();
     try {
@@ -587,7 +603,12 @@ class VoiceCallController extends ChangeNotifier {
       }
     }
 
-    _snapshots = Timer.periodic(snapshotEvery, (_) => unawaited(tick()));
+    final poll = _snapshotPoll = Object();
+    void next() => _snapshots = Timer(snapshotEvery, () async {
+      await tick();
+      if (identical(_snapshotPoll, poll)) next();
+    });
+    next();
   }
 
   void _showTranscript() {
@@ -600,6 +621,7 @@ class VoiceCallController extends ChangeNotifier {
   void _stopTranscript() {
     unawaited(_transcriptEvents?.cancel());
     _transcriptEvents = null;
+    _snapshotPoll = null;
     _snapshots?.cancel();
     _snapshots = null;
   }

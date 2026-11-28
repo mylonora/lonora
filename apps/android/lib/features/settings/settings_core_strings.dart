@@ -64,8 +64,8 @@ const Map<String, List<String>> _settingsStrings = {
   'set_perAgent': ['لكل وكيل', 'Per agent'],
   'set_callRings': ['تصل المكالمة إلى هذا الجهاز', 'A call rings this device'],
   'set_passkeyElsewhere': [
-    'تسجيل جهاز بمفتاح المرور غير متاح في هذا التطبيق بعد. سجّل جهازك من Lonora على الويب.',
-    'Registering a device with a passkey is not available in this app yet. Register your device from Lonora on the web.',
+    'تسجيل هذا الهاتف كجهاز غير متاح في التطبيق بعد.',
+    'Registering this phone as a device is not available in the app yet.',
   ],
   // Settings page: what the Chats tab opens on (this device).
   'set_homeScreen': ['الشاشة الرئيسية', 'Home screen'],
@@ -120,7 +120,6 @@ const Map<String, List<String>> _settingsStrings = {
   ],
   'set_appVersion': ['إصدار التطبيق', 'App version'],
   'set_serverVersion': ['إصدار الخادم', 'Server version'],
-  'set_openWeb': ['فتح Lonora على الويب', 'Open Lonora on the web'],
   'set_licenses': ['تراخيص البرمجيات المفتوحة', 'Open-source licenses'],
   'set_linkFailed': ['تعذر فتح الرابط.', 'The link could not be opened.'],
 };
