@@ -62,5 +62,8 @@ void registerConversationStrings([L10n? l10n]) {
     'conv_resolve': ['حسم', 'Resolve'],
     // Its spoken label, naming the operation: «حسم: شراء XAUUSD».
     'conv_resolveOp': ['حسم: {0}', 'Resolve: {0}'],
+    // The agent's status line under the header, as TalkBack reads it (Web's wording,
+    // AgentSheet.tsx `StatusLine`): «الحالة: يراقب XAUUSD».
+    'conv_status': ['الحالة: {0}', 'Status: {0}'],
   });
 }

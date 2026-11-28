@@ -1,8 +1,9 @@
 // The conversation (Lonora apps/mobile/app/thread.tsx): header with the avatar + name capsule (and
-// an agent's safety pill while an operation's broker result is unconfirmed), the transcript
-// (newest at the bottom, older pages on scroll up, `around` landing with a flash), live reply
-// previews from the fenced stream, run rows, questions, cards of the cards feature, the outbox,
-// the run banner and the composer above the floating tab bar (on the keyboard while it is open).
+// a trading agent's safety pill while an operation's broker result is unconfirmed, then an
+// agent's status line), the transcript (newest at the bottom, older pages on scroll up,
+// `around` landing with a flash), live reply previews from the fenced stream, run rows,
+// questions, cards of the cards feature, the outbox, the run banner and the composer above the
+// floating tab bar (on the keyboard while it is open).
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -34,6 +35,7 @@ import '../rich/rich_content_view.dart';
 import '../rich/rich_parts.dart' show CallPart, drawnSlots, validateRichContent;
 import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
+import 'agent_status_line.dart';
 import 'conversation_actions.dart';
 import 'conversation_composer.dart';
 import 'conversation_header.dart';
@@ -165,10 +167,11 @@ class _ConversationScreenState extends State<ConversationScreen>
   final Map<String, DateTime> _retryAt = {};
   bool _stopping = false;
 
-  /// A trading agent's conversation's readiness (its safety pill); none in a group, the inbox
-  /// or another agent's conversation.
+  /// An agent conversation's live state (its status line, and a trading agent's safety pill);
+  /// none in a group or the inbox.
   AgentReadiness? _safety;
   bool _safetyShown = false;
+  bool _statusShown = false;
   bool _safetySignedIn = false;
 
   String get _threadId => widget.threadId;
@@ -250,7 +253,15 @@ class _ConversationScreenState extends State<ConversationScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    _updateSafety();
+    if (!_foreground) {
+      _updateSafety();
+      return;
+    }
+    // Back in front: the lock may have closed on the way (its observer runs first), and only
+    // the next frame takes this conversation off screen behind the keypad.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateSafety();
+    });
   }
 
   bool get _signedIn => _store?.state.session.signedIn ?? false;
@@ -292,16 +303,17 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
   }
 
-  /// The readiness of [agentId]'s conversation (null: a group, the inbox or an agent without
-  /// the pill), read while the conversation is on screen, the app in the front and the owner
-  /// signed in. A replaced readiness closes its sheet.
-  void _syncSafety(String? agentId, bool signedIn) {
-    if (_safety?.agentId != agentId) {
+  /// The live state of [agentId]'s conversation (null: a group or the inbox), with the pill
+  /// when [trading], read while the conversation is on screen, the app in the front and the
+  /// owner signed in. A replaced readiness closes its sheet.
+  void _syncSafety(String? agentId, bool trading, bool signedIn) {
+    if (_safety?.agentId != agentId || _safety?.trading != trading) {
       _safety?.dispose();
       _safety = agentId == null
           ? null
-          : (AgentReadiness(agentId)..addListener(_onSafety));
+          : (AgentReadiness(agentId, trading: trading)..addListener(_onSafety));
       _safetyShown = false;
+      _statusShown = false;
     }
     _safetySignedIn = signedIn;
     if (_safety != null && _safety!.active != _safetyWanted) {
@@ -316,9 +328,27 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   void _updateSafety() => _safety?.active = _safetyWanted;
 
+  /// Whether the status line shows, with «حالة الوكيل التفصيلية» [detailed] or off: never an
+  /// older state after a failed read, and never with the safety pill, which already says it.
+  bool _statusLine(bool detailed) {
+    final state = _safety?.state;
+    return state != null &&
+        !_safety!.stale &&
+        !_safety!.showsPill &&
+        agentStatusShown(state, detailed: detailed);
+  }
+
   void _onSafety() {
     final shown = _safety?.showsPill ?? false;
-    if (mounted && shown != _safetyShown) setState(() => _safetyShown = shown);
+    final status = _statusLine(
+      _store?.state.prefs.chatPrefs.detailedStatus ?? false,
+    );
+    if (mounted && (shown != _safetyShown || status != _statusShown)) {
+      setState(() {
+        _safetyShown = shown;
+        _statusShown = status;
+      });
+    }
   }
 
   /// «أمان التداول»: the pill's sheet. Its rows open the agent's settings (the mandate),
@@ -786,9 +816,11 @@ class _ConversationScreenState extends State<ConversationScreen>
     final group = groupId == null ? null : view.groups[groupId];
     final agent = agentId == null ? null : view.agents[agentId];
     _syncSafety(
-      agent != null && hasSafetyPill(agent) ? agent.id : null,
+      agent?.id,
+      agent != null && hasSafetyPill(agent),
       view.signedIn,
     );
+    _statusShown = _statusLine(view.chatPrefs.detailedStatus);
     final safety = _safety;
     final members = [
       for (final id in group?.memberIds ?? const <String>[]) ?view.agents[id],
@@ -870,7 +902,10 @@ class _ConversationScreenState extends State<ConversationScreen>
                   retryLabel: l10n.t('retry'),
                   onRetry: _load,
                 )
-              : _ConversationSkeleton(safety: _safetyShown))
+              : _ConversationSkeleton(
+                  safety: _safetyShown,
+                  status: _statusShown,
+                ))
         : rows.isEmpty
         ? _empty(context, agent, group, members)
         : _list(context, view, t, rows, agent, group, members);
@@ -922,6 +957,9 @@ class _ConversationScreenState extends State<ConversationScreen>
                                   controller: safety,
                                   onTap: () => _openSafety(agent),
                                 )
+                              : null,
+                          status: safety != null && _statusShown
+                              ? AgentStatusLine(controller: safety)
                               : null,
                         ),
                       ),
@@ -1311,7 +1349,11 @@ class _ConversationScreenState extends State<ConversationScreen>
           fadeDuration: LnMotion.medium,
           timeToFade: const Duration(milliseconds: 900),
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(context, safety: _safetyShown),
+            top: conversationHeaderExtent(
+              context,
+              safety: _safetyShown,
+              status: _statusShown,
+            ),
             bottom: LnSpace.md,
           ),
           child: ListView.builder(
@@ -1319,7 +1361,11 @@ class _ConversationScreenState extends State<ConversationScreen>
             reverse: true,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.only(
-              top: conversationHeaderExtent(context, safety: _safetyShown),
+              top: conversationHeaderExtent(
+                context,
+                safety: _safetyShown,
+                status: _statusShown,
+              ),
               bottom: LnSpace.md,
               left: LnSpace.pageGutter,
               right: LnSpace.pageGutter,
@@ -1639,7 +1685,11 @@ class _ConversationScreenState extends State<ConversationScreen>
     final a = agent;
     return Padding(
       padding: EdgeInsets.only(
-        top: conversationHeaderExtent(context, safety: _safetyShown),
+        top: conversationHeaderExtent(
+          context,
+          safety: _safetyShown,
+          status: _statusShown,
+        ),
       ),
       child: EmptyState(
         illustration: a != null
@@ -1662,7 +1712,11 @@ class _ConversationScreenState extends State<ConversationScreen>
     final l10n = context.l10n;
     return Padding(
       padding: EdgeInsets.only(
-        top: conversationHeaderExtent(context, safety: _safetyShown),
+        top: conversationHeaderExtent(
+          context,
+          safety: _safetyShown,
+          status: _statusShown,
+        ),
       ),
       child: EmptyState(
         icon: FIcons.messageCircleOff,
@@ -1827,10 +1881,12 @@ class _Notice extends StatelessWidget {
 
 /// Bubble-shaped placeholders while the first snapshot loads (shimmer, as the list skeleton).
 class _ConversationSkeleton extends StatelessWidget {
-  const _ConversationSkeleton({required this.safety});
+  const _ConversationSkeleton({required this.safety, required this.status});
 
-  /// The safety pill is under the header: the placeholders start under it.
+  /// The safety pill and the status line show under the header: the placeholders start
+  /// under them.
   final bool safety;
+  final bool status;
 
   @override
   Widget build(BuildContext context) {
@@ -1881,7 +1937,11 @@ class _ConversationSkeleton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Padding(
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(context, safety: safety),
+            top: conversationHeaderExtent(
+              context,
+              safety: safety,
+              status: status,
+            ),
             left: LnSpace.pageGutter,
             right: LnSpace.pageGutter,
           ),

@@ -434,4 +434,56 @@ void main() {
       expect(transport!.closed, isTrue);
     });
   });
+
+  // On a slow network a read can take longer than the 2 s between reads: the next one is
+  // armed only when the last one ended, so reads never pile up, and the call's end leaves no
+  // timer (testWidgets fails on a timer still pending at its end).
+  group('one read at a time', () {
+    int reads(String path) =>
+        api.calls.where((x) => x.method == 'GET' && x.path == path).length;
+
+    testWidgets('a snapshot read that never answers stays the only one; the '
+        'end leaves no poll', (tester) async {
+      final c = await connectedCall(snapshotEvery: const Duration(seconds: 2));
+      final never = Completer<Object?>();
+      api.on('GET /voice/sessions/s1', (_) => never.future);
+      await tester.pump(const Duration(seconds: 20));
+      expect(reads('/voice/sessions/s1'), 1);
+      await c.end();
+      never.complete({'status': 'connected'});
+      await tester.pump(const Duration(seconds: 20));
+      expect(reads('/voice/sessions/s1'), 1);
+    });
+
+    testWidgets('an approvals read that never answers stays the only one', (
+      tester,
+    ) async {
+      final c = controller(approvalsEvery: const Duration(seconds: 2));
+      final never = Completer<Object?>();
+      api.on('GET /trading/approvals', (_) => never.future);
+      await c.start(agentId: 'a-sara', threadId: 't-sara');
+      await tester.pump(const Duration(seconds: 20));
+      expect(reads('/trading/approvals'), 1);
+      await c.end();
+      never.complete(const <Object?>[]);
+      await tester.pump(const Duration(seconds: 20));
+      expect(reads('/trading/approvals'), 1);
+    });
+
+    testWidgets('a quick read is followed by the next one 2 s after it', (
+      tester,
+    ) async {
+      final c = await connectedCall(snapshotEvery: const Duration(seconds: 2));
+      api.on('GET /voice/sessions/s1', (_) => {'status': 'connected'});
+      await tester.pump(const Duration(seconds: 2));
+      expect(reads('/voice/sessions/s1'), 1);
+      await tester.pump(const Duration(seconds: 2));
+      expect(reads('/voice/sessions/s1'), 2);
+      await tester.pump(const Duration(seconds: 6));
+      expect(reads('/voice/sessions/s1'), 5);
+      await c.end();
+      await tester.pump(const Duration(seconds: 20));
+      expect(reads('/voice/sessions/s1'), 5);
+    });
+  });
 }

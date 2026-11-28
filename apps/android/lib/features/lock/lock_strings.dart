@@ -1,7 +1,7 @@
 // Labels of the app lock. The wording is Lonora's Web client's (apps/web/src/shell/settings
 // AppLock.tsx and DevicePages.tsx, with their Arabic in apps/web/src/i18n/locales/ar/messages.po);
 // the tries left take their Arabic dual and singular, and what to do when the code is forgotten
-// is Android's own.
+// and the line when the phone's fingerprints changed are Android's own.
 import '../../l10n/l10n.dart';
 
 L10n? _registeredFor;
@@ -46,6 +46,11 @@ const _strings = <String, List<String>>{
   'lk_bio': ['الفتح بالبصمة أو الوجه', 'Unlock with fingerprint or face'],
   // The phone's own prompt, under its title.
   'lk_bioHint': ['تحقّق من هويتك', 'Verify it is you'],
+  // A fingerprint added to the phone (or all removed) since fingerprint unlock was turned on.
+  'lk_bioChanged': [
+    'تغيّرت بصمات الهاتف، فأُوقف الفتح بالبصمة. أدخل الرمز.',
+    'The phone\'s fingerprints changed, so fingerprint unlock is off. Enter the code.',
+  ],
   // Forgotten code.
   'lk_forgot': ['نسيت الرمز؟', 'Forgot the code?'],
   'lk_forgotBody': [

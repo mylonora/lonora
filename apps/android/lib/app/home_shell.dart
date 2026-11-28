@@ -18,6 +18,9 @@ import 'routes.dart';
 ///
 /// The bar hides while the keyboard is open (the composer then sits on the keyboard).
 ///
+/// System Back on the root of another tab returns to Chats, as Android apps with a tab bar do;
+/// on the Chats tab's root it leaves the app.
+///
 /// With the last-conversation home ([HomeMode.lastChat]) the whole shell, its tab bar included,
 /// is the page of an [LnDrawerScaffold] whose drawer is the chat list ([ChatDrawer]): the
 /// conversation at the Chats tab's root opens it with its ☰ button or an edge drag. It closes
@@ -81,58 +84,64 @@ class _HomeShellState extends State<HomeShell> {
     final inConversation =
         uri.path.startsWith('${Routes.chats}/thread/') || homeThread != null;
 
-    final page = Scaffold(
-      backgroundColor: ln.colors.bg,
-      resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          Positioned.fill(child: shell),
-          if (!keyboard && !inConversation)
-            const Positioned(
+    final page = PopScope(
+      canPop: index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) shell.goBranch(0);
+      },
+      child: Scaffold(
+        backgroundColor: ln.colors.bg,
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          children: [
+            Positioned.fill(child: shell),
+            if (!keyboard && !inConversation)
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(child: BottomChromeFade()),
+              ),
+            Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              child: IgnorePointer(child: BottomChromeFade()),
-            ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: AnimatedSlide(
-              offset: keyboard ? const Offset(0, 1.4) : Offset.zero,
-              duration: LnMotion.medium,
-              curve: LnMotion.emphasized,
-              child: FloatingTabBar(
-                selectedIndex: index == _attentionBranch ? -1 : index,
-                onSelect: (i) => _go(i),
-                items: [
-                  LnTabItem(
-                    icon: const LnGlyph(LnGlyphs.chats),
-                    selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
-                    label: context.t('sh_chats'),
-                    badgeCount: unread > 0 ? unread : null,
-                  ),
-                  LnTabItem(
-                    icon: const LnGlyph(LnGlyphs.market),
-                    selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
-                    label: context.t('android_market'),
-                  ),
-                  LnTabItem(
-                    icon: const LnGlyph(LnGlyphs.me),
-                    selectedIcon: const LnGlyph(LnGlyphs.meFilled),
-                    label: context.t('android_me'),
-                  ),
-                ],
-                actionIcon: const LnGlyph(LnGlyphs.attention),
-                actionSelectedIcon: const LnGlyph(LnGlyphs.attentionFilled),
-                actionLabel: context.t('android_attention'),
-                actionDot: attentionDot,
-                actionSelected: index == _attentionBranch,
-                onAction: () => _go(_attentionBranch),
+              child: AnimatedSlide(
+                offset: keyboard ? const Offset(0, 1.4) : Offset.zero,
+                duration: LnMotion.medium,
+                curve: LnMotion.emphasized,
+                child: FloatingTabBar(
+                  selectedIndex: index == _attentionBranch ? -1 : index,
+                  onSelect: (i) => _go(i),
+                  items: [
+                    LnTabItem(
+                      icon: const LnGlyph(LnGlyphs.chats),
+                      selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
+                      label: context.t('sh_chats'),
+                      badgeCount: unread > 0 ? unread : null,
+                    ),
+                    LnTabItem(
+                      icon: const LnGlyph(LnGlyphs.market),
+                      selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
+                      label: context.t('android_market'),
+                    ),
+                    LnTabItem(
+                      icon: const LnGlyph(LnGlyphs.me),
+                      selectedIcon: const LnGlyph(LnGlyphs.meFilled),
+                      label: context.t('android_me'),
+                    ),
+                  ],
+                  actionIcon: const LnGlyph(LnGlyphs.attention),
+                  actionSelectedIcon: const LnGlyph(LnGlyphs.attentionFilled),
+                  actionLabel: context.t('android_attention'),
+                  actionDot: attentionDot,
+                  actionSelected: index == _attentionBranch,
+                  onAction: () => _go(_attentionBranch),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     if (!drawerMode) return page;

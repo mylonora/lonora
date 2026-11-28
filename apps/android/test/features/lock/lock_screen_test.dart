@@ -61,7 +61,9 @@ class SecretPageState extends State<SecretPage> {
 }
 
 void main() {
+  // The phone's clock, and one that setting it does not move.
   late DateTime now;
+  late Duration ticks;
   late FakeBiometrics phone;
   late List<bool> handlesBack;
   late ScriptedApi api;
@@ -74,6 +76,7 @@ void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     now = DateTime.utc(2026, 11, 28, 9);
+    ticks = Duration.zero;
     phone = FakeBiometrics();
   });
 
@@ -89,7 +92,11 @@ void main() {
     api = await setUpServices();
     if (stored) await storeLock('2580', biometric: biometric, until: until);
     final store = testStore(locale: locale, theme: theme, signedIn: signedIn);
-    final lock = testLock(biometrics: phone, clock: () => now);
+    final lock = testLock(
+      biometrics: phone,
+      clock: () => now,
+      monotonic: () => ticks,
+    );
     final router = testRouter(const SecretPage());
     setFeatureViewport(tester);
     handlesBack = [];
@@ -198,10 +205,13 @@ void main() {
     expect(find.text('Too many tries. Try again in 30 s'), findsOneWidget);
     await type(tester, '2580');
     expect(lock.layer, LockLayer.keypad);
-    now = now.add(const Duration(seconds: 12));
+    // Set forward meanwhile, the phone's clock does not shorten it.
+    now = now.add(const Duration(hours: 1, seconds: 12));
+    ticks += const Duration(seconds: 12);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Too many tries. Try again in 18 s'), findsOneWidget);
     now = now.add(const Duration(seconds: 18));
+    ticks += const Duration(seconds: 18);
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Enter the lock code'), findsOneWidget);
     await type(tester, '2580');
@@ -215,6 +225,36 @@ void main() {
     await tester.tap(find.bySemanticsLabel(testL10n.t('lk_bio')));
     await tester.pumpAndSettle();
     expect(phone.prompts, 1);
+    expect(find.byType(LockView), findsNothing);
+  });
+
+  testWidgets('a fingerprint added while the keypad is up: the fingerprint '
+      'key says so and goes; the code opens', (tester) async {
+    final (lock, _, _) = await pumpLocked(tester, biometric: true);
+    phone.valid = false;
+    await tester.tap(find.bySemanticsLabel(testL10n.t('lk_bio')));
+    await tester.pumpAndSettle();
+    expect(phone.prompts, 0);
+    expect(lock.biometric, isFalse);
+    expect(find.text(testL10n.t('lk_bioChanged')), findsOneWidget);
+    expect(find.bySemanticsLabel(testL10n.t('lk_bio')), findsNothing);
+    await type(tester, '2580');
+    expect(find.byType(LockView), findsNothing);
+  });
+
+  testWidgets('a fingerprint added before the lock closes: the fingerprint key '
+      'is never shown, a line says why; the code opens', (tester) async {
+    final answer = phone.keyAnswer = Completer<bool?>();
+    final (lock, _, _) = await pumpLocked(tester, biometric: true);
+    expect(find.byType(LockView), findsOneWidget);
+    expect(find.bySemanticsLabel(testL10n.t('lk_bio')), findsNothing);
+    answer.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(testL10n.t('lk_bio')), findsNothing);
+    expect(find.text(testL10n.t('lk_bioChanged')), findsOneWidget);
+    expect(lock.biometric, isFalse);
+    expect(phone.prompts, 0);
+    await type(tester, '2580');
     expect(find.byType(LockView), findsNothing);
   });
 
@@ -482,6 +522,26 @@ void main() {
         });
       });
 
+      testWidgets('the phone\'s fingerprints changed ${v.name}', (
+        tester,
+      ) async {
+        await withRealShadows(() async {
+          await pumpLocked(
+            tester,
+            locale: v.locale,
+            theme: v.theme,
+            biometric: true,
+          );
+          phone.valid = false;
+          await tester.tap(find.bySemanticsLabel(testL10n.t('lk_bio')));
+          await tester.pumpAndSettle();
+          await expectLater(
+            find.byType(WidgetsApp),
+            matchesGoldenFile('goldens/lock_bio_changed_${v.name}.png'),
+          );
+        });
+      });
+
       testWidgets('forgot ${v.name}', (tester) async {
         await withRealShadows(() async {
           await pumpLocked(tester, locale: v.locale, theme: v.theme);
@@ -646,6 +706,7 @@ void main() {
       'lk_forgotBody',
       'lk_forgotNote',
       'lk_bio',
+      'lk_bioChanged',
     ]) {
       testL10n.setLocale(const Locale('ar'));
       final ar = testL10n.t(key);

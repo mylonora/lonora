@@ -8,9 +8,10 @@ import 'core/owner_profile.dart';
 
 /// The text for an `ApiError.code` (apps/mobile/lib/session.tsx:192-209 `errorText`):
 /// `agentPermissionError` → `financialBoundaryError` → `ownerActionError` (with the ChatGPT
-/// sign-in errors) → `ownerProfileError` → the app label with the same key → [fallback] →
-/// the `request_failed` label. A null [code] means no HTTP answer arrived: the `network`
-/// label. [label] and [hasLabel] read the app catalog in [locale].
+/// sign-in errors) → `ownerProfileError` → the app label with the same key → Android's own
+/// [serverErrorTexts] → [fallback] → the `request_failed` label. A null [code] means no HTTP
+/// answer arrived: the `network` label. [label] and [hasLabel] read the app catalog in
+/// [locale].
 ///
 /// A request the session itself cancelled is never shown; callers skip it before asking.
 String errorTextFor(
@@ -25,5 +26,72 @@ String errorTextFor(
       financialBoundaryError(code, locale) ??
       ownerActionError(code, locale) ??
       ownerProfileError(code, locale) ??
-      (hasLabel(code) ? label(code) : fallback ?? label('request_failed'));
+      (hasLabel(code)
+          ? label(code)
+          : serverErrorTexts[code]?[locale == 'ar' ? 0 : 1] ??
+                fallback ??
+                label('request_failed'));
 }
+
+/// Android-only owner texts, as `[ar, en]`, for codes the server can answer this app with and
+/// Lonora's catalogs have no words for, where «try again» would be the wrong advice. Each says
+/// what the server's check means (where it is raised is noted).
+const Map<String, List<String>> serverErrorTexts = {
+  // Caddy refuses every write while the server updates (infra/compose/Caddyfile.prod:15-28:
+  // 503 {"error":"maintenance"}, read as this code by ApiError.fromResponse).
+  'maintenance': [
+    'يجري تحديث Lonora. حاول مجددًا بعد دقائق.',
+    'Lonora is being updated. Try again in a few minutes.',
+  ],
+  // POST /runs/{id}/resume on the work of a paused task (apps/api routes/runs.py).
+  'task_resume_required': [
+    'هذا العمل جزء من مهمة متوقفة مؤقتًا. استأنف المهمة أولًا.',
+    'This work is part of a paused task. Resume the task first.',
+  ],
+  // The workspace is not seen or not reachable now (routes/workspace_running.py,
+  // packages/workspace client.py).
+  'workspace_unavailable': [
+    'مساحة العمل غير متاحة الآن. حاول مجددًا بعد قليل.',
+    'The workspace is not available right now. Try again in a moment.',
+  ],
+  // Saving text into a file that is not text (routes/artifacts.py).
+  'artifact_not_text': [
+    'هذا الملف ليس نصًا، فلا يمكن تعديله هنا.',
+    'This file is not text, so it cannot be edited here.',
+  ],
+  // The name and every numbered form of it are taken (packages/db agent_creation.py).
+  'agent_name_unavailable': [
+    'هذا الاسم مستخدم بالفعل. اختر اسمًا آخر.',
+    'This name is already taken. Choose another name.',
+  ],
+  // Pause asked of a failed task that is not waiting to retry (packages/db tasks.py).
+  'task_cannot_pause': [
+    'لا يمكن إيقاف هذه المهمة مؤقتًا في حالتها الحالية.',
+    'This task cannot be paused in its current state.',
+  ],
+  // The task already completed, failed or was cancelled (packages/db tasks.py).
+  'task_terminal': [
+    'انتهت هذه المهمة بالفعل، فلا يمكن تغييرها.',
+    'This task has already ended, so it cannot be changed.',
+  ],
+  // Only a failed plain reply that started nothing else is retried (packages/db
+  // run_retry.py). The app's Retry already asks only for those (conversation_timeline.dart
+  // retryableFailure), so this answer mostly means the reply touched the executor, started other
+  // work or belongs to a task: it may have moved money, and asking again could repeat it.
+  'run_not_retryable': [
+    'لا يمكن إعادة محاولة هذا الرد: ربما بدأ عملًا آخر، مثل صفقة. راجع المحادثة وصفقاتك قبل أن تطلبه مجددًا.',
+    'This reply cannot be retried: it may already have started other work, such as a trade. '
+        'Check the conversation and your trades before asking again.',
+  ],
+  // Only work waiting for input or takeover, or failed, resumes (packages/session
+  // continuation.py).
+  'run_cannot_resume': [
+    'لا يمكن استئناف هذا العمل في حالته الحالية.',
+    'This work cannot be resumed in its current state.',
+  ],
+  // Another call of this owner is still open on the server (packages/voice sessions.py).
+  'voice_call_already_active': [
+    'ما زالت مكالمة أخرى جارية على حسابك. أنهِها أو انتظر قليلًا، ثم حاول مجددًا.',
+    'Another call is still active on your account. End it or wait a little, then try again.',
+  ],
+};

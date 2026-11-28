@@ -104,6 +104,26 @@ void main() {
       expect(find.textContaining('secret-token'), findsNothing);
     });
 
+    for (final (locale, footer) in const [
+      (
+        'en',
+        'Registering this phone as a device is not available in the app yet.',
+      ),
+      ('ar', 'تسجيل هذا الهاتف كجهاز غير متاح في التطبيق بعد.'),
+    ]) {
+      testWidgets('the passkey footer says what is missing, and sends him '
+          'nowhere ($locale)', (tester) async {
+        await pumpPage(
+          tester,
+          const AccountScreen(),
+          routes: routes,
+          locale: locale,
+        );
+        await scrollTo(tester, find.text(footer));
+        expect(find.text(footer), findsOneWidget);
+      });
+    }
+
     testWidgets('ms:C13 the title is not repeated as the first label', (
       tester,
     ) async {
@@ -479,9 +499,12 @@ void main() {
       await tapAndSettle(tester, find.text('Call me'));
       expect(api.callsTo('PUT', '/owner/preferences'), isEmpty);
       expect(
-        find.textContaining('Register your device from Lonora on the web'),
+        find.textContaining(
+          'Registering this phone as a device is not available in the app yet.',
+        ),
         findsOneWidget,
       );
+      expect(find.textContaining('on the web'), findsNothing);
     });
 
     testWidgets('choosing calls picks the enrolled device', (tester) async {
@@ -784,6 +807,13 @@ void main() {
       expect(find.text('stub:/settings/models'), findsOneWidget);
     });
 
+    testWidgets('no row opens the web settings', (tester) async {
+      await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
+      await scrollTo(tester, find.text('Microphone'));
+      expect(find.text('Open Web settings'), findsNothing);
+      expect(find.byIcon(FIcons.globe), findsNothing);
+    });
+
     testWidgets('ms:C12 the call hint is in the section footers\' style', (
       tester,
     ) async {
@@ -834,24 +864,13 @@ void main() {
       expect(find.textContaining('0.2.0 · 1a2b3c4'), findsOneWidget);
     });
 
-    testWidgets('the web link leaves the app: an up-right arrow that '
-        'does not mirror, no chevron', (tester) async {
+    // The server no longer serves a web app (commit 58e8edb): no row leaves for it.
+    testWidgets('no row opens Lonora on the web', (tester) async {
       await pumpPage(tester, const AboutScreen(), routes: routes, locale: 'ar');
-      final row = find.ancestor(
-        of: find.text('فتح Lonora على الويب'),
-        matching: find.byType(FTile),
-      );
-      await scrollTo(tester, row);
-      final arrow = find.descendant(
-        of: row,
-        matching: find.byIcon(FIcons.arrowUpRight),
-      );
-      expect(arrow, findsOneWidget);
-      expect(FIcons.arrowUpRight.matchTextDirection, isFalse);
-      expect(
-        find.descendant(of: row, matching: find.byIcon(FIcons.chevronRight)),
-        findsNothing,
-      );
+      await scrollTo(tester, find.text('تراخيص البرمجيات المفتوحة'));
+      expect(find.byIcon(FIcons.globe), findsNothing);
+      expect(find.byIcon(FIcons.arrowUpRight), findsNothing);
+      expect(find.textContaining('الويب'), findsNothing);
     });
 
     testWidgets('licenses in the app\'s own pages', (tester) async {

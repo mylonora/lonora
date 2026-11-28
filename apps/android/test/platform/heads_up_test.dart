@@ -216,6 +216,20 @@ void main() {
       },
     );
 
+    test('a banner goes once its conversation opens (as the lock opens over '
+        'it); another conversation or none keeps it', () async {
+      final (c, store, _) = start(const NotifyPrefs());
+      c.show(groupBanner);
+      for (final open in ['t-sara', null]) {
+        store.dispatch(_SetOpenThread(open));
+        await Future<void>.delayed(Duration.zero);
+        expect(c.current.value?.banner, same(groupBanner), reason: '$open');
+      }
+      store.dispatch(_SetOpenThread('t-desk'));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.current.value, isNull);
+    });
+
     test(
       'text preview off: «New message», no speaker, on every banner',
       () async {
@@ -407,6 +421,13 @@ void main() {
       });
     });
   }
+}
+
+class _SetOpenThread extends ReduxAction<AppState> {
+  _SetOpenThread(this.threadId);
+  final String? threadId;
+  @override
+  AppState reduce() => state.copyWith(openThreadId: threadId);
 }
 
 class _SetAttention extends ReduxAction<AppState> {

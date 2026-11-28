@@ -1,8 +1,9 @@
 // The safety pill of a trading agent's conversation and its sheet: shown only while an
 // operation's broker result is unconfirmed, one per agent thread (never a group's nor a
 // research agent's), read from `GET /agents/{id}/state` every 15 s while the conversation is
-// on screen with the app in the front and again after a trading event; a failed read keeps
-// the last line. The sheet lists the signed grants and, under «بانتظار تأكيد الوسيط», the
+// on screen with the app in the front and again after a trading, task or watch event (a
+// research agent's for its status line, without its accounts); a failed read keeps the last
+// line. The sheet lists the signed grants and, under «بانتظار تأكيد الوسيط», the
 // operations (each item named by its account when the owner has several); «حسم» rests this
 // conversation on the card (its row or the message drawing it) or opens the card's own, and
 // its rows lead to the account's outage page and the agent's mandate. The sheet closes with
@@ -553,22 +554,29 @@ void main() {
       expect(_stateReads(), 0);
     });
 
-    testWidgets('a research agent\'s conversation has none and reads nothing', (
-      tester,
-    ) async {
-      _serve();
-      final research = Agent.fromJson({
-        'id': agentId,
-        'name': 'Atlas',
-        'avatar': 'orb',
-        'color': 'blue',
-        'template': 'research',
-      });
-      await _pump(tester, state: _state(agent: research));
-      await tester.pump(AgentReadiness.every);
-      expect(_pill, findsNothing);
-      expect(_stateReads(), 0);
-    });
+    testWidgets(
+      'a research agent\'s conversation has none and reads no accounts',
+      (tester) async {
+        // Its state (read for its status line) has an unconfirmed operation all the same.
+        _serve();
+        final research = Agent.fromJson({
+          'id': agentId,
+          'name': 'Atlas',
+          'avatar': 'orb',
+          'color': 'blue',
+          'template': 'research',
+        });
+        await _pump(tester, state: _state(agent: research));
+        await tester.pump(AgentReadiness.every);
+        expect(_pill, findsNothing);
+        expect(_stateReads(), 2);
+        expect(
+          fake.calls.where((c) => c.path == '/trading/connections'),
+          isEmpty,
+        );
+        _expectReadsOnly();
+      },
+    );
 
     testWidgets('the loading placeholders start under the pill', (
       tester,
@@ -960,8 +968,11 @@ void main() {
     ) async {
       _serve();
       await _pump(tester);
-      final controller = AgentReadiness(agentId, events: const Stream.empty())
-        ..active = true;
+      final controller = AgentReadiness(
+        agentId,
+        trading: true,
+        events: const Stream.empty(),
+      )..active = true;
       await tester.pump();
       unawaited(
         showSafetySheet(
@@ -989,7 +1000,11 @@ void main() {
     ) async {
       final feed = StreamController<LonoraEvent>.broadcast();
       addTearDown(feed.close);
-      final readiness = AgentReadiness(agentId, events: feed.stream);
+      final readiness = AgentReadiness(
+        agentId,
+        trading: true,
+        events: feed.stream,
+      );
       addTearDown(readiness.dispose);
       _serve();
       readiness.active = true;
@@ -1006,6 +1021,46 @@ void main() {
       feed.add(const LonoraEvent(cursor: 4, kind: 'broker.degraded'));
       await tester.pump(AgentReadiness.every * 2);
       expect(_stateReads(), 2, reason: 'nothing while inactive');
+    });
+
+    testWidgets('a task or watch event reads the state again 800 ms later', (
+      tester,
+    ) async {
+      final feed = StreamController<LonoraEvent>.broadcast();
+      addTearDown(feed.close);
+      final readiness = AgentReadiness(
+        agentId,
+        trading: false,
+        events: feed.stream,
+      );
+      addTearDown(readiness.dispose);
+      _serve();
+      readiness.active = true;
+      await tester.pump();
+      expect(_stateReads(), 1);
+      for (final (i, kind) in const [
+        'task.updated',
+        'watch.confirmed',
+        'market_watches.updated',
+      ].indexed) {
+        feed.add(LonoraEvent(cursor: i + 1, kind: kind));
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(_stateReads(), i + 1, reason: '$kind: not before 800 ms');
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(_stateReads(), i + 2, reason: '$kind: read again');
+      }
+      feed
+        ..add(const LonoraEvent(cursor: 10, kind: 'task.created'))
+        ..add(const LonoraEvent(cursor: 11, kind: 'watch.expired'))
+        ..add(const LonoraEvent(cursor: 12, kind: 'task.failed'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(_stateReads(), 5, reason: 'one read for a burst');
+      expect(
+        fake.calls.where((c) => c.path == '/trading/connections'),
+        isEmpty,
+        reason: 'no pill: no accounts',
+      );
+      readiness.active = false;
     });
   });
 

@@ -6,7 +6,8 @@
 // Android WebView (same engine; the device itself is not run here).
 //
 // Run: node --test test/features/charts/js/chart_page_test.mjs   (from apps/android; CHROME picks
-// the browser; skipped when no Chrome is installed). SHOTS=<dir> also saves light/dark screenshots.
+// the browser; skipped when no Chrome is installed, except in CI (CI=true, as GitHub Actions sets
+// it), where that fails). SHOTS=<dir> also saves light/dark screenshots.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -181,9 +182,12 @@ const show = (value, locale = "en") => ({
   locale,
 });
 
-describe("chart page", { skip: chrome ? false : "no Chrome installed" }, () => {
+const ci = process.env.CI === "true";
+
+describe("chart page", { skip: chrome || ci ? false : "no Chrome installed" }, () => {
   let p;
   before(async () => {
+    assert.ok(chrome, "no Chrome found (set CHROME): in CI this test runs, it is not skipped");
     p = await launch(chrome);
     await p.open(page);
     await p.until("window.__messages.length > 0");

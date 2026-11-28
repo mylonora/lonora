@@ -277,7 +277,7 @@ class _RunningScreenState extends State<RunningScreen>
                   agent: agents[run.agentId],
                   stopping: _stoppingRuns.contains(run.id),
                   onStop: () => _stopRun(run),
-                  onOpen: () => context.push(Routes.thread(run.threadId)),
+                  onOpen: () => context.go(Routes.thread(run.threadId)),
                 ),
           ],
         ),
