@@ -315,6 +315,19 @@ void main() {
       expect(find.text('Not configured'), findsNWidgets(3));
       expect(find.text('Manage usage'), findsOneWidget);
       expect(find.textContaining('owner@example.com'), findsOneWidget);
+      // It opens the browser: the up-right arrow, never the chevron.
+      final row = find.ancestor(
+        of: find.text('Manage usage'),
+        matching: find.byType(FTile),
+      );
+      expect(
+        find.descendant(of: row, matching: find.byIcon(FIcons.arrowUpRight)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byIcon(FIcons.chevronRight)),
+        findsNothing,
+      );
     });
 
     testWidgets('a key is tested, saved, cleared and never shown', (
@@ -437,6 +450,40 @@ void main() {
       expect(find.textContaining('Mandate'), findsOneWidget);
       await tapAndSettle(tester, find.text('متداول الذهب').last);
       expect(find.text('stub:/agent/a-gold/settings'), findsOneWidget);
+    });
+
+    testWidgets('«Outage and recovery» of the account: its state while down', (
+      tester,
+    ) async {
+      final api = await pumpPage(
+        tester,
+        const BrokerAccountPage(connectionId: 'c-exness'),
+        routes: (api) {
+          accountRoutes(api);
+          api.on(
+            'GET /trading/connections',
+            (_) => [
+              {
+                ...connectionsJson.first,
+                'state': {
+                  ...(connectionsJson.first['state']! as Map<String, Object?>),
+                  'broker_recovery': {'status': 'recovering'},
+                },
+              },
+              ...connectionsJson.skip(1),
+            ],
+          );
+        },
+      );
+      final row = find.text('Outage and recovery');
+      await scrollTo(tester, row);
+      expect(find.text('Reconnecting'), findsOneWidget);
+      await tapAndSettle(tester, row);
+      expect(
+        find.text('stub:/settings/recovery?account=c-exness'),
+        findsOneWidget,
+      );
+      expect(api.calls.where((c) => c.method != 'GET'), isEmpty);
     });
 
     testWidgets('unlinking says what happens and asks first', (tester) async {

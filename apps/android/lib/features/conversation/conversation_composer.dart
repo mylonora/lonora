@@ -1,8 +1,12 @@
 // The conversation composer: the design kit's Composer pill driving Lonora's send contract
 // (apps/mobile/components/thread-composer.tsx, app/thread.tsx `send`): text + `client_nonce`
 // through the outbox, reply (`reply_to`), edit and resend (`edited_from`), attachments uploaded one
-// by one to `/artifacts/upload` (≤ 10, ≤ 20 MiB each, progress and cancel), the conversation's web
-// search, Stop while a run works, and the voice-note mic.
+// by one to `/artifacts/upload` (≤ 10, ≤ 20 MiB each, progress and cancel) from the «+» menu, the
+// conversation's web search (a row of that menu), Stop while a run works, and voice notes: a long
+// press anywhere on the empty composer records, a tap types, and the mic records hands-free.
+// The draft (text, finished files, reply, mentions) is kept on the phone (draft_store.dart);
+// «@» lists the agents to mention and «/» at the start lists the commands (composer_assist.dart,
+// apps/web/src/conversation/Composer.tsx).
 import 'dart:async';
 import 'dart:io';
 
@@ -13,19 +17,35 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 import 'package:image_picker/image_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../app/deep_links.dart' show SharedFile;
+import '../../app/routes.dart';
 import '../../app/services.dart';
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/models/models.dart';
+import '../../core/storage/local_store.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../../state/actions/base.dart';
 import '../../state/actions/thread_actions.dart';
+import '../agents/profile/agent_data.dart'
+    show agentTemplate, showsTradingControl;
+import '../chats/chat_commands.dart' show runChatsAction;
+import '../chats/chat_rows.dart' show ChatRow, ChatRowKind;
+import '../chats/chats_actions.dart' show ClearRowsAction;
+import '../skills/skills_data.dart' show SkillResource, fetchInstalledSkills;
+import '../voice/voice_api.dart' show VoiceCalls;
 import '../voice/voice_note_button.dart';
+import 'assist_list.dart';
+import 'composer_assist.dart';
+import 'composer_text.dart';
 import 'conversation_actions.dart';
+import 'conversation_strings.dart';
 import 'conversation_timeline.dart';
+import 'draft_store.dart';
 
 /// Lonora's per-message attachment limit (apps/mobile/app/thread.tsx `pick`).
 const maxAttachments = 10;
@@ -40,6 +60,16 @@ class ComposerUpload {
     this.temporary = false,
   });
 
+  /// A finished upload kept in a saved draft: [artifact] as `/artifacts/upload` answered it.
+  /// It has no local file, so its chip shows the file or image icon.
+  ComposerUpload.restored(Json this.artifact)
+    : name = asStr(asJson(artifact['payload'])['name']),
+      path = '',
+      size = asInt(asJson(artifact['payload'])['size']) ?? 0,
+      mime = asString(asJson(artifact['payload'])['media_type']),
+      temporary = false,
+      artifactId = asString(artifact['id']);
+
   final String name;
   final String path;
   final int size;
@@ -51,6 +81,9 @@ class ComposerUpload {
   final CancelToken token = CancelToken();
   double progress = 0;
   String? artifactId;
+
+  /// The upload's artifact once it is done (what a saved draft keeps).
+  Json? artifact;
   String? error;
 
   bool get running => artifactId == null && error == null;
@@ -74,6 +107,7 @@ class _Draft {
   Message? reply;
   String? replyAuthor;
   List<ComposerUpload> files = [];
+  List<MentionRange> mentions = const [];
 }
 
 class ConversationComposer extends StatefulWidget {
@@ -87,12 +121,40 @@ class ConversationComposer extends StatefulWidget {
     this.agentName,
     this.onSent,
     this.onStop,
+    this.agent,
+    this.group,
+    this.members = const [],
+    this.agents = const [],
+    this.collaborationSessionId,
+    this.assist = true,
+    this.callable = false,
   });
 
   final String threadId;
 
   /// The agent of a direct conversation (the hint names it).
   final String? agentName;
+
+  /// The direct conversation's agent (its commands, skills and call), or null.
+  final Agent? agent;
+
+  /// The group conversation's group, or null.
+  final Group? group;
+
+  /// The group's member agents (whom «@» lists in a group).
+  final List<Agent> members;
+
+  /// Every agent of the owner (a direct chat can bring any other one in with «@»).
+  final List<Agent> agents;
+
+  /// The direct chat's open collaboration session: «@الكل» addresses it.
+  final String? collaborationSessionId;
+
+  /// «اقتراحات @» is on: the @ and / lists show while typing.
+  final bool assist;
+
+  /// A voice call can start from «/اتصال» (a direct chat with an agent that is not paused).
+  final bool callable;
 
   /// A run of this conversation is working: an empty field shows Stop.
   final bool running;
@@ -114,13 +176,29 @@ class ConversationComposer extends StatefulWidget {
   State<ConversationComposer> createState() => ConversationComposerState();
 }
 
-class ConversationComposerState extends State<ConversationComposer> {
+class ConversationComposerState extends State<ConversationComposer>
+    with WidgetsBindingObserver {
   static final Map<String, _Draft> _drafts = {};
 
-  /// Forgets every kept draft (sign-out, tests).
-  static void clearDrafts() => _drafts.clear();
+  /// Conversations whose draft changed in this run: a saved copy on the phone is older.
+  static final Set<String> _touched = {};
 
-  final controller = TextEditingController();
+  /// Forgets every kept draft, in memory at once and on the phone when the returned future
+  /// completes (sign-out, expiry, tests): pending writes finish first, then the drafts go.
+  static Future<void> clearDrafts() {
+    _drafts.clear();
+    _touched.clear();
+    return DraftStore.clearAll();
+  }
+
+  /// An app restart, for tests: the drafts in memory go, the phone's copies stay.
+  @visibleForTesting
+  static void debugForgetMemory() {
+    _drafts.clear();
+    _touched.clear();
+  }
+
+  final controller = ComposerTextController();
   final focusNode = FocusNode();
   Message? _reply;
   String? _replyAuthor;
@@ -128,11 +206,51 @@ class ConversationComposerState extends State<ConversationComposer> {
   final List<ComposerUpload> _uploads = [];
   bool _recording = false;
 
+  /// The committed @mentions, and the text they were rebased against last.
+  List<MentionRange> _mentions = const [];
+  String _prevText = '';
+
+  /// The owner's changes since this composer opened (a saved draft never overwrites one).
+  int _revision = 0;
+
+  /// The draft store's scope (server and owner) and the sign-out generation at mount.
+  String? _scope;
+  late int _generation;
+  Timer? _saveTimer;
+  bool _restoreAsked = false;
+
+  /// A list the owner closed with Back stays closed until its query changes.
+  String? _dismissed;
+  bool _picking = false;
+  bool _clearing = false;
+
+  /// The agent's skills for «/» (loaded the first time «/» starts the message).
+  List<SkillResource> _skills = const [];
+  String? _skillsAgent;
+  bool _slashed = false;
+
+  /// The composer itself: the «+» menu hangs from its top.
+  final _pill = GlobalKey(debugLabel: 'composer');
+
+  late final VoiceNoteController _voice = VoiceNoteController(
+    threadId: widget.threadId,
+    onRecordingChanged: (value) {
+      if (!mounted) return;
+      // Recording closes the keyboard: the field gives up its focus.
+      if (value) focusNode.unfocus();
+      setState(() => _recording = value);
+    },
+  );
+
   @override
   void initState() {
     super.initState();
+    _generation = DraftStore.generation;
+    WidgetsBinding.instance.addObserver(this);
     final draft = _drafts[widget.threadId];
     if (draft != null) {
+      _prevText = draft.text;
+      _mentions = draft.mentions;
       controller.text = draft.text;
       _reply = draft.reply;
       _replyAuthor = draft.replyAuthor;
@@ -141,23 +259,161 @@ class ConversationComposerState extends State<ConversationComposer> {
     controller.addListener(_changed);
   }
 
-  void _changed() => setState(() {});
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_restoreAsked) return;
+    _restoreAsked = true;
+    final session = context.read().session;
+    final owner = session.owner;
+    final server = session.server;
+    if (!session.signedIn || owner == null || server == null) return;
+    _scope = LocalStore.scope(server, owner.id);
+    // The draft kept in memory (this run) is newer than the phone's copy.
+    if (!_drafts.containsKey(widget.threadId) &&
+        !_touched.contains(widget.threadId)) {
+      unawaited(_restore(_scope!));
+    }
+  }
+
+  /// Brings the phone's saved draft back when nothing was typed since the composer opened
+  /// (apps/mobile/lib/draft-store.ts `restoreDraft`). Silent: a missing or broken draft is none.
+  Future<void> _restore(String scope) async {
+    final generation = _generation;
+    final store = await DraftStore.instance();
+    final saved = await store?.read(scope, widget.threadId);
+    if (saved == null ||
+        !mounted ||
+        generation != DraftStore.generation ||
+        _revision != 0 ||
+        _touched.contains(widget.threadId) ||
+        controller.text.isNotEmpty ||
+        _reply != null ||
+        _uploads.isNotEmpty ||
+        _editing != null) {
+      return;
+    }
+    setState(() {
+      _prevText = saved.text;
+      _mentions = _inPool(saved.mentions);
+      controller.value = TextEditingValue(
+        text: saved.text,
+        selection: TextSelection.collapsed(offset: saved.text.length),
+      );
+      final reply = saved.reply;
+      if (reply != null) {
+        _reply = Message.fromJson(reply);
+        _replyAuthor = saved.replyAuthor;
+      }
+      _uploads.addAll(saved.files.map(ComposerUpload.restored));
+    });
+    for (final f in saved.files) {
+      context.dispatch(AddThreadArtifactAction(widget.threadId, f));
+    }
+  }
+
+  void _changed() {
+    final text = controller.text;
+    if (text != _prevText) {
+      _mentions = rebaseMentions(_prevText, text, _mentions);
+      _prevText = text;
+      _touch();
+    }
+    // The first «/» that starts the message loads the agent's skills.
+    final before = _beforeCaret;
+    final slashed = commandQuery(before) != null;
+    if (slashed && !_slashed) _loadSkills();
+    _slashed = slashed;
+    // A list closed with Back opens again for the next «@» or «/».
+    if (!slashed && mentionQuery(before) == null) _dismissed = null;
+    setState(() {});
+  }
+
+  /// The owner changed the draft: it is saved shortly (an empty one is deleted at once).
+  void _touch() {
+    _revision++;
+    _touched.add(widget.threadId);
+    _scheduleSave();
+  }
+
+  SavedDraft _snapshot() => SavedDraft(
+    // An edit's text never stays behind as a draft.
+    text: _editing == null ? controller.text : '',
+    files: [
+      for (final u in _uploads)
+        if (u.done && u.artifact != null) u.artifact!,
+    ],
+    reply: _reply?.raw,
+    replyAuthor: _reply == null ? null : _replyAuthor,
+    mentions: _editing == null ? _mentions : const [],
+  );
+
+  void _scheduleSave() {
+    if (_scope == null) return;
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    if (_snapshot().isEmpty) {
+      _writeDraft(null);
+      return;
+    }
+    _saveTimer = Timer(const Duration(milliseconds: 400), () {
+      _saveTimer = null;
+      _writeDraft(_snapshot());
+    });
+  }
+
+  /// Writes a save still waiting for its pause (closing, the app going to the background).
+  void _flushSave() {
+    if (_saveTimer?.isActive ?? false) {
+      _saveTimer!.cancel();
+      _saveTimer = null;
+      _writeDraft(_snapshot());
+    }
+  }
+
+  void _writeDraft(SavedDraft? draft) {
+    final scope = _scope;
+    if (scope == null) return;
+    final generation = _generation;
+    final threadId = widget.threadId;
+    unawaited(
+      DraftStore.instance().then(
+        (store) => store?.write(scope, threadId, draft, generation: generation),
+      ),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The process can be killed in the background before the pause ends.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _flushSave();
+    }
+  }
 
   @override
   void dispose() {
-    // An edit never stays behind as a draft; finished files and the reply do.
-    final draft = _drafts.putIfAbsent(widget.threadId, _Draft.new)
-      ..text = _editing == null ? controller.text : ''
-      ..reply = _reply
-      ..replyAuthor = _replyAuthor
-      ..files = _uploads.where((u) => u.done).toList();
-    if (draft.text.isEmpty && draft.reply == null && draft.files.isEmpty) {
-      _drafts.remove(widget.threadId);
+    WidgetsBinding.instance.removeObserver(this);
+    _flushSave();
+    // An edit never stays behind as a draft; finished files and the reply do. Nothing stays
+    // once the owner signed out meanwhile.
+    if (_generation == DraftStore.generation) {
+      final draft = _drafts.putIfAbsent(widget.threadId, _Draft.new)
+        ..text = _editing == null ? controller.text : ''
+        ..reply = _reply
+        ..replyAuthor = _replyAuthor
+        ..files = _uploads.where((u) => u.done).toList()
+        ..mentions = _editing == null ? _mentions : const [];
+      if (draft.text.isEmpty && draft.reply == null && draft.files.isEmpty) {
+        _drafts.remove(widget.threadId);
+      }
     }
     for (final u in _uploads) {
       if (u.running) u.token.cancel('composer_closed');
       if (!u.done) u.discard();
     }
+    _voice.dispose();
     controller.dispose();
     focusNode.dispose();
     super.dispose();
@@ -170,17 +426,41 @@ class ConversationComposerState extends State<ConversationComposer> {
       _reply = message;
       _replyAuthor = author;
     });
+    _touch();
     focusNode.requestFocus();
   }
 
-  /// «تعديل وإعادة الإرسال»: the next send replaces [message].
+  /// «تعديل وإعادة الإرسال»: the next send replaces [message]. The edit starts without
+  /// mentions (Web).
   void edit(Message message) {
     setState(() {
       _reply = null;
       _editing = message;
+      _mentions = const [];
+      _prevText = message.content;
       controller.text = message.content;
     });
+    _touch();
     focusNode.requestFocus();
+  }
+
+  /// «مسح»: the text, the finished files, the reply, the mentions and the saved draft go;
+  /// uploads still running stay.
+  void clearDraft() {
+    setState(() {
+      _editing = null;
+      _reply = null;
+      _replyAuthor = null;
+      _mentions = const [];
+      _prevText = '';
+      controller.clear();
+      for (final u in _uploads) {
+        if (u.done || u.error != null) u.discard();
+      }
+      _uploads.removeWhere((u) => u.done || u.error != null);
+    });
+    _drafts.remove(widget.threadId);
+    _touch();
   }
 
   /// Text shared into the app joins the field.
@@ -256,10 +536,15 @@ class ConversationComposerState extends State<ConversationComposer> {
         ),
       );
       u.artifactId = asString(data['id']);
-      if (u.artifactId == null) u.error = 'request_failed';
+      if (u.artifactId == null) {
+        u.error = 'request_failed';
+      } else {
+        u.artifact = data;
+      }
       if (mounted) {
         if (u.artifactId != null) {
           context.dispatch(AddThreadArtifactAction(widget.threadId, data));
+          _touch();
         }
         setState(() {});
       }
@@ -287,14 +572,283 @@ class ConversationComposerState extends State<ConversationComposer> {
     if (u.running) u.token.cancel('removed');
     u.discard();
     setState(() => _uploads.remove(u));
+    _touch();
   }
 
-  void _send(String text) {
+  /// The text before the caret (the whole text when the field has no caret).
+  String get _beforeCaret {
+    final text = controller.text;
+    final caret = controller.selection.baseOffset;
+    return caret < 0 || caret > text.length ? text : text.substring(0, caret);
+  }
+
+  int get _caret {
+    final caret = controller.selection.baseOffset;
+    return caret < 0 || caret > controller.text.length
+        ? controller.text.length
+        : caret;
+  }
+
+  /// Whom «@» offers: the group's members, or in a direct chat every other agent.
+  List<Agent> get _pool => widget.group != null
+      ? widget.members
+      : [
+          for (final a in widget.agents)
+            if (a.id != widget.agent?.id) a,
+        ];
+
+  /// [ranges] without a mention of an agent that left the conversation's pool (the server
+  /// would refuse it). Until the shell has loaded from the server the pool is not known
+  /// (a cold start, a cleared cache), and every range is kept.
+  List<MentionRange> _inPool(List<MentionRange> ranges) {
+    if (!context.read().shell.loaded) return ranges;
+    final pool = {for (final a in _pool) a.id};
+    return [
+      for (final m in ranges)
+        if (m.agentId == null || pool.contains(m.agentId)) m,
+    ];
+  }
+
+  /// The chat's «/» rows: its commands, then (direct chats) the agent's skills.
+  List<CommandOption> _commandRows(L10n l10n) {
+    final agent = widget.agent;
+    final group = widget.group != null;
+    return commandRows(
+      l10n,
+      group: group,
+      symbol: agent?.tradingSymbol,
+      // No live readiness here: a personal agent shows «/شارت» only with a symbol or an
+      // account.
+      trading:
+          agent != null &&
+          (agentTemplate(agent) == 'trading' || showsTradingControl(agent)),
+      name: agent?.name ?? widget.group?.name ?? '',
+      callable: widget.callable,
+      skills: group ? const [] : _skills,
+    );
+  }
+
+  /// `GET /skills?agent_id=` once per conversation and agent; a failure leaves the built-in
+  /// commands and tries again on the next «/».
+  void _loadSkills() {
+    final agent = widget.agent;
+    if (widget.group != null || agent == null || _skillsAgent == agent.id) {
+      return;
+    }
+    final id = agent.id;
+    _skillsAgent = id;
+    _skills = const [];
+    fetchInstalledSkills(id).then(
+      (rows) {
+        if (mounted && _skillsAgent == id) setState(() => _skills = rows);
+      },
+      onError: (Object _) {
+        if (_skillsAgent == id) _skillsAgent = null;
+      },
+    );
+  }
+
+  /// A second pick in the same frame is ignored.
+  bool _once() {
+    if (_picking) return false;
+    _picking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _picking = false);
+    return true;
+  }
+
+  /// Replaces the «@…» being typed with [agent]'s token (or «@الكل» for null) and commits it.
+  void _pickMention(Agent? agent) {
+    if (!_once()) return;
+    final text = controller.text;
+    final caret = _caret;
+    final start = text.substring(0, caret).lastIndexOf('@');
+    if (start < 0) return;
+    final token = '@${agent?.name ?? context.l10n.t('conv_all')}';
+    final next = '${text.substring(0, start)}$token ${text.substring(caret)}';
+    final mentions = [
+      ...rebaseMentions(text, next, _mentions),
+      MentionRange(
+        agentId: agent?.id,
+        sessionId: agent == null ? widget.collaborationSessionId : null,
+        token: token,
+        start: start,
+        end: start + token.length,
+      ),
+    ];
+    // The listener sees the new text as already rebased.
+    _mentions = mentions;
+    _prevText = next;
+    controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: start + token.length + 1),
+    );
+    _touch();
+    focusNode.requestFocus();
+  }
+
+  /// A command from the «/» list: one that takes text stays in the field as «/name »; the
+  /// others run at once (what was typed of the command goes, anything after it stays).
+  void _pickCommand(CommandOption row) {
+    if (!_once()) return;
+    final text = controller.text;
+    final rest = text.substring(_caret).replaceFirst(RegExp(r'^\S*[ \t]*'), '');
+    final next = row.argument ? '/${row.name} $rest' : rest;
+    final caret = row.argument ? row.name.length + 2 : 0;
+    controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: caret),
+    );
+    if (row.argument) {
+      focusNode.requestFocus();
+      return;
+    }
+    if (row.command == 'summary') {
+      _sendSummary(row);
+    } else {
+      _runCommand(row.command);
+    }
+  }
+
+  /// «/ملخص»: sent at once with the reply; only the reply bar goes, the rest of the text
+  /// stays.
+  void _sendSummary(CommandOption row) {
+    context.dispatch(
+      SendMessageAction(widget.threadId, {
+        'content': '/${row.name}',
+        'attachment_ids': <String>[],
+        'reply_to': ?_reply?.id,
+        'mention_agent_ids': <String>[],
+        'mention_all': false,
+        'command': {'name': 'summary', 'argument': ''},
+      }),
+    );
+    setState(() {
+      _reply = null;
+      _replyAuthor = null;
+    });
+    _touch();
+    widget.onSent?.call();
+  }
+
+  /// The commands that send nothing open what the chat already has.
+  void _runCommand(String command) {
+    switch (command) {
+      case 'chart':
+        context.push(
+          Routes.charts(threadId: widget.threadId, agentId: widget.agent?.id),
+        );
+      case 'call':
+        final agent = widget.agent;
+        if (agent != null && widget.callable) {
+          unawaited(
+            VoiceCalls.start(
+              context,
+              agentId: agent.id,
+              threadId: widget.threadId,
+            ),
+          );
+        }
+      case 'clear':
+        unawaited(_clearChat());
+    }
+  }
+
+  /// «/مسح»: after the confirmation, the chat's messages are hidden for the owner
+  /// (`POST /threads/{id}/clear`, the chat list's own action) and the draft goes.
+  Future<void> _clearChat() async {
+    if (_clearing) return;
+    _clearing = true;
+    try {
+      final l10n = context.l10n;
+      final group = widget.group;
+      final ok = await showLnConfirm(
+        context,
+        title: l10n.t('sh_clearMessagesQ'),
+        message: l10n.t(group != null ? 'clearChatGroup' : 'clearChatAgent'),
+        confirmLabel: l10n.t('sh_clear'),
+        cancelLabel: l10n.t('sh_cancel'),
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+      final threadId = widget.threadId;
+      final id = group?.id ?? widget.agent?.id ?? '';
+      final row = ChatRow(
+        key: group != null ? 'group:$id' : 'agent:$id',
+        kind: group != null ? ChatRowKind.group : ChatRowKind.agent,
+        id: id,
+        name: group?.name ?? widget.agent?.name ?? '',
+        agent: widget.agent,
+        group: group,
+        entry: context.read().shell.entryFor(threadId),
+        threadId: threadId,
+      );
+      if (!await runChatsAction(context, ClearRowsAction([row]))) return;
+      if (!mounted) return;
+      context.dispatch(
+        PatchThreadAction(
+          threadId,
+          (t) => t.copyWith(messages: const [], streams: const {}),
+        ),
+      );
+      context.dispatch(LoadThreadAction(threadId));
+      clearDraft();
+    } finally {
+      _clearing = false;
+    }
+  }
+
+  void _send(String _) {
+    // The mention ranges index the untrimmed text.
+    final raw = controller.text;
+    final text = raw.trim();
     final editing = _editing != null;
     // An edit carries no files: uploads still running (or done) wait for the next send.
     if (!widget.enabled || (!editing && _uploading)) return;
     final l10n = context.l10n;
     final ready = _ready;
+    // An edit or a message with files is never a command: it is sent as the text it is.
+    final typed = editing || _uploads.isNotEmpty
+        ? null
+        : parseCommand(raw, _commandRows(l10n));
+    Json? command;
+    if (typed != null) {
+      final option = typed.option;
+      if (option.argument && !option.skill && typed.argument.isEmpty) {
+        // An LRM keeps the «/» before the command's name inside Arabic text.
+        _toast(
+          l10n.t(
+            option.command == 'task' ? 'cmdTaskMissing' : 'cmdSearchMissing',
+            ['\u200e/${option.name}'],
+          ),
+          kind: LnToastKind.notice,
+        );
+        return;
+      }
+      command = sentCommand(option, typed.argument);
+      if (command == null) {
+        if (!_once()) return;
+        // «/شارت», «/اتصال», «/مسح» typed in full: the text and the reply go, the command runs.
+        controller.clear();
+        setState(() {
+          _reply = null;
+          _replyAuthor = null;
+          _mentions = const [];
+        });
+        _touch();
+        _runCommand(option.command);
+        return;
+      }
+    }
+    final address = mentionAddress(
+      raw,
+      _inPool(_mentions),
+      everyone: widget.group?.memberIds,
+    );
+    final mentions = {
+      'mention_agent_ids': address.agentIds,
+      'mention_all': address.all,
+      'collaboration_session_id': ?address.sessionId,
+    };
     final Json body;
     if (editing) {
       // An edit replaces the message with new text, never with files alone.
@@ -303,6 +857,7 @@ class ConversationComposerState extends State<ConversationComposer> {
         'content': text,
         'edited_from': _editing!.id,
         'attachment_ids': <String>[],
+        ...mentions,
       };
     } else {
       if (text.isEmpty && ready.isEmpty) return;
@@ -310,6 +865,8 @@ class ConversationComposerState extends State<ConversationComposer> {
         'content': text.isEmpty ? l10n.t('attach') : text,
         'attachment_ids': [for (final u in ready) u.artifactId!],
         'reply_to': ?_reply?.id,
+        ...mentions,
+        'command': ?command,
       };
     }
     context.dispatch(SendMessageAction(widget.threadId, body));
@@ -318,6 +875,7 @@ class ConversationComposerState extends State<ConversationComposer> {
       _reply = null;
       _replyAuthor = null;
       _editing = null;
+      _mentions = const [];
       if (!editing) {
         for (final u in _uploads) {
           if (u.done || u.error != null) u.discard();
@@ -326,58 +884,59 @@ class ConversationComposerState extends State<ConversationComposer> {
       }
     });
     _drafts.remove(widget.threadId);
+    // The saved copy goes at once: a restart right after Send never brings it back.
+    _touch();
     widget.onSent?.call();
   }
 
+  /// The attach menu's start edge sits this far inside the composer's.
+  static const double attachMenuInset = 7;
+
+  /// «+»: Camera · Photos · Files (only what Lonora supports), then the conversation's web
+  /// search, checked while it is on; a menu over the composer, without a scrim. The limits are
+  /// enforced as files are picked (a toast says the limit when it is reached); turning web search
+  /// on says what it does.
   Future<void> _openAttach() async {
     final l10n = context.l10n;
-    String? choice;
-    await showLnSheet<void>(
+    registerConversationStrings(l10n);
+    final box = _pill.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    // Inset on both sides alike: the menu keeps to the composer's start edge.
+    final pill = box.localToGlobal(Offset.zero) & box.size;
+    final choice = await showLnPopoverMenu<String>(
       context,
-      title: l10n.t('addToConversation'),
-      padding: const EdgeInsetsDirectional.fromSTEB(0, 0, 0, 16),
-      builder: (sheet) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            LnSection(
-              footer: l10n.t('attachLimit'),
-              children: [
-                // Order: Camera · Photos · Files (only what Lonora supports).
-                LnListTile(
-                  icon: FIcons.camera,
-                  title: l10n.t('conv_camera'),
-                  onTap: () {
-                    choice = 'camera';
-                    Navigator.of(sheet).pop();
-                  },
-                ),
-                LnListTile(
-                  icon: FIcons.image,
-                  title: l10n.t('pickPhotos'),
-                  onTap: () {
-                    choice = 'photos';
-                    Navigator.of(sheet).pop();
-                  },
-                ),
-                LnListTile(
-                  icon: FIcons.file,
-                  title: l10n.t('pickFiles'),
-                  onTap: () {
-                    choice = 'files';
-                    Navigator.of(sheet).pop();
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: LnSpace.md),
-            _WebSearchSection(
-              threadId: widget.threadId,
-              initial: widget.webSearch,
-            ),
-          ],
-        ),
+      anchorRect: Rect.fromLTRB(
+        pill.left + attachMenuInset,
+        pill.top,
+        pill.right - attachMenuInset,
+        pill.bottom,
       ),
+      // Over the composer's top edge, as the menu grows from the «+».
+      gap: -4,
+      semanticLabel: l10n.t('addToConversation'),
+      selected: widget.webSearch ? 'web' : null,
+      actions: [
+        LnMenuAction(
+          value: 'camera',
+          icon: FIcons.camera,
+          label: l10n.t('conv_camera'),
+        ),
+        LnMenuAction(
+          value: 'photos',
+          icon: FIcons.image,
+          label: l10n.t('pickPhotos'),
+        ),
+        LnMenuAction(
+          value: 'files',
+          icon: FIcons.file,
+          label: l10n.t('pickFiles'),
+        ),
+        LnMenuAction(
+          value: 'web',
+          icon: FIcons.globe,
+          label: l10n.t('webSearch'),
+        ),
+      ],
     );
     if (!mounted) return;
     switch (choice) {
@@ -387,6 +946,23 @@ class ConversationComposerState extends State<ConversationComposer> {
         await _pickPhotos();
       case 'files':
         await _pickFiles();
+      case 'web':
+        await _setWebSearch(!widget.webSearch);
+    }
+  }
+
+  /// Turns the conversation's web search on or off (`PUT /threads/{id}/options`).
+  Future<void> _setWebSearch(bool on) async {
+    final action = ToggleWebSearchAction(widget.threadId, on);
+    await context.dispatchAndWait(action);
+    if (!mounted) return;
+    if (action.errorCode != null) {
+      _toast(context.l10n.errorText(action.errorCode));
+    } else {
+      _toast(
+        context.l10n.t(on ? 'webSearchOn' : 'webSearchOff'),
+        kind: LnToastKind.normal,
+      );
     }
   }
 
@@ -503,17 +1079,6 @@ class ConversationComposerState extends State<ConversationComposer> {
     }
   }
 
-  void _webSearchOff() async {
-    final action = ToggleWebSearchAction(widget.threadId, false);
-    await context.dispatchAndWait(action);
-    if (!mounted) return;
-    if (action.errorCode != null) {
-      _toast(context.l10n.errorText(action.errorCode));
-    } else {
-      _toast(context.l10n.t('webSearchOff'), kind: LnToastKind.normal);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final ln = context.ln;
@@ -525,6 +1090,48 @@ class ConversationComposerState extends State<ConversationComposer> {
     final ready = _ready;
     final enabled = widget.enabled && !_recording;
 
+    // «/» at the start (never in an edit) or «@» before the caret: the list above the pill,
+    // while «اقتراحات @» is on (apps/web Composer.tsx `assistOpen`).
+    final rows = _commandRows(l10n);
+    final before = _beforeCaret;
+    final commandTyped = editing == null ? commandQuery(before) : null;
+    final mentionTyped = mentionQuery(before);
+    final ranked = widget.assist && commandTyped != null
+        ? rankCommands(rows, commandTyped)
+        : null;
+    final List<Agent?> mentionOptions =
+        ranked == null && widget.assist && mentionTyped != null
+        ? [
+            ...guestCandidates(
+              mentionCandidates(_pool, mentionTyped),
+              direct: widget.group == null,
+              self: widget.agent?.id,
+            ).take(6),
+            if ((widget.group != null ||
+                    widget.collaborationSessionId != null) &&
+                matchesEveryone(mentionTyped))
+              null,
+          ]
+        : const [];
+    final listKey = ranked != null
+        ? 'c:$commandTyped'
+        : mentionOptions.isNotEmpty
+        ? 'm:$mentionTyped:${before.lastIndexOf('@')}'
+        : null;
+    final listShown = listKey != null && listKey != _dismissed && enabled;
+    // A command typed in full: marked in the field, and its hint while no text follows it.
+    final typed = editing != null || _uploads.isNotEmpty
+        ? null
+        : parseCommand(controller.text, rows);
+    final hint = !listShown && typed != null && typed.argument.isEmpty
+        ? typed.option.hint
+        : null;
+    controller
+      ..mentions = _mentions
+      ..command = typed == null ? null : (typed.start, typed.end)
+      ..mentionFill = c.brand.withValues(alpha: 0.24)
+      ..commandFill = c.fg.withValues(alpha: 0.13);
+
     Widget? replyBar;
     if (editing != null) {
       replyBar = ComposerReplyBar(
@@ -532,24 +1139,28 @@ class ConversationComposerState extends State<ConversationComposer> {
         title: l10n.t('editTheMessage'),
         text: plainLine(editing.content),
         closeLabel: l10n.t('cancelEdit'),
-        onClose: () => setState(() {
-          _editing = null;
-          controller.clear();
-        }),
+        onClose: () {
+          setState(() {
+            _editing = null;
+            controller.clear();
+          });
+          _touch();
+        },
       );
     } else if (reply != null) {
+      // A plain quote: the bar's own quote mark says it is a reply.
       replyBar = ComposerReplyBar(
-        title: _replyAuthor == null || _replyAuthor!.isEmpty
-            ? l10n.t('reply')
-            : '${l10n.t('reply')} · ${_replyAuthor!}',
         text: plainLine(reply.content).isEmpty
             ? l10n.t('attachments')
             : plainLine(reply.content),
         closeLabel: l10n.t('cancelReply'),
-        onClose: () => setState(() {
-          _reply = null;
-          _replyAuthor = null;
-        }),
+        onClose: () {
+          setState(() {
+            _reply = null;
+            _replyAuthor = null;
+          });
+          _touch();
+        },
       );
     }
 
@@ -558,7 +1169,7 @@ class ConversationComposerState extends State<ConversationComposer> {
         _WebSearchChip(
           label: l10n.t('webSearch'),
           removeLabel: l10n.t('webSearchIsOn'),
-          onRemove: _webSearchOff,
+          onRemove: () => _setWebSearch(false),
         ),
       // An edit carries no files: the attached ones wait (hidden) for the next send.
       if (editing == null)
@@ -566,7 +1177,8 @@ class ConversationComposerState extends State<ConversationComposer> {
           ComposerAttachmentChip(
             label: u.name,
             icon: u.image ? FIcons.image : FIcons.file,
-            thumbnail: u.image
+            // A file restored from a saved draft has no local copy: its icon stands for it.
+            thumbnail: u.image && u.path.isNotEmpty
                 ? Image.file(
                     File(u.path),
                     fit: BoxFit.cover,
@@ -587,9 +1199,12 @@ class ConversationComposerState extends State<ConversationComposer> {
     // Files alone are sent from the pill's send disc; the voice-note mic is its mic slot.
     final filesOnly = text.isEmpty && editing == null && ready.isNotEmpty;
 
-    // While recording, the field and «+» are inert (the field gives up focus, so the keyboard
-    // closes), but the trailing slot stays enabled: it holds the recording mic.
+    // While recording, the recording bar takes the pill's place: the pill stays mounted
+    // underneath, hidden and inert, so the hold that started it keeps reporting.
+    _voice.bind(context);
+    registerConversationStrings(l10n);
     final composer = Composer(
+      key: _pill,
       controller: controller,
       focusNode: focusNode,
       placeholder: widget.agentName == null
@@ -601,13 +1216,16 @@ class ConversationComposerState extends State<ConversationComposer> {
       sendEnabled: editing != null || !_uploading,
       onSend: _send,
       onAttach: editing == null ? _openAttach : null,
-      micButton: VoiceNoteButton(
-        threadId: widget.threadId,
-        enabled: widget.enabled,
-        onRecordingChanged: (value) {
-          if (mounted) setState(() => _recording = value);
-        },
-      ),
+      // While the agent works, the empty composer names the agent; the hold still records.
+      holdToTalk: widget.enabled
+          ? _voice.holdToTalk(
+              placeholder: widget.running ? null : l10n.t('conv_holdToTalk'),
+            )
+          : null,
+      recordingBar: _recording
+          ? VoiceNoteRecordingBar(controller: _voice)
+          : null,
+      micButton: VoiceNoteButton(controller: _voice, enabled: widget.enabled),
       sendWithoutText: filesOnly,
       onStop: widget.onStop,
       attachLabel: l10n.t('attach'),
@@ -631,35 +1249,78 @@ class ConversationComposerState extends State<ConversationComposer> {
     );
 
     final suggestion = widget.suggestion;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (suggestion != null &&
-            suggestion.isNotEmpty &&
-            text.isEmpty &&
-            editing == null &&
-            enabled)
-          Padding(
-            // The chip's 48 dp touch target adds 4 dp below it.
-            padding: const EdgeInsets.only(bottom: LnSpace.xs - 4),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _SuggestionChip(
-                text: suggestion,
-                semanticLabel: l10n.t('suggestedReply', [suggestion]),
-                onTap: () {
-                  controller.text = suggestion;
-                  controller.selection = TextSelection.collapsed(
-                    offset: suggestion.length,
-                  );
-                  focusNode.requestFocus();
-                },
+    Widget? list;
+    if (listShown && ranked != null) {
+      list = CommandList(
+        rows: ranked,
+        query: commandTyped ?? '',
+        agentName: widget.agent?.name ?? '',
+        onPick: _pickCommand,
+      );
+    } else if (listShown) {
+      list = MentionList(
+        options: mentionOptions,
+        group: widget.group != null,
+        leadId: widget.group?.leadAgentId,
+        alerted: widget.members.where((a) => !a.paused).length,
+        onPick: _pickMention,
+      );
+    }
+    // Back closes an open list first, not the conversation.
+    return PopScope(
+      canPop: !listShown,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && listKey != null) setState(() => _dismissed = listKey);
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (list != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: LnSpace.xs),
+              child: list,
+            ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 4),
+              child: Text(
+                hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ln.text.footnote.copyWith(
+                  color: c.fgMuted,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
-          ),
-        composer,
-      ],
+          if (list == null &&
+              suggestion != null &&
+              suggestion.isNotEmpty &&
+              text.isEmpty &&
+              editing == null &&
+              enabled)
+            Padding(
+              // The chip's 48 dp touch target adds 4 dp below it.
+              padding: const EdgeInsets.only(bottom: LnSpace.xs - 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _SuggestionChip(
+                  text: suggestion,
+                  semanticLabel: l10n.t('suggestedReply', [suggestion]),
+                  onTap: () {
+                    controller.text = suggestion;
+                    controller.selection = TextSelection.collapsed(
+                      offset: suggestion.length,
+                    );
+                    focusNode.requestFocus();
+                  },
+                ),
+              ),
+            ),
+          composer,
+        ],
+      ),
     );
   }
 }
@@ -749,62 +1410,6 @@ class _SuggestionChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The attach sheet's web search row (`PUT /threads/{id}/options`), as apps/mobile's
-/// WebSearchRow.
-class _WebSearchSection extends StatefulWidget {
-  const _WebSearchSection({required this.threadId, required this.initial});
-  final String threadId;
-  final bool initial;
-
-  @override
-  State<_WebSearchSection> createState() => _WebSearchSectionState();
-}
-
-class _WebSearchSectionState extends State<_WebSearchSection> {
-  late bool _on = widget.initial;
-  bool _busy = false;
-
-  Future<void> _set(bool value) async {
-    setState(() {
-      _on = value;
-      _busy = true;
-    });
-    final action = ToggleWebSearchAction(widget.threadId, value);
-    await context.dispatchAndWait(action);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (action.errorCode != null) _on = !value;
-    });
-    if (action.errorCode != null) {
-      LnToast.show(
-        context,
-        context.l10n.errorText(action.errorCode),
-        kind: LnToastKind.error,
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return LnSection(
-      children: [
-        LnListTile(
-          icon: FIcons.globe,
-          title: l10n.t('webSearch'),
-          subtitle: l10n.t('webSearchOn'),
-          trailing: LnSwitch(
-            value: _on,
-            semanticLabel: l10n.t('webSearch'),
-            onChanged: _busy ? null : _set,
-          ),
-        ),
-      ],
     );
   }
 }

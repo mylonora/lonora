@@ -214,14 +214,17 @@ void main() {
       final [one, two, plain] = [for (var i = 0; i < 3; i++) rows.at(i)]
           .map(tester.getRect)
           .toList();
-      expect(one.height, LnSize.minTouch);
+      // A one-line row is the grouped card's 52 dp row (≥ 48); a two-line row is as tall as a
+      // plain FTile with a subtitle.
+      expect(one.height, LnSize.tileRow);
+      expect(one.height, greaterThanOrEqualTo(LnSize.minTouch));
       expect(two.height, plain.height);
-      // Every other tile keeps forui 0.15.1's own padding (no theme-wide growth).
+      // Grouped and single tiles share the settings-row padding: 16 dp sides, 14 above and below.
       final theme = FTheme.of(tester.element(find.byType(LnSection)));
       for (final style in [theme.tileStyle, theme.tileGroupStyle.tileStyle]) {
         expect(
           style.contentStyle.padding,
-          const EdgeInsetsDirectional.fromSTEB(15, 13, 10, 13),
+          const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 14),
         );
       }
       // The title sits in the middle of the taller row.
@@ -579,22 +582,6 @@ void main() {
       expect(l.jumpFlash, l.selection.withValues(alpha: 0.12));
       expect(LnSize.reactionPickerEmoji, 26);
       expect(LnSize.reactionListEmoji, 24);
-    });
-
-    test('agent hub gradients follow the five agent palettes', () {
-      expect(
-        [
-          for (final p in LnAgentPalette.values)
-            (p.hubStart.toARGB32(), p.hubEnd.toARGB32()),
-        ],
-        [
-          (0xFF143352, 0xFF183D62),
-          (0xFF422424, 0xFF502B2B),
-          (0xFF453021, 0xFF533A28),
-          (0xFF3B322B, 0xFF473C34),
-          (0xFF333333, 0xFF3D3D3D),
-        ],
-      );
     });
 
     test('the toaster is drawn from the inverse tokens', () {

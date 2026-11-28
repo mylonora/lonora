@@ -13,6 +13,19 @@ abstract final class Routes {
 
   static String thread(String id, {int? around}) =>
       around == null ? '$chats/thread/$id' : '$chats/thread/$id?around=$around';
+
+  /// The Chats tab's home on [threadId] (the last-conversation home: the conversation is the
+  /// tab's root, the chat list in its drawer). [thread] links are redirected here in that mode.
+  static String home(String threadId, {int? around}) => Uri(
+    path: chats,
+    queryParameters: {'thread': threadId, 'around': ?around?.toString()},
+  ).toString();
+
+  /// The full chat list (filters, lists, archived, selection) over the last-conversation home;
+  /// [select] starts the selection on that row key.
+  static String chatList({String? select}) => select == null
+      ? '$chats/all'
+      : Uri(path: '$chats/all', queryParameters: {'select': select}).toString();
   static const archived = '$chats/archived';
   static const search = '/search';
 
@@ -20,6 +33,8 @@ abstract final class Routes {
   static String agent(String id) => '/agent/$id';
   static String agentSettings(String id) => '/agent/$id/settings';
   static String agentMemory(String id) => '/agent/$id/memory';
+  static String agentInstructions(String id) => '/agent/$id/instructions';
+  static String agentTrades(String id) => '/agent/$id/trades';
   static String agentSkills(String id) => '/agent/$id/skills';
   static String routines({String? agentId}) =>
       agentId == null ? '/routines' : '/routines?agent=$agentId';
@@ -46,6 +61,8 @@ abstract final class Routes {
 
   static const tasks = '/tasks';
   static const ownerKnowledge = '/me/knowledge';
+  static const settings = '/settings';
+  static const recovery = '/settings/recovery';
   static const account = '/settings/account';
   static const integrations = '/settings/integrations';
   static const models = '/settings/models';

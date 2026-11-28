@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../features/agents/agent_memory_screen.dart';
 import '../features/agents/agent_profile_screen.dart';
 import '../features/agents/agent_settings_screen.dart';
+import '../features/agents/instructions_screen.dart';
 import '../features/agents/agents_screen.dart';
 import '../features/attention/attention_screen.dart';
 import '../features/auth/connect_screen.dart';
@@ -14,6 +15,7 @@ import '../features/auth/server_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/charts/charts_screen.dart';
 import '../features/chats/archived_screen.dart';
+import '../features/chats/chats_home.dart';
 import '../features/chats/chats_screen.dart';
 import '../features/chats/search_screen.dart';
 import '../features/conversation/conversation_screen.dart';
@@ -33,8 +35,11 @@ import '../features/settings/integrations_screen.dart';
 import '../features/settings/models_screen.dart';
 import '../features/settings/notifications_screen.dart';
 import '../features/settings/running_screen.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/settings/usage_screen.dart';
 import '../features/settings/voice_settings_screen.dart';
+import '../features/trading/recovery_screen.dart';
+import '../features/trading/trades_screen.dart';
 import '../features/skills/skills_screen.dart';
 import '../features/tasks/tasks_screen.dart';
 import '../state/app_state.dart';
@@ -65,6 +70,32 @@ class _SessionListenable extends ChangeNotifier {
   }
 }
 
+/// Keeps links in the shape of the Chats tab's home. The last-conversation home shows one
+/// conversation at the tab's root: a conversation link (`/chats/thread/…`) becomes that root
+/// (`/chats?thread=…`), so conversations never stack. The list home pushes conversations over the
+/// list: a home link becomes the pushed conversation again, and the full list is the root.
+String? homeRedirect(HomeMode mode, Uri uri) {
+  final segments = uri.pathSegments;
+  final around = int.tryParse(uri.queryParameters['around'] ?? '');
+  if (mode == HomeMode.lastChat) {
+    if (segments.length == 3 &&
+        segments[0] == 'chats' &&
+        segments[1] == 'thread' &&
+        segments[2].isNotEmpty) {
+      return Routes.home(segments[2], around: around);
+    }
+    return null;
+  }
+  if (uri.path == Routes.chatList()) return Routes.chats;
+  final thread = uri.path == Routes.chats
+      ? uri.queryParameters['thread']
+      : null;
+  if (thread != null && thread.isNotEmpty) {
+    return Routes.thread(thread, around: around);
+  }
+  return null;
+}
+
 /// A conversation is a page over the chat list: it slides in and, swiped back (or ≡), slides away
 /// to reveal the list.
 Page<void> _conversationPage(GoRouterState state, Widget child) =>
@@ -86,7 +117,7 @@ GoRouter buildRouter(Store<AppState> store) {
         return open.contains(path) ? null : Routes.signIn;
       }
       if (path == Routes.splash || path == Routes.signIn) return Routes.chats;
-      return null;
+      return homeRedirect(store.state.prefs.homeMode, state.uri);
     },
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
@@ -101,13 +132,16 @@ GoRouter buildRouter(Store<AppState> store) {
       GoRoute(path: Routes.server, builder: (_, _) => const ServerScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) =>
-            HomeShell(shell: shell, location: state.uri.path),
+            HomeShell(shell: shell, location: state.uri.toString()),
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: Routes.chats,
-                builder: (_, _) => const ChatsScreen(),
+                builder: (_, s) => ChatsHome(
+                  threadId: s.uri.queryParameters['thread'],
+                  around: int.tryParse(s.uri.queryParameters['around'] ?? ''),
+                ),
                 routes: [
                   GoRoute(
                     path: 'thread/:id',
@@ -124,6 +158,13 @@ GoRouter buildRouter(Store<AppState> store) {
                   GoRoute(
                     path: 'archived',
                     builder: (_, _) => const ArchivedScreen(),
+                  ),
+                  GoRoute(
+                    path: 'all',
+                    builder: (_, s) => ChatsScreen(
+                      pushed: true,
+                      select: s.uri.queryParameters['select'],
+                    ),
                   ),
                 ],
               ),
@@ -176,6 +217,15 @@ GoRouter buildRouter(Store<AppState> store) {
             path: 'memory',
             builder: (_, s) =>
                 AgentMemoryScreen(agentId: s.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'instructions',
+            builder: (_, s) =>
+                AgentInstructionsScreen(agentId: s.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'trades',
+            builder: (_, s) => TradesScreen(agentId: s.pathParameters['id']!),
           ),
           GoRoute(
             path: 'skills',
@@ -247,6 +297,16 @@ GoRouter buildRouter(Store<AppState> store) {
         parentNavigatorKey: rootNavigatorKey,
         path: Routes.ownerKnowledge,
         builder: (_, _) => const OwnerKnowledgeScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: Routes.settings,
+        builder: (_, _) => const SettingsScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: Routes.recovery,
+        builder: (_, _) => const RecoveryScreen(),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
