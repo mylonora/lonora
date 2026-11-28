@@ -219,12 +219,10 @@ async def main() -> None:
             nonlocal phase
             phase += 1
             if phase == 1:
-                # Recorded decisions are an optional server-record system block.
-                assert any(
-                    "recorded_decisions" in message.content
-                    for message in messages
-                    if message.role == "system"
-                )
+                # Recorded decisions are model-written, so they reach the model as labelled
+                # data, never in the system role.
+                recorded = [m for m in messages if 'name="recorded_decisions"' in m.content]
+                assert recorded and all(m.role != "system" for m in recorded)
                 reply = ModelReply(
                     tool_calls=[
                         ToolCall(
