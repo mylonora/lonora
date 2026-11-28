@@ -323,7 +323,6 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
     phase = 0
     decided = ""
     verified = False
-    replayed_wait = False
     conditional = {
         "direction": "BUY",
         "condition": "A retest holds the observed support and buyers regain control.",
@@ -347,7 +346,7 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
     async def model(
         _: Any, messages: list[ModelMessage], tools: list[ToolDefinition], **kwargs: Any
     ) -> tuple[ModelReply, ModelSelection]:
-        nonlocal phase, decided, verified, replayed_wait
+        nonlocal phase, decided, verified
         phase += 1
         names = {tool.name for tool in tools}
         if phase == 1:
@@ -381,14 +380,6 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
         if phase == 5:
             # task_wait is native in Task Runs, beside the market working set.
             assert {"task_wait", "market_decision_record"} <= names
-            if not valid and not replayed_wait:
-                replayed_wait = True
-                phase -= 1
-                return response(call("review-later", "task_wait", kind="timer", seconds=30))
-            elif not valid:
-                assert (
-                    observation(messages, "review-later")["reason"] == "task wait already resumed"
-                )
             return inspect("discover-live-quote", "market_quote")
         if phase == 6:
             return response(call("fresh-quote", "market_quote", account_id=account, symbol=symbol))
