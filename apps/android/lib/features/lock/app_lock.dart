@@ -398,6 +398,12 @@ class AppLockController extends ChangeNotifier {
       return;
     }
     if (settings == null) return;
+    final chosen = _chosen;
+    if (chosen != null) {
+      try {
+        await chosen.future;
+      } catch (_) {}
+    }
     if (_settings != null) return;
     if (_stale(settings)) {
       unawaited(biometrics.deleteKey());

@@ -1,13 +1,15 @@
 // The agent's status line in a direct agent conversation (web AgentSheet.tsx `StatusLine`
 // :78-88, which ChatHeader.tsx shows under the name; apps/mobile components/agent-live-status.tsx):
-// one line under the name capsule, under the safety pill when it shows, from the agent's live
-// state (`GET /agents/{id}/state`, agentStatusLine). The conversation's one [AgentReadiness]
-// reads it, shared with a trading agent's pill; once a read fails the line goes until a read
+// one line under the name capsule from the agent's live state (`GET /agents/{id}/state`,
+// agentStatusLine); while a trading agent's safety pill shows, the pill says it and the line
+// gives way. The conversation's one [AgentReadiness] reads it, shared with that pill; once a
+// read fails the line goes until a read
 // succeeds, so it never shows an older state as the current one (the web hid it while the
 // network was not on). With «حالة الوكيل التفصيلية» on it always shows; off (the default) only
 // for a problem, what waits for the owner and a running watch or task (agent-live-status.tsx
-// `detailed`). Text only, with no tone dot and no capsule, so it never reads as the safety
-// pill; it carries no device-authorization or grant line, and no controls.
+// `detailed`). A wait for a device authorization alone, which the owner cannot settle in this
+// app, never shows. Text only, with no tone dot and no capsule, so it never reads as the safety
+// pill; it carries no grant line, and no controls.
 import 'package:flutter/widgets.dart';
 
 import '../../core/json.dart';
@@ -15,17 +17,22 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'safety_pill.dart' show AgentReadiness;
 
-/// Whether the line of [state] (AgentLiveState JSON) shows: always when [detailed], else only
-/// for a paused or degraded agent, one waiting for the owner (a decision, an approval, an
-/// unconfirmed operation or an order at the broker: `action_required`), or a running watch or
-/// task. This follows agent-live-status.tsx:29-39 with a paused agent added, and with runtime
-/// waits, a failed read and a device authorization on its own left out.
+/// Whether the line of [state] (AgentLiveState JSON) shows: never while the agent waits only
+/// for a device authorization; otherwise always when [detailed], else only for a paused or
+/// degraded agent, one waiting for the owner (a decision, an approval, an unconfirmed
+/// operation or an order at the broker: `action_required`), or a running watch or task. This
+/// follows agent-live-status.tsx:29-39 with a paused agent added, and with runtime waits, a
+/// failed read and a device authorization on its own left out.
 bool agentStatusShown(Json state, {required bool detailed}) =>
-    detailed ||
-    asJsonList(state['watches']).isNotEmpty ||
-    asJsonList(state['tasks']).isNotEmpty ||
-    (const {'paused', 'degraded', 'action_required'}.contains(state['state']) &&
-        !_onlyDeviceAuthorization(state));
+    !_onlyDeviceAuthorization(state) &&
+    (detailed ||
+        asJsonList(state['watches']).isNotEmpty ||
+        asJsonList(state['tasks']).isNotEmpty ||
+        const {
+          'paused',
+          'degraded',
+          'action_required',
+        }.contains(state['state']));
 
 /// The agent waits for the owner only to authorize a device, which he cannot do in this app:
 /// the server ranks approvals and unsettled operations above it, and an owner card sets
@@ -46,32 +53,19 @@ const _strut = StrutStyle(
 /// The line: centred, one line ellipsized, in the pill's text size and ink. TalkBack reads
 /// «الحالة: …» (AgentSheet.tsx:88's label), again when it changes (a live region).
 class AgentStatusLine extends StatelessWidget {
-  const AgentStatusLine({
-    super.key,
-    required this.controller,
-    this.afterPill = false,
-  });
+  const AgentStatusLine({super.key, required this.controller});
 
   final AgentReadiness controller;
 
-  /// The safety pill shows above it.
-  final bool afterPill;
-
   /// The gap under the name capsule.
   static const double _gap = 6;
-
-  /// The gap under the pill's band: a two-line capsule fills that band but for about 1 dp, so
-  /// the line keeps about the name capsule's gap under it.
-  static const double _pillGap = 4;
 
   /// One line of the small text at the owner's text size.
   static double lineHeight(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(12) * 16 / 12;
 
-  /// What the line adds to the header: the gap and one line. Under the pill, the gap also has
-  /// the 8 dp its band leaves under a one-line capsule, which [SafetyPill.extent] leaves out.
-  static double extent(BuildContext context, {required bool afterPill}) =>
-      (afterPill ? 8 + _pillGap : _gap) + lineHeight(context);
+  /// What the line adds to the header: the gap and one line.
+  static double extent(BuildContext context) => _gap + lineHeight(context);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -85,7 +79,7 @@ class AgentStatusLine extends StatelessWidget {
       return Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
           LnSpace.pageGutter,
-          afterPill ? _pillGap : _gap,
+          _gap,
           LnSpace.pageGutter,
           0,
         ),

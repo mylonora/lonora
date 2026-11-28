@@ -480,20 +480,16 @@ FThemeData lnForuiTheme(
         ),
       }),
     ),
-    // forui's dark off switch is a #141414 thumb on a #222222 track (≈1.15:1 on the page): the
-    // track takes the tertiary ink and the thumb the ink, as forui's on switch inverts them.
-    switchStyle: p.isDark
-        ? switches.copyWith(
-            trackColor: switches.trackColor.replaceFirstWhere(
-              {},
-              (_) => p.fgSubtle,
-            ),
-            thumbColor: FWidgetStateMap({
-              WidgetState.disabled | WidgetState.selected: colors.background,
-              WidgetState.any: p.fg,
-            }),
-          )
-        : switches,
+    // forui's off switch barely shows: dark, a #141414 thumb on a #222222 track (≈1.15:1 on the
+    // page); light, a white thumb on a track as pale as a grouped card. The track takes the
+    // tertiary ink and the thumb the ink, as forui's on switch inverts them.
+    switchStyle: switches.copyWith(
+      trackColor: switches.trackColor.replaceFirstWhere({}, (_) => p.fgSubtle),
+      thumbColor: FWidgetStateMap({
+        WidgetState.disabled | WidgetState.selected: colors.background,
+        WidgetState.any: p.fg,
+      }),
+    ),
     toasterStyle: toaster.copyWith(
       toastAlignment: FToastAlignment.topCenter,
       toastStyle: (ts) => ts.copyWith(

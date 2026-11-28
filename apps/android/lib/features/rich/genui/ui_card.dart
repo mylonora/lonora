@@ -31,9 +31,9 @@ import 'spec.dart';
 
 const Duration _staleAfter = Duration(seconds: 120);
 
-/// The server's `go` routes on Android's own screens, pushed over the conversation so system
-/// Back returns to it. `market` is the Market screen, as the web's market page (Expo opened
-/// the charts); pushed, not switched to as a tab: Back on a tab's root leaves the app.
+/// The server's `go` routes on Android's own screens. `market` is the Market tab, as the web's
+/// market page (Expo opened the charts): switched to, so the tab bar shows it, and Back from it
+/// returns to Chats (HomeShell). The others open over the conversation, and Back returns to it.
 String? _route(String name) => switch (name) {
   'market' => Routes.market,
   'tasks' => Routes.tasks,
@@ -414,7 +414,12 @@ class _UiCardViewState extends State<UiCardView> {
         await _send(block, path, env, message);
       case 'go':
         final location = _route(asStr(action['route']));
-        if (location != null) await GoRouter.maybeOf(context)?.push(location);
+        final router = GoRouter.maybeOf(context);
+        if (location == Routes.market) {
+          router?.go(Routes.market);
+        } else if (location != null) {
+          await router?.push(location);
+        }
       case 'open':
         // A literal https URL the server matched to the owner's message or a tool result.
         final url = asStr(action['url']);

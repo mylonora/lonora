@@ -321,10 +321,12 @@ class _ConversationScreenState extends State<ConversationScreen>
   void _updateSafety() => _safety?.active = _safetyWanted;
 
   /// Whether the status line shows, with «حالة الوكيل التفصيلية» [detailed] or off: never an
-  /// older state after a failed read.
+  /// older state after a failed read, and never with the safety pill, which already says it.
   bool _statusLine(bool detailed) {
     final state = _safety?.state;
     return state != null &&
+        !_safety!.stale &&
+        !_safety!.showsPill &&
         agentStatusShown(state, detailed: detailed);
   }
 
@@ -949,10 +951,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                                 )
                               : null,
                           status: safety != null && _statusShown
-                              ? AgentStatusLine(
-                                  controller: safety,
-                                  afterPill: _safetyShown,
-                                )
+                              ? AgentStatusLine(controller: safety)
                               : null,
                         ),
                       ),

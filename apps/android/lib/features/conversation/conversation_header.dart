@@ -42,7 +42,7 @@ double conversationHeaderExtent(
     TitleCapsule.height +
     22 +
     (safety ? SafetyPill.extent(context) : 0) +
-    (status ? AgentStatusLine.extent(context, afterPill: safety) : 0);
+    (status ? AgentStatusLine.extent(context) : 0);
 
 /// The header circles' bottom: the canvas hides the transcript down to here.
 double _circlesBottom(BuildContext context) =>
@@ -93,7 +93,8 @@ class ConversationHeader extends StatelessWidget {
   /// The agent conversation's safety pill ([SafetyPill]), under the capsule while shown.
   final Widget? safety;
 
-  /// The agent's status line ([AgentStatusLine]), under the capsule (and the pill) while shown.
+  /// The agent's status line ([AgentStatusLine]), under the capsule while shown (never with the
+  /// pill).
   final Widget? status;
 
   @override

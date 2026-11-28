@@ -275,44 +275,53 @@ void main() {
       );
     });
 
-    test('off: a device authorization on its own has none; with a card, a '
-        'watch or a task it shows', () {
-      bool off(Json state) => agentStatusShown(state, detailed: false);
-      // The server's state when the agent waits only for a device authorization.
+    test('a device authorization on its own never has one, on or off; with a '
+        'card it shows', () {
+      // The server's state when the agent waits only for a device authorization, which the
+      // owner cannot settle in this app.
       final device = {
         ..._live(state: 'action_required'),
         'reason_code': 'device_authorization_required',
         'pending_authorization_count': 1,
         'pending_card_id': null,
       };
-      expect(off(device), isFalse);
-      expect(agentStatusShown(device, detailed: true), isTrue);
-      expect(off({...device, 'pending_card_id': 'card-1'}), isTrue);
-      expect(
-        off({
-          ...device,
-          'watches': [_watch()],
-          'watch_count': 1,
-        }),
-        isTrue,
-      );
-      expect(
-        off({
-          ...device,
-          'tasks': [
-            {'id': 'task-1', 'title': 'Weekly report', 'status': 'failed'},
-          ],
-        }),
-        isTrue,
-      );
-      expect(
-        off({
-          ..._live(state: 'action_required'),
-          'reason_code': 'owner_card_required',
-          'pending_card_id': 'card-1',
-        }),
-        isTrue,
-      );
+      for (final detailed in [false, true]) {
+        bool shown(Json state) => agentStatusShown(state, detailed: detailed);
+        expect(shown(device), isFalse, reason: 'detailed: $detailed');
+        expect(
+          shown({
+            ...device,
+            'watches': [_watch()],
+            'watch_count': 1,
+          }),
+          isFalse,
+          reason: 'detailed: $detailed',
+        );
+        expect(
+          shown({
+            ...device,
+            'tasks': [
+              {'id': 'task-1', 'title': 'Weekly report', 'status': 'failed'},
+            ],
+          }),
+          isFalse,
+          reason: 'detailed: $detailed',
+        );
+        expect(
+          shown({...device, 'pending_card_id': 'card-1'}),
+          isTrue,
+          reason: 'detailed: $detailed',
+        );
+        expect(
+          shown({
+            ..._live(state: 'action_required'),
+            'reason_code': 'owner_card_required',
+            'pending_card_id': 'card-1',
+          }),
+          isTrue,
+          reason: 'detailed: $detailed',
+        );
+      }
     });
   });
 
@@ -386,83 +395,63 @@ void main() {
       }
     });
 
-    testWidgets('a trading agent: the pill, then the line, from one read', (
+    testWidgets(
+      'a trading agent: while the pill shows the line gives way; once '
+      'it goes the line shows, from one read',
+      (tester) async {
+        var live = _uncertain;
+        await _pump(
+          tester,
+          state: _state(agent: _trader()),
+          live: () => live(),
+        );
+        expect(_pill, findsOneWidget);
+        expect(_line, findsNothing);
+        final context = tester.element(find.byType(ConversationScreen));
+        expect(
+          _listTop(tester),
+          conversationHeaderExtent(context, safety: true, status: false),
+        );
+        expect(_stateReads(), 1);
+        expect(_accountReads(), 1);
+        live = () => _monitoring();
+        await tester.pump(AgentReadiness.every);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(_stateReads(), 2, reason: 'one read for the pill and the line');
+        expect(_pill, findsNothing);
+        expect(_line, findsOneWidget);
+        expect(
+          _listTop(tester),
+          conversationHeaderExtent(context, safety: false, status: true),
+        );
+        _expectReadsOnly();
+      },
+    );
+
+    testWidgets('a failed read takes the line away until a read succeeds', (
       tester,
     ) async {
-      await _pump(
-        tester,
-        state: _state(agent: _trader()),
-        live: _uncertain,
-      );
-      expect(_pill, findsOneWidget);
-      expect(_line, findsOneWidget);
-      expect(_text(tester).data, uncertainLine(1, 'en'));
-      expect(
-        tester.getRect(_line).top,
-        greaterThanOrEqualTo(tester.getRect(_pill).bottom),
-      );
-      // Under the pill's two-line capsule, about the name capsule's 6 dp gap.
-      final capsule = find.descendant(
-        of: _pill,
-        matching: find.byWidgetPredicate(
-          (w) => w is Container && w.decoration is ShapeDecoration,
-        ),
-      );
-      expect(
-        tester.getRect(capsule).height,
-        greaterThan(40),
-        reason: '2 lines',
-      );
-      expect(
-        tester.getRect(_line).top - tester.getRect(capsule).bottom,
-        inInclusiveRange(4, 6),
-      );
-      expect(_stateReads(), 1);
-      await tester.pump(AgentReadiness.every);
-      expect(_stateReads(), 2, reason: 'one read for the pill and the line');
-      expect(_accountReads(), 1);
-      final context = tester.element(_line);
-      expect(
-        _listTop(tester),
-        conversationHeaderExtent(context, safety: true, status: true),
-      );
-      expect(
-        _listTop(tester),
-        closeTo(tester.getRect(_line).bottom + 22, 0.01),
-        reason: 'the transcript starts 22 dp under the line',
-      );
-      _expectReadsOnly();
-    });
-
-    testWidgets('a failed read takes the line away until a read succeeds; '
-        'the pill keeps its last state', (tester) async {
       var fail = false;
       await _pump(
         tester,
-        state: _state(agent: _trader()),
-        live: () => fail ? throw ApiError.network() : _uncertain(),
+        live: () => fail ? throw ApiError.network() : _monitoring(),
       );
       final context = tester.element(find.byType(ConversationScreen));
-      expect(_pill, findsOneWidget);
       expect(_line, findsOneWidget);
 
       fail = true;
       await tester.pump(AgentReadiness.every);
       await tester.pump();
       expect(_stateReads(), 2);
-      expect(_pill, findsOneWidget);
       expect(_line, findsNothing);
-      expect(_listTop(tester), conversationHeaderExtent(context, safety: true));
+      expect(_listTop(tester), conversationHeaderExtent(context));
 
       fail = false;
       await tester.pump(AgentReadiness.every);
       await tester.pump();
       expect(_stateReads(), 3);
       expect(_line, findsOneWidget);
-      expect(
-        _listTop(tester),
-        conversationHeaderExtent(context, safety: true, status: true),
-      );
+      expect(_listTop(tester), conversationHeaderExtent(context, status: true));
       _expectReadsOnly();
     });
 
@@ -637,23 +626,6 @@ void main() {
           await expectLater(
             find.byType(MaterialApp),
             matchesGoldenFile('goldens/status_line_$name.png'),
-          );
-        });
-      });
-
-      // A trading agent's usual case: an unconfirmed operation, on the pill and on the line.
-      testWidgets('pill and line $name', (tester) async {
-        await withRealShadows(() async {
-          await _pump(
-            tester,
-            state: _state(agent: _trader()),
-            live: _uncertain,
-            locale: locale,
-            brightness: brightness,
-          );
-          await expectLater(
-            find.byType(MaterialApp),
-            matchesGoldenFile('goldens/status_pill_line_$name.png'),
           );
         });
       });

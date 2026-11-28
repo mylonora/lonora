@@ -1,15 +1,18 @@
 // A card's go:market button («السوق» in the parity fixture) through the app's own router and
-// shell: it opens the Market screen (account, quotes, positions, watches), not the chart list,
-// and system Back then returns to the conversation instead of leaving the app (it opens over
-// the conversation: switching to the Market tab with go() would leave the app on Back). Both
-// Chats homes: the conversation as the tab's root (last conversation) and pushed over the list.
+// shell: it switches to the Market tab (account, quotes, positions, watches), not the chart
+// list, with the tab bar on Market, and system Back then returns to Chats and its conversation
+// instead of leaving the app. Both Chats homes: the conversation as the tab's root (last
+// conversation) and pushed over the list. Back on another tab's root also returns to Chats; on
+// the Chats tab's root it leaves the app.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lonora/app/router.dart';
 import 'package:lonora/app/routes.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/json.dart';
+import 'package:lonora/design/design.dart';
 import 'package:lonora/features/charts/charts_screen.dart';
 import 'package:lonora/features/conversation/conversation_screen.dart';
 import 'package:lonora/features/market/market_screen.dart';
@@ -113,7 +116,7 @@ void main() {
   }
 
   for (final mode in HomeMode.values) {
-    testWidgets('go market opens the Market screen; Back comes back to the '
+    testWidgets('go market switches to the Market tab; Back comes back to the '
         'conversation (${mode.name} home)', (tester) async {
       _answerThread('market');
       final left = await pumpApp(tester, mode);
@@ -122,6 +125,12 @@ void main() {
       await settle(tester);
       expect(find.byType(MarketScreen), findsOneWidget);
       expect(find.byType(ChartsScreen), findsNothing);
+      expect(
+        tester
+            .widget<FloatingTabBar>(find.byType(FloatingTabBar))
+            .selectedIndex,
+        1,
+      );
       await tester.binding.handlePopRoute();
       await settle(tester);
       expect(left, isEmpty);
@@ -134,6 +143,35 @@ void main() {
       );
     });
   }
+
+  testWidgets(
+    'Back on another tab\'s root returns to Chats; on Chats it leaves '
+    'the app',
+    (tester) async {
+      _answerThread('market');
+      final left = await pumpApp(tester, HomeMode.list);
+      final router = GoRouter.of(
+        tester.element(find.byType(ConversationScreen)),
+      );
+      router.go(Routes.chats);
+      await settle(tester);
+      for (final tab in [Routes.me, Routes.market, Routes.attention]) {
+        router.go(tab);
+        await settle(tester);
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+        expect(left, isEmpty, reason: tab);
+        expect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          Routes.chats,
+          reason: tab,
+        );
+      }
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(left, ['SystemNavigator.pop']);
+    },
+  );
 
   testWidgets('another go route keeps its page over the conversation', (
     tester,
