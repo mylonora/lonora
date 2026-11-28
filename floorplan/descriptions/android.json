@@ -1,0 +1,1200 @@
+{
+  "files": {
+    "apps/android/lib/app/app.dart": {
+      "name": "App",
+      "description": "The LonoraApp code of the Android app's app."
+    },
+    "apps/android/lib/app/app_strings.dart": {
+      "name": "App strings",
+      "description": "Android-only shell labels (tab destinations)."
+    },
+    "apps/android/lib/app/deep_links.dart": {
+      "name": "Deep links",
+      "description": "Content shared into Lonora from another app (\"Send to Lonora\")."
+    },
+    "apps/android/lib/app/home_shell.dart": {
+      "name": "Home shell",
+      "description": "The tab shell."
+    },
+    "apps/android/lib/app/router.dart": {
+      "name": "Router",
+      "description": "Part of the Android app's app code."
+    },
+    "apps/android/lib/app/routes.dart": {
+      "name": "Routes",
+      "description": "Route paths."
+    },
+    "apps/android/lib/app/services.dart": {
+      "name": "Services",
+      "description": "Service locator (get_it)."
+    },
+    "apps/android/lib/app/splash_screen.dart": {
+      "name": "Splash screen",
+      "description": "Continues the native launch surface (same background, same centered Lonora mark) while the stored session is restored, so the hand-off from the system splash is seamless."
+    },
+    "apps/android/lib/app/teardown.dart": {
+      "name": "Teardown",
+      "description": "Owner-scoped data that must not survive a sign-out or a server change."
+    },
+    "apps/android/lib/avatar/avatar.dart": {
+      "name": "Avatar",
+      "description": "Lonora agent avatar."
+    },
+    "apps/android/lib/avatar/src/avatar_colors.dart": {
+      "name": "Avatar colors",
+      "description": "Shell palette and colour resolution."
+    },
+    "apps/android/lib/avatar/src/avatar_faces.dart": {
+      "name": "Avatar faces",
+      "description": "Face catalogue of the avatar studio."
+    },
+    "apps/android/lib/avatar/src/avatar_motion.dart": {
+      "name": "Avatar motion",
+      "description": "Port of packages/core/src/avatar-motion.ts:15-106 (`AvatarMotion`)."
+    },
+    "apps/android/lib/avatar/src/avatar_painter.dart": {
+      "name": "Avatar painter",
+      "description": "CustomPainter that draws one avatar frame exactly as the native SVG renderer composes it."
+    },
+    "apps/android/lib/avatar/src/avatar_state.dart": {
+      "name": "Avatar state",
+      "description": "Avatar state ids and their derivation from observed activity."
+    },
+    "apps/android/lib/avatar/src/avatar_studio.dart": {
+      "name": "Avatar studio",
+      "description": "Embeddable avatar studio body."
+    },
+    "apps/android/lib/avatar/src/group_avatar.dart": {
+      "name": "Group avatar",
+      "description": "Group avatar."
+    },
+    "apps/android/lib/avatar/src/lonora_avatar.dart": {
+      "name": "Lonora avatar",
+      "description": "The Lonora agent avatar widget."
+    },
+    "apps/android/lib/avatar/src/motion.dart": {
+      "name": "Motion",
+      "description": "Pure motion and geometry maths of the Lonora avatar."
+    },
+    "apps/android/lib/core/api/api_client.dart": {
+      "name": "Api client",
+      "description": "Normalises a server address the way the Expo client does."
+    },
+    "apps/android/lib/core/api/api_error.dart": {
+      "name": "Api error",
+      "description": "An error answered by the Lonora API (`{code, request_id}` envelope) or a transport failure."
+    },
+    "apps/android/lib/core/broker_identity.dart": {
+      "name": "Broker identity",
+      "description": "Shared by the market, the charts and an agent's market scope."
+    },
+    "apps/android/lib/core/json.dart": {
+      "name": "Json",
+      "description": "Tolerant readers for server JSON."
+    },
+    "apps/android/lib/core/models/models.dart": {
+      "name": "Models",
+      "description": "Core Lonora domain models shared by every feature."
+    },
+    "apps/android/lib/core/realtime/event_stream.dart": {
+      "name": "Event stream",
+      "description": "The owner's live event feed over `wss://<server>/api/ws/events`."
+    },
+    "apps/android/lib/core/realtime/lonora_event.dart": {
+      "name": "Lonora event",
+      "description": "One envelope of the owner's durable event feed (`/api/ws/events`)."
+    },
+    "apps/android/lib/core/storage/held_operations.dart": {
+      "name": "Held operations",
+      "description": "One owner order identity kept for one ticket action until its outcome settles."
+    },
+    "apps/android/lib/core/storage/local_store.dart": {
+      "name": "Local store",
+      "description": "Small JSON documents on this phone (cached snapshots, outbox, drafts), namespaced by server + owner so two accounts never see each other's data."
+    },
+    "apps/android/lib/core/storage/secure_store.dart": {
+      "name": "Secure store",
+      "description": "The signed-in session as stored on this phone."
+    },
+    "apps/android/lib/design/components/action_card.dart": {
+      "name": "Action card",
+      "description": "Bordered conversation card used for approvals and permissions, on forui's [FCard.raw]."
+    },
+    "apps/android/lib/design/components/anchored_menu.dart": {
+      "name": "Anchored menu",
+      "description": "The long-press menu of a message."
+    },
+    "apps/android/lib/design/components/badges.dart": {
+      "name": "Badges",
+      "description": "Unread count pill (\"3\", \"99+\") on forui's [FBadge]."
+    },
+    "apps/android/lib/design/components/block_button.dart": {
+      "name": "Block button",
+      "description": "The BlockButtonVariant code of the Android app's design/components."
+    },
+    "apps/android/lib/design/components/chat_list_row.dart": {
+      "name": "Chat list row",
+      "description": "How a row's preview line is decorated."
+    },
+    "apps/android/lib/design/components/chips.dart": {
+      "name": "Chips",
+      "description": "Selectable chips."
+    },
+    "apps/android/lib/design/components/circle_icon_button.dart": {
+      "name": "Circle icon button",
+      "description": "Floating circular chrome button."
+    },
+    "apps/android/lib/design/components/composer.dart": {
+      "name": "Composer",
+      "description": "The message composer pill."
+    },
+    "apps/android/lib/design/components/drawer_scaffold.dart": {
+      "name": "Drawer scaffold",
+      "description": "A push-reveal drawer on the start side."
+    },
+    "apps/android/lib/design/components/explore.dart": {
+      "name": "Explore",
+      "description": "Section title with a trailing chevron (\"Recommendation ›\"), 16/500 muted."
+    },
+    "apps/android/lib/design/components/floating_tab_bar.dart": {
+      "name": "Floating tab bar",
+      "description": "One destination of the [FloatingTabBar]."
+    },
+    "apps/android/lib/design/components/glyphs.dart": {
+      "name": "Glyphs",
+      "description": "Lonora-drawn glyphs for the few places Lucide has no equivalent (filled tab states, the two-bar sidebar menu, the send arrow)."
+    },
+    "apps/android/lib/design/components/icons.dart": {
+      "name": "Icons",
+      "description": "Lucide icons that point along the reading direction, so they flip in right-to-left layouts (as Material mirrors its undo, reply, log-out and list glyphs)."
+    },
+    "apps/android/lib/design/components/inline_event_row.dart": {
+      "name": "Inline event row",
+      "description": "The InlineEventAlignment code of the Android app's design/components."
+    },
+    "apps/android/lib/design/components/jump_to_latest.dart": {
+      "name": "Jump to latest",
+      "description": "Ø36 circle with a 20 dp arrow-down in the warm ink that appears when the conversation is scrolled away from the latest message."
+    },
+    "apps/android/lib/design/components/menu_pill_button.dart": {
+      "name": "Menu pill button",
+      "description": "The conversation header's ☰ button that opens the chat drawer."
+    },
+    "apps/android/lib/design/components/message_bubble.dart": {
+      "name": "Message bubble",
+      "description": "The BubbleSender code of the Android app's design/components."
+    },
+    "apps/android/lib/design/components/popover_menu.dart": {
+      "name": "Popover menu",
+      "description": "Anchored popover menus."
+    },
+    "apps/android/lib/design/components/schedule_card.dart": {
+      "name": "Schedule card",
+      "description": "A label/value pair inside a [ScheduleCard] (\"When\" / \"Every day at 8:00 AM\")."
+    },
+    "apps/android/lib/design/components/screen_header.dart": {
+      "name": "Screen header",
+      "description": "Top chrome row."
+    },
+    "apps/android/lib/design/components/settings.dart": {
+      "name": "Settings",
+      "description": "Settings building blocks."
+    },
+    "apps/android/lib/design/components/sheets.dart": {
+      "name": "Sheets",
+      "description": "Sheets, dialogs and menus on forui's own overlays (showFSheet, showFDialog/FDialog, FPopoverMenu) and Flutter's CupertinoSheetRoute (the stacked full-height sheet)."
+    },
+    "apps/android/lib/design/components/spinner.dart": {
+      "name": "Spinner",
+      "description": "Small ring spinner."
+    },
+    "apps/android/lib/design/components/states.dart": {
+      "name": "States",
+      "description": "Centred empty state."
+    },
+    "apps/android/lib/design/components/tappable.dart": {
+      "name": "Tappable",
+      "description": "forui's [FTappable] with Lonora's press feedback and conveniences."
+    },
+    "apps/android/lib/design/components/title_capsule.dart": {
+      "name": "Title capsule",
+      "description": "Chat-header identity."
+    },
+    "apps/android/lib/design/components/toast.dart": {
+      "name": "Toast",
+      "description": "The LnToastKind code of the Android app's design/components."
+    },
+    "apps/android/lib/design/components/typing_dots.dart": {
+      "name": "Typing dots",
+      "description": "Three bouncing dots (\"agent is typing\")."
+    },
+    "apps/android/lib/design/design.dart": {
+      "name": "Design",
+      "description": "Lonora design system."
+    },
+    "apps/android/lib/design/theme.dart": {
+      "name": "Theme",
+      "description": "Lonora theme."
+    },
+    "apps/android/lib/design/tokens.dart": {
+      "name": "Tokens",
+      "description": "Design tokens for Lonora Android."
+    },
+    "apps/android/lib/features/agents/agent_memory_screen.dart": {
+      "name": "Agent memory screen",
+      "description": "«الذاكرة» (/agent/:id/memory)."
+    },
+    "apps/android/lib/features/agents/agent_profile_screen.dart": {
+      "name": "Agent profile screen",
+      "description": "«ملف الوكيل» (/agent/:id)."
+    },
+    "apps/android/lib/features/agents/agent_settings_screen.dart": {
+      "name": "Agent settings screen",
+      "description": "«إعدادات الوكيل» (/agent/:id/settings)."
+    },
+    "apps/android/lib/features/agents/agents_screen.dart": {
+      "name": "Agents screen",
+      "description": "«إدارة الوكلاء», composed from the list row."
+    },
+    "apps/android/lib/features/agents/create_agent_sheet.dart": {
+      "name": "Create agent sheet",
+      "description": "«وكيل جديد» in a stacked sheet."
+    },
+    "apps/android/lib/features/agents/instructions_screen.dart": {
+      "name": "Instructions screen",
+      "description": "«التعليمات» (/agent/:id/instructions)."
+    },
+    "apps/android/lib/features/agents/memory/knowledge_section.dart": {
+      "name": "Knowledge section",
+      "description": "«المعرفة»."
+    },
+    "apps/android/lib/features/agents/memory/memory_revisions.dart": {
+      "name": "Memory revisions",
+      "description": "«التغييرات»."
+    },
+    "apps/android/lib/features/agents/memory/resource_sections.dart": {
+      "name": "Resource sections",
+      "description": "«الأهداف» and «مسودة العمل»."
+    },
+    "apps/android/lib/features/agents/memory/semantic_section.dart": {
+      "name": "Semantic section",
+      "description": "«الذاكرة الدلالية · اختيارية»."
+    },
+    "apps/android/lib/features/agents/profile/agent_data.dart": {
+      "name": "Agent data",
+      "description": "Screen-local reads and writes of one agent's own records for the profile, settings and memory pages (lonora-api-contract §8–§11)."
+    },
+    "apps/android/lib/features/agents/profile/agent_hub.dart": {
+      "name": "Agent hub",
+      "description": "The profile hub's hero."
+    },
+    "apps/android/lib/features/agents/profile/agent_page.dart": {
+      "name": "Agent page",
+      "description": "Page chrome shared by the agent, skills, routines, tasks and knowledge pages, composed from the kit."
+    },
+    "apps/android/lib/features/agents/profile/agent_strings.dart": {
+      "name": "Agent strings",
+      "description": "Android-only labels of the agent profile, agent settings, agent memory and «ما أعرفه عنك» pages."
+    },
+    "apps/android/lib/features/agents/settings/avatar_editor.dart": {
+      "name": "Avatar editor",
+      "description": "The avatar studio."
+    },
+    "apps/android/lib/features/agents/settings/delivery_section.dart": {
+      "name": "Delivery section",
+      "description": "One agent's delivery rules."
+    },
+    "apps/android/lib/features/agents/settings/mandate_section.dart": {
+      "name": "Mandate section",
+      "description": "The agent's trading Mandate (Full / Ask), exactly as the Expo settings row and the Web chip menu change it."
+    },
+    "apps/android/lib/features/agents/settings/market_section.dart": {
+      "name": "Market section",
+      "description": "The agent's market scope."
+    },
+    "apps/android/lib/features/agents/settings/model_section.dart": {
+      "name": "Model section",
+      "description": "One agent's model."
+    },
+    "apps/android/lib/features/attention/attention_actions.dart": {
+      "name": "Attention actions",
+      "description": "«يحتاج انتباهك» reads and the seen mark."
+    },
+    "apps/android/lib/features/attention/attention_screen.dart": {
+      "name": "Attention screen",
+      "description": "«يحتاج انتباهك» — the Attention circle's destination."
+    },
+    "apps/android/lib/features/attention/attention_strings.dart": {
+      "name": "Attention strings",
+      "description": "Android-only labels of «يحتاج انتباهك»."
+    },
+    "apps/android/lib/features/auth/auth_strings.dart": {
+      "name": "Auth strings",
+      "description": "Android-only labels of the sign-in, server and connect screens."
+    },
+    "apps/android/lib/features/auth/auth_widgets.dart": {
+      "name": "Auth widgets",
+      "description": "Small pieces shared by the sign-in, server and connect screens."
+    },
+    "apps/android/lib/features/auth/connect_screen.dart": {
+      "name": "Connect screen",
+      "description": "`lonora://connect?server=…&token=…` (Lonora Cloud's \"Open in the app\")."
+    },
+    "apps/android/lib/features/auth/server_check.dart": {
+      "name": "Server check",
+      "description": "Server address rules and the first-run probe."
+    },
+    "apps/android/lib/features/auth/server_screen.dart": {
+      "name": "Server screen",
+      "description": "The server step."
+    },
+    "apps/android/lib/features/auth/sign_in_screen.dart": {
+      "name": "Sign in screen",
+      "description": "Sign-in and first-run owner setup."
+    },
+    "apps/android/lib/features/cards/card_parts.dart": {
+      "name": "Card parts",
+      "description": "Shared pieces of the conversation's fixed cards, composed from the Lonora kit."
+    },
+    "apps/android/lib/features/cards/cards_actions.dart": {
+      "name": "Cards actions",
+      "description": "Server reads and owner taps of the conversation's fixed cards."
+    },
+    "apps/android/lib/features/cards/cards_strings.dart": {
+      "name": "Cards strings",
+      "description": "Part of the Android app's features/cards code."
+    },
+    "apps/android/lib/features/cards/execution_receipt_card.dart": {
+      "name": "Execution receipt card",
+      "description": "The Execution Receipt, laid out like the kit's ScheduleCard."
+    },
+    "apps/android/lib/features/cards/fixed_cards.dart": {
+      "name": "Fixed cards",
+      "description": "The live fixed card a lonora-ui v2 trusted Slot names (docs/genui.md §4a)."
+    },
+    "apps/android/lib/features/cards/owner_action_card.dart": {
+      "name": "Owner action card",
+      "description": "The owner action card (permission card), drawn like the other fixed cards."
+    },
+    "apps/android/lib/features/cards/peer_card.dart": {
+      "name": "Peer card",
+      "description": "A persisted exchange between two agents."
+    },
+    "apps/android/lib/features/cards/thread_cards.dart": {
+      "name": "Thread cards",
+      "description": "A fixed card placed in the conversation timeline (owner action, trade approval, execution receipt...)."
+    },
+    "apps/android/lib/features/cards/trade_approval_card.dart": {
+      "name": "Trade approval card",
+      "description": "The trade approval card laid out as an approval card."
+    },
+    "apps/android/lib/features/charts/chart_bridge.dart": {
+      "name": "Chart bridge",
+      "description": "The bridge between the app and its chart page (assets/chart/lonora-chart.js, whose header lists the same messages), version 1."
+    },
+    "apps/android/lib/features/charts/chart_toolbar.dart": {
+      "name": "Chart toolbar",
+      "description": "The chart's light toolbar (it follows the interface's direction."
+    },
+    "apps/android/lib/features/charts/charts_data.dart": {
+      "name": "Charts data",
+      "description": "Lonora's persistent market charts."
+    },
+    "apps/android/lib/features/charts/charts_screen.dart": {
+      "name": "Charts screen",
+      "description": "Lonora's persistent market charts."
+    },
+    "apps/android/lib/features/charts/charts_strings.dart": {
+      "name": "Charts strings",
+      "description": "The licence files bundled with the chart page (assets/chart/vendor)."
+    },
+    "apps/android/lib/features/charts/kline_chart.dart": {
+      "name": "Kline chart",
+      "description": "The market chart."
+    },
+    "apps/android/lib/features/charts/sparkline.dart": {
+      "name": "Sparkline",
+      "description": "The symbol sheet's price sparkline on fl_chart, and the readout time it and the charts screen print."
+    },
+    "apps/android/lib/features/chats/archived_screen.dart": {
+      "name": "Archived screen",
+      "description": "«المؤرشفة», composed from the kit."
+    },
+    "apps/android/lib/features/chats/chat_commands.dart": {
+      "name": "Chat commands",
+      "description": "What the row menu and the selection do."
+    },
+    "apps/android/lib/features/chats/chat_drawer.dart": {
+      "name": "Chat drawer",
+      "description": "The chat drawer of the last-conversation home."
+    },
+    "apps/android/lib/features/chats/chat_rows.dart": {
+      "name": "Chat rows",
+      "description": "The conversation list's rows, filters and selection arithmetic."
+    },
+    "apps/android/lib/features/chats/chat_text.dart": {
+      "name": "Chat text",
+      "description": "Text helpers of the chat list and search."
+    },
+    "apps/android/lib/features/chats/chat_widgets.dart": {
+      "name": "Chat widgets",
+      "description": "Pieces of the chats feature built from the design kit."
+    },
+    "apps/android/lib/features/chats/chats_actions.dart": {
+      "name": "Chats actions",
+      "description": "The chat list's server actions, shared with Web and the Expo app."
+    },
+    "apps/android/lib/features/chats/chats_home.dart": {
+      "name": "Chats home",
+      "description": "The Chats tab's root."
+    },
+    "apps/android/lib/features/chats/chats_screen.dart": {
+      "name": "Chats screen",
+      "description": "المحادثات."
+    },
+    "apps/android/lib/features/chats/chats_strings.dart": {
+      "name": "Chats strings",
+      "description": "Android-only labels of the chats, search, agents list, groups and share picker screens."
+    },
+    "apps/android/lib/features/chats/list_sheets.dart": {
+      "name": "List sheets",
+      "description": "Custom lists."
+    },
+    "apps/android/lib/features/chats/pull_to_refresh.dart": {
+      "name": "Pull to refresh",
+      "description": "Pull-to-refresh with the kit's spinner."
+    },
+    "apps/android/lib/features/chats/search_feed.dart": {
+      "name": "Search feed",
+      "description": "The unified search's paging (packages/core/src/search-feed.ts)."
+    },
+    "apps/android/lib/features/chats/search_screen.dart": {
+      "name": "Search screen",
+      "description": "Search (a field in the header slot over list rows)."
+    },
+    "apps/android/lib/features/conversation/agent_status_line.dart": {
+      "name": "Agent status line",
+      "description": "The agent's status line in a direct agent conversation."
+    },
+    "apps/android/lib/features/conversation/assist_list.dart": {
+      "name": "Assist list",
+      "description": "The composer's @ and «/» lists."
+    },
+    "apps/android/lib/features/conversation/composer_assist.dart": {
+      "name": "Composer assist",
+      "description": "The composer's @mentions and «/» commands, ported from Lonora's shared rules (packages/core/src/composer-mentions.ts, composer-commands.ts, message-parts.ts `pendingVoiceRich`) and the command rows of apps/mobile/lib/commands.ts and…"
+    },
+    "apps/android/lib/features/conversation/composer_text.dart": {
+      "name": "Composer text",
+      "description": "The composer field's controller."
+    },
+    "apps/android/lib/features/conversation/conversation_actions.dart": {
+      "name": "Conversation actions",
+      "description": "Conversation-only actions."
+    },
+    "apps/android/lib/features/conversation/conversation_composer.dart": {
+      "name": "Conversation composer",
+      "description": "The conversation composer."
+    },
+    "apps/android/lib/features/conversation/conversation_header.dart": {
+      "name": "Conversation header",
+      "description": "Conversation header."
+    },
+    "apps/android/lib/features/conversation/conversation_screen.dart": {
+      "name": "Conversation screen",
+      "description": "The conversation."
+    },
+    "apps/android/lib/features/conversation/conversation_strings.dart": {
+      "name": "Conversation strings",
+      "description": "Part of the Android app's features/conversation code."
+    },
+    "apps/android/lib/features/conversation/conversation_timeline.dart": {
+      "name": "Conversation timeline",
+      "description": "What the conversation draws, in order."
+    },
+    "apps/android/lib/features/conversation/draft_store.dart": {
+      "name": "Draft store",
+      "description": "Composer drafts on this phone, as Lonora's Expo app keeps them with Web's mention ranges."
+    },
+    "apps/android/lib/features/conversation/message_menu.dart": {
+      "name": "Message menu",
+      "description": "Message long-press menu, anchored to the message."
+    },
+    "apps/android/lib/features/conversation/message_widgets.dart": {
+      "name": "Message widgets",
+      "description": "Transcript rows built from the design kit."
+    },
+    "apps/android/lib/features/conversation/question_card.dart": {
+      "name": "Question card",
+      "description": "The agent's question (`Run.input_requests[]`), drawn in place of the message that holds it, as apps/mobile/components/conversation-question.tsx."
+    },
+    "apps/android/lib/features/conversation/run_rows.dart": {
+      "name": "Run rows",
+      "description": "Run rows in the transcript, composed from the inline event row."
+    },
+    "apps/android/lib/features/conversation/safety_pill.dart": {
+      "name": "Safety pill",
+      "description": "The safety pill of an agent's conversation and its sheet."
+    },
+    "apps/android/lib/features/files/artifact_screen.dart": {
+      "name": "Artifact screen",
+      "description": "One file."
+    },
+    "apps/android/lib/features/files/artifacts_screen.dart": {
+      "name": "Artifacts screen",
+      "description": "The files library."
+    },
+    "apps/android/lib/features/files/file_name_title.dart": {
+      "name": "File name title",
+      "description": "A file name as a pushed page's header title."
+    },
+    "apps/android/lib/features/files/file_ops.dart": {
+      "name": "File ops",
+      "description": "What the owner does with a file."
+    },
+    "apps/android/lib/features/files/files_data.dart": {
+      "name": "Files data",
+      "description": "The owner's files (artifacts)."
+    },
+    "apps/android/lib/features/files/files_strings.dart": {
+      "name": "Files strings",
+      "description": "Android-only labels of the files screens."
+    },
+    "apps/android/lib/features/files/image_viewer_screen.dart": {
+      "name": "Image viewer screen",
+      "description": "A file's image, full screen."
+    },
+    "apps/android/lib/features/groups/create_group_sheet.dart": {
+      "name": "Create group sheet",
+      "description": "«مجموعة جديدة» in a stacked sheet, and the same form as the /groups/new page (deep links)."
+    },
+    "apps/android/lib/features/groups/form_sheet.dart": {
+      "name": "Form sheet",
+      "description": "A stacked sheet that holds a form (create an agent, create a group)."
+    },
+    "apps/android/lib/features/groups/group_actions.dart": {
+      "name": "Group actions",
+      "description": "Groups on the server."
+    },
+    "apps/android/lib/features/groups/group_settings_screen.dart": {
+      "name": "Group settings screen",
+      "description": "«إعدادات المجموعة»."
+    },
+    "apps/android/lib/features/groups/leave_guard.dart": {
+      "name": "Leave guard",
+      "description": "Asks before a group form with unsaved edits is left."
+    },
+    "apps/android/lib/features/groups/member_picker.dart": {
+      "name": "Member picker",
+      "description": "The agents a group can hold, as check-circle rows with a search filter («Add members», member search, member limit)."
+    },
+    "apps/android/lib/features/groups/new_group_screen.dart": {
+      "name": "New group screen",
+      "description": "«مجموعة جديدة» as a page (/groups/new, for deep links and «مجموعة من المحددين» links)."
+    },
+    "apps/android/lib/features/lock/app_lock.dart": {
+      "name": "App lock",
+      "description": "«قفل التطبيق», as Lonora's Web client has it."
+    },
+    "apps/android/lib/features/lock/lock_code.dart": {
+      "name": "Lock code",
+      "description": "The app lock's code is never kept."
+    },
+    "apps/android/lib/features/lock/lock_screen.dart": {
+      "name": "Lock screen",
+      "description": "The lock layer over the whole app."
+    },
+    "apps/android/lib/features/lock/lock_strings.dart": {
+      "name": "Lock strings",
+      "description": "Labels of the app lock."
+    },
+    "apps/android/lib/features/market/market_data.dart": {
+      "name": "Market data",
+      "description": "Market data of the owner, read-only."
+    },
+    "apps/android/lib/features/market/market_kit.dart": {
+      "name": "Market kit",
+      "description": "Shared pieces of the market, charts, attention and files screens (work package F)."
+    },
+    "apps/android/lib/features/market/market_screen.dart": {
+      "name": "Market screen",
+      "description": "The Market tab."
+    },
+    "apps/android/lib/features/market/market_strings.dart": {
+      "name": "Market strings",
+      "description": "Android-only labels of the Market tab."
+    },
+    "apps/android/lib/features/market/market_widgets.dart": {
+      "name": "Market widgets",
+      "description": "Pieces of the Market tab, composed from the kit's explore components (design/components/explore.dart."
+    },
+    "apps/android/lib/features/market/symbol_sheet.dart": {
+      "name": "Symbol sheet",
+      "description": "Sheets of the Market tab."
+    },
+    "apps/android/lib/features/market/watch_sheet.dart": {
+      "name": "Watch sheet",
+      "description": "A new watch on one market."
+    },
+    "apps/android/lib/features/me/me_actions.dart": {
+      "name": "Me actions",
+      "description": "«Clear cache», after a confirmation."
+    },
+    "apps/android/lib/features/me/me_data.dart": {
+      "name": "Me data",
+      "description": "Screen-local reads and writes of the owner's own records (Me tab, account and notification pages)."
+    },
+    "apps/android/lib/features/me/me_screen.dart": {
+      "name": "Me screen",
+      "description": "The Me tab."
+    },
+    "apps/android/lib/features/me/me_strings.dart": {
+      "name": "Me strings",
+      "description": "Android-only labels of the Me tab."
+    },
+    "apps/android/lib/features/me/owner_knowledge_screen.dart": {
+      "name": "Owner knowledge screen",
+      "description": "«ما أعرفه عنك» (/me/knowledge)."
+    },
+    "apps/android/lib/features/rich/artifact_image.dart": {
+      "name": "Artifact image",
+      "description": "Bytes of artifacts already drawn, newest last, bounded (~24 MB), for one owner on one server."
+    },
+    "apps/android/lib/features/rich/code_block.dart": {
+      "name": "Code block",
+      "description": "The highlighter engine is flutter_highlighter's own dependency (same pinned version)."
+    },
+    "apps/android/lib/features/rich/genui/card_icon.dart": {
+      "name": "Card icon",
+      "description": "One of Lonora's 24-unit stroke icons (packages/ui-tokens/src/icons.ts), as both card renderers draw them."
+    },
+    "apps/android/lib/features/rich/genui/card_icons.g.dart": {
+      "name": "Card icons",
+      "description": "Generated from packages/ui-tokens/src/icons.ts (Lonora's own 24-unit stroke icon set, drawn by the web and mobile card renderers)."
+    },
+    "apps/android/lib/features/rich/genui/expr.dart": {
+      "name": "Expr",
+      "description": "Port of packages/core/src/genui/expr.ts and limits.ts."
+    },
+    "apps/android/lib/features/rich/genui/functions.dart": {
+      "name": "Functions",
+      "description": "Port of packages/core/src/genui/functions.ts."
+    },
+    "apps/android/lib/features/rich/genui/spec.dart": {
+      "name": "Spec",
+      "description": "Ports of packages/core/src/genui/{spec,input,markdown,submit}.ts and packages/contracts/src/genui-catalog.ts."
+    },
+    "apps/android/lib/features/rich/genui/ui_card.dart": {
+      "name": "Ui card",
+      "description": "A lonora-ui v2 card on Android, natively."
+    },
+    "apps/android/lib/features/rich/markdown_parse.dart": {
+      "name": "Markdown parse",
+      "description": "Lonora's Markdown dialect for agent text, parsed into a small block model the renderer draws."
+    },
+    "apps/android/lib/features/rich/markdown_view.dart": {
+      "name": "Markdown view",
+      "description": "Renders Lonora Markdown (agent replies) in the conversation's visual language."
+    },
+    "apps/android/lib/features/rich/rich_actions.dart": {
+      "name": "Rich actions",
+      "description": "A lonora-ui v2 card send."
+    },
+    "apps/android/lib/features/rich/rich_content_view.dart": {
+      "name": "Rich content view",
+      "description": "Renders a message's body."
+    },
+    "apps/android/lib/features/rich/rich_parts.dart": {
+      "name": "Rich parts",
+      "description": "Port of `validateRichContent` (packages/core/src/visual-response.ts) and message-parts.ts."
+    },
+    "apps/android/lib/features/rich/rich_slider.dart": {
+      "name": "Rich slider",
+      "description": "A card slider in the kit's colours."
+    },
+    "apps/android/lib/features/rich/rich_strings.dart": {
+      "name": "Rich strings",
+      "description": "Part of the Android app's features/rich code."
+    },
+    "apps/android/lib/features/rich/visual/visual_document.dart": {
+      "name": "Visual document",
+      "description": "Port of the v1 half of packages/core/src/visual-response.ts."
+    },
+    "apps/android/lib/features/rich/visual/visual_view.dart": {
+      "name": "Visual view",
+      "description": "Legacy v1 visual documents (`rich_content` parts written before lonora-ui v2), drawn natively with the Lonora kit."
+    },
+    "apps/android/lib/features/rich/voice_note.dart": {
+      "name": "Voice note",
+      "description": "An owner voice note (`rich_content` voice part, server-written)."
+    },
+    "apps/android/lib/features/routines/routine_board.dart": {
+      "name": "Routine board",
+      "description": "The routines list and a routine's detail."
+    },
+    "apps/android/lib/features/routines/routine_editor.dart": {
+      "name": "Routine editor",
+      "description": "The routine editor."
+    },
+    "apps/android/lib/features/routines/routines_data.dart": {
+      "name": "Routines data",
+      "description": "Lonora routines (`/routines`, lonora-api-contract §10) and the editor's schedule model."
+    },
+    "apps/android/lib/features/routines/routines_screen.dart": {
+      "name": "Routines screen",
+      "description": "«المهام المجدولة» (/routines?agent=)."
+    },
+    "apps/android/lib/features/routines/routines_strings.dart": {
+      "name": "Routines strings",
+      "description": "Android-only labels of the routines pages."
+    },
+    "apps/android/lib/features/settings/about_screen.dart": {
+      "name": "About screen",
+      "description": "About."
+    },
+    "apps/android/lib/features/settings/account_screen.dart": {
+      "name": "Account screen",
+      "description": "Account, built from forui tile groups."
+    },
+    "apps/android/lib/features/settings/appearance_screen.dart": {
+      "name": "Appearance screen",
+      "description": "Appearance."
+    },
+    "apps/android/lib/features/settings/integrations/broker_pages.dart": {
+      "name": "Broker pages",
+      "description": "«ربط الوسيط» and «حساب التداول», built from tile groups, fields and block buttons."
+    },
+    "apps/android/lib/features/settings/integrations/channel_sheets.dart": {
+      "name": "Channel sheets",
+      "description": "News domains, RSS feeds and Telegram."
+    },
+    "apps/android/lib/features/settings/integrations/ext_common.dart": {
+      "name": "Ext common",
+      "description": "Shared pieces of the integrations, models, usage and running pages (WP-A2), built from the kit's tiles, chips and buttons only."
+    },
+    "apps/android/lib/features/settings/integrations/integrations_data.dart": {
+      "name": "Integrations data",
+      "description": "Screen-local reads and writes of the integrations pages (lonora-api-contract §18, §11.4, §3.3."
+    },
+    "apps/android/lib/features/settings/integrations/integrations_strings.dart": {
+      "name": "Integrations strings",
+      "description": "Android-only labels of the integrations pages (integrations, model providers, trading accounts, MCP servers, news and channels)."
+    },
+    "apps/android/lib/features/settings/integrations/mcp_pages.dart": {
+      "name": "Mcp pages",
+      "description": "MCP servers."
+    },
+    "apps/android/lib/features/settings/integrations/providers_page.dart": {
+      "name": "Providers page",
+      "description": "«مزوّدو النماذج» and a provider's key, built from the kit."
+    },
+    "apps/android/lib/features/settings/integrations/sources_sheet.dart": {
+      "name": "Sources sheet",
+      "description": "«المصادر الموثوقة»."
+    },
+    "apps/android/lib/features/settings/integrations_screen.dart": {
+      "name": "Integrations screen",
+      "description": "«التكاملات»."
+    },
+    "apps/android/lib/features/settings/language.dart": {
+      "name": "Language",
+      "description": "The interface language choice."
+    },
+    "apps/android/lib/features/settings/lock_section.dart": {
+      "name": "Lock section",
+      "description": "The Settings page's «قفل التطبيق» rows."
+    },
+    "apps/android/lib/features/settings/models/model_picker.dart": {
+      "name": "Model picker",
+      "description": "The model picker sheet of the models page."
+    },
+    "apps/android/lib/features/settings/models/models_data.dart": {
+      "name": "Models data",
+      "description": "Global model routing and Lonora's model lists."
+    },
+    "apps/android/lib/features/settings/models/models_strings.dart": {
+      "name": "Models strings",
+      "description": "Android-only labels of the models page."
+    },
+    "apps/android/lib/features/settings/models_screen.dart": {
+      "name": "Models screen",
+      "description": "«النماذج»."
+    },
+    "apps/android/lib/features/settings/notifications_screen.dart": {
+      "name": "Notifications screen",
+      "description": "Notifications and contact, built from forui tile groups."
+    },
+    "apps/android/lib/features/settings/running/running_data.dart": {
+      "name": "Running data",
+      "description": "«What is running»."
+    },
+    "apps/android/lib/features/settings/running/running_strings.dart": {
+      "name": "Running strings",
+      "description": "Android-only labels of «What is running»."
+    },
+    "apps/android/lib/features/settings/running_screen.dart": {
+      "name": "Running screen",
+      "description": "«ما يعمل الآن»."
+    },
+    "apps/android/lib/features/settings/settings_common.dart": {
+      "name": "Settings common",
+      "description": "Shared pieces of the core settings pages, the Me tab and the auth screens."
+    },
+    "apps/android/lib/features/settings/settings_core_data.dart": {
+      "name": "Settings core data",
+      "description": "Screen-local reads of the core settings pages (lonora-api-contract §13, §17.1, §3.1)."
+    },
+    "apps/android/lib/features/settings/settings_core_strings.dart": {
+      "name": "Settings core strings",
+      "description": "Android-only labels of the settings, account, appearance, notifications, voice and about pages."
+    },
+    "apps/android/lib/features/settings/settings_screen.dart": {
+      "name": "Settings screen",
+      "description": "The Settings page (Routes.settings), pushed from the Me tab's «الإعدادات» card."
+    },
+    "apps/android/lib/features/settings/usage/usage_data.dart": {
+      "name": "Usage data",
+      "description": "The usage dashboard's data (lonora-api-contract §13."
+    },
+    "apps/android/lib/features/settings/usage/usage_strings.dart": {
+      "name": "Usage strings",
+      "description": "Android-only labels of the usage pages, in the Web's wording."
+    },
+    "apps/android/lib/features/settings/usage/usage_view.dart": {
+      "name": "Usage view",
+      "description": "The usage pages' body."
+    },
+    "apps/android/lib/features/settings/usage/usage_widgets.dart": {
+      "name": "Usage widgets",
+      "description": "The usage dashboard's cards, built from the kit's card surface, segmented control, chips and type scale, with an fl_chart bar chart in the app's tokens."
+    },
+    "apps/android/lib/features/settings/usage_screen.dart": {
+      "name": "Usage screen",
+      "description": "«الاستهلاك العام» and «تفاصيل الاستهلاك»."
+    },
+    "apps/android/lib/features/settings/voice_settings_screen.dart": {
+      "name": "Voice settings screen",
+      "description": "Voice, built from forui tile groups."
+    },
+    "apps/android/lib/features/share/share_picker.dart": {
+      "name": "Share picker",
+      "description": "«إرسال إلى…»."
+    },
+    "apps/android/lib/features/skills/skill_sheets.dart": {
+      "name": "Skill sheets",
+      "description": "The skill sheets."
+    },
+    "apps/android/lib/features/skills/skills_data.dart": {
+      "name": "Skills data",
+      "description": "One agent's skills."
+    },
+    "apps/android/lib/features/skills/skills_screen.dart": {
+      "name": "Skills screen",
+      "description": "«المهارات» (/agent/:id/skills)."
+    },
+    "apps/android/lib/features/skills/skills_strings.dart": {
+      "name": "Skills strings",
+      "description": "Android-only labels of the skills page."
+    },
+    "apps/android/lib/features/tasks/task_sheets.dart": {
+      "name": "Task sheets",
+      "description": "A task's details and the new-task form."
+    },
+    "apps/android/lib/features/tasks/tasks_data.dart": {
+      "name": "Tasks data",
+      "description": "Lonora's Task system."
+    },
+    "apps/android/lib/features/tasks/tasks_screen.dart": {
+      "name": "Tasks screen",
+      "description": "«المهام» (/tasks)."
+    },
+    "apps/android/lib/features/tasks/tasks_strings.dart": {
+      "name": "Tasks strings",
+      "description": "Android-only labels of the tasks page."
+    },
+    "apps/android/lib/features/trading/recovery_link.dart": {
+      "name": "Recovery link",
+      "description": "«التعطل والاستعادة», narrowed to [account] when given."
+    },
+    "apps/android/lib/features/trading/recovery_screen.dart": {
+      "name": "Recovery screen",
+      "description": "«التعطل والاستعادة» (Routes.recovery, `?account=` narrows it)."
+    },
+    "apps/android/lib/features/trading/trade_flows.dart": {
+      "name": "Trade flows",
+      "description": "The owner's order flows."
+    },
+    "apps/android/lib/features/trading/trade_numbers.dart": {
+      "name": "Trade numbers",
+      "description": "Exact decimals for the owner's orders."
+    },
+    "apps/android/lib/features/trading/trade_rules.dart": {
+      "name": "Trade rules",
+      "description": "The owner's orders, pure."
+    },
+    "apps/android/lib/features/trading/trade_sheets.dart": {
+      "name": "Trade sheets",
+      "description": "The owner's order sheets."
+    },
+    "apps/android/lib/features/trading/trade_text.dart": {
+      "name": "Trade text",
+      "description": "The words of the owner's orders."
+    },
+    "apps/android/lib/features/trading/trade_widgets.dart": {
+      "name": "Trade widgets",
+      "description": "Pieces of the owner's order screens, composed from the kit."
+    },
+    "apps/android/lib/features/trading/trades_data.dart": {
+      "name": "Trades data",
+      "description": "The owner's own orders."
+    },
+    "apps/android/lib/features/trading/trades_screen.dart": {
+      "name": "Trades screen",
+      "description": "«الصفقات» (Routes.agentTrades)."
+    },
+    "apps/android/lib/features/trading/trading_strings.dart": {
+      "name": "Trading strings",
+      "description": "Labels of the owner's orders («الصفقات», the order ticket and its review) and of «التعطل والاستعادة»."
+    },
+    "apps/android/lib/features/voice/call_overlay.dart": {
+      "name": "Call overlay",
+      "description": "The call UI."
+    },
+    "apps/android/lib/features/voice/call_transcript.dart": {
+      "name": "Call transcript",
+      "description": "The call's live transcript, built as Lonora's Web client builds it."
+    },
+    "apps/android/lib/features/voice/incoming_call.dart": {
+      "name": "Incoming call",
+      "description": "An agent ringing the owner."
+    },
+    "apps/android/lib/features/voice/voice_api.dart": {
+      "name": "Voice api",
+      "description": "Voice calls with an agent (GPT-Live over WebRTC, `POST /voice/sessions`), as Lonora's Expo client runs them."
+    },
+    "apps/android/lib/features/voice/voice_note_button.dart": {
+      "name": "Voice note button",
+      "description": "Voice notes from the composer."
+    },
+    "apps/android/lib/features/voice/voice_note_machine.dart": {
+      "name": "Voice note machine",
+      "description": "The voice-note recorder's gestures and limits, a port of Lonora Web's recorder."
+    },
+    "apps/android/lib/features/voice/voice_strings.dart": {
+      "name": "Voice strings",
+      "description": "Android-only labels of voice calls and voice notes."
+    },
+    "apps/android/lib/features/voice/voice_transport.dart": {
+      "name": "Voice transport",
+      "description": "GPT-Live over WebRTC, exactly as Lonora's Expo client joins a call."
+    },
+    "apps/android/lib/l10n/attention.dart": {
+      "name": "Attention",
+      "description": "What one attention item says."
+    },
+    "apps/android/lib/l10n/bidi.dart": {
+      "name": "Bidi",
+      "description": "Reading direction and bidi isolation, as the Expo app and Web do it."
+    },
+    "apps/android/lib/l10n/core/agent_model.dart": {
+      "name": "Agent model",
+      "description": "Port of packages/core/src/agent-model.ts."
+    },
+    "apps/android/lib/l10n/core/agent_permission_errors.dart": {
+      "name": "Agent permission errors",
+      "description": "Port of packages/core/src/agent-permission-errors.ts."
+    },
+    "apps/android/lib/l10n/core/agent_status.dart": {
+      "name": "Agent status",
+      "description": "Port of packages/core/src/agent-status.ts."
+    },
+    "apps/android/lib/l10n/core/attachments.dart": {
+      "name": "Attachments",
+      "description": "Port of packages/core/src/attachments.ts."
+    },
+    "apps/android/lib/l10n/core/capabilities.dart": {
+      "name": "Capabilities",
+      "description": "Port of packages/core/src/capabilities.ts."
+    },
+    "apps/android/lib/l10n/core/chatgpt_plan.dart": {
+      "name": "Chatgpt plan",
+      "description": "Port of the text of packages/core/src/chatgpt-plan.ts (Sign in with ChatGPT)."
+    },
+    "apps/android/lib/l10n/core/core.dart": {
+      "name": "Core",
+      "description": "Dart ports of the @lonora/core text the Android UI shows."
+    },
+    "apps/android/lib/l10n/core/core_tables.g.dart": {
+      "name": "Core tables",
+      "description": "above each table."
+    },
+    "apps/android/lib/l10n/core/financial_boundary.dart": {
+      "name": "Financial boundary",
+      "description": "Port of packages/core/src/financial-boundary.ts."
+    },
+    "apps/android/lib/l10n/core/order_line.dart": {
+      "name": "Order line",
+      "description": "Port of the text of packages/core/src/order-line.ts and trade-action-labels.ts."
+    },
+    "apps/android/lib/l10n/core/owner_actions.dart": {
+      "name": "Owner actions",
+      "description": "Port of the text of packages/core/src/owner-actions.ts."
+    },
+    "apps/android/lib/l10n/core/owner_profile.dart": {
+      "name": "Owner profile",
+      "description": "Port of packages/core/src/owner-profile.ts."
+    },
+    "apps/android/lib/l10n/core/search_feed.dart": {
+      "name": "Search feed",
+      "description": "The unified search's tabs (packages/core/src/search-feed.ts) and the labels the Expo app gives them."
+    },
+    "apps/android/lib/l10n/core/text.dart": {
+      "name": "Text",
+      "description": "The shared shape of @lonora/core text."
+    },
+    "apps/android/lib/l10n/core/time_separators.dart": {
+      "name": "Time separators",
+      "description": "Port of packages/core/src/time-separators.ts."
+    },
+    "apps/android/lib/l10n/core/trading_readiness.dart": {
+      "name": "Trading readiness",
+      "description": "Port of packages/core/src/trading-readiness.ts."
+    },
+    "apps/android/lib/l10n/core/turn_activity.dart": {
+      "name": "Turn activity",
+      "description": "Port of packages/core/src/turn-activity.ts (`turnActivity`, `activityCallLabel`)."
+    },
+    "apps/android/lib/l10n/core/values.dart": {
+      "name": "Values",
+      "description": "Reading the server's JSON the way the TS ports do (JS truthiness and `String(value)`)."
+    },
+    "apps/android/lib/l10n/errors.dart": {
+      "name": "Errors",
+      "description": "The owner text of an API error code, with the Expo app's lookup order."
+    },
+    "apps/android/lib/l10n/fill.dart": {
+      "name": "Fill",
+      "description": "Placeholder filling, exactly as apps/mobile/lib/i18n.ts:986-996 `fill()`."
+    },
+    "apps/android/lib/l10n/format.dart": {
+      "name": "Format",
+      "description": "Number and time formatting."
+    },
+    "apps/android/lib/l10n/l10n.dart": {
+      "name": "L10n",
+      "description": "Lonora's words on Android."
+    },
+    "apps/android/lib/l10n/plurals.dart": {
+      "name": "Plurals",
+      "description": "The Expo app's hand-written count phrases, with its Arabic counts (one, two, 3–10, 11 and more)."
+    },
+    "apps/android/lib/main.dart": {
+      "name": "Main",
+      "description": "Part of the Android app's lib code."
+    },
+    "apps/android/lib/platform/background/background_sync.dart": {
+      "name": "Background sync",
+      "description": "The background check."
+    },
+    "apps/android/lib/platform/background/poll_logic.dart": {
+      "name": "Poll logic",
+      "description": "The background check's decisions, pure (unit-tested)."
+    },
+    "apps/android/lib/platform/background/poll_store.dart": {
+      "name": "Poll store",
+      "description": "Where the background check keeps its cursor."
+    },
+    "apps/android/lib/platform/heads_up.dart": {
+      "name": "Heads up",
+      "description": "The platform layer of the app."
+    },
+    "apps/android/lib/platform/heads_up/heads_up_banner.dart": {
+      "name": "Heads up banner",
+      "description": "The heads-up banner."
+    },
+    "apps/android/lib/platform/heads_up/heads_up_controller.dart": {
+      "name": "Heads up controller",
+      "description": "The in-app heads-up."
+    },
+    "apps/android/lib/platform/heads_up/heads_up_rules.dart": {
+      "name": "Heads up rules",
+      "description": "The heads-up banner's rules, a port of apps/mobile/lib/heads-up.ts with the delivery rules of packages/core/src/chat-rows.ts (`headsUpAllowed`, `inQuietHours`, `attentionAlwaysShows`)."
+    },
+    "apps/android/lib/platform/install_guard.dart": {
+      "name": "Install guard",
+      "description": "When an update must not replace the running app."
+    },
+    "apps/android/lib/platform/navigation.dart": {
+      "name": "Navigation",
+      "description": "How platform surfaces (notification taps, heads-up banners, the incoming call's «reply with a message») open a route."
+    },
+    "apps/android/lib/platform/notifications/local_notifications.dart": {
+      "name": "Local notifications",
+      "description": "Lonora's local notifications (flutter_local_notifications)."
+    },
+    "apps/android/lib/platform/notifications/notification_payload.dart": {
+      "name": "Notification payload",
+      "description": "What a Lonora notification carries and where its tap goes."
+    },
+    "apps/android/lib/platform/platform_bridge.dart": {
+      "name": "Platform bridge",
+      "description": "Dart side of MainActivity's `ai.lonora.android/platform` channel for this package."
+    },
+    "apps/android/lib/platform/platform_strings.dart": {
+      "name": "Platform strings",
+      "description": "Android-only labels of the platform package (notification channels, the update prompt)."
+    },
+    "apps/android/lib/platform/updates/self_update.dart": {
+      "name": "Self update",
+      "description": "Automatic updates of the build installed from lonora.io (sideloaded, Android 12+)."
+    },
+    "apps/android/lib/platform/updates/update_manifest.dart": {
+      "name": "Update manifest",
+      "description": "Lonora for Android's own release manifest (sideloaded installs)."
+    },
+    "apps/android/lib/platform/updates/update_service.dart": {
+      "name": "Update service",
+      "description": "Update discovery and installation."
+    },
+    "apps/android/lib/platform/updates/update_sheet.dart": {
+      "name": "Update sheet",
+      "description": "The update prompt."
+    },
+    "apps/android/lib/platform/updates/update_strings.dart": {
+      "name": "Update strings",
+      "description": "Labels of the automatic update of the lonora.io build (self_update.dart)."
+    },
+    "apps/android/lib/state/actions/base.dart": {
+      "name": "Base",
+      "description": "Base of every Lonora action."
+    },
+    "apps/android/lib/state/actions/prefs_actions.dart": {
+      "name": "Prefs actions",
+      "description": "Part of the Android app's state/actions code."
+    },
+    "apps/android/lib/state/actions/session_actions.dart": {
+      "name": "Session actions",
+      "description": "Restores device prefs and the stored session at launch."
+    },
+    "apps/android/lib/state/actions/shell_actions.dart": {
+      "name": "Shell actions",
+      "description": "Fetches the owner snapshot the shell needs, in parallel, each endpoint tolerated on its own."
+    },
+    "apps/android/lib/state/actions/thread_actions.dart": {
+      "name": "Thread actions",
+      "description": "Part of the Android app's state/actions code."
+    },
+    "apps/android/lib/state/app_state.dart": {
+      "name": "App state",
+      "description": "The SessionStatus code of the Android app's state."
+    },
+    "apps/android/lib/state/realtime.dart": {
+      "name": "Realtime",
+      "description": "Part of the Android app's state code."
+    },
+    "apps/android/lib/state/reply_stream.dart": {
+      "name": "Reply stream",
+      "description": "Port of packages/core/src/reply-stream.ts (accumulateStream / seedStream)."
+    }
+  }
+}

@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-11-26T22:00:00Z",
+  "updatedAt": "2026-11-28T23:59:00Z",
   "tasks": [
+    {
+      "title": "Tools every session has",
+      "request": "Phase 0 of docs/plans/lonora-plan.md: keep the plan in the repository, map the code with floorplan, write DESIGN.md, and prepare every session automatically",
+      "summary": "The work plan now lives in the repository with its progress, decisions and owner checklist. A new session prepares itself: it installs the Python and Node packages, starts a local database, finds a browser for chart pictures, adds the floorplan plugin and, when asked, Flutter for the Android app, then reminds the session of the working rules. DESIGN.md describes the Android app's look exactly as it is, and the map now has the Android app.",
+      "items": [
+        {
+          "ref": "scripts/session_setup.sh",
+          "change": "new",
+          "note": "New: the setup every session runs at its start; it never stops a session and says what is missing."
+        },
+        {
+          "ref": "apps/android",
+          "change": "changed",
+          "note": "Added to the map with a description of every source file, taken from the file's own header comment."
+        }
+      ]
+    },
     {
       "title": "Trade results in units of risk",
       "request": "Give the agents honest numbers about their closed trades, measured from the broker, to learn from: the result of each trade in units of the risk it started with, and statistics by kind of setup, instrument, session and side",

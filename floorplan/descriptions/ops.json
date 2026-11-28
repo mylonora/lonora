@@ -88,6 +88,10 @@
       "name": "Restore",
       "description": "Restores the database, keys and files from an encrypted backup."
     },
+    "scripts/session_setup.sh": {
+      "name": "Session setup",
+      "description": "Prepares a Claude Code session for the checks: Python and Node packages, a local PostgreSQL, Chromium, the floorplan plugin and, on request, Flutter; it reports what is missing and never blocks the session."
+    },
     "scripts/verify_agent_journeys.py": {
       "name": "Verify journeys",
       "description": "Runs real-model checks of the non-financial things an owner does with Lonora."

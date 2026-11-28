@@ -21,6 +21,7 @@
     { "id": "worker", "label": "Always-on worker", "kind": "worker", "summary": "Runs the agents in the background so they keep going after you close the app, and reconciles results if it restarts.", "paths": ["apps/worker"] },
 
     { "id": "chart-renderer", "label": "Chart drawing page", "kind": "ui", "summary": "The page the server's browser opens to draw a chart image the agent looks at.", "paths": ["apps/chart-renderer"] },
+    { "id": "android", "label": "Android app", "kind": "ui", "summary": "The native Android app (Flutter) the owner uses: sign-in, the agent list, conversations and their fixed cards, charts, voice calls and settings. It shows what the server sends and never trades on its own.", "paths": ["apps/android"] },
 
     { "id": "backend-libs", "label": "Server building blocks", "kind": "library", "summary": "The shared Python pieces the server and worker are built from, grouped by what they do." },
 
@@ -85,7 +86,8 @@
   "edges": [
     { "from": "server", "to": "worker", "kind": "queue", "label": "hands off runs", "description": "The server starts an agent run and hands it to the worker, so it keeps running after the app is closed." },
     { "from": "worker", "to": "pg", "kind": "data", "label": "reads/writes", "description": "The worker saves run progress and results so they survive a restart and show up in the app." },
-    { "from": "server", "to": "pg", "kind": "data", "label": "reads/writes", "description": "The server reads and writes accounts, agents, messages and settings." }
+    { "from": "server", "to": "pg", "kind": "data", "label": "reads/writes", "description": "The server reads and writes accounts, agents, messages and settings." },
+    { "from": "android", "to": "server", "kind": "http", "label": "calls the API", "description": "The app signs in, reads and writes everything through the server's requests, and follows live events over its always-open connection." }
   ],
   "flows": [
     {

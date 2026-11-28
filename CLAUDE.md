@@ -60,6 +60,14 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
+## 5. Working in This Repository
+
+- **The plan:** `docs/plans/lonora-plan.md` holds the owner's approved work, with Progress, Decisions and the Owner checklist at its end. After a context reset, read it and continue from the first unticked step.
+- **Setup:** `scripts/session_setup.sh` runs at every session start (`.claude/settings.json`). Run `bash scripts/session_setup.sh android` before Android work (Flutter 3.47.9).
+- **Floorplan first:** before any search, read `floorplan/architecture.json`, pick the area, read its `floorplan/descriptions/<node-id>*.json`, then open the files. Use grep only when the map has no answer, and confirm in the code: the map can lag. When you add, move or delete files, update the map in the same commit (the node, the file's description and `floorplan/recent-work.json`); the folder ignores everything, so add new map files with `git add -f`.
+- **Ponytail:** run the `ponytail` skill (`.claude/skills/ponytail`) at level `full` from the first step.
+- **Design:** `DESIGN.md` binds all UI work. The design does not change without the owner.
+
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.

@@ -272,11 +272,11 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 
 **Phase 0**
 - [x] 0.1 Save the plan
-- [ ] 0.2 Floorplan rule
-- [ ] 0.3 Ponytail on
-- [ ] 0.4 `DESIGN.md`
-- [ ] 0.5 `.claude/settings.json` and the setup script
-- [ ] 0.6 `CLAUDE.md` section
+- [x] 0.2 Floorplan rule
+- [x] 0.3 Ponytail on
+- [x] 0.4 `DESIGN.md`
+- [x] 0.5 `.claude/settings.json` and the setup script
+- [x] 0.6 `CLAUDE.md` section
 - [ ] Phase 0 gate passed and merged to `main`
 
 **Phase 1**
@@ -324,6 +324,11 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 Decisions taken where the plan is silent, one line each (section 2).
 
 - Phase branches are cut from `main` and merged by fast-forward, the plan's own text staying unchanged above this section.
+- 0.2: the map had no area for `apps/android`; added one node with every `lib/` file described from its own header comment (tests not described).
+- 0.5: Flutter is prepared only with `bash scripts/session_setup.sh android` (or `LONORA_SETUP_ANDROID=1`), so a session that needs no Flutter does not wait for a 1 GB download at start.
+- 0.5: the setup script installs the floorplan plugin itself, because cloud sessions skip the marketplaces a repository's settings declare.
+- 0.5: where the preinstalled browsers belong to another Playwright version, the script installs the pinned version's Chromium under `~/.cache/ms-playwright` and exports `PLAYWRIGHT_BROWSERS_PATH`.
+- 0.5: the local database role is `lonora` with the local-only password `lonora-local-only`, like CI's `ci-only-password`; never a production server.
 
 ## Owner checklist
 
