@@ -7,7 +7,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from lonora_core.user_error import LonoraError
-from lonora_security.runtime_storage import confined_path
 
 from .chart_renderer import install_chart_renderer
 from .env import Settings, get_settings
@@ -151,25 +150,4 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     install_chart_renderer(app, configuration.chart_renderer_root)
-    build = configuration.web_root.resolve()
-    if build.is_dir():
-
-        @app.get("/{path:path}", include_in_schema=False)
-        async def web(path: str) -> FileResponse:
-            if path.startswith("api/"):
-                raise LonoraError("endpoint_not_found", 404)
-            candidate = confined_path(build, path) if path else build / "index.html"
-            target = candidate if candidate.is_file() else build / "index.html"
-            # The shell selects hashed application assets. Heuristic caching of
-            # HTML can keep the old UI after deployment even though those assets
-            # and the server are current. Hashed chart/application bundles retain
-            # their separate asset-cache policy in install_chart_renderer.
-            return FileResponse(
-                target,
-                headers={
-                    "Cache-Control": "no-store" if target.suffix == ".html" else "no-cache",
-                    "X-Content-Type-Options": "nosniff",
-                },
-            )
-
     return app

@@ -8,10 +8,7 @@
       "!!**/.venv",
       "!!**/.runtime",
       "!!backups",
-      "!!apps/mobile/android",
-      "!!apps/mobile/ios",
-      "!!apps/mobile/.expo",
-      "!!apps/web/public/charting_library"
+      "!!apps/chart-renderer/chart-runtime/vendor"
     ]
   },
   "formatter": {

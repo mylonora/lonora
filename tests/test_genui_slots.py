@@ -674,18 +674,16 @@ def test_the_refused_words_are_the_clients_own_fixed_card_and_frame_strings() ->
 
     root = Path(__file__).parents[1]
     sources = "\n".join(
-        (root / path).read_text()
-        for path in (
-            "apps/web/src/i18n/locales/ar/messages.po",
-            "apps/web/src/i18n/locales/en/messages.po",
-            "packages/core/src/owner-actions.ts",
-            "apps/mobile/lib/i18n.ts",
-        )
+        [(root / "packages/core/src/owner-actions.ts").read_text()]
+        + [path.read_text() for path in sorted((root / "apps/android/lib").rglob("*.dart"))]
     )
+    # The retired web and Expo clients drew these; they stay refused (owner, 2026-11-28).
+    retired = {"Approval request", "طلب موافقة", "Trading request", "طلب تداول", "Approve"}
+    retired |= {"موافقة", "Reject", "بطاقة ثابتة"}
     for label in FIXED_LABELS + FIXED_CONTROL_LABELS + FIXED_WHOLE + MODE_NOW + MODE_WORDS:
-        assert f'"{label}"' in sources, label
+        assert label in retired or f'"{label}"' in sources or f"'{label}'" in sources, label
     for mark in FRAME_MARKS:
-        assert mark in sources.lower(), mark
+        assert mark in retired or mark in sources.lower(), mark
 
 
 @pytest.mark.asyncio

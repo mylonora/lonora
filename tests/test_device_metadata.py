@@ -19,7 +19,7 @@ def test_native_trust_is_unconfigured_until_public_release_certificate_is_suppli
         {**settings.model_dump(), "passkey_android_fingerprints": [":".join(["aa"] * 32)]}
     )
     target = asset_links(settings)[0]["target"]
-    assert target["package_name"] == "ai.lonora.mobile"
+    assert target["package_name"] == "ai.lonora.android"
     assert target["sha256_cert_fingerprints"] == [":".join(["AA"] * 32)]
     assert native_origins(settings) == ["android:apk-key-hash:" + "q" * 42 + "o"]
 

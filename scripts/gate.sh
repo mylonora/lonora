@@ -7,7 +7,8 @@
 # when the gate ends.
 # One-time setup: `python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'`,
 # `.venv/bin/python scripts/cache_model_tokenizers.py`, `pnpm install --frozen-lockfile` and
-# `pnpm exec playwright install chromium`. Steps run cheapest first and stop at the first failure.
+# `.venv/bin/python -m playwright install chromium` (the chart renderer's captures). Steps run
+# cheapest first and stop at the first failure.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -76,16 +77,6 @@ fresh() {
 step "build: ruff, pyright, the policy, tool-reference and manifest checks, pnpm lint, check and build"
 bash scripts/build.sh
 
-step "web catalogs: extracted, and no Arabic translation missing"
-# The extraction rewrites the tracked catalogs (their source line references). Catalogs without
-# local edits are restored afterwards, so the gate leaves the checkout as it found it.
-catalogs=apps/web/src/i18n/locales
-git diff --quiet -- "$catalogs" && restore=1 || restore=0
-pnpm --filter @lonora/web i18n
-missing=$(awk '$0 == "msgstr \"\"" && previous ~ /^msgid ".+"$/ { missing++ } { previous = $0 } END { print missing + 0 }' "$catalogs"/ar/messages.po)
-[ "$restore" -eq 0 ] || git checkout -q -- "$catalogs"
-[ "$missing" -eq 0 ] || { echo "Arabic catalog: $missing messages have no translation (pnpm --filter @lonora/web i18n adds them)"; exit 1; }
-
 step "migrate a fresh database: exactly one alembic head"
 fresh tests
 heads=$("$PY" -m alembic -c packages/db/alembic.ini heads | grep -c '(head)' || true)
@@ -101,15 +92,6 @@ step "foundation checks, each on its own fresh database"
 "$PY" tests/run_foundation_checks.py --isolated-databases
 
 step "TypeScript unit tests"
-pnpm exec tsx --test tests/web/*.test.ts tests/mobile/*.test.ts
-
-# Ports 8830 and 8831 are fixed: the suites run one at a time.
-step "web Playwright suite"
-fresh web
-pnpm test:web --trace off
-
-step "mobile Playwright suite"
-fresh mobile
-pnpm test:mobile --trace off
+pnpm exec tsx --test tests/core/*.test.ts
 
 step "gate passed"

@@ -19,7 +19,6 @@ CI = ROOT / ".github/workflows/ci.yml"
 # The gate's two commands that run the core tests: the whole suite, and the check scripts.
 PYTEST = ["$PY", "-m", "pytest", "-q", "tests"]
 FOUNDATION = ["$PY", "tests/run_foundation_checks.py", "--isolated-databases"]
-CATALOG = "apps/web/src/i18n/locales/ar/messages.po"
 ACCEPTANCE = ROOT / "tests/test_acceptance_scenario.py"
 OFFLINE_RUN = "test_the_offline_run_passes_every_step_whose_feature_is_here"
 # The stubbed gate's database password: it must never reach a command line.
@@ -76,8 +75,7 @@ def stubbed_run(tmp_path: Path, gate: str) -> Run:
     """Run the gate text ``gate`` in a scratch checkout where each tool it calls is a stub.
 
     Every stub records its name and arguments; the Python stub also answers the database
-    helper and alembic, and the pnpm stub's extraction moves a line reference in the Arabic
-    catalog, as Lingui does. ``changed`` lists the tracked files the run left modified.
+    helper and alembic. ``changed`` lists the tracked files the run left modified.
     """
     tree, calls = tmp_path / "checkout", tmp_path / "calls"
     record = '#!/bin/sh\necho "$(basename "$0") $*" >> "$GATE_CALLS"\n'
@@ -91,8 +89,7 @@ def stubbed_run(tmp_path: Path, gate: str) -> Run:
         "scripts/build.sh": record,
         "scripts/migrate.sh": record,
         ".venv/bin/python": record + python,
-        "bin/pnpm": record + f'case "$*" in *" i18n") echo "#: moved.tsx:2" >> {CATALOG} ;; esac\n',
-        CATALOG: 'msgid "Hello"\nmsgstr "مرحبا"\n',
+        "bin/pnpm": record,
     }
     for name, text in files.items():
         path = tree / name
@@ -227,8 +224,7 @@ def test_the_full_run_holds_the_offline_acceptance_run(text: str, mutated: str) 
 
 
 def test_the_gate_leaves_the_checkout_as_it_found_it(tmp_path: Path) -> None:
-    # A signed gate result describes the commit: the catalogs Lingui extracts in place are
-    # restored once they are counted.
+    # A signed gate result describes the commit, so the gate edits no tracked file.
     assert stubbed_run(tmp_path, GATE.read_text(encoding="utf-8")).changed == ""
 
 

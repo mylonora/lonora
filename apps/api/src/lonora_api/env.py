@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     auth_rate_limit_per_minute: int = Field(default=10, ge=1, le=100000)
     allowed_origin: str = "http://localhost:8000"
     passkey_android_fingerprints: list[str] = Field(default_factory=list[str])
-    passkey_android_package: str = "ai.lonora.mobile"
+    passkey_android_package: str = "ai.lonora.android"
     passkey_ios_app_ids: list[str] = Field(default_factory=list[str])
 
     @field_validator("passkey_android_fingerprints")
@@ -33,7 +33,6 @@ class Settings(BaseSettings):
             raise ValueError("invalid_passkey_certificate_fingerprint")
         return [value.upper() for value in values]
 
-    web_root: Path = Path("apps/web/dist")
     chart_renderer_root: Path = Path("apps/chart-renderer")
     chart_renderer_url: str | None = None
     chart_browser_executable: Path | None = None

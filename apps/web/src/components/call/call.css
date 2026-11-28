@@ -1,7 +1,0 @@
-.voice-audio-host {
-  position: fixed;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  pointer-events: none;
-}

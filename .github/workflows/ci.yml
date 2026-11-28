@@ -31,7 +31,7 @@ jobs:
       - name: Prepare verified offline model tokenizers
         run: .venv/bin/python scripts/cache_model_tokenizers.py
       - run: pnpm install --frozen-lockfile
-      - name: Install the browser for the Playwright suites
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Install the browser for the chart renderer captures
+        run: .venv/bin/python -m playwright install --with-deps chromium
       - name: The one gate (VISION 14.1.2)
         run: bash scripts/gate.sh

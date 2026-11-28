@@ -1,2 +1,2 @@
-# Licensed vendor files remain byte-identical to the recorded SHA-256 inventory.
-apps/web/public/charting_library/** -text -whitespace
+# The vendored chart library stays byte-identical to its recorded SHA-256.
+apps/chart-renderer/chart-runtime/vendor/** -text -whitespace

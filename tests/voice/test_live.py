@@ -618,9 +618,7 @@ def test_commentary_byte_limits_and_long_result_disclosure() -> None:
 
 @pytest.mark.asyncio
 async def test_apk_route_cannot_fall_through_to_spa(tmp_path: Path) -> None:
-    settings = get_settings().model_copy(
-        update={"android_apk_path": tmp_path / "lonora.apk", "web_root": tmp_path}
-    )
+    settings = get_settings().model_copy(update={"android_apk_path": tmp_path / "lonora.apk"})
     (tmp_path / "index.html").write_text("SPA login")
     app = create_app(settings)
     try:

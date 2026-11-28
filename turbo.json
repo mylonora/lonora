@@ -1,6 +1,5 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalEnv": ["LONORA_OTA_URL", "LONORA_OTA_CHANNEL"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -13,13 +12,6 @@
     "dev": {
       "cache": false,
       "persistent": true
-    },
-    "@lonora/ui-web#build": {
-      "outputs": []
-    },
-    "@lonora/chat-ui#build": {
-      "dependsOn": ["^build"],
-      "outputs": []
     },
     "@lonora/ui-tokens#build": {
       "outputs": []

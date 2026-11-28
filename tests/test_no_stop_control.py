@@ -30,7 +30,6 @@ EXCLUDED = (
     "VISION.md",
     "packages/db/migrations/",
     "tests/",
-    "apps/web/public/",
     "docs/ui-reference/",
     # The old website draft (v03) kept as reference; the shipped site is cloud/site (v04).
     "docs/cloud/website/",
@@ -70,8 +69,7 @@ def test_the_scan_covers_the_shipped_tree() -> None:
     for expected in (
         "packages/agent-runtime/resources/system/lonora.md",
         "packages/trading/src/lonora_trading/execution.py",
-        "apps/web/src/i18n/locales/ar/messages.po",
-        "apps/mobile/lib/i18n.ts",
+        "apps/android/lib/main.dart",
         "infra/compose/lonora-controls.sh",
     ):
         assert expected in names

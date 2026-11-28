@@ -19,7 +19,7 @@ Lonora's own code and deployment must not contain:
 What is scanned: every tracked text file under packages, apps, scripts, infra and
 tests, and every tracked text file at the repository root, except Markdown (prose:
 prompts, skills and documents may name the tools an agent may use) and the vendored
-TradingView library. Not scanned: ``.claude/`` and ``docs/``, the builders' own
+chart library. Not scanned: ``.claude/`` and ``docs/``, the builders' own
 tooling and documents, which are not Lonora's code or deployment.
 
 Out of scope, by the mandate's own text (12.2, 7.1): command-line tools an agent
@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 THIS = Path(__file__).resolve().relative_to(ROOT).as_posix()
 SCANNED_DIRECTORIES = ("packages/", "apps/", "scripts/", "infra/", "tests/")
 PROSE = {".md", ".mdx", ".rst"}
-EXCLUDED = ("apps/web/public/charting_library/",)
+EXCLUDED = ("apps/chart-renderer/chart-runtime/vendor/",)
 # Lonora's own dependency manifests and locks (its packages, apps and deployment
 # images): a harness listed here would be part of its engine.
 DEPENDENCY_FILES = re.compile(
@@ -218,8 +218,7 @@ def test_the_scan_covers_lonoras_code_and_deployment() -> None:
     for expected in (
         "packages/adapters/src/lonora_adapters/models/anthropic.py",
         "packages/providers/src/lonora_providers/router.py",
-        "apps/web/package.json",
-        "apps/mobile/package.json",
+        "packages/core/package.json",
         "pyproject.toml",
         "pnpm-lock.yaml",
         "Dockerfile",
