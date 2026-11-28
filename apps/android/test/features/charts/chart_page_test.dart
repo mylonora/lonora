@@ -93,20 +93,14 @@ void main() {
       expect(renderer, contains(block), reason: block.split('\n').first);
     }
     // Every function of the renderer is here, but those that talk to its own host and its own
-    // chart (the page has its own bridge and keeps the owner's viewport), and period().
+    // chart (the page has its own bridge and keeps the owner's viewport).
     expect(_functions(renderer).difference(_functions(region)), {
       'notify',
       'apply',
-      'period',
     });
     // Outside the copied part, none of its functions is declared again.
     final rest = page.replaceFirst(region, '');
     expect(_functions(rest).intersection(_functions(region)), isEmpty);
-    // period() is renderer.js's, taking the server's monthly `1mn` as well: renderer.js refuses
-    // it. Once renderer.js has the same function, it goes back to the copied part.
-    final ours = _function(page, 'period');
-    expect(ours, isNot(_function(renderer, 'period')));
-    expect(ours, contains(r'/^(\d{1,3})(mn|[mhdwM])$/'));
     // The page's apply() keeps the owner's viewport, but maps the candles, the indicators and the
     // drawings with renderer.js's own statements.
     for (final (start, end) in const [

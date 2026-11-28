@@ -120,6 +120,14 @@
     );
   }
 
+  // The server's timeframes end in m, h, d, w or mn (month: chart_controller.py TIMEFRAMES).
+  function period(timeframe) {
+    const match = /^(\d{1,3})(mn|[mhdwM])$/.exec(timeframe);
+    return match
+      ? { type: UNITS[match[2] === "mn" ? "M" : match[2]], span: Number(match[1]) }
+      : null;
+  }
+
   function decimals(value) {
     const text = String(value);
     const dot = text.indexOf(".");
@@ -450,16 +458,6 @@
   ];
   // A touch-size candle: a phone shows fewer of the last 160 bars than a capture, pinch shows more.
   const MIN_BAR_SPACE = 4;
-
-  // renderer.js's period(), which also takes the server's monthly spelling `1mn` (lonora_core
-  // chart_controller TIMEFRAMES); renderer.js refuses it, and so every monthly chart, until it
-  // takes the same change and this function goes back to the copied part.
-  function period(timeframe) {
-    const match = /^(\d{1,3})(mn|[mhdwM])$/.exec(timeframe);
-    return match
-      ? { type: UNITS[match[2] === "mn" ? "M" : match[2]], span: Number(match[1]) }
-      : null;
-  }
 
   function post(message) {
     if (window.LonoraChartHost)
