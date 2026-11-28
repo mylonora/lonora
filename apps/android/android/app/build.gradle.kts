@@ -117,11 +117,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // The lonora.io APK is arm64 only. `--target-platform android-arm64` covers Flutter's
-            // own libraries; this also drops the x86_64 and armeabi-v7a copies of prebuilt plugin
-            // libraries (WebRTC: about 22 MB). Google Play serves one ABI per device from the
-            // App Bundle, so the Play build keeps them all.
-            if (!playBuild) ndk.abiFilters += "arm64-v8a"
         }
     }
 
@@ -138,7 +133,17 @@ dependencies {
 
 androidComponents {
     onVariants { variant ->
-        if (playBuild) variant.sources.manifests.addStaticManifestFile("src/play/AndroidManifest.xml")
+        if (playBuild) {
+            variant.sources.manifests.addStaticManifestFile("src/play/AndroidManifest.xml")
+        } else if (variant.buildType == "release") {
+            // The lonora.io APK is arm64 only. `--target-platform android-arm64` covers Flutter's
+            // own libraries, and `ndk.abiFilters` did not reach prebuilt plugin libraries, so their
+            // other ABIs are left out here (WebRTC: about 22 MB). Debug builds keep every ABI for
+            // emulators; Google Play serves one ABI per device from the App Bundle.
+            variant.packaging.jniLibs.excludes.addAll(
+                listOf("**/armeabi-v7a/*.so", "**/x86/*.so", "**/x86_64/*.so"),
+            )
+        }
     }
 }
 
