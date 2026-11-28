@@ -2,12 +2,16 @@
 // goldens (light/dark × ar/en at 393×852, DPR 2).
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/settings_ext
+import 'dart:async';
+
 import 'package:fl_chart/fl_chart.dart' show BarChart;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart' show FIcons, FTheme, FTile;
+import 'package:go_router/go_router.dart';
+import 'package:lonora/app/routes.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/core/realtime/lonora_event.dart';
@@ -734,9 +738,10 @@ void main() {
       await tester.pump(RunningScreen.refreshEvery);
       await tester.pump();
       expect(reads(), first + 1);
-      // A run opens its conversation over the page: the polling pauses.
-      await tapAndSettle(tester, find.textContaining('Waiting for your reply'));
-      expect(find.text('stub:/chats/thread/t-lonora'), findsOneWidget);
+      // Another page over this one: the polling pauses.
+      unawaited(tester.element(find.byType(RunningScreen)).push(Routes.models));
+      await tester.pumpAndSettle();
+      expect(find.text('stub:${Routes.models}'), findsOneWidget);
       final covered = reads();
       await tester.pump(RunningScreen.refreshEvery * 3);
       await tester.pump();
