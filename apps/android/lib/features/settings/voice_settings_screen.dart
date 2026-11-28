@@ -14,8 +14,6 @@ import '../../app/routes.dart';
 import '../../core/api/api_error.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
-import '../../state/actions/base.dart';
-import '../../state/app_state.dart';
 import 'settings_common.dart';
 import 'settings_core_data.dart';
 
@@ -96,7 +94,6 @@ class _VoiceSettingsScreenState extends State<VoiceSettingsScreen>
   Widget build(BuildContext context) {
     ensureCoreSettingsStrings(context);
     final status = _status;
-    final server = context.select((AppState s) => s.session.server);
     final mic = _mic;
     final micAllowed = mic != null && mic.isGranted;
     Widget? body;
@@ -177,23 +174,6 @@ class _VoiceSettingsScreenState extends State<VoiceSettingsScreen>
                   ),
                 ],
               ),
-              if (server != null) ...[
-                const SectionGap(),
-                LnSection(
-                  children: [
-                    // Leaves the app: the up-right arrow instead of the chevron.
-                    LnListTile(
-                      icon: FIcons.globe,
-                      title: context.t('openWebSettings'),
-                      external: true,
-                      onTap: () => openExternalUrl(
-                        context,
-                        Uri.parse('$server/app?settings=voice'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
     );
   }

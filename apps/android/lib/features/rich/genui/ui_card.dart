@@ -31,9 +31,11 @@ import 'spec.dart';
 
 const Duration _staleAfter = Duration(seconds: 120);
 
-/// The server's `go` routes on Android's own screens.
+/// The server's `go` routes on Android's own screens, pushed over the conversation so system
+/// Back returns to it. `market` is the Market screen, as the web's market page (Expo opened
+/// the charts); pushed, not switched to as a tab: Back on a tab's root leaves the app.
 String? _route(String name) => switch (name) {
-  'market' => Routes.charts(),
+  'market' => Routes.market,
   'tasks' => Routes.tasks,
   'usage' => Routes.usage,
   'files' => Routes.artifacts(),

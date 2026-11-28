@@ -9,14 +9,21 @@
 // (server and owner id). It applies while that owner is signed in; another owner signing in on the
 // phone removes it.
 //
+// Fingerprint unlock goes off by itself once a fingerprint or face is added to the phone (a key
+// that Android then invalidates, LockKey.kt): the code is asked instead. A weak (Class 2) face
+// unlock cannot be told apart this way.
+//
 // Never a lock-out: signing out, from the lock page («نسيت الرمز؟») or anywhere else, removes the
 // lock, and signing in again needs the account itself. A session that only expired keeps the
 // lock, unlocked by that fresh sign-in until Lonora is next left for the delay. A store that
-// cannot be read, or does not answer within 5 s, reads as no lock.
+// cannot be read reads as no lock, and so does one that does not answer within 5 s, until its
+// answer comes.
 //
 // The delay runs from when Lonora is hidden (another app, Home, the screen off). Lonora still on
 // screen without focus (a pulled-down shade, a dialog, the other half of a split screen) is only
-// covered, like a browser tab that is visible but not focused, and never locks by itself.
+// covered, like a browser tab that is visible but not focused, and never locks by itself. The time
+// away is taken from the phone's clock and from its boot clock, which setting the clock does not
+// move: either one long enough locks, and so does a phone clock that went back meanwhile.
 import 'dart:async';
 import 'dart:convert';
 
@@ -31,6 +38,7 @@ import 'package:local_auth_android/local_auth_android.dart';
 
 import '../../core/json.dart';
 import '../../l10n/l10n.dart';
+import '../../platform/platform_bridge.dart';
 import 'lock_code.dart';
 import 'lock_strings.dart';
 
@@ -42,6 +50,10 @@ const _coolDown = Duration(seconds: 30);
 
 /// The longest the lock waits for secure storage at launch.
 const _readLimit = Duration(seconds: 5);
+
+/// The longest the lock waits for the phone itself: its boot clock on the way back, the
+/// fingerprint key before the phone's prompt.
+const _phoneLimit = Duration(seconds: 1);
 
 @immutable
 class LockSettings {
@@ -152,7 +164,9 @@ class LockVault {
   Future<void> clear() => _storage.delete(key: key);
 }
 
-/// Fingerprint or face, through the phone's own prompt (local_auth).
+/// Fingerprint or face, through the phone's own prompt (local_auth), and a key that Android
+/// invalidates once a fingerprint or face is added to the phone (MainActivity's LockKey): the
+/// prompt alone accepts whatever the phone has enrolled at the time.
 class LockBiometrics {
   LockBiometrics([LocalAuthentication? auth])
     : _auth = auth ?? LocalAuthentication();
@@ -187,6 +201,15 @@ class LockBiometrics {
       ],
     );
   }
+
+  /// Made (replacing the last one) once the phone has recognised the owner.
+  Future<void> createKey() => PlatformBridge.biometricKeyCreate();
+
+  /// False once a fingerprint or face was added to the phone since [createKey]; null without a
+  /// key (none could be made, or the option was turned on before the key existed) or an answer.
+  Future<bool?> keyValid() => PlatformBridge.biometricKeyValid();
+
+  Future<void> deleteKey() => PlatformBridge.biometricKeyDelete();
 }
 
 /// What the lock page asks or says.
@@ -197,6 +220,9 @@ enum LockPrompt {
   mismatch,
   wrong,
   verifying,
+
+  /// The phone's fingerprints changed, so fingerprint unlock went off.
+  biometricsChanged,
 }
 
 /// The keypad's purpose: none shown, the code to open Lonora, or a new code (twice).
@@ -217,13 +243,24 @@ class AppLockController extends ChangeNotifier {
     this._biometrics,
     this._hash = lockDigestInBackground,
     DateTime Function()? clock,
+    Duration Function()? monotonic,
+    this._bootClock,
     this.rounds = lockRounds,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now,
+       _monotonic = monotonic ?? _sinceStart();
 
   final LockVault _vault;
   LockBiometrics? _biometrics;
   final LockHasher _hash;
   final DateTime Function() _clock;
+
+  /// Time on a clock that setting the phone's clock does not move (the cool-down).
+  final Duration Function() _monotonic;
+
+  /// Milliseconds since the phone started ([PlatformBridge.sinceBoot]), which setting the
+  /// phone's clock does not move; null when it cannot tell. Without it, only the phone's clock
+  /// measures the time away.
+  final Future<int?> Function()? _bootClock;
 
   /// The PBKDF2 cost of a new code.
   final int rounds;
@@ -239,6 +276,10 @@ class AppLockController extends ChangeNotifier {
   bool _locked = false;
   bool _away = false;
   DateTime? _leftAt;
+
+  /// The boot clock when Lonora was left, and while it decides on the way back (_bootDecides).
+  Future<int?>? _leftBoot;
+  Object? _waking;
   bool _prompting = false;
   LockStage _choosing = LockStage.none;
   Completer<bool>? _chosen;
@@ -248,6 +289,10 @@ class AppLockController extends ChangeNotifier {
   int _triesLeft = 0;
   bool _bad = false;
   bool _busy = false;
+
+  /// The stored end of the cool-down, and that end on [_monotonic].
+  DateTime? _coolFrom;
+  Duration? _coolEnd;
 
   bool get loaded => _loaded;
 
@@ -261,10 +306,12 @@ class AppLockController extends ChangeNotifier {
   LockStage get stage => enabled && _locked ? LockStage.unlock : _choosing;
 
   /// What covers the app now: the keypad while the code is needed or a new one is chosen; a
-  /// plain cover while the lock is on and Lonora is not in front (the recent-apps preview) or
-  /// before the lock is read. Nothing while signed out.
+  /// plain cover while the lock is on and Lonora is not in front (the recent-apps preview),
+  /// before the lock is read, or back in front until the boot clock has said whether to lock.
+  /// Nothing while signed out.
   LockLayer get layer {
     if (_owner == null) return LockLayer.none;
+    if (_waking != null && enabled && !_locked) return LockLayer.cover;
     if (stage != LockStage.none) return LockLayer.keypad;
     if (!_loaded || (enabled && _away)) return LockLayer.cover;
     return LockLayer.none;
@@ -277,20 +324,19 @@ class AppLockController extends ChangeNotifier {
   bool get busy => _busy;
 
   /// The end of the cool-down after 5 wrong codes, while it runs and the code is asked (it never
-  /// holds back choosing a new code). Never more than 30 s ahead: a phone clock set back restarts
-  /// it from now instead of stretching it.
+  /// holds back choosing a new code). Once set (the fifth wrong code, or the stored end after a
+  /// restart, never more than 30 s ahead) a clock that setting the phone's clock does not move
+  /// keeps it: a phone clock set back does not stretch it, nor one set forward end it.
   DateTime? get coolingUntil {
-    final settings = _settings;
-    final until = settings?.until;
-    final now = _clock();
-    if (stage != LockStage.unlock || until == null || !until.isAfter(now)) {
-      return null;
+    final until = _settings?.until;
+    if (stage != LockStage.unlock || until == null) return null;
+    if (!identical(until, _coolFrom)) {
+      _coolFrom = until;
+      final left = until.difference(_clock());
+      _coolEnd = _monotonic() + (left > _coolDown ? _coolDown : left);
     }
-    final latest = now.add(_coolDown);
-    if (!until.isAfter(latest)) return until;
-    // Kept here (the next write stores it); a restart meanwhile caps it again.
-    _settings = settings!.copyWith(until: latest);
-    return latest;
+    final left = _coolEnd! - _monotonic();
+    return left > Duration.zero ? _clock().add(left) : null;
   }
 
   /// Whole seconds left of the cool-down (0 when none).
@@ -309,14 +355,20 @@ class AppLockController extends ChangeNotifier {
   Future<void> load() => _loading ??= _load();
 
   Future<void> _load() async {
+    final read = _vault.read();
     try {
       // A store that never answers must not keep the owner behind the cover.
-      _settings = await _vault.read().timeout(_readLimit);
+      _settings = await read.timeout(_readLimit);
+    } on TimeoutException {
+      _settings = null;
+      // Its answer still counts when it comes.
+      unawaited(_readLate(read));
     } catch (_) {
       _settings = null;
     }
     if (_settings != null && _stale(_settings!)) {
       _settings = null;
+      unawaited(biometrics.deleteKey());
       try {
         await _vault.clear().timeout(_readLimit);
       } catch (_) {}
@@ -324,6 +376,29 @@ class AppLockController extends ChangeNotifier {
     // The session restored at launch opens locked.
     _locked = _settings != null && !_signedOut;
     _loaded = true;
+    notifyListeners();
+  }
+
+  /// The store answered after [_readLimit], with Lonora open: this owner's lock closes it now,
+  /// as a launch does, unless a lock was set meanwhile (a new code chosen or being chosen). A
+  /// lock that goes (another owner's, or left by a sign-out) is removed, as at launch.
+  Future<void> _readLate(Future<LockSettings?> read) async {
+    final LockSettings? settings;
+    try {
+      settings = await read;
+    } catch (_) {
+      return;
+    }
+    if (settings == null || _settings != null || _chosen != null) return;
+    if (_stale(settings)) {
+      unawaited(biometrics.deleteKey());
+      try {
+        await _vault.clear();
+      } catch (_) {}
+      return;
+    }
+    _settings = settings;
+    _locked = !_signedOut;
     notifyListeners();
   }
 
@@ -367,22 +442,63 @@ class AppLockController extends ChangeNotifier {
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
         _away = true;
-        _leftAt ??= _clock();
+        if (_leftAt == null) {
+          _leftAt = _clock();
+          if (_bootClock != null) _leftBoot = _bootNow();
+        }
       case AppLifecycleState.detached:
         return;
     }
     notifyListeners();
   }
 
-  /// Lonora is in front again: it locks when it was left for the delay or longer.
+  /// Lonora is in front again: it locks when it was left for the delay or longer, or when the
+  /// phone's clock is now earlier than when it was left (set back meanwhile). When the phone's
+  /// clock says not long enough, the boot clock still may (_bootDecides).
   void _cameBack() {
     final left = _leftAt;
+    final leftBoot = _leftBoot;
     _leftAt = null;
+    _leftBoot = null;
     final settings = _settings;
-    if (left != null &&
-        settings != null &&
-        !_clock().isBefore(left.add(Duration(seconds: settings.after)))) {
+    if (left == null || settings == null) return;
+    final after = Duration(seconds: settings.after);
+    final now = _clock();
+    if (now.isBefore(left) || !now.isBefore(left.add(after))) {
       _lockNow();
+    } else if (leftBoot != null && enabled && !_locked) {
+      unawaited(_bootDecides(leftBoot, after));
+    }
+  }
+
+  /// The boot clock's time away: a phone clock set back by less than the time away still
+  /// locks. The cover stays until it answers; with no answer within [_phoneLimit] (or after a
+  /// restart of the phone, which restarts it) the phone's clock has decided.
+  Future<void> _bootDecides(Future<int?> leftBoot, Duration after) async {
+    final waking = _waking = Object();
+    List<int?> boot;
+    try {
+      boot = await Future.wait([leftBoot, _bootNow()]).timeout(_phoneLimit);
+    } catch (_) {
+      boot = const [null, null];
+    }
+    final [then, now] = boot;
+    if (then != null &&
+        now != null &&
+        now >= then &&
+        now - then >= after.inMilliseconds) {
+      _lockNow();
+    }
+    if (identical(_waking, waking)) _waking = null;
+    notifyListeners();
+  }
+
+  /// The boot clock now (null without an answer).
+  Future<int?> _bootNow() async {
+    try {
+      return await _bootClock!();
+    } catch (_) {
+      return null;
     }
   }
 
@@ -557,6 +673,23 @@ class AppLockController extends ChangeNotifier {
     _bad = false;
     _prompt = LockPrompt.verifying;
     notifyListeners();
+    // A fingerprint or face added to the phone since the option was turned on does not open
+    // Lonora: the option goes and the code is asked. No answer changes nothing.
+    final valid = await biometrics.keyValid().timeout(
+      _phoneLimit,
+      onTimeout: () => null,
+    );
+    if (valid == false) {
+      _busy = false;
+      _prompt = LockPrompt.enterCode;
+      if (identical(_settings, settings)) {
+        _prompt = LockPrompt.biometricsChanged;
+        await _store(settings!.copyWith(biometric: false));
+        unawaited(biometrics.deleteKey());
+      }
+      notifyListeners();
+      return;
+    }
     var recognised = false;
     var answered = true;
     try {
@@ -611,13 +744,17 @@ class AppLockController extends ChangeNotifier {
   /// prompt hid Lonora; cancelled, not recognised or Home pressed, the time away counts as usual.
   Future<bool> _withPrompt(Future<bool> Function() confirm) async {
     final leftBefore = _leftAt;
+    final bootBefore = _leftBoot;
     _prompting = true;
     var recognised = false;
     try {
       return recognised = await confirm();
     } finally {
       _prompting = false;
-      if (recognised) _leftAt = leftBefore;
+      if (recognised) {
+        _leftAt = leftBefore;
+        _leftBoot = bootBefore;
+      }
       if (!_away) {
         // Lonora came back before the answer.
         _cameBack();
@@ -640,10 +777,13 @@ class AppLockController extends ChangeNotifier {
       } catch (_) {
         return false;
       }
+      // Made now that the phone has recognised the owner: what is added later invalidates it.
+      await biometrics.createKey();
     }
     if (!identical(_settings, settings)) return false;
     await _vault.write(settings.copyWith(biometric: on));
     _settings = settings.copyWith(biometric: on);
+    if (!on) unawaited(biometrics.deleteKey());
     notifyListeners();
     return true;
   }
@@ -665,13 +805,22 @@ class AppLockController extends ChangeNotifier {
     _busy = false;
     _endChoosing(false);
     notifyListeners();
+    unawaited(biometrics.deleteKey());
     try {
       await _vault.clear();
     } catch (_) {}
   }
 }
 
+/// A clock from now that setting the phone's clock does not move.
+Duration Function() _sinceStart() {
+  final watch = Stopwatch()..start();
+  return () => watch.elapsed;
+}
+
 /// The app's lock (replaced in tests).
 abstract final class AppLock {
-  static AppLockController controller = AppLockController();
+  static AppLockController controller = AppLockController(
+    bootClock: PlatformBridge.sinceBoot,
+  );
 }

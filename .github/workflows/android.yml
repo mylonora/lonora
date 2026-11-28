@@ -49,6 +49,11 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # The chart page in headless Chrome (ubuntu-latest ships google-chrome); Node 22 for the
+      # global WebSocket the test's DevTools client uses. With CI set, a missing Chrome fails it.
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test test/features/charts/js/chart_page_test.mjs
       - name: Debug APK
         run: flutter build apk --debug --build-number=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
