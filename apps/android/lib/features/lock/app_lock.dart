@@ -10,8 +10,8 @@
 // phone removes it.
 //
 // Fingerprint unlock goes off by itself once a fingerprint or face is added to the phone (a key
-// that Android then invalidates, LockKey.kt): the code is asked instead. A weak (Class 2) face
-// unlock cannot be told apart this way.
+// that Android then invalidates, LockKey.kt), checked as the lock closes and before the phone's
+// prompt: the code is asked instead. A weak (Class 2) face unlock cannot be told apart this way.
 //
 // Never a lock-out: signing out, from the lock page («نسيت الرمز؟») or anywhere else, removes the
 // lock, and signing in again needs the account itself. A session that only expired keeps the
@@ -280,6 +280,9 @@ class AppLockController extends ChangeNotifier {
   /// The boot clock when Lonora was left, and while it decides on the way back (_bootDecides).
   Future<int?>? _leftBoot;
   Object? _waking;
+
+  /// While the phone answers for the fingerprint key as the lock closes (_checkKey).
+  Object? _keyCheck;
   bool _prompting = false;
   LockStage _choosing = LockStage.none;
   Completer<bool>? _chosen;
@@ -300,6 +303,9 @@ class AppLockController extends ChangeNotifier {
   bool get enabled =>
       _owner != null && _settings != null && _settings!.owner == _owner;
   bool get biometric => enabled && _settings!.biometric;
+
+  /// The keypad's fingerprint key: once the phone has answered for its key as the lock closed.
+  bool get offersBiometric => biometric && _keyCheck == null;
   int get after => _settings?.after ?? 60;
 
   /// While the lock is closed only the code is asked, whatever else was under way.
@@ -375,13 +381,15 @@ class AppLockController extends ChangeNotifier {
     }
     // The session restored at launch opens locked.
     _locked = _settings != null && !_signedOut;
+    if (_locked) unawaited(_checkKey());
     _loaded = true;
     notifyListeners();
   }
 
   /// The store answered after [_readLimit], with Lonora open: this owner's lock closes it now,
-  /// as a launch does, unless a lock was set meanwhile (a new code chosen or being chosen). A
-  /// lock that goes (another owner's, or left by a sign-out) is removed, as at launch.
+  /// as a launch does, unless a new code was saved meanwhile. A new code being chosen decides
+  /// first: saved, it wins; left unsaved, this lock closes Lonora. A lock that goes (another
+  /// owner's, or left by a sign-out) is removed, as at launch.
   Future<void> _readLate(Future<LockSettings?> read) async {
     final LockSettings? settings;
     try {
@@ -389,7 +397,8 @@ class AppLockController extends ChangeNotifier {
     } catch (_) {
       return;
     }
-    if (settings == null || _settings != null || _chosen != null) return;
+    if (settings == null) return;
+    if (_settings != null) return;
     if (_stale(settings)) {
       unawaited(biometrics.deleteKey());
       try {
@@ -399,6 +408,7 @@ class AppLockController extends ChangeNotifier {
     }
     _settings = settings;
     _locked = !_signedOut;
+    if (_locked) unawaited(_checkKey());
     notifyListeners();
   }
 
@@ -507,6 +517,31 @@ class AppLockController extends ChangeNotifier {
     _locked = true;
     // A new code left half chosen goes: only the owner's code opens Lonora again.
     _endChoosing(false);
+    unawaited(_checkKey());
+  }
+
+  /// The lock closed with fingerprint unlock on: a fingerprint or face added to the phone since
+  /// it was turned on is never offered. No answer within [_phoneLimit] changes nothing.
+  Future<void> _checkKey() async {
+    final settings = _settings;
+    if (settings == null || !settings.biometric) return;
+    final check = _keyCheck = Object();
+    final valid = await biometrics.keyValid().timeout(
+      _phoneLimit,
+      onTimeout: () => null,
+    );
+    if (valid == false && _locked && identical(_settings, settings)) {
+      await _biometricsChanged(settings);
+    }
+    if (identical(_keyCheck, check)) _keyCheck = null;
+    notifyListeners();
+  }
+
+  /// Fingerprint unlock goes (its key was invalidated) and the code is asked, with a line.
+  Future<void> _biometricsChanged(LockSettings settings) async {
+    _prompt = LockPrompt.biometricsChanged;
+    await _store(settings.copyWith(biometric: false));
+    unawaited(biometrics.deleteKey());
   }
 
   /// One digit on the keypad.
@@ -682,11 +717,7 @@ class AppLockController extends ChangeNotifier {
     if (valid == false) {
       _busy = false;
       _prompt = LockPrompt.enterCode;
-      if (identical(_settings, settings)) {
-        _prompt = LockPrompt.biometricsChanged;
-        await _store(settings!.copyWith(biometric: false));
-        unawaited(biometrics.deleteKey());
-      }
+      if (identical(_settings, settings)) await _biometricsChanged(settings!);
       notifyListeners();
       return;
     }

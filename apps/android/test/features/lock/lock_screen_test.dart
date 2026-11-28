@@ -228,8 +228,8 @@ void main() {
     expect(find.byType(LockView), findsNothing);
   });
 
-  testWidgets('a fingerprint added to the phone: the fingerprint key says so '
-      'and goes; the code opens', (tester) async {
+  testWidgets('a fingerprint added while the keypad is up: the fingerprint '
+      'key says so and goes; the code opens', (tester) async {
     final (lock, _, _) = await pumpLocked(tester, biometric: true);
     phone.valid = false;
     await tester.tap(find.bySemanticsLabel(testL10n.t('lk_bio')));
@@ -238,6 +238,22 @@ void main() {
     expect(lock.biometric, isFalse);
     expect(find.text(testL10n.t('lk_bioChanged')), findsOneWidget);
     expect(find.bySemanticsLabel(testL10n.t('lk_bio')), findsNothing);
+    await type(tester, '2580');
+    expect(find.byType(LockView), findsNothing);
+  });
+
+  testWidgets('a fingerprint added before the lock closes: the fingerprint key '
+      'is never shown, a line says why; the code opens', (tester) async {
+    final answer = phone.keyAnswer = Completer<bool?>();
+    final (lock, _, _) = await pumpLocked(tester, biometric: true);
+    expect(find.byType(LockView), findsOneWidget);
+    expect(find.bySemanticsLabel(testL10n.t('lk_bio')), findsNothing);
+    answer.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(testL10n.t('lk_bio')), findsNothing);
+    expect(find.text(testL10n.t('lk_bioChanged')), findsOneWidget);
+    expect(lock.biometric, isFalse);
+    expect(phone.prompts, 0);
     await type(tester, '2580');
     expect(find.byType(LockView), findsNothing);
   });

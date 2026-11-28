@@ -27,7 +27,8 @@ late RealtimeController realtime;
 /// conversation are read over HTTP every [fallbackPollEvery]. Expo's shell read them every
 /// 5 s whatever the feed did (apps/mobile/lib/shell-data.tsx); here only while the feed is
 /// down. One read at a time: a tick is skipped while the last one still runs. The reads stop
-/// on connect, in the background and on sign-out.
+/// on connect, in the background and on sign-out. An open conversation landed around a
+/// searched message, or one the server does not know, is not read.
 class RealtimeController {
   RealtimeController(this.store) {
     _stream = EventStream(
@@ -116,9 +117,17 @@ class RealtimeController {
     _polling = true;
     try {
       final open = store.state.openThreadId;
+      final t = open == null ? null : store.state.threads[open];
       await Future.wait([
         store.dispatchAndWait(RefreshShellAction()),
-        if (open != null) store.dispatchAndWait(LoadThreadAction(open)),
+        // A window landed around a searched message (focusSeq, set while its page loads too)
+        // keeps its place: the newest page would clear the landing and join the window with
+        // the messages between them missing («Jump to latest» reads it). A conversation the
+        // server does not know is not read again.
+        if (open != null &&
+            t?.focusSeq == null &&
+            t?.error != 'thread_not_found')
+          store.dispatchAndWait(LoadThreadAction(open)),
       ]);
     } finally {
       _polling = false;

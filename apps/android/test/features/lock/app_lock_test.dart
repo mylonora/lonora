@@ -427,14 +427,18 @@ void main() {
     });
 
     test(
-      'a fingerprint added to the phone since it was turned on: no prompt, '
+      'a fingerprint added to the phone while the keypad is up: no prompt, '
       'the option goes off, the code is asked with a line and opens',
       () async {
-        final phone = FakeBiometrics()..valid = false;
+        final phone = FakeBiometrics();
         await storeLock('2580', biometric: true);
         final c = await signedIn(biometrics: phone);
-        await c.unlockWithBiometrics(l10n);
+        await type(c, '');
         expect(phone.keysChecked, 1);
+        expect(c.offersBiometric, isTrue);
+        phone.valid = false;
+        await c.unlockWithBiometrics(l10n);
+        expect(phone.keysChecked, 2);
         expect(phone.prompts, 0);
         expect(c.biometric, isFalse);
         expect((await storedLock())!['biometric'], isFalse);
@@ -445,19 +449,82 @@ void main() {
         expect(c.bad, isFalse);
         // The key is gone: nothing more is asked of the phone.
         await c.unlockWithBiometrics(l10n);
-        expect(phone.keysChecked, 1);
+        expect(phone.keysChecked, 2);
         await type(c, '2580');
         expect(c.layer, LockLayer.none);
       },
     );
+
+    test(
+      'a fingerprint added to the phone, then the lock closes (at launch, on '
+      'the way back): the fingerprint key is never offered, the option goes '
+      'off, the code is asked with a line and opens',
+      () async {
+        final phone = FakeBiometrics()..valid = false;
+        await storeLock('2580', biometric: true);
+        final c = lock(biometrics: phone);
+        await c.load();
+        c.session(owner: ownerKey, signedOut: false);
+        expect(c.layer, LockLayer.keypad);
+        expect(c.offersBiometric, isFalse);
+        await type(c, '');
+        expect(phone.keysChecked, 1);
+        expect(phone.prompts, 0);
+        expect(c.biometric, isFalse);
+        expect(c.offersBiometric, isFalse);
+        expect((await storedLock())!['biometric'], isFalse);
+        expect(phone.keysDeleted, 1);
+        expect(c.prompt, LockPrompt.biometricsChanged);
+        await type(c, '2580');
+        expect(c.layer, LockLayer.none);
+
+        phone.valid = true;
+        expect(await c.setBiometric(true, l10n), isTrue);
+        phone.valid = false;
+        c.lifecycle(AppLifecycleState.paused);
+        pass(const Duration(hours: 1));
+        c.lifecycle(AppLifecycleState.resumed);
+        expect(c.layer, LockLayer.keypad);
+        expect(c.offersBiometric, isFalse);
+        await type(c, '');
+        expect(phone.keysChecked, 2);
+        expect(c.biometric, isFalse);
+        expect(c.offersBiometric, isFalse);
+        expect((await storedLock())!['biometric'], isFalse);
+        expect(phone.keysDeleted, 2);
+        expect(c.prompt, LockPrompt.biometricsChanged);
+        // Only the prompt that turned it on again.
+        expect(phone.prompts, 1);
+        await type(c, '2580');
+        expect(c.layer, LockLayer.none);
+      },
+    );
+
+    test('as the lock closes, the fingerprint key waits for the phone to '
+        'answer for it', () async {
+      final phone = FakeBiometrics();
+      final answer = phone.keyAnswer = Completer<bool?>();
+      await storeLock('2580', biometric: true);
+      final c = await signedIn(biometrics: phone);
+      await type(c, '');
+      expect(c.layer, LockLayer.keypad);
+      expect(c.biometric, isTrue);
+      expect(c.offersBiometric, isFalse);
+      answer.complete(true);
+      await type(c, '');
+      expect(c.offersBiometric, isTrue);
+      expect(c.prompt, LockPrompt.enterCode);
+    });
 
     test('a key the phone cannot check (none, or no answer): the prompt '
         'decides, as before', () async {
       final phone = FakeBiometrics()..valid = null;
       await storeLock('2580', biometric: true);
       final c = await signedIn(biometrics: phone);
+      await type(c, '');
+      expect(c.offersBiometric, isTrue);
       await c.unlockWithBiometrics(l10n);
-      expect(phone.keysChecked, 1);
+      expect(phone.keysChecked, 2);
       expect(phone.prompts, 1);
       expect(c.biometric, isTrue);
       expect(c.layer, LockLayer.none);
@@ -473,8 +540,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 999));
       expect(phone.prompts, 0);
       expect(c.busy, isTrue);
+      expect(c.offersBiometric, isFalse);
       await tester.pump(const Duration(milliseconds: 1));
       expect(phone.prompts, 1);
+      expect(c.offersBiometric, isTrue);
       expect(c.layer, LockLayer.none);
     });
 
@@ -932,10 +1001,15 @@ void main() {
 
   group('a slow store', () {
     Future<(AppLockController, SlowVault)> openAfter5s(
-      WidgetTester tester,
-    ) async {
+      WidgetTester tester, {
+      FakeBiometrics? biometrics,
+    }) async {
       final vault = SlowVault();
-      final c = testLock(vault: vault, clock: () => now);
+      final c = testLock(
+        vault: vault,
+        clock: () => now,
+        biometrics: biometrics,
+      );
       c.session(owner: ownerKey, signedOut: false);
       unawaited(c.load());
       await tester.pump(const Duration(seconds: 4));
@@ -966,6 +1040,19 @@ void main() {
       }
       await tester.pump();
       expect(c.layer, LockLayer.none);
+    });
+
+    testWidgets('a late answer with this owner\'s lock, a fingerprint added to '
+        'the phone since: the fingerprint key is not offered', (tester) async {
+      final phone = FakeBiometrics()..valid = false;
+      final (c, vault) = await openAfter5s(tester, biometrics: phone);
+      vault.answer(testSettings('2580', biometric: true));
+      await tester.pump();
+      expect(c.layer, LockLayer.keypad);
+      expect(phone.keysChecked, 1);
+      expect(c.biometric, isFalse);
+      expect(c.offersBiometric, isFalse);
+      expect(c.prompt, LockPrompt.biometricsChanged);
     });
 
     testWidgets('a late answer with another owner\'s lock: nothing, and it is '
@@ -1009,6 +1096,49 @@ void main() {
       }
       await tester.pump();
       expect(c.layer, LockLayer.none);
+    });
+
+    testWidgets('a late answer while a new code is chosen: left unsaved, the '
+        'lock closes Lonora', (tester) async {
+      final (c, vault) = await openAfter5s(tester);
+      final saved = c.chooseCode();
+      c.press('1');
+      vault.answer(testSettings('2580'));
+      await tester.pump();
+      expect(c.stage, LockStage.choose);
+      expect(c.entered, 1);
+      c.cancelChoosing();
+      expect(await saved, isFalse);
+      await tester.pump();
+      expect(c.enabled, isTrue);
+      expect(c.stage, LockStage.unlock);
+      expect(c.layer, LockLayer.keypad);
+      for (final d in '2580'.split('')) {
+        c.press(d);
+      }
+      await tester.pump();
+      expect(c.layer, LockLayer.none);
+    });
+
+    testWidgets('a late answer while a new code is chosen: saved, the new one '
+        'wins', (tester) async {
+      final (c, vault) = await openAfter5s(tester);
+      final saved = c.chooseCode();
+      c.press('1');
+      vault.answer(testSettings('2580'));
+      await tester.pump();
+      for (final d in '3571357'.split('')) {
+        c.press(d);
+        await tester.pump();
+      }
+      expect(await saved, isTrue);
+      await tester.pump();
+      expect(c.layer, LockLayer.none);
+      final stored = (await storedLock())!;
+      expect(
+        stored['digest'],
+        lockDigest('1357', stored['salt'] as String, stored['rounds'] as int),
+      );
     });
   });
 

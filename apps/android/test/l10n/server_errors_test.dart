@@ -60,6 +60,23 @@ void main() {
     );
   });
 
+  test('a reply the server will not retry sends him to check first, not to '
+      'ask again', () {
+    l10n.setLocale(const Locale('ar'));
+    expect(
+      l10n.errorText('run_not_retryable'),
+      'لا يمكن إعادة محاولة هذا الرد: ربما بدأ عملًا آخر، مثل صفقة. راجع '
+      'المحادثة وصفقاتك قبل أن تطلبه مجددًا.',
+    );
+    l10n.setLocale(const Locale('en'));
+    expect(
+      l10n.errorText('run_not_retryable'),
+      'This reply cannot be retried: it may already have started other work, '
+      'such as a trade. Check the conversation and your trades before asking '
+      'again.',
+    );
+  });
+
   test('Lonora\'s label with the same key comes first; then these words; '
       'then the caller\'s fallback', () {
     String text(String code, {bool labelled = false}) => errorTextFor(

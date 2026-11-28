@@ -75,10 +75,13 @@ const Map<String, List<String>> serverErrorTexts = {
     'This task has already ended, so it cannot be changed.',
   ],
   // Only a failed plain reply that started nothing else is retried (packages/db
-  // run_retry.py).
+  // run_retry.py). The app's Retry already asks only for those (conversation_timeline.dart
+  // retryableFailure), so this answer mostly means the reply touched the executor, started other
+  // work or belongs to a task: it may have moved money, and asking again could repeat it.
   'run_not_retryable': [
-    'لا يمكن إعادة محاولة هذا الرد. أرسل رسالة جديدة إن كنت ما زلت تحتاجه.',
-    'This reply cannot be retried. Send a new message if you still need it.',
+    'لا يمكن إعادة محاولة هذا الرد: ربما بدأ عملًا آخر، مثل صفقة. راجع المحادثة وصفقاتك قبل أن تطلبه مجددًا.',
+    'This reply cannot be retried: it may already have started other work, such as a trade. '
+        'Check the conversation and your trades before asking again.',
   ],
   // Only work waiting for input or takeover, or failed, resumes (packages/session
   // continuation.py).

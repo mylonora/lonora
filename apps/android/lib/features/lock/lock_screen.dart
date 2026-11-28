@@ -685,7 +685,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
             bad: _lock.bad,
             busy: _lock.busy,
             coolDownSeconds: _lock.coolDownSeconds,
-            biometric: _lock.biometric,
+            biometric: _lock.offersBiometric,
             onDigit: _lock.press,
             onBackspace: _lock.backspace,
             onBiometric: () =>

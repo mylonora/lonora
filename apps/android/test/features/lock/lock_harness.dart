@@ -1,6 +1,7 @@
 // Fakes and an app shell for the app lock's tests: a phone «fingerprint» that answers what the
 // test says, a lock with a cheap digest, a stored lock, and the app's builder with the app's own
 // overlays (appOverlays: the gate over the toasts, the call layers and the banners).
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:async_redux/async_redux.dart';
@@ -23,7 +24,7 @@ final ownerKey = lockOwner(testServer, testOwner.id);
 
 /// The phone's fingerprint prompt: answers [answer] (true, false, or throws when null); its
 /// key answers [keyValid] ([valid]: false once a fingerprint was added, null when it cannot
-/// tell).
+/// tell; or [keyAnswer] once the test completes it).
 class FakeBiometrics extends LockBiometrics {
   bool canCheck = true;
   bool? answer = true;
@@ -32,6 +33,7 @@ class FakeBiometrics extends LockBiometrics {
   int keysMade = 0;
   int keysChecked = 0;
   int keysDeleted = 0;
+  Completer<bool?>? keyAnswer;
 
   /// Runs while the prompt is up (the phone's lifecycle changes, a gate).
   Future<void> Function()? during;
@@ -54,7 +56,8 @@ class FakeBiometrics extends LockBiometrics {
   @override
   Future<bool?> keyValid() async {
     keysChecked++;
-    return valid;
+    final answer = keyAnswer;
+    return answer == null ? valid : await answer.future;
   }
 
   @override
