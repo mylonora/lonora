@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -84,6 +85,18 @@ class MainActivity : FlutterFragmentActivity() {
                 // A call on the earpiece: the screen goes off at the ear.
                 "proximityScreenOff" -> {
                     setProximityScreenOff(call.argument<Boolean>("on") ?: false)
+                    result.success(null)
+                }
+                // The app lock's time away: counts deep sleep, and no clock setting moves it.
+                "elapsedRealtime" -> result.success(SystemClock.elapsedRealtime())
+                // The app lock's fingerprint key (LockKey.kt).
+                "biometricKeyCreate" -> {
+                    LockKey.create()
+                    result.success(null)
+                }
+                "biometricKeyValid" -> result.success(LockKey.valid())
+                "biometricKeyDelete" -> {
+                    LockKey.delete()
                     result.success(null)
                 }
                 else -> result.notImplemented()

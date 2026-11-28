@@ -152,6 +152,9 @@ class HeadsUpController {
       dismiss();
       return;
     }
+    // A banner made while its conversation was hidden (behind the keypad) goes once it opens.
+    final shown = current.value;
+    if (shown != null && shown.banner.threadId == state.openThreadId) dismiss();
     final attention = state.shell.attention;
     if (identical(attention, _lastAttention)) return;
     _lastAttention = attention;

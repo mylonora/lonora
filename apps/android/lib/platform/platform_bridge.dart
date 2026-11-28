@@ -1,8 +1,8 @@
 // Dart side of MainActivity's `ai.lonora.android/platform` channel for this package: the
 // phone's IANA time zone and another zone's offset (quiet hours), the installer (update
-// channel) and the call's proximity screen-off. All answer null / do nothing where the channel
-// is missing (tests, background isolates: the channel is registered only on the activity's
-// engine).
+// channel), the call's proximity screen-off, and the app lock's boot clock and fingerprint key.
+// All answer null / do nothing where the channel is missing (tests, background isolates: the
+// channel is registered only on the activity's engine).
 import 'package:flutter/services.dart';
 
 abstract final class PlatformBridge {
@@ -29,6 +29,17 @@ abstract final class PlatformBridge {
   /// Opens an http(s) URL outside the app (the browser). False when nothing could open it.
   static Future<bool> openExternal(Uri url) async =>
       await _call<bool>('openExternal', {'url': url.toString()}) ?? false;
+
+  /// Milliseconds since the phone started (`SystemClock.elapsedRealtime`): deep sleep counts,
+  /// and setting the phone's clock does not move it.
+  static Future<int?> sinceBoot() => _call<int>('elapsedRealtime');
+
+  /// The app lock's fingerprint key (LockKey.kt), which Android invalidates once a fingerprint
+  /// or face is added to the phone: made (replacing the last one), checked (false once
+  /// invalidated; null without a key or when the phone cannot tell) and removed.
+  static Future<void> biometricKeyCreate() => _call<void>('biometricKeyCreate');
+  static Future<bool?> biometricKeyValid() => _call<bool>('biometricKeyValid');
+  static Future<void> biometricKeyDelete() => _call<void>('biometricKeyDelete');
 
   static Future<T?> _call<T>(String method, [Object? arguments]) async {
     try {

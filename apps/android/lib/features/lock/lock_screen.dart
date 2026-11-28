@@ -3,10 +3,10 @@
 // and «نسيت الرمز؟», which says what signing out does and signs out. Choosing a code (twice) uses
 // the same page with a ✕. While the lock is on and Lonora is not in front, a plain cover with the
 // mark hides the app (the recent-apps preview). Under the layer nothing takes a tap, focus or a
-// screen reader's attention; each page is a named route for the screen reader, as the web's
-// dialog was. Back never moves the pages behind the lock: while the code is asked Android takes
-// it (it leaves Lonora, as back on the first page does); while a new code is chosen or «نسيت
-// الرمز؟» is open it cancels or returns to the keypad.
+// screen reader's attention, and the pages are not on screen (tickers off); each page is a named
+// route for the screen reader, as the web's dialog was. Back never moves the pages behind the
+// lock: while the code is asked Android takes it (it leaves Lonora, as back on the first page
+// does); while a new code is chosen or «نسيت الرمز؟» is open it cancels or returns to the keypad.
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -37,6 +37,7 @@ String lockMessage(
     LockPrompt.enterAgain => l10n.t('lk_enterAgain'),
     LockPrompt.mismatch => l10n.t('lk_mismatch'),
     LockPrompt.verifying => l10n.t('lk_verifying'),
+    LockPrompt.biometricsChanged => l10n.t('lk_bioChanged'),
     LockPrompt.wrong => switch (triesLeft) {
       1 => l10n.t('lk_wrongOneLeft'),
       2 => l10n.t('lk_wrongTwoLeft'),
@@ -633,13 +634,20 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       );
     }
     // Until the lock has heard of a new session, a signed-in frame is covered.
-    final layer = key != null && _lock.ownerSeen != key
+    final unheard = key != null && _lock.ownerSeen != key;
+    final layer = unheard
         ? (_lock.loaded && _lock.settingsOwner != key
               ? LockLayer.none
               : LockLayer.cover)
         : _lock.layer;
     _layer = layer;
     final blocking = layer == LockLayer.keypad;
+    // The pages are not on screen behind the keypad, nor behind the cover at launch, before the
+    // lock is known: a conversation there marks nothing read and keeps its notification until
+    // the code opens Lonora. Any other cover (a pulled-down shade, Lonora away or just back
+    // while the boot clock answers) leaves them be: what is open stays open.
+    final shown =
+        !blocking && !(layer == LockLayer.cover && (unheard || !_lock.loaded));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -652,7 +660,10 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           // The cover alone keeps focus (a pulled-down shade does not close the keyboard).
           child: ExcludeFocus(
             excluding: blocking,
-            child: ExcludeSemantics(excluding: blocking, child: widget.child),
+            child: ExcludeSemantics(
+              excluding: blocking,
+              child: TickerMode(enabled: shown, child: widget.child),
+            ),
           ),
         ),
         if (layer == LockLayer.cover) const LockCover(),
@@ -674,7 +685,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
             bad: _lock.bad,
             busy: _lock.busy,
             coolDownSeconds: _lock.coolDownSeconds,
-            biometric: _lock.biometric,
+            biometric: _lock.offersBiometric,
             onDigit: _lock.press,
             onBackspace: _lock.backspace,
             onBiometric: () =>
