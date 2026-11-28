@@ -585,7 +585,8 @@ async def verify_persistence() -> None:
 
         async def read(context: ToolContext, arguments: dict[str, Any]) -> dict[str, Any]:
             executions.append(context.call_id)
-            return {"symbol": "XAUUSDm", "data": "x" * 90000}
+            # Ordinary text: one letter repeated 90k times takes tiktoken seconds per count.
+            return {"symbol": "XAUUSDm", "data": "0123456789" * 9000}
 
         registry = ToolRegistry(
             [Tool("fixture_read", "Explicit read fixture", EmptyArguments, read, True)]
@@ -647,9 +648,7 @@ async def verify_persistence() -> None:
             [ModelReply(tool_calls=calls), ModelReply(text="read completed")]
         )
         services.router.factory = scripted(fixture)
-        # Counting two ~90k-character outputs took over two minutes on a slow CI runner,
-        # past a 120 s lease; this step is about the request's size, not lease expiry.
-        await AgentRuntime(registry, 600, 24).execute(context)
+        await AgentRuntime(registry, 120, 24).execute(context)
         request = fixture.requests[-1]
         # Reads run concurrently (E1), so either may start first; the next
         # provider call is bounded by the resolved window (E3), as above.
