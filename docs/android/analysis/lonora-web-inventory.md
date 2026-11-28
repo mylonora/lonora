@@ -208,8 +208,10 @@ Format per feature: **Entry** · **Screens/dialogs** · **Actions** · **States*
   `GET /providers/{p}/models`, `GET/PUT /settings/models` (saving re-queues replies that failed for lack of
   a model `routes/model_router.py:16-42`). Server-only: `PUT /settings/models/backups`,
   `GET/PUT /settings/models/context`.
-- Per-agent model: `GET /agents/{id}/model/summary`, `PUT /agents/{id}/model {primary,fallbacks,
-  expected_revision}` (Identity page, `AgentModelCard`) — mobile ✅ via `AgentModelSettings`.
+- Per-agent model: `GET /agents/{id}/model/summary`, `PUT /agents/{id}/model {primary,
+  expected_revision}` (Identity page, `AgentModelCard`; neither sent `fallbacks`, which the contract
+  allows) VERIFIED `IdentityPage.tsx:125-127`, `AgentModelCard.tsx:57-59,110,116`,
+  `packages/contracts/src/models.ts:52-56` — mobile ✅ via `AgentModelSettings`.
 - Gating: owner session; keys write-only (never read back). Mobile: ◐ read-only.
 
 ### 3.9 Financial execution controls

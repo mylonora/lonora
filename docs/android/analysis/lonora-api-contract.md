@@ -212,13 +212,14 @@ Android binding (critical for a new package):
   each configured `LONORA_PASSKEY_ANDROID_FINGERPRINTS` entry. VERIFIED `A/device_metadata.py:10-14`,
   `devices.py:162,226`.
 - `/.well-known/assetlinks.json` publishes **one** statement with **one** `package_name`
-  (`LONORA_PASSKEY_ANDROID_PACKAGE`, default `ai.lonora.mobile`) and the fingerprint list, relations
-  `handle_all_urls` and `get_login_creds`. VERIFIED `A/device_metadata.py:17-32`, `A/env.py:22`,
-  `A/app.py:104-108`.
-- Therefore a Flutter app `ai.lonora.android` can use passkeys only if the operator switches
-  `LONORA_PASSKEY_ANDROID_PACKAGE` to it (dropping `ai.lonora.mobile`) and adds its signing-cert
-  fingerprint; serving both packages at once needs a backend change to emit two statements.
-  VERIFIED (single statement) + INFERRED (Credential Manager requires assetlinks to match package).
+  (`LONORA_PASSKEY_ANDROID_PACKAGE`, default `ai.lonora.android` since commit 58e8edb) and the
+  fingerprint list, relations `handle_all_urls` and `get_login_creds`; with no fingerprint it publishes
+  nothing. VERIFIED `A/device_metadata.py:17-32`, `A/env.py:22`, `A/app.py:102-106`.
+- Therefore the Flutter app `ai.lonora.android` (`apps/android/android/app/build.gradle.kts:85`) matches
+  the default package; it can use passkeys once the operator adds its signing-cert fingerprint to
+  `LONORA_PASSKEY_ANDROID_FINGERPRINTS`; serving two packages at once needs a backend change to emit two
+  statements. VERIFIED (single statement, default package) + INFERRED (Credential Manager requires
+  assetlinks to match package).
 - The Expo client passes `publicKey` straight to `react-native-passkeys` `create`/`get` and posts the
   JSON result. VERIFIED `M/device-proof.native.ts:11-34`. A Flutter client needs a Credential Manager
   plugin producing the same WebAuthn JSON (`RegistrationResponseJSON`/`AuthenticationResponseJSON`). INFERRED.
@@ -241,7 +242,7 @@ session. VERIFIED (`R/owner_actions.py`, `R/trading.py:196-217`).
 |---|---|---|---|
 | GET | `/health` | `{"status":"ok"}` or `503 database_unavailable` | VERIFIED `A/health.py:41-48` |
 | GET | `/ready` | `{"database": true, "gateway": {...,"ready": bool}, "push": "configured"\|"not_configured"}`; 503 when gateway not ready | VERIFIED `A/health.py:51-68` |
-| GET | `/.well-known/assetlinks.json` | Android passkey binding | VERIFIED `A/app.py:104-108` |
+| GET | `/.well-known/assetlinks.json` | Android passkey binding | VERIFIED `A/app.py:102-106` |
 | GET | `/.well-known/apple-app-site-association` | `{"webcredentials":{"apps":[...]}}` | VERIFIED `A/app.py:110-112` |
 | GET, HEAD | `/download/lonora.apk` | the Expo APK; `404 android_release_unavailable`, `503 android_release_invalid` | VERIFIED `A/app.py:135-151` |
 | GET | `/api/mobile/updates` | Expo Updates v1 manifest | VERIFIED `R/mobile_updates.py:54-122` |
@@ -1159,14 +1160,14 @@ Package assumptions (`ai.lonora.mobile`):
 | Place | Value | Evidence |
 |---|---|---|
 | Expo app `android.package` | `brand.applicationId` = `ai.lonora.mobile` | VERIFIED `apps/mobile/app.config.ts:45`, `packages/ui-tokens/src/brand.ts:5` |
-| Passkey assetlinks package | `LONORA_PASSKEY_ANDROID_PACKAGE`, default `ai.lonora.mobile`, single value | VERIFIED `A/env.py:22`, `A/device_metadata.py:28` |
+| Passkey assetlinks package | `LONORA_PASSKEY_ANDROID_PACKAGE`, default `ai.lonora.android` (`ai.lonora.mobile` before commit 58e8edb), single value | VERIFIED `A/env.py:22`, `A/device_metadata.py:28` |
 | Firebase/Expo push setup docs | Android app `ai.lonora.mobile` | VERIFIED `docs/operations.md:653` |
 | OTA default URL | `https://lonora.lork.cloud/api/mobile/updates` | VERIFIED `apps/mobile/app.config.ts:5` |
 | API (REST/WS) | no package or client check at all | VERIFIED (`require_owner` only) |
 
-Would `ai.lonora.android` be supported? REST/WebSocket: yes, unchanged. Passkeys: only after the
-operator changes `LONORA_PASSKEY_ANDROID_PACKAGE` (exclusive) and adds the new signing fingerprint, or
-after a backend change to list two packages. Push: only if an Expo token can be minted for the new
+Would `ai.lonora.android` be supported? REST/WebSocket: yes, unchanged. Passkeys: once the operator
+adds its signing fingerprint (the default package is already `ai.lonora.android`); both packages at
+once would need a backend change to list two. Push: only if an Expo token can be minted for the new
 `appId` in the owner's Expo project with FCM credentials (UNKNOWN), or after a backend FCM change. OTA:
 not applicable. APK download: would need the operator to replace the served file or a new route.
 
@@ -1314,7 +1315,7 @@ workspace running (+stop, stop-all), `/ws/events`.
 | Session lifetime 24 h default, no refresh token | VERIFIED; operator can raise to 30 days; otherwise re-login daily |
 | No "list/revoke other sessions" | VERIFIED absent |
 | Push requires Expo tokens; no FCM direct | VERIFIED; Flutter must mint an Expo token (UNKNOWN feasibility for a new package) or backend must add FCM |
-| Passkeys bound to one Android package | VERIFIED; config change or backend change for `ai.lonora.android` |
+| Passkeys bound to one Android package | VERIFIED; the default is `ai.lonora.android` since 58e8edb, so only its signing fingerprint is needed; two packages need a backend change |
 | OTA is Expo-only; no native version endpoint | VERIFIED; Flutter self-update needs a new endpoint or uses Play/side-load |
 | Incoming calls cannot wake the phone | VERIFIED; in-app only |
 | Event payloads for many kinds not formally specified | UNKNOWN; treat as invalidation signals |
