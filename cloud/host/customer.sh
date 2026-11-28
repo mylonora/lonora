@@ -70,6 +70,7 @@ LONORA_BOOTSTRAP_TOKEN=$token
 LONORA_WEBHOOK_SECRET=$(secret 32)
 LONORA_CHART_RENDERER_URL=http://$project-api:8000/charts/render
 LONORA_WORKSPACE_HOST_ADDRESSES=$(host_addresses)
+LONORA_CHATGPT_SIGN_IN=off
 EOF
     say "Creating the database and role $db."
     printf 'CREATE ROLE "%s" LOGIN PASSWORD '\''%s'\'';\nCREATE DATABASE "%s" OWNER "%s";\nREVOKE ALL ON DATABASE "%s" FROM PUBLIC;\n' \
@@ -98,6 +99,9 @@ EOF
 
 update() {
     [[ -f "$dir/.env" ]] || die "No customer $handle."
+    # Sign in with ChatGPT stays off on Lonora Cloud until OpenAI approves it for remotely hosted
+    # apps (docs/cloud/DECISIONS.md D6); installs made before this line get it here.
+    grep -q '^LONORA_CHATGPT_SIGN_IN=' "$dir/.env" || printf 'LONORA_CHATGPT_SIGN_IN=off\n' | run_in tee -a "$dir/.env" >/dev/null
     local running
     running="$(compose ps --services --status running | grep -E '^(workspace-net|workspace|browser)$' | tr '\n' ' ' || true)"
     # shellcheck disable=SC2086 # one word per running on-demand service
