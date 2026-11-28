@@ -88,14 +88,6 @@
       "name": "Public skill package tests",
       "description": "Automatic checks for public skill package."
     },
-    "tests/check_question_browser.py": {
-      "name": "Question browser tests",
-      "description": "Browser checks for question."
-    },
-    "tests/check_rakazo_ui.py": {
-      "name": "Rakazo ui tests",
-      "description": "Automatic checks for rakazo ui."
-    },
     "tests/check_reach_me_migration.py": {
       "name": "Reach me migration tests",
       "description": "Automatic checks for reach me migration."

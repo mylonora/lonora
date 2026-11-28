@@ -1,0 +1,20 @@
+{
+  "files": {
+    "apps/chart-renderer/README.md": {
+      "name": "Chart page notes",
+      "description": "Explains what the chart drawing page does, how the server serves it, how to update its bundled KLineChart library, and which tests cover it."
+    },
+    "apps/chart-renderer/chart-runtime/index.html": {
+      "name": "Chart page",
+      "description": "The page the server's browser opens: an empty chart area that loads the KLineChart library and the drawing script."
+    },
+    "apps/chart-renderer/chart-runtime/renderer.css": {
+      "name": "Chart page look",
+      "description": "Makes the chart fill the whole page on a dark background."
+    },
+    "apps/chart-renderer/chart-runtime/renderer.js": {
+      "name": "Chart drawing",
+      "description": "Draws the one chart scene the server sends — candles, the server's indicator values and the saved drawings, in English or Arabic — and reports back which scene it drew; it computes nothing itself."
+    }
+  }
+}

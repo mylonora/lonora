@@ -94,7 +94,7 @@
     },
     "apps/api/src/lonora_api/routes/version.py": {
       "name": "App version",
-      "description": "Reports the version of the web app that is being served, so an open screen can notice when a newer one is live."
+      "description": "Reports the server's version, shown in the app's settings."
     },
     "apps/api/src/lonora_api/routes/voice.py": {
       "name": "Voice sessions",
@@ -452,7 +452,7 @@
     },
     "GET /version": {
       "name": "App version",
-      "description": "Returns the version of the web app being served."
+      "description": "Returns the server's version."
     },
     "POST /voice/sessions": {
       "name": "Start a voice call",

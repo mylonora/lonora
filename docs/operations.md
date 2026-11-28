@@ -29,7 +29,7 @@ Superseded by VISION.md
 - **استعادة غير مكتملة:** `sudo lonora status` يعرض «RESTORE NOT FINISHED». الخيارات: أكملها بالأمر المطبوع، أو ارجع إلى ما قبلها بـ `sudo lonora restore <نسختها الاحتياطية> --replace`، أو `sudo lonora restore --abandon`.
 - **التحويل لاحقًا (قرارك أنت ومتى تشاء):** أولًا تجرّب النسخة الجديدة على اسم تجريبي (مثل `next.lonora.lork.cloud`) عبر ملف traefik جديد `lonora-next.yml`. عند التحويل تغيّر سطرًا واحدًا فقط في `lonora.yml` (العنوان `http://127.0.0.1:18010` يصبح `http://127.0.0.1:18030`)، ثم توقف النسخة القديمة دون حذف شيء. تنبيه: ملف معطوب في مجلد traefik قد يعطّل كل المواقع على الخادم، لذا اكتب الملف باسم مؤقت وتحقق منه ثم انقله إلى مكانه. المثبّت لا يكتب في مجلد traefik أبدًا. الخطوات في قسمي «Side by side» و«Switch over later» أدناه.
 - **مساحة العمل (الطرفية):** تثبّت هذه النسخة مساحة عمل Linux واحدة دائمة للمالك (الخدمتان `workspace` و`workspace-net`) سيتشاركها كل وكلائه، لكل وكيل مستخدم Unix ومجلد منزلي خاص به، و`/workspace/shared` مشترك بين الجميع. يستخدمها الوكلاء عبر أدوات مساحة العمل (تشغيل أمر، قراءة ملف وكتابته، عرض العمليات وإيقافها)، وكل ما يعود منها يُفحص فتُستبدل قيم الأسرار بـ `[secret:NAME]`. ولأن سجلًا أو عملية قديمة قد تحمل قيمة سرّ أُعطي لأمر، تحتفظ البوابة بكل قيمة أُعطيت مشفّرةً بمفتاح الأسرار 30 يومًا بعد آخر مرة أُعطيت فيها، لتبقى مستبدلة في الفحص؛ فالسرّ المحذوف أو المُبدَّل تبقى قيمته مشفّرة حتى 30 يومًا ثم تُمحى. تصل إلى الإنترنت ولا تصل إلى قاعدة البيانات ولا API ولا Caddy ولا الشبكات الخاصة ولا عناوين الخادم نفسه؛ وكل اتصال TCP منها يمر بمرحّل يقبل من العميل TLS أو HTTP أو SSH فقط، ويرفض أسماء MetaApi ونطاق Lonora وأسماء منصات التداول الأخرى (التعديل 2: MetaTrader فقط؛ بالاسم دون حظر عناوينها المشتركة)، ويرفض العنوان المكتوب بدل الاسم، ويشترط أن يكون العنوان المطلوب من عناوين الاسم المعلن. هذا حماية إضافية لا جدار: اسم يشير إلى عنوان MetaApi لم يتعلّمه الحارس، أو وسيط HTTPS، أو أي شيء عبر SSH يبلغ MetaApi، والإنترنت وSSH مطلوبان. والضمان الذي لا يُتجاوز هو أن مفتاح MetaApi لا يدخل مساحة العمل أبدًا. الملفات والحزم المثبّتة للمستخدم تبقى بعد إعادة التشغيل والتحديث، والعمليات الجارية لا تبقى. يبدأها `lonora` بعد خدمات Lonora ولا ينتظرها: إن لم تبدأ أو تعذّر تجهيز قرصها يُبلَّغ بذلك ويعمل Lonora بدونها. حدودها الافتراضية: معالجان، 4 غيغابايت ذاكرة، قرص 20 غيغابايت، 256 عملية، و10 دقائق للأمر الأمامي؛ تُغيَّر في `.env`. وزن معالجها منخفض وهي أول ما يُقتل عند نفاد ذاكرة الخادم، وقاعدة البيانات وAPI والبوابة تحجز ذاكرتها، فتتنازل مساحة العمل أولًا عند الضغط. على خادمك الحالي (معالجان، 7.9 غيغابايت منها نحو 5.2 متاحة، 25 غيغابايت حرة): `LONORA_WORKSPACE_MEMORY=2g` و`LONORA_WORKSPACE_CPUS=1.0` و`LONORA_WORKSPACE_DISK=10g` (انظر «The workspace» أدناه). أول تحديث إلى إصدار فيه مساحة العمل يُشغَّل بأمر `lonora` الجديد من الصورة نفسها (الأمر في القسم نفسه).
-- **الإشعارات على الهاتف:** تصل إشعارة واحدة عند إنشاء بطاقة موافقة على صفقة، أو بطاقة «عملية غير محسومة»، أو بطاقة سرّ ينتظرها وكيل، أو بطاقة تفويض يقترحها وكيل، وإشعارة واحدة لكل انقطاع في حساب الوسيط (رمز مرفوض، حساب غير مُشغَّل، أو اتصال مقطوع لأكثر من دقيقتين)، بنص ثابت وباسم الوكيل، دون سعر أو حجم أو رقم حساب، ولا زر فيها؛ لمسها يفتح المحادثة عند البطاقة. تمرّ عبر خدمة Expo بمشروع Expo يملكه المالك. يحتاج إصدار أندرويد إلى معرّف المشروع `LONORA_EXPO_PROJECT_ID` وملف Firebase للمشروع نفسه `LONORA_ANDROID_GOOGLE_SERVICES_FILE` عند البناء، وهي وحدة أصلية فلا تصل عبر تحديث OTA بل تحتاج APK جديدًا. التفاصيل في قسم «Push to the owner's phone».
+- **الإشعارات على الهاتف:** تصل إشعارة واحدة عند إنشاء بطاقة موافقة على صفقة، أو بطاقة «عملية غير محسومة»، أو بطاقة سرّ ينتظرها وكيل، أو بطاقة تفويض يقترحها وكيل، وإشعارة واحدة لكل انقطاع في حساب الوسيط (رمز مرفوض، حساب غير مُشغَّل، أو اتصال مقطوع لأكثر من دقيقتين)، بنص ثابت وباسم الوكيل، دون سعر أو حجم أو رقم حساب، ولا زر فيها؛ لمسها يفتح المحادثة عند البطاقة. تمرّ عبر خدمة Expo بمشروع Expo يملكه المالك. تطبيق Android ‏(`apps/android`) لا يسجّل للإشعارات الفورية؛ ما دام في الخلفية يقرأ صندوق المحادثات وقائمة ما يحتاج انتباهك بفاصل 15 دقيقة على الأقل ويعرض إشعارات محلية، ولا يحتاج بناؤه مشروع Expo ولا ملف Firebase. التفاصيل في قسم «Push to the owner's phone».
 - **البناء على الخادم:** ما دام GitHub Actions متوقفًا، يبني الأمر `infra/compose/build-from-source.sh` الصورة على الخادم بحدود معالج وذاكرة، ويضعها في سجل محلي على `127.0.0.1` فقط، ثم يتم التثبيت أو التحديث منها كالمعتاد.
 
 ## The pieces
@@ -646,39 +646,20 @@ next sign-in.
 "configured"` once a phone that has not signed out is registered and `"not_configured"` before;
 push never makes the server unready.
 
-A native release with push needs, once:
-
-1. An Expo project at expo.dev owned by the owner; its project id (a UUID) is
-   `LONORA_EXPO_PROJECT_ID`.
-2. A Firebase project with an Android app whose package is `ai.lonora.mobile`; download its
-   `google-services.json` and upload the same project's FCM V1 service-account key to the
-   Expo project (expo.dev, project credentials, Android, FCM V1). The path of the
-   `google-services.json` file is `LONORA_ANDROID_GOOGLE_SERVICES_FILE`.
-3. For iOS (no iOS release is built today): an APNs key registered in the same Expo project.
-
-Then build the APK as usual with both variables set:
-
-```bash
-LONORA_EXPO_PROJECT_ID=<uuid> LONORA_ANDROID_GOOGLE_SERVICES_FILE=/path/google-services.json \
-  pnpm --filter @lonora/mobile android:release
-```
-
-The release refuses one variable without the other and prints `Push: built in.`. Without the
-variables it prints `Push: not configured`, and that build never asks for the permission or
-registers (the notification module is linked into every build, so every APK declares
-`POST_NOTIFICATIONS`). The notification module is native code, so an OTA update cannot add it
-to an older APK: the phone needs this new APK. The fingerprint `runtimeVersion` includes the
-project id and the Firebase file, so publish OTA updates for a push build with the same two
-variables set (`scripts/ota-publish.sh` refuses one without the other); an update exported
-without them has another runtime and never reaches that phone.
+The phone side described above was the Expo app (`apps/mobile`), removed with the web app
+([D49](cloud/DECISIONS.md)). The Android app (`apps/android`) does not register for push: while
+it is in the background, a WorkManager task reads `GET /threads/inbox` and `GET /attention` at
+most every 15 minutes and shows local notifications
+(`apps/android/lib/platform/background/`). Its builds need no Expo project or Firebase file
+(see [apps/android/README.md](../apps/android/README.md)).
 
 ### Telegram
 
-The owner may also receive these alerts in Telegram (VISION 11.4). Link a bot in the web app
-(Settings, Integrations, Telegram: the bot token from @BotFather and the agent that receives
-your messages). Then pair your chat from chat: write anything to your bot from your own
-private chat; it answers with a one-time code, and you send that code to Lonora in the app as
-a short message of your own («اربط تيليجرام: CODE»). Lonora links the chat only when the code
+The owner may also receive these alerts in Telegram (VISION 11.4). Link a bot in the Android app
+(Me, Integrations and feeds, News and channels, Telegram: the bot token from @BotFather and the
+agent that receives your messages). Then pair your chat from chat: write anything to your bot
+from your own private chat; it answers with a one-time code, and you send that code to Lonora in
+the app as a short message of your own («اربط تيليجرام: CODE»). Lonora links the chat only when the code
 stands in your own short typed message, so a code it read anywhere else, or a long pasted text
 carrying one, links nothing. A code lasts ten minutes and works once; a chat gets one code at
 a time; at most three chats wait, the oldest making room for a newcomer; and nothing a chat

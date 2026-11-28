@@ -10,7 +10,7 @@ Code), [DECISIONS.md](DECISIONS.md) and [PLAN.md](PLAN.md) first. Repositories: 
    request titled `cloud(P<phase>-T<n>): <summary>`.
 2. The acceptance criteria below are met and shown in the pull request description with the commands that prove them.
 3. Tests are added or changed with the behaviour. In `lonorabot`: `bash scripts/build.sh` plus the suites the change
-   touches (for example `tests/ops/lifecycle_test.sh`, `tests/test_push_sender.py`, `pnpm test:web`, `pnpm test:mobile`).
+   touches (for example `tests/ops/lifecycle_test.sh`, `tests/test_push_sender.py`, `flutter test` in `apps/android`).
    In `lonora-cloud`: `make check`.
 4. Self-hosted behaviour is unchanged unless the new setting is present (every Phase 1 task).
 5. No secret, credential, customer data or generated build output is committed.

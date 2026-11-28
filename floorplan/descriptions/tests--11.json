@@ -68,10 +68,6 @@
       "name": "Web research tests",
       "description": "Automatic checks for web research."
     },
-    "tests/test_web_shell_cache.py": {
-      "name": "Web shell cache tests",
-      "description": "Automatic checks for web shell cache."
-    },
     "tests/test_webhook_wake.py": {
       "name": "Webhook wake tests",
       "description": "Automatic checks for webhook wake."
@@ -124,30 +120,6 @@
       "name": "Workspace startup tests",
       "description": "Automatic checks for workspace startup."
     },
-    "tests/ui-reference/domain-states.mjs": {
-      "name": "Domain states tests",
-      "description": "Automatic checks for domain states."
-    },
-    "tests/ui-reference/mobile-side-by-side.mjs": {
-      "name": "Mobile side by side tests",
-      "description": "Automatic checks for mobile side by side."
-    },
-    "tests/ui-reference/seed_domain.py": {
-      "name": "Seed domain tests",
-      "description": "Automatic checks for seed domain."
-    },
-    "tests/ui-reference/seed_reference.py": {
-      "name": "Seed reference tests",
-      "description": "Automatic checks for seed reference."
-    },
-    "tests/ui-reference/side-by-side.mjs": {
-      "name": "Side by side tests",
-      "description": "Automatic checks for side by side."
-    },
-    "tests/ui-test.mjs": {
-      "name": "Ui test tests",
-      "description": "Automatic checks for ui test."
-    },
     "tests/voice/test_context.py": {
       "name": "Context tests",
       "description": "Automatic checks for context."
@@ -159,18 +131,6 @@
     "tests/voice/test_live.py": {
       "name": "Live tests",
       "description": "Automatic checks for live."
-    },
-    "tests/web/agent-alert.spec.mjs": {
-      "name": "Agent alert tests",
-      "description": "Automatic checks for agent alert."
-    },
-    "tests/web/setup-link.test.ts": {
-      "name": "Setup link tests",
-      "description": "Checks that only well-formed setup codes are taken from a link and that the code is read once."
-    },
-    "tests/web/setup-link.spec.mjs": {
-      "name": "Setup link browser checks",
-      "description": "Checks in a browser that a setup link's one-time code leaves the address bar even when the first-run step does not open."
     }
   }
 }

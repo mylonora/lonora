@@ -4,14 +4,6 @@
       "name": "Agent pages browser tests",
       "description": "Browser checks for agent pages."
     },
-    "tests/browser_agents.py": {
-      "name": "Browser agents tests",
-      "description": "Automatic checks for browser agents."
-    },
-    "tests/chat_lists_browser.py": {
-      "name": "Chat lists browser tests",
-      "description": "Browser checks for chat lists."
-    },
     "tests/check_account_authority.py": {
       "name": "Account authority tests",
       "description": "Automatic checks for account authority."
@@ -27,10 +19,6 @@
     "tests/check_activation_review.py": {
       "name": "Activation review tests",
       "description": "Automatic checks for activation review."
-    },
-    "tests/check_agent_alert_browser.py": {
-      "name": "Agent alert browser tests",
-      "description": "Browser checks for agent alert."
     },
     "tests/check_agent_binding.py": {
       "name": "Agent binding tests",
@@ -63,10 +51,6 @@
     "tests/check_approval_validity_migration.py": {
       "name": "Approval validity migration tests",
       "description": "Automatic checks for approval validity migration."
-    },
-    "tests/check_attention_browser.py": {
-      "name": "Attention browser tests",
-      "description": "Browser checks for attention."
     },
     "tests/check_attention_items.py": {
       "name": "Attention items tests",
@@ -111,10 +95,6 @@
     "tests/check_calendar_picture.py": {
       "name": "Calendar picture tests",
       "description": "Automatic checks for calendar picture."
-    },
-    "tests/check_chart_browser.py": {
-      "name": "Chart browser tests",
-      "description": "Browser checks for chart."
     },
     "tests/check_chart_command_receipts.py": {
       "name": "Chart command receipts tests",

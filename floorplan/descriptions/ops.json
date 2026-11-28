@@ -30,15 +30,11 @@
     },
     "scripts/build.sh": {
       "name": "Build & checks",
-      "description": "Runs the code checks and builds the web and mobile apps."
+      "description": "Runs the code checks: Python linting and types, the policy and catalog checks, and the lint, type checks and build of the shared TypeScript packages."
     },
     "scripts/cache_model_tokenizers.py": {
       "name": "Prepare token caches",
       "description": "Downloads the token-counting data once during setup."
-    },
-    "scripts/capture-avatar-refinement.mjs": {
-      "name": "Avatar capture",
-      "description": "Captures the real avatar's look for review."
     },
     "scripts/check_policy_distribution.py": {
       "name": "Check packaged policy",
@@ -58,7 +54,7 @@
     },
     "scripts/gate.sh": {
       "name": "The gate",
-      "description": "Runs every check before a merge or a release: the build, translations, all tests on fresh databases and both app suites."
+      "description": "Runs every check before a merge or a release: the build, all tests on fresh databases and the TypeScript unit tests."
     },
     "scripts/import_model_catalog.py": {
       "name": "Import the model list",
@@ -75,10 +71,6 @@
     "scripts/migrate.sh": {
       "name": "Run migrations",
       "description": "Applies the database changes up to the latest."
-    },
-    "scripts/ota-publish.sh": {
-      "name": "Publish phone update",
-      "description": "Exports and signs an over-the-air phone-app update, offline."
     },
     "scripts/ota-release.py": {
       "name": "Phone update publisher",

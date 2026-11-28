@@ -6,7 +6,7 @@
     },
     "apps/api/src/lonora_api/app.py": {
       "name": "Server assembly",
-      "description": "Builds the server: wires in the request guards, the sign-in and feature requests, the app-link and Android download addresses, and serves the web app for every other address."
+      "description": "Builds the server: wires in the request guards, the sign-in and feature requests, the app-link and Android download addresses, and the chart drawing page."
     },
     "apps/api/src/lonora_api/chart_renderer.py": {
       "name": "Chart renderer",
@@ -70,10 +70,6 @@
       "name": "Check Android app download",
       "description": "Reports whether the Android app file is available to download, without sending it."
     },
-    "GET /{path:path}": {
-      "name": "Serve the web app",
-      "description": "Serves the web app's files for any address that isn't a server request, falling back to the main page so the app can route it."
-    },
     "GET /charts/render": {
       "name": "Open chart renderer",
       "description": "Serves the small mini-app page that draws the trading charts."
@@ -81,10 +77,6 @@
     "GET /chart-runtime/{path:path}": {
       "name": "Chart renderer files",
       "description": "Serves the files the chart mini-app needs."
-    },
-    "GET /charting_library/{path:path}": {
-      "name": "Charting library files",
-      "description": "Serves the files of the bundled charting library the charts are built on."
     },
     "POST /v1/{command}": {
       "name": "Run a command",

@@ -80,10 +80,6 @@
       "name": "Generated artifacts tests",
       "description": "Automatic checks for generated artifacts."
     },
-    "tests/check_genui_browser.py": {
-      "name": "Genui browser tests",
-      "description": "Browser checks for genui."
-    },
     "tests/check_genui_summary_migration.py": {
       "name": "Genui summary migration tests",
       "description": "Automatic checks for genui summary migration."

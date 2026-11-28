@@ -14,5 +14,5 @@ for attempt in {1..40}; do
     sleep .5
 done
 curl -fsS http://localhost:8000/health >/dev/null
-echo 'Lonora API and built Web: port 8000. Logs: .runtime/api.log and .runtime/gateway.log.'
+echo 'Lonora API: port 8000. Logs: .runtime/api.log and .runtime/gateway.log.'
 wait -n "$api_pid" "$gateway_pid"

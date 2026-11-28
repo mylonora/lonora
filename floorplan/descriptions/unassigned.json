@@ -19,10 +19,6 @@
     "entrypoint.sh": {
       "name": "Container entrypoint",
       "description": "Starts the server, worker or migrations when the container runs."
-    },
-    "playwright.config.mjs": {
-      "name": "Browser test config",
-      "description": "Settings for the browser (Playwright) tests."
     }
   }
 }
