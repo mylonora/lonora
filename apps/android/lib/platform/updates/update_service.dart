@@ -2,9 +2,11 @@
 // (flexible flow: the owner confirms in Play's dialog, Play downloads in the background, and
 // once it is downloaded the app asks for the restart that installs it — never by itself).
 // Sideloaded → Lonora for Android's own release manifest (`--dart-define=
-// LONORA_UPDATE_MANIFEST`, absent = off), compared with this build; «Download» opens the APK
-// link in the browser and the owner installs it. Nothing is ever installed silently. The Expo
-// companion's `/download/lonora.apk` (ai.lonora.mobile) is never offered (update_manifest.dart).
+// LONORA_UPDATE_MANIFEST`, absent = off), compared with this build. On Android 12+ the
+// lonora.io build downloads, verifies and installs it by itself (self_update.dart); otherwise,
+// and whenever Android still needs the owner, «Download» opens the APK link in the browser and
+// the owner installs it. The Expo companion's `/download/lonora.apk` (ai.lonora.mobile) is
+// never offered (update_manifest.dart).
 import 'dart:async';
 import 'dart:convert' show jsonDecode;
 import 'dart:io' show Platform;
@@ -25,12 +27,19 @@ class UpdateInfo {
     this.downloadUrl,
     this.viaStore = false,
     this.downloaded = false,
+    this.sha256,
+    this.signerSha256,
   });
   final String versionName;
   final int versionCode;
   final String? notes;
   final Uri? downloadUrl;
   final bool viaStore;
+
+  /// The manifest's SHA-256 of the APK file and of its signing certificate (lower-case hex).
+  /// The automatic install needs [sha256]; without it only the notice offers the update.
+  final String? sha256;
+  final String? signerSha256;
 
   /// Play already downloaded it (an earlier session): installing is the restart.
   final bool downloaded;
@@ -148,7 +157,12 @@ class UpdateService {
     _checkedAt = DateTime.now();
     _failed = false;
     try {
-      _channel = distributionChannel(await installer());
+      final source = await installer();
+      _channel = distributionChannel(source);
+      // After an automatic update Lonora is its own installer of record.
+      if (_channel == 'unknown' && source == current().package) {
+        _channel = 'direct';
+      }
       final found = switch (_channel) {
         'play' => await play.check(),
         'direct' => await _checkManifest(lang),
@@ -187,6 +201,8 @@ class UpdateService {
       versionCode: manifest.versionCode,
       notes: manifest.notes,
       downloadUrl: manifest.url,
+      sha256: manifest.sha256,
+      signerSha256: manifest.signerSha256,
     );
   }
 

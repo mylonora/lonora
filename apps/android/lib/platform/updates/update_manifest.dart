@@ -5,10 +5,13 @@
 // sideloaded builds never look for updates. Expected JSON:
 //
 //   {"package": "ai.lonora.android", "version_name": "1.2.0", "version_code": 12,
-//    "url": "https://…/lonora-android-1.2.0.apk", "notes": {"ar": "…", "en": "…"}}
+//    "url": "https://…/lonora-android-1.2.0.apk", "sha256": "<the APK file's SHA-256>",
+//    "signer_sha256": "<its signing certificate's SHA-256>", "notes": {"ar": "…", "en": "…"}}
 //
 // The Expo companion's `/download/lonora.apk` is a different app (`ai.lonora.mobile`): a
-// manifest that points there, or names another package, is refused.
+// manifest that points there, or names another package, is refused. A manifest without a valid
+// `sha256` is still offered, but only through the notice: the automatic install needs it
+// (self_update.dart).
 import '../../core/json.dart';
 
 /// Numeric parts of a version name: `1.10.2-beta+7` → [1, 10, 2].
@@ -55,6 +58,8 @@ class ReleaseManifest {
     required this.url,
     this.notes,
     this.package,
+    this.sha256,
+    this.signerSha256,
   });
 
   final String versionName;
@@ -62,6 +67,12 @@ class ReleaseManifest {
   final Uri url;
   final String? notes;
   final String? package;
+
+  /// The APK file's SHA-256 (lower-case hex); null when absent or malformed.
+  final String? sha256;
+
+  /// The SHA-256 of the APK's signing certificate (lower-case hex), when the manifest names it.
+  final String? signerSha256;
 
   /// Null when the manifest is unusable or unsafe for [appPackage]; [lang] picks the notes.
   static ReleaseManifest? parse(
@@ -108,8 +119,16 @@ class ReleaseManifest {
       url: url,
       notes: notes == null || notes.trim().isEmpty ? null : notes.trim(),
       package: package,
+      sha256: sha256Hex(j['sha256']),
+      signerSha256: sha256Hex(j['signer_sha256']),
     );
   }
+}
+
+/// [value] as a SHA-256 in lower-case hex, or null when it is not one.
+String? sha256Hex(Object? value) {
+  final hex = asString(value)?.trim().toLowerCase();
+  return hex != null && RegExp(r'^[0-9a-f]{64}$').hasMatch(hex) ? hex : null;
 }
 
 /// How this build was installed, from the installer package name.

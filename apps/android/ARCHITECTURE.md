@@ -81,3 +81,37 @@ lib/
 5. Plain owner text that the API never answered is queued (persisted) and sent automatically
    when the network returns, with the same nonce (server-side dedupe). Answers, edits, card
    submits and voice notes are never queued.
+
+## Updates
+
+`lib/platform/updates/` finds and installs new versions; `PlatformServices`
+(`lib/platform/heads_up.dart`) runs it: checks at sign-in and on resume (at most every 6 hours)
+and from About, and the lifecycle for the automatic install.
+
+- **Google Play install** (installer `com.android.vending`): Play's flexible in-app update; the
+  owner confirms in Play's dialog and restarts the app to install it.
+- **Sideloaded install** (the lonora.io build): the release manifest named by
+  `--dart-define=LONORA_UPDATE_MANIFEST` (`update_manifest.dart`: https only, this package only,
+  never the Expo companion's APK). On Android 12+ a newer `version_code` with the APK's
+  `sha256` is downloaded in the background into the app's private files (Wi-Fi first, resumed
+  with HTTP Range), verified (file SHA-256, then MainActivity's `ai.lonora.android/updates`
+  channel: package, the manifest's `versionCode`, same signer or its lineage) and installed with a
+  PackageInstaller session that needs no tap (`self_update.dart`). «Install unknown apps» is
+  asked for once, behind Lonora's explanation. Everything that still needs the owner (older
+  Android, the permission refused, pending user action, any failure) falls back to the notice
+  whose «تنزيل» opens the APK link in the browser.
+- **When**: an install replaces the running app, so it happens only when the app goes to the
+  background (also after a restart: never at the start, with the owner in front), and never
+  while `InstallGuard` (`lib/platform/install_guard.dart`) is active: a voice call, an open
+  order sheet (review, ticket, stop and target), or an order or a trade approval's decision
+  being sent. Order code holds the guard with `InstallGuard.hold`; a new screen that sends an
+  order or moves money must hold it too. MainActivity commits the session only while no Lonora
+  screen is started (else `deferred`, retried at the next background) and, on Android 14+,
+  with install constraints (not in the foreground, no call).
+- **Google Play build**: `--dart-define=LONORA_DISTRIBUTION=play` turns the automatic install
+  off in Dart and, through Gradle's `dart-defines` property, removes `REQUEST_INSTALL_PACKAGES`,
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and the installer's receiver from the manifest. No flag
+  is the lonora.io build.
+
+Details, publishing and what only a real phone can confirm:
+[README.md](README.md#in-app-updates-sideloaded-builds).

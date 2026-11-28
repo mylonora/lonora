@@ -143,6 +143,33 @@ void main() {
       expect(m.url.host, 'releases.example.com');
     });
 
+    test(
+      'reads the APK\'s and its signer\'s SHA-256; a malformed one is left out',
+      () {
+        final sha = 'AB' * 32;
+        final m = ReleaseManifest.parse({
+          'package': pkg,
+          'version_name': '1.2.0',
+          'version_code': 12,
+          'url': 'https://lonora.io/download/lonora-android-1.2.0.apk',
+          'sha256': sha,
+          'signer_sha256': 'cd' * 32,
+        }, appPackage: pkg)!;
+        expect(m.sha256, 'ab' * 32);
+        expect(m.signerSha256, 'cd' * 32);
+        for (final bad in ['ab' * 31, 'zz' * 32, 42, null]) {
+          final read = ReleaseManifest.parse({
+            'package': pkg,
+            'version_code': 12,
+            'url': 'https://lonora.io/download/lonora-android-1.2.0.apk',
+            'sha256': bad,
+          }, appPackage: pkg);
+          expect(read, isNotNull, reason: 'still offered through the notice');
+          expect(read!.sha256, isNull, reason: '$bad');
+        }
+      },
+    );
+
     test("never offers the Expo companion's APK or another package", () {
       for (final bad in [
         {
@@ -209,6 +236,8 @@ void main() {
             'version_name': '1.1.0',
             'version_code': 12,
             'url': 'https://releases.example.com/lonora-1.1.0.apk',
+            'sha256': 'ef' * 32,
+            'signer_sha256': 'cd' * 32,
           };
         };
     });
@@ -234,11 +263,21 @@ void main() {
       expect(info?.versionName, '1.1.0');
       expect(info?.viaStore, isFalse);
       expect(service.available.value, same(info));
+      expect(info?.sha256, 'ef' * 32);
+      expect(info?.signerSha256, 'cd' * 32);
       expect(await service.install(info!), isTrue);
       expect(
         opened.toString(),
         'https://releases.example.com/lonora-1.1.0.apk',
       );
+    });
+
+    test('after an automatic update Lonora is its own installer: still a direct install', () async {
+      service
+        ..installer = (() async => 'ai.lonora.android')
+        ..configuredManifest = 'https://releases.example.com/android.json';
+      expect((await service.check(userInitiated: true))?.versionCode, 12);
+      expect(service.channel, 'direct');
     });
 
     test('an http manifest address is ignored', () async {

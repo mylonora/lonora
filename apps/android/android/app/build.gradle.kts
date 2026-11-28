@@ -1,4 +1,5 @@
 import java.io.File
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -48,6 +49,22 @@ fun loadReleaseSigning(): ReleaseSigning? {
 
 val releaseSigning = loadReleaseSigning()
 
+/*
+ * Distribution. `--dart-define=LONORA_DISTRIBUTION=play` makes the Google Play build: Dart turns
+ * self-update off, and here the manifest loses its permissions and status receiver
+ * (src/play/AndroidManifest.xml) and the `play_build` resource tells UpdateInstaller.kt. Without
+ * it (or with another value) it is the lonora.io build. Flutter passes the dart-defines to Gradle
+ * as the `dart-defines` property, comma-separated base64 `KEY=value` entries; the last one wins,
+ * as in Dart.
+ */
+val playBuild: Boolean =
+    findProperty("dart-defines")?.toString().orEmpty()
+        .split(',')
+        .filter { it.isNotEmpty() }
+        .map { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }
+        .lastOrNull { it.startsWith("LONORA_DISTRIBUTION=") }
+        ?.substringAfter('=') == "play"
+
 android {
     namespace = "ai.lonora.android"
     compileSdk = flutter.compileSdkVersion
@@ -72,6 +89,7 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         resValue("string", "app_name", "Lonora")
+        resValue("bool", "play_build", playBuild.toString())
     }
 
     signingConfigs {
@@ -111,6 +129,12 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (playBuild) variant.sources.manifests.addStaticManifestFile("src/play/AndroidManifest.xml")
+    }
 }
 
 kotlin {

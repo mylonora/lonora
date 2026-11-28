@@ -3,6 +3,8 @@
   "version_name": "1.0.0-debug",
   "version_code": 1,
   "url": "https://releases.example.com/lonora-android-1.0.0.apk",
+  "sha256": "d31a7113c6e22fbc644e4bcb2c72bf85f5d0ea50d4945a3cb9c0b65640b54d0d",
+  "signer_sha256": "e0f4f191a4cdb3f6229dddb17c30900b41c49499a37ef229ec55b9a760083fa7",
   "notes": {
     "ar": "مكالمات أوضح وإصلاحات.",
     "en": "Clearer calls and fixes."

@@ -21,6 +21,9 @@ void expectRead(Object? json) {
   expect(ar.versionName, isNotEmpty);
   expect(ar.versionCode, greaterThan(0));
   expect(ar.url, Uri.parse(url));
+  // The automatic install needs the file's SHA-256 (self_update.dart).
+  expect(ar.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
+  expect(ar.signerSha256, matches(RegExp(r'^[0-9a-f]{64}$')));
   expect(ar.notes, 'مكالمات أوضح وإصلاحات.');
   final en = ReleaseManifest.parse(
     json,

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/json.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../../platform/install_guard.dart';
 import '../market/market_data.dart';
 import 'trade_numbers.dart';
 import 'trade_rules.dart';
@@ -164,12 +165,15 @@ Future<void> sendReviewed(
     }
     return;
   }
-  final outcome = await desk.run(
-    scope: scope,
-    key: key,
-    build: build,
-    card: card,
-    expect: expect,
+  // No update installs while the order is on its way (install_guard.dart).
+  final outcome = await InstallGuard.hold(
+    () => desk.run(
+      scope: scope,
+      key: key,
+      build: build,
+      card: card,
+      expect: expect,
+    ),
   );
   if (outcome != null && context.mounted) announceOutcome(context, outcome);
 }

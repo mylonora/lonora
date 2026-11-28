@@ -9,9 +9,13 @@ Usage:
   python3 tool/release_manifest.py APK
   python3 tool/release_manifest.py APK --update-manifest URL [--notes-ar TEXT] [--notes-en TEXT]
 
-The second form prints {"package", "version_name", "version_code", "url", "notes": {"ar", "en"}}
-as lib/platform/updates/update_manifest.dart reads it; URL is where the APK is downloaded from
-(https only).
+The second form prints {"package", "version_name", "version_code", "url", "sha256",
+"signer_sha256", "notes": {"ar", "en"}} as lib/platform/updates/update_manifest.dart reads it; URL
+is where the APK is downloaded from (https only). "sha256" is the APK file's SHA-256 and
+"signer_sha256" its signing certificate's (lower-case hex): the lonora.io build installs an update
+by itself only when the file it downloaded has that "sha256" (lib/platform/updates/self_update.dart).
+"signer_sha256" is the first certificate apksigner names; after a key rotation that is the
+original key, which the app accepts anywhere in the APK's rotation lineage.
 """
 
 from __future__ import annotations
@@ -53,8 +57,23 @@ def _badging(apk: Path) -> tuple[str, re.Match[str]]:
     return badging, package
 
 
+def _signing(apk: Path) -> str:
+    return subprocess.run(
+        [_build_tool("apksigner"), "verify", "--print-certs", "--verbose", str(apk)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+
+
+def _signer_sha256(certs: str) -> str | None:
+    digest = re.search(r"certificate SHA-256 digest: ([0-9a-f]+)", certs)
+    return digest.group(1) if digest else None
+
+
 def update_manifest(apk: Path, url: str, notes: dict[str, str]) -> dict[str, object]:
-    """The manifest the app accepts: an https link that is not the Expo companion's APK."""
+    """The manifest the app accepts: an https link that is not the Expo companion's APK, with the
+    file's and its signer's SHA-256."""
     link = urlsplit(url)
     if link.scheme != "https" or not link.hostname or link.username or link.password:
         raise SystemExit("the update URL must be https, with a host and no credentials")
@@ -64,11 +83,16 @@ def update_manifest(apk: Path, url: str, notes: dict[str, str]) -> dict[str, obj
     ):
         raise SystemExit("that link is the Expo companion app (ai.lonora.mobile), not this app")
     _, package = _badging(apk)
+    signer = _signer_sha256(_signing(apk))
+    if signer is None:
+        raise SystemExit("apksigner names no signing certificate: the APK is not signed")
     manifest: dict[str, object] = {
         "package": package.group(1),
         "version_name": package.group(3),
         "version_code": int(package.group(2)),
         "url": url,
+        "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
+        "signer_sha256": signer,
     }
     if notes:
         manifest["notes"] = notes
@@ -80,13 +104,7 @@ def main(apk_path: str) -> None:
     badging, package = _badging(apk)
     min_sdk = re.search(r"minSdkVersion:'(\d+)'", badging)
     target_sdk = re.search(r"targetSdkVersion:'(\d+)'", badging)
-    certs = subprocess.run(
-        [_build_tool("apksigner"), "verify", "--print-certs", "--verbose", str(apk)],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout
-    digest = re.search(r"certificate SHA-256 digest: ([0-9a-f]+)", certs)
+    certs = _signing(apk)
     schemes = sorted(set(re.findall(r"Verified using (v\d[^:]*) scheme[^:]*: true", certs)))
     info = {
         "file": apk.name,
@@ -97,7 +115,7 @@ def main(apk_path: str) -> None:
         "versionName": package.group(3),
         "minSdk": int(min_sdk.group(1)) if min_sdk else None,
         "targetSdk": int(target_sdk.group(1)) if target_sdk else None,
-        "signerSha256": digest.group(1) if digest else None,
+        "signerSha256": _signer_sha256(certs),
         "signatureSchemes": schemes,
     }
     json.dump(info, sys.stdout, indent=2)

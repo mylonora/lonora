@@ -9,6 +9,7 @@
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/models/models.dart';
+import '../../platform/install_guard.dart';
 import '../../state/actions/base.dart';
 import '../../state/actions/shell_actions.dart' show RefreshShellAction;
 import '../../state/app_state.dart';
@@ -295,10 +296,13 @@ class TradeApprovalDecisionAction extends AppAction {
   @override
   Future<AppState?> reduce() async {
     try {
+      // Approving lets the server send the order: no update installs meanwhile (install_guard.dart).
       final row = asJson(
-        await apiClient.post('/trading/approvals/$approvalId/decision', {
-          'decision': decision,
-        }),
+        await InstallGuard.hold(
+          () => apiClient.post('/trading/approvals/$approvalId/decision', {
+            'decision': decision,
+          }),
+        ),
       );
       if (row.isEmpty) return null;
       return state.withThread(

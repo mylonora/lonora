@@ -90,6 +90,9 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
+        // Self-update of the lonora.io build (UpdateInstaller.kt).
+        MethodChannel(messenger, "ai.lonora.android/updates").setMethodCallHandler(UpdateInstaller(this))
+
         EventChannel(messenger, "ai.lonora.android/shares").setStreamHandler(
             object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
@@ -112,6 +115,17 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onDestroy() {
         setProximityScreenOff(false)
         super.onDestroy()
+    }
+
+    // A self-update is never committed while Lonora can be seen (UpdateInstaller.kt).
+    override fun onStart() {
+        super.onStart()
+        UpdateInstaller.started(this)
+    }
+
+    override fun onStop() {
+        UpdateInstaller.stopped()
+        super.onStop()
     }
 
     private fun zoneOffsetMinutes(zone: String?, at: Long): Int? =
@@ -179,7 +193,7 @@ class MainActivity : FlutterFragmentActivity() {
             false
         }
 
-    private fun installerPackage(): String? =
+    internal fun installerPackage(): String? =
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 packageManager.getInstallSourceInfo(packageName).installingPackageName

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged only into the Google Play build (dart-define LONORA_DISTRIBUTION=play, see
+     app/build.gradle.kts): Play updates the app, so self-update's permissions and status
+     receiver are removed, whichever manifest declares them. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+
+    <application>
+        <receiver android:name="ai.lonora.android.UpdateStatusReceiver" tools:node="remove" />
+    </application>
+</manifest>

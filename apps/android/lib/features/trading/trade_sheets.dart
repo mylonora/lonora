@@ -15,6 +15,7 @@ import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../../platform/install_guard.dart';
 import '../../state/app_state.dart';
 import '../market/market_data.dart';
 import '../market/market_kit.dart';
@@ -43,16 +44,19 @@ Future<bool> showOrderReview(
   bool destructive = false,
 }) async {
   ensureTradingStrings(context);
-  final ok = await showLnSheet<bool>(
-    context,
-    title: title,
-    maxHeightFraction: 0.92,
-    builder: (_) => _Review(
-      facts: facts,
-      live: live,
-      message: message,
-      confirmLabel: confirmLabel,
-      destructive: destructive,
+  // No update installs while an order sheet is open (install_guard.dart).
+  final ok = await InstallGuard.hold(
+    () => showLnSheet<bool>(
+      context,
+      title: title,
+      maxHeightFraction: 0.92,
+      builder: (_) => _Review(
+        facts: facts,
+        live: live,
+        message: message,
+        confirmLabel: confirmLabel,
+        destructive: destructive,
+      ),
     ),
   );
   return ok ?? false;
@@ -239,11 +243,13 @@ Future<Json?> showModifySheet(
   required MarketPosition position,
 }) {
   ensureTradingStrings(context);
-  return showLnSheet<Json>(
-    context,
-    title: context.t('tr_editStopTarget'),
-    maxHeightFraction: 0.92,
-    builder: (_) => _ModifyForm(account: account, position: position),
+  return InstallGuard.hold(
+    () => showLnSheet<Json>(
+      context,
+      title: context.t('tr_editStopTarget'),
+      maxHeightFraction: 0.92,
+      builder: (_) => _ModifyForm(account: account, position: position),
+    ),
   );
 }
 
@@ -408,16 +414,18 @@ Future<void> showOrderTicket(
   VoidCallback? onChanged,
 }) {
   ensureTradingStrings(context);
-  return showLnSheet<void>(
-    context,
-    title: context.t('tr_tradeAction'),
-    maxHeightFraction: 0.92,
-    builder: (_) => OrderTicket(
-      connections: connections,
-      accountId: accountId,
-      symbol: symbol,
-      label: label,
-      onChanged: onChanged,
+  return InstallGuard.hold(
+    () => showLnSheet<void>(
+      context,
+      title: context.t('tr_tradeAction'),
+      maxHeightFraction: 0.92,
+      builder: (_) => OrderTicket(
+        connections: connections,
+        accountId: accountId,
+        symbol: symbol,
+        label: label,
+        onChanged: onChanged,
+      ),
     ),
   );
 }

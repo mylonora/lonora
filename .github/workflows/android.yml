@@ -79,7 +79,8 @@ jobs:
         run: |
           BUILD_NUMBER=$((1000 + ${{ github.run_number }}))
           flutter build apk --release --build-number=$BUILD_NUMBER
-          flutter build appbundle --release --build-number=$BUILD_NUMBER
+          # The App Bundle is for Google Play: no self-update permissions or receiver.
+          flutter build appbundle --release --build-number=$BUILD_NUMBER --dart-define=LONORA_DISTRIBUTION=play
           python3 tool/release_manifest.py build/app/outputs/flutter-apk/app-release.apk > build/lonora-android.json
       - name: Remove the keystore
         if: always()

@@ -1,7 +1,8 @@
 // The platform layer of the app: the overlay above every screen (heads-up banners, the
 // incoming call, the call page / minimized call pill) and the services that run while the
 // owner is signed in (notification channels and taps, the background check, incoming calls,
-// update checks), all stopped on sign-out.
+// update checks), all stopped on sign-out. The lonora.io build's automatic update
+// (updates/self_update.dart) follows the app's lifecycle from the start, signed in or not.
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -27,8 +28,10 @@ import 'navigation.dart';
 import 'notifications/local_notifications.dart';
 import 'notifications/notification_payload.dart';
 import 'platform_strings.dart';
+import 'updates/self_update.dart';
 import 'updates/update_service.dart';
 import 'updates/update_sheet.dart';
+import 'updates/update_strings.dart';
 
 /// App-wide overlay host for in-app heads-up banners (answers in other conversations, urgent
 /// attention), the minimized voice-call pill and the incoming-call overlay.
@@ -71,6 +74,7 @@ abstract final class PlatformServices {
     _started = true;
     final Store<AppState> app = appStore;
     registerPlatformStrings();
+    registerUpdateStrings();
     registerVoiceStrings();
     PlatformNavigation.ready = () => appStore.state.session.signedIn;
     LnNotifications.onOpen = (payload) {
@@ -117,6 +121,11 @@ abstract final class PlatformServices {
     });
 
     await LnNotifications.init(L10n.instance);
+    // After the notifications: its fallback is the update notice.
+    SelfUpdate.instance
+      ..explain = _explainInstalls
+      ..fallback = (info) => unawaited(_announce(info));
+    unawaited(SelfUpdate.instance.start());
     await BackgroundSync.initialize();
     if (app.state.session.signedIn && !signedIn) {
       signedIn = true;
@@ -155,17 +164,33 @@ abstract final class PlatformServices {
     await cancelThread(threadId, remaining);
   }
 
-  /// The automatic check (sign-in, foreground; throttled by the service). A new version is
-  /// announced once, as a quiet notice whose tap opens the update sheet.
-  static const _announcedKey = 'lonora.update.announced';
+  /// The automatic check (sign-in, foreground; throttled by the service). The lonora.io build
+  /// installs a new version by itself when it can; otherwise it is announced.
   static Future<void> _checkForUpdate(String lang) async {
     final info = await UpdateService.instance.check(lang: lang);
     if (info == null) return;
+    if (await SelfUpdate.instance.offer(info)) return;
+    await _announce(info);
+  }
+
+  /// A new version is announced once, as a quiet notice whose tap opens the update sheet (also
+  /// when the automatic update hands it over, maybe before any check of this run).
+  static const _announcedKey = 'lonora.update.announced';
+  static Future<void> _announce(UpdateInfo info) async {
+    UpdateService.instance.available.value ??= info;
     try {
       if (devicePrefs.getInt(_announcedKey) == info.versionCode) return;
       await devicePrefs.setInt(_announcedKey, info.versionCode);
     } catch (_) {}
     await _postUpdate(info);
+  }
+
+  /// «Install unknown apps» for the automatic update, asked once behind Lonora's explanation;
+  /// null when no screen can show it now.
+  static Future<bool?> _explainInstalls() async {
+    final context = _rootContext();
+    if (context == null || !_inForeground) return null;
+    return showInstallPermissionSheet(context);
   }
 
   static Future<void> _postUpdate(UpdateInfo info) async {
@@ -272,6 +297,7 @@ abstract final class PlatformServices {
   }
 
   static void _resumed() {
+    SelfUpdate.instance.foregrounded();
     final app = appStore;
     if (!app.state.session.signedIn) return;
     unawaited(_heartbeat(app.state, force: true));
@@ -281,6 +307,7 @@ abstract final class PlatformServices {
   }
 
   static void _paused() {
+    SelfUpdate.instance.backgrounded();
     final app = appStore;
     IncomingCallController.instance.setForeground(false);
     HeadsUpController.instance.dismiss();
@@ -329,9 +356,12 @@ abstract final class PlatformServices {
 class _Lifecycle with WidgetsBindingObserver {
   void attach() => WidgetsBinding.instance.addObserver(this);
   void detach() => WidgetsBinding.instance.removeObserver(this);
+  AppLifecycleState? _last;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final last = _last;
+    _last = state;
     switch (state) {
       case AppLifecycleState.resumed:
         PlatformServices._resumed();
@@ -339,9 +369,17 @@ class _Lifecycle with WidgetsBindingObserver {
         PlatformServices._paused();
       case AppLifecycleState.detached:
         PlatformServices._detached();
-      case AppLifecycleState.inactive:
+      // The automatic update follows whether Lonora can be seen: hidden on the way down
+      // (inactive → hidden), seen again on the way up (hidden → inactive), before `resumed`,
+      // which waits for the window's focus.
       case AppLifecycleState.hidden:
-        break;
+        if (last != AppLifecycleState.paused) {
+          SelfUpdate.instance.backgrounded();
+        }
+      case AppLifecycleState.inactive:
+        if (last == AppLifecycleState.hidden) {
+          SelfUpdate.instance.foregrounded();
+        }
     }
   }
 }

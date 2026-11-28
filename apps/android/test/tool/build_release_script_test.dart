@@ -283,7 +283,7 @@ esac
     expect(flutterCalls(), [
       '--version --machine',
       'pub get --enforce-lockfile',
-      'build apk --release '
+      'build apk --release --target-platform android-arm64 '
           '--dart-define=LONORA_UPDATE_MANIFEST=https://lonora.io/download/lonora-android.json '
           '--build-number=42',
     ]);

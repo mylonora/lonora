@@ -54,6 +54,9 @@ flutter build apk --release --build-number=N   # signed release APK
 flutter build appbundle --release --build-number=N
 ```
 
+The Google Play build adds `--dart-define=LONORA_DISTRIBUTION=play` (see
+[The Google Play build](#the-google-play-build)); without it a build is the lonora.io build.
+
 `versionName` comes from `pubspec.yaml` (`version:`); `--build-number` sets `versionCode`
 (CI uses `1000 + run number` for releases). Debug builds install next to release builds
 (`.debug` suffix, label "Lonora Debug").
@@ -150,17 +153,110 @@ python3 tool/release_manifest.py build/app/outputs/flutter-apk/app-release.apk \
 ```json
 {"package": "ai.lonora.android", "version_name": "1.2.0", "version_code": 1012,
  "url": "https://releases.example.com/lonora-android-1.2.0.apk",
+ "sha256": "<SHA-256 of the APK file>", "signer_sha256": "<SHA-256 of its signing certificate>",
  "notes": {"ar": "…", "en": "…"}}
 ```
 
-The app reads the manifest at sign-in and on resume (at most every 6 hours) and from About →
-«Check for updates», and offers the update when `version_code` (else `version_name`) is newer
-than its own;
-«Download» opens `url` in the browser and the owner installs it. The app ignores a manifest for
-another package, a link that is not `https`, and the Expo companion's `/download/lonora.apk`
-(`ai.lonora.mobile`); the script refuses those links too. Checked by
-`python3 -m unittest test/tool/release_manifest_test.py` and
+`sha256` and `signer_sha256` are lower-case hex, read by the script from the file and from
+`apksigner` (it refuses an unsigned APK); `tool/build_release.sh` writes them too. The app reads
+the manifest at sign-in and on resume (at most every 6 hours) and from About → «Check for
+updates», and offers the update when `version_code` (else `version_name`) is newer than its own.
+The app ignores a manifest for another package, a link that is not `https`, and the Expo
+companion's `/download/lonora.apk` (`ai.lonora.mobile`); the script refuses those links too.
+Checked by `python3 -m unittest test/tool/release_manifest_test.py` and
 `flutter test test/tool/update_manifest_script_test.dart`.
+
+#### Automatic install (the lonora.io build, Android 12 and later)
+
+Customers of the lonora.io build never download an update by hand
+(`lib/platform/updates/self_update.dart`, MainActivity's `ai.lonora.android/updates` channel):
+
+1. **Download.** A manifest with a newer `version_code` and a valid `sha256` starts a download
+   in the background into the app's private files (`files/updates/lonora-<versionCode>.apk`).
+   On Wi-Fi or Ethernet it starts at once. On any other connection it waits 3 days from when
+   that version was first seen, then uses the connection there is; without a connection it
+   waits. An interrupted download continues where it stopped (HTTP `Range`) at the next
+   return to the app, start or change of connection. The download host must honour `Range` and
+   serve the APK uncompressed; a redirect never leaves `https`.
+2. **Verification.** The file's SHA-256 must be the manifest's: a file that is not is deleted,
+   never installed, and fetched again no sooner than an hour later; after 3 bad files of one
+   version the notice takes over. Then Android reads the archive: its package must be this
+   app's, its `versionCode` the manifest's `version_code`, and it must be signed with the
+   installed app's certificate (or one of its rotation lineage), and by `signer_sha256` when the
+   manifest names it (anywhere in the APK's rotation lineage: after a key rotation apksigner
+   names the original key first). A file with the manifest's SHA-256 that fails this is
+   deleted and the notice takes over at once: fetched again, it would be the same bytes.
+3. **Permission.** Once, with Lonora's own short explanation («التحديث التلقائي»), the app opens
+   Android's «Install unknown apps» page for Lonora. It asks only while the owner is in the app,
+   not during a call or an order. «ليس الآن», or the switch left off, means the notice, and it
+   is not asked again.
+4. **Install.** A PackageInstaller session that needs no tap (`USER_ACTION_NOT_REQUIRED`), only
+   when the app goes to the background (hidden or paused; an update verified before the app was
+   closed installs at the first background after the next start, never while the owner has just
+   opened it), and never during a voice call (connecting, connected or ending), while an order's
+   review, ticket or stop-and-target sheet is open, or while an order or a trade approval's
+   decision is on its way (`lib/platform/install_guard.dart`). A call or order that ends while
+   the app is still in the background lets it install then. MainActivity hashes the file again
+   as it streams it into the session and commits only the manifest's bytes, and only while no
+   Lonora screen is started: if the owner comes back while it streams, the session is dropped
+   and the next background tries again (`deferred`). On Android 14 and later, once Lonora is its
+   own installer of record (after its first automatic update), Android also waits, up to 15
+   minutes, until Lonora is not in the foreground and no call is ongoing on the phone; coming
+   back to Lonora meanwhile drops the session too. After the commit nothing stops Android from
+   replacing the app: an owner who comes back in those seconds sees Lonora close.
+
+Whenever Android still needs the owner, today's notice comes back (once per version), and its
+«تنزيل» opens the APK link in the browser: Android 11 or older, the permission refused,
+`pending_user_action`, a failure or an aborted session, 3 bad files, or a manifest without
+`sha256`. A release still not installed 7 days after it was first seen (a download that never
+ends, the explanation never shown) is announced too, while the automatic update goes on. About
+and the update sheet keep offering «تنزيل» meanwhile; while Lonora installs the update itself
+the sheet says so. The state (the version, its file, whether it was verified, bad
+files, the question asked) is in device prefs (`lonora.update.auto`,
+`lonora.update.installAsked`) and survives restarts; it is cleared once the new version runs.
+Checked by `flutter test test/platform/self_update_test.dart
+test/platform/self_update_wiring_test.dart` (fakes of the channel, the download, the
+connection and the lifecycle; a loopback server for `Range`).
+
+#### The Google Play build
+
+One flag makes it: `--dart-define=LONORA_DISTRIBUTION=play`, e.g.
+`flutter build appbundle --release --build-number=N --dart-define=LONORA_DISTRIBUTION=play`.
+Dart then never downloads or installs an update, and Gradle (reading Flutter's `dart-defines`
+property) removes `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and the
+installer's status receiver from the manifest. Without the flag (any other value too) it is the
+lonora.io build. Give the Play build no `LONORA_UPDATE_MANIFEST`: Play updates it. CI builds its
+App Bundle with the flag. To confirm, `aapt2 dump permissions` of the built APK lists neither
+permission.
+
+#### What only a real phone can confirm
+
+The tests fake Android. Still to be seen on phones (Android 12, 13, 14 and 15, and at least one
+Samsung and one Xiaomi):
+
+- that the install really asks nothing once «Install unknown apps» is on (Android's own
+  conditions for `USER_ACTION_NOT_REQUIRED`: the app updates itself, its target SDK, some
+  manufacturers ask anyway — then the notice takes over);
+- that a session committed just after the app went to the background is accepted, that the
+  app is replaced cleanly, and how it reopens afterwards (Android does not reopen it by itself);
+- whether turning on «Install unknown apps» restarts Lonora (the update then installs at the
+  next start);
+- that Android itself refuses an APK signed with another key or older than the installed one;
+- that a download survives the screen turning off, and resumes after Android stops the app in
+  the background;
+- that lonora.io (or its CDN) answers `Range` with `206`, so a resumed download does not start
+  over;
+- that connectivity_plus reports Wi-Fi as expected (a phone hotspot counts as Wi-Fi);
+- that coming back to Lonora while the APK streams into the session (a few seconds after
+  leaving it) drops the session (`deferred`) and the next background installs it;
+- on Android 14+, after a first automatic update: that Lonora is its own installer of record,
+  that the install waits during a phone call and goes on when it ends, that coming back to
+  Lonora during that wait drops the session, and that a wait longer than 15 minutes ends in
+  `deferred`;
+- how long Android takes from the commit to the replaced app for a ~120 MB APK (the time an
+  owner coming back would see Lonora close);
+- after a key rotation (v3.1), that the manifest's `signer_sha256` is among the certificates
+  Android reports for the APK.
 
 ## CI
 
