@@ -314,7 +314,8 @@ FTypography lnForuiTypography(
 /// * the secondary-button fill, dividers and field borders kept translucent (black 6 % in light,
 ///   white 6 % in dark), so on a #1F1F1F dark card they composite to ≈#2C2C2C instead of an
 ///   opaque #222222;
-/// * a dark off switch with a visible track and thumb (Lonora-specific);
+/// * an off switch with a visible track and thumb in both themes, dimmed when disabled
+///   (Lonora-specific);
 /// * toasts at the top on the inverse surface ([LnPalette.inverseSurface]).
 FThemeData lnForuiTheme(
   LnPalette p, {
@@ -480,20 +481,25 @@ FThemeData lnForuiTheme(
         ),
       }),
     ),
-    // forui's dark off switch is a #141414 thumb on a #222222 track (≈1.15:1 on the page): the
-    // track takes the tertiary ink and the thumb the ink, as forui's on switch inverts them.
-    switchStyle: p.isDark
-        ? switches.copyWith(
-            trackColor: switches.trackColor.replaceFirstWhere(
-              {},
-              (_) => p.fgSubtle,
+    // forui's off switch barely shows: dark, a #141414 thumb on a #222222 track (≈1.15:1 on the
+    // page); light, a white thumb on a track as pale as a grouped card. The track takes the
+    // tertiary ink and the thumb the ink, as forui's on switch inverts them; a disabled off switch
+    // (e.g. while a save is in flight) is that look dimmed. The on states are forui's.
+    switchStyle: switches.copyWith(
+      trackColor: switches.trackColor
+          .replaceFirstWhere({}, (_) => p.fgSubtle)
+          .replaceFirstWhere(
+            {WidgetState.disabled},
+            (_) => p.fgSubtle.withValues(
+              alpha: p.fgSubtle.a * LnPalette.disabledOpacity,
             ),
-            thumbColor: FWidgetStateMap({
-              WidgetState.disabled | WidgetState.selected: colors.background,
-              WidgetState.any: p.fg,
-            }),
-          )
-        : switches,
+          ),
+      thumbColor: FWidgetStateMap({
+        WidgetState.selected: colors.background,
+        WidgetState.disabled: colors.disable(p.fg),
+        WidgetState.any: p.fg,
+      }),
+    ),
     toasterStyle: toaster.copyWith(
       toastAlignment: FToastAlignment.topCenter,
       toastStyle: (ts) => ts.copyWith(

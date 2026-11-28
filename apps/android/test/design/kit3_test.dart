@@ -429,45 +429,86 @@ void main() {
     });
   });
 
-  group('Q4 LnSwitch dark off state', () {
-    test('the dark off switch has a visible thumb and track', () {
-      const d = LnPalette.dark;
-      final style = lnForuiTheme(d).switchStyle;
-      final track = style.trackColor.resolve({});
-      final thumb = style.thumbColor.resolve({});
-      expect(track, d.fgSubtle);
-      expect(thumb, d.fg);
-      for (final page in [d.bg, d.surface]) {
-        expect(_contrast(thumb, track, page: page), greaterThan(3));
-        expect(_contrast(thumb, page, page: page), greaterThan(3));
-      }
-      // The on and disabled states are forui's.
-      final forui = FSwitchStyle.inherit(
-        colors: lnForuiColors(d),
-        style: lnForuiTheme(d).style,
-      );
-      for (final states in [
-        {WidgetState.selected},
-        {WidgetState.disabled},
-        {WidgetState.disabled, WidgetState.selected},
-      ]) {
-        expect(
-          style.trackColor.resolve(states),
-          forui.trackColor.resolve(states),
+  group('Q4 LnSwitch off state', () {
+    for (final p in _palettes) {
+      test('the off switch has a visible thumb and track '
+          '(${p.brightness.name})', () {
+        final style = lnForuiTheme(p).switchStyle;
+        final track = style.trackColor.resolve({});
+        final thumb = style.thumbColor.resolve({});
+        expect(track, p.fgSubtle);
+        expect(thumb, p.fg);
+        for (final page in [p.bg, p.surface]) {
+          expect(_contrast(thumb, track, page: page), greaterThan(3));
+          expect(_contrast(thumb, page, page: page), greaterThan(3));
+        }
+        // The on states, enabled and disabled, are forui's.
+        final forui = FSwitchStyle.inherit(
+          colors: lnForuiColors(p),
+          style: lnForuiTheme(p).style,
         );
-        expect(
-          style.thumbColor.resolve(states),
-          forui.thumbColor.resolve(states),
-        );
-      }
-    });
+        for (final states in [
+          {WidgetState.selected},
+          {WidgetState.disabled, WidgetState.selected},
+        ]) {
+          expect(
+            style.trackColor.resolve(states),
+            forui.trackColor.resolve(states),
+          );
+          expect(
+            style.thumbColor.resolve(states),
+            forui.thumbColor.resolve(states),
+          );
+        }
+      });
 
-    test('the light switch keeps forui\'s look', () {
-      const l = LnPalette.light;
-      final style = lnForuiTheme(l).switchStyle;
-      expect(style.trackColor.resolve({}), lnForuiColors(l).border);
-      expect(style.thumbColor.resolve({}), l.bg);
-    });
+      test('the disabled off switch is the off switch dimmed '
+          '(${p.brightness.name})', () {
+        final style = lnForuiTheme(p).switchStyle;
+        const off = <WidgetState>{};
+        const disabledOff = {WidgetState.disabled};
+        const disabledOn = {WidgetState.disabled, WidgetState.selected};
+        Color track(Set<WidgetState> states) =>
+            style.trackColor.resolve(states);
+        Color thumb(Set<WidgetState> states) =>
+            style.thumbColor.resolve(states);
+        // On the page and on a grouped card.
+        for (final page in [
+          p.bg,
+          p.surface,
+          Color.alphaBlend(p.fill3, p.bg),
+          Color.alphaBlend(p.fill3, p.surface),
+        ]) {
+          // The thumb sits on the enabled off switch's side of its track (darker in light,
+          // lighter in dark), not on the disabled on switch's.
+          bool thumbLighter(Set<WidgetState> states) {
+            final t = Color.alphaBlend(track(states), page);
+            return _luminance(Color.alphaBlend(thumb(states), t)) >
+                _luminance(t);
+          }
+
+          expect(thumbLighter(disabledOff), thumbLighter(off));
+          expect(thumbLighter(disabledOff), isNot(thumbLighter(disabledOn)));
+          // Dimmed, but still visible.
+          final dimmed = _contrast(
+            thumb(disabledOff),
+            track(disabledOff),
+            page: page,
+          );
+          expect(
+            dimmed,
+            lessThan(_contrast(thumb(off), track(off), page: page)),
+          );
+          expect(dimmed, greaterThan(2));
+          final dimmedTrack = _contrast(track(disabledOff), page, page: page);
+          expect(
+            dimmedTrack,
+            lessThan(_contrast(track(off), page, page: page)),
+          );
+          expect(dimmedTrack, greaterThan(1.2));
+        }
+      });
+    }
   });
 
   group('Q5 LnSegmented', () {
