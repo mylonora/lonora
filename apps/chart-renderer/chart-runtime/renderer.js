@@ -99,9 +99,12 @@
     );
   }
 
+  // The server's timeframes end in m, h, d, w or mn (month: chart_controller.py TIMEFRAMES).
   function period(timeframe) {
-    const match = /^(\d{1,3})([mhdwM])$/.exec(timeframe);
-    return match ? { type: UNITS[match[2]], span: Number(match[1]) } : null;
+    const match = /^(\d{1,3})(mn|[mhdwM])$/.exec(timeframe);
+    return match
+      ? { type: UNITS[match[2] === "mn" ? "M" : match[2]], span: Number(match[1]) }
+      : null;
   }
 
   function decimals(value) {

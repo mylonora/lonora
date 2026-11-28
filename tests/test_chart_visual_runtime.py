@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
+from typing import cast
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -134,6 +135,25 @@ def test_network_allowlist_blocks_other_origins_api_and_mutations() -> None:
         ("http://user:secret@127.0.0.1:9000/charts/render", "GET"),
     ):
         assert not runtime._allowed_request(url, method)
+
+
+@pytest.mark.asyncio
+async def test_real_renderer_draws_a_monthly_chart(renderer_url: str, chromium_path: str) -> None:
+    # The server's monthly timeframe is "1mn" (chart_controller.py), not "1M".
+    monthly = scene()
+    candles = cast(list[dict[str, object]], monthly["candles"])
+    start = datetime(2016, 1, 1, tzinfo=UTC)
+    for index, candle in enumerate(candles):
+        candle["timeframe"] = "1mn"
+        candle["time"] = (start + timedelta(days=30 * index)).isoformat()
+    runtime = ChartVisualRuntime(renderer_url, chromium_path, chromium_sandbox=False)
+    try:
+        capture = await runtime.capture(
+            {**monthly, "timeframe": "1mn"}, account_id="owned-account", width=640, height=400
+        )
+        assert capture.receipt["applied"] is True and capture.receipt["timeframe"] == "1mn"
+    finally:
+        await runtime.close()
 
 
 @pytest.mark.asyncio
