@@ -12,8 +12,8 @@ Status: **done** (works against the real server API), **partial** (what is missi
 
 | Inventory | Rows | Done | Partial | Missing | n/a |
 |---|---|---|---|---|---|
-| Expo app (lonora-mobile-inventory.md) | 264 | 219 | 25 | 5 | 15 |
-| Web app (lonora-web-inventory.md) | 251 | 181 | 24 | 7 | 39 |
+| Expo app (lonora-mobile-inventory.md) | 264 | 222 | 22 | 5 | 15 |
+| Web app (lonora-web-inventory.md) | 251 | 183 | 22 | 7 | 39 |
 
 ## Expo app (lonora-mobile-inventory.md)
 
@@ -24,7 +24,7 @@ Status: **done** (works against the real server API), **partial** (what is missi
 | 1 Build and release | 6 | 3 | 0 | 6 |
 | 2.1 Runtime architecture | 1 | 0 | 0 | 1 |
 | 2.2 Session and authentication | 9 | 1 | 0 | 0 |
-| 2.3 Live data | 4 | 3 | 0 | 0 |
+| 2.3 Live data | 6 | 1 | 0 | 0 |
 | 3 Route map | 23 | 1 | 0 | 0 |
 | 4.1 Sign-in | 4 | 0 | 0 | 0 |
 | 4.2 Connect deep link | 1 | 0 | 0 | 0 |
@@ -45,7 +45,7 @@ Status: **done** (works against the real server API), **partial** (what is missi
 | 4.17 Files | 3 | 0 | 0 | 0 |
 | 4.18 Charts | 3 | 1 | 0 | 0 |
 | 4.19 Conversation | 20 | 4 | 0 | 0 |
-| 4.20 Chat preferences | 0 | 1 | 0 | 0 |
+| 4.20 Chat preferences | 1 | 0 | 0 | 0 |
 | 5 Sheets and overlays | 17 | 2 | 1 | 0 |
 | 6 Gestures | 9 | 1 | 0 | 1 |
 | 7 States | 5 | 0 | 0 | 0 |
@@ -77,23 +77,20 @@ Status: **done** (works against the real server API), **partial** (what is missi
 | 1 Build and release | Push plugin, default channel 'attention' | partial | lib/platform/notifications/local_notifications.dart (high-importance channels incl. attention); lib/platform/background/background_sync.dart — Missing: remote push. The server only accepts the old app's push tokens. Notifications are local, raised from a background check every 15 minutes at the earliest. |
 | 1 Build and release | ABIs / min SDK (Android 7, API 24+) | partial | build.gradle.kts minSdk = 26 — Missing: Android 7.x support (API 24/25). Those phones cannot install the Android client. |
 | 2.2 Session and authentication | Device-local storage (server, session, locale, theme, chat prefs, outbox, drafts, visual state) | partial | secure_store.dart, devicePrefs, localStore per server+owner (shell, thread cache, outbox), conversation/draft_store.dart (drafts) — Missing: v1 visual-document state is not saved. |
-| 2.3 Live data | Shell poll every 5 s (agents, groups, inbox, chat-lists, settings, runs, attention, attention/view) | partial | lib/state/actions/shell_actions.dart RefreshShellAction — Same endpoints, but refreshed only on socket ready, debounced events, foreground and pull-to-refresh. Missing: a periodic poll, so if the WebSocket is blocked lists go stale. |
-| 2.3 Live data | Thread snapshot on focus + 15 s fallback + 150 ms debounced refetch | partial | thread_actions.dart LoadThreadAction (open, foreground, socket ready); realtime.dart _scheduleThread 150 ms — Missing: the 15 s fallback poll. |
-| 2.3 Live data | Agent live state GET /agents/{id}/state every 15 s while thread / bot-settings is focused | partial | agents/profile/agent_data.dart fetchAgentState, used by agent_profile_screen.dart and agent_settings_screen.dart — Read on open and on that agent's events, never polled, and never read in the conversation (the header avatar comes from runs and connection only). |
+| 2.3 Live data | Agent live state GET /agents/{id}/state every 15 s while thread / bot-settings is focused | partial | conversation/safety_pill.dart AgentReadiness reads it every 15 s while a direct agent conversation is on screen (its status line and a trading agent's safety pill); agents/profile/agent_data.dart fetchAgentState in agent_profile_screen.dart and agent_settings_screen.dart — Missing: the 15 s read on the agent settings page, which reads it once on open. |
 | 3 Route map | /new-group (members?, name?) | partial | /groups/new?members= NewGroupScreen — Missing: the 'name' prefill parameter. |
 | 4.4 Tabs shell | Network strip: offline + waiting outbox count, then 'restored' for 2.2 s | partial | chats_screen.dart NetworkStrip (offline + networkWaitingText); conversation_screen.dart shows 'reconnected' — Missing: the 'restored' state on the chat list, which only shows offline. |
 | 4.5 Chats tab | Custom lists: create/rename/members/move/delete (+undo), name-taken and max-length warnings, emoji panel | partial | chats/list_sheets.dart showListEditor (one sheet), showListMenu; chats_actions.dart Save/AddTo/Delete/RestoreChatListAction — Missing: reordering lists (PUT position is only used to restore after undo) and the emoji panel for list names. |
-| 4.10 Reach-me / incoming-call settings | Device registration with passkey (POST /auth/devices/enrollment + verify) | missing | account_screen.dart lists passkey devices read-only ('set_passkeyElsewhere') — Enrolling needs Android credential support and server assetlinks that name only the old package. Once the old app is gone, a device can only be enrolled from another client. |
-| 4.18 Charts | Chart sheet rest/expanded/minimized (from /chart command, menu, chart links, open_chart) | partial | Menu 'charts', Markdown /charts? links (rich/markdown_view.dart) and open_chart (visual_view.dart) open the /charts page — Missing: the overlay sheet with rest/expanded/minimized modes over the conversation, and the /chart command. |
-| 4.19 Conversation | Header: back, live avatar, title, group typing subtitle, tap -> settings, call button, actions, safety pill | partial | conversation/conversation_header.dart — Missing: the group '{name} is typing' subtitle. The safety pill (conversation/safety_pill.dart) shows under the name while the agent has unresolved trading items. Call moved into the actions menu; tapping the title opens the agent profile or group settings. |
-| 4.19 Conversation | Agent live status strip: watches cancel, device authorization, grant review, tasks controls, broker/market health | partial | Not in the conversation. Status line and watches (pause/resume/cancel) in agent_profile_screen.dart; task controls on /tasks (tasks_data.dart POST /tasks/control) — Missing in the thread: the strip itself and the device-authorization, grant-review-failed and broker/market health lines. |
+| 4.10 Reach-me / incoming-call settings | Device registration with passkey (POST /auth/devices/enrollment + verify) | missing | account_screen.dart lists passkey devices read-only; its footer (set_passkeyElsewhere) says registering this phone is not available in the app yet — Enrolling needs Android credential support in the app. The server's assetlinks name this app's package by default (LONORA_PASSKEY_ANDROID_PACKAGE = ai.lonora.android, apps/api/src/lonora_api/env.py:22, device_metadata.py:28) once its signing fingerprints are set. The web and Expo clients are gone (58e8edb), so no client in the repository can enroll a device now. |
+| 4.18 Charts | Chart sheet rest/expanded/minimized (from /chart command, menu, chart links, open_chart) | partial | Menu 'charts', the /chart command (conversation_composer.dart _runCommand), Markdown /charts? links (rich/markdown_view.dart) and open_chart (visual_view.dart) open the /charts page (charts/charts_screen.dart: KLineChart with the owner's timeframe, indicators and drawings) — Missing: the overlay sheet with rest/expanded/minimized modes over the conversation. |
+| 4.19 Conversation | Header: back, live avatar, title, group typing subtitle, tap -> settings, call button, actions, safety pill | partial | conversation/conversation_header.dart — Missing: the group '{name} is typing' subtitle. Under the name: a trading agent's safety pill (conversation/safety_pill.dart) while it has unresolved trading items, else the agent's status line (agent_status_line.dart). A call circle at the end when the agent can take a call now; a tap on the name opens the actions menu, led by the agent's profile or the group's settings. |
+| 4.19 Conversation | Agent live status strip: watches cancel, device authorization, grant review, tasks controls, broker/market health | partial | conversation/agent_status_line.dart: the status line under the name in every direct agent conversation (GET /agents/{id}/state every 15 s; the 'detailed agent status' pref decides when it shows; it gives way to the safety pill). Watches (pause/resume/cancel) in agent_profile_screen.dart; task controls on /tasks (tasks_data.dart POST /tasks/control) — Missing in the thread: the watch list with Cancel, the task controls, and the device-authorization, grant-review-failed and broker/market health lines. |
 | 4.19 Conversation | Attachments <=10, <=20 MB, each uploaded alone with progress/cancel; a message sent mid-upload is posted after; failure returns text+files | partial | conversation_composer.dart _add/_upload (POST /artifacts/upload) — Missing: Send is disabled while uploads run, so the owner presses it again instead of the message being queued until uploads finish. |
 | 4.19 Conversation | Offline queue: queued plain text, auto-flush, stable nonce, retry/delete, 'sent n waiting' toast | partial | SendMessageAction (queued when the API never answered), persisted outbox, FlushOutboxAction on socket ready / network change — Missing: the 'sent n waiting messages' toast after a flush (waitingSentText is unused). |
-| 4.20 Chat preferences | Per-device steps, steps open, detailed agent status, assist | partial | conversation_header.dart showChatPrefsSheet; prefs_actions.dart SetChatPrefsAction — All four are saved, but 'detailed agent status' has no effect because there is no status strip. |
 | 5 Sheets and overlays | Emoji panel (recents, 8 sections, ar/en search) | missing | - — List names are typed text only. |
 | 5 Sheets and overlays | Mandate modal (composer permission chip / settings row) | partial | agents/settings/mandate_section.dart (settings row) — Missing: the composer permission chip. |
 | 5 Sheets and overlays | Chart sheet (rest/expanded/minimized) | partial | /charts page — Missing: the overlay sheet modes (see 4.18). |
-| 6 Gestures | Long-press message -> menu; accessibility actions 'reply' / 'message options' | partial | conversation_screen.dart onLongPress -> _messageMenu; LnTappable — Missing: a dedicated 'reply' accessibility action. Screen readers only get the generic long-press. |
+| 6 Gestures | Long-press message -> menu; accessibility actions 'reply' / 'message options' | partial | conversation_screen.dart onLongPress -> _messageMenu; design/components/message_bubble.dart 'Reply' custom accessibility action — Missing: a named 'message options' action. Screen readers reach the menu only through the generic long-press. |
 | 8.2 Push | Register PUT /push/devices/{device}; DELETE on permission denied | missing | No call anywhere — The server's push path only accepts the old app's tokens. It needs a server contract for Android push. |
 | 8.2 Push | Re-sync on foreground and token rotation | missing | - — There is no push token to sync (follows from the row above). |
 | 8.2 Push | Push kinds (trade approval, settle, secret, mandate, broker health, background health) | partial | platform/background/poll_logic.dart pushAttentionCodes; background_sync.dart (GET /threads/inbox, /attention) — Shown as local notifications from a background check every 15 minutes or more. Missing: immediate delivery. |
@@ -111,8 +108,8 @@ Status: **done** (works against the real server API), **partial** (what is missi
 | Section | Done | Partial | Missing | n/a |
 |---|---|---|---|---|
 | 1. Web architecture facts | 4 | 1 | 0 | 1 |
-| 2. Page map | 27 | 5 | 0 | 1 |
-| 3.1 Market | 8 | 1 | 0 | 0 |
+| 2. Page map | 28 | 4 | 0 | 1 |
+| 3.1 Market | 9 | 0 | 0 | 0 |
 | 3.2 Voice | 7 | 1 | 1 | 0 |
 | 3.3 Tasks | 3 | 1 | 0 | 1 |
 | 3.4 Skills | 4 | 0 | 0 | 0 |
@@ -143,25 +140,23 @@ Status: **done** (works against the real server API), **partial** (what is missi
 
 | Section | Capability | Status | Android today / what is missing |
 |---|---|---|---|
-| 1. Web architecture facts | Route model: roots chats\|updates\|tasks\|settings and inner pages | partial | lib/app/routes.dart, lib/app/router.dart: tabs /chats, /market, /me, /attention; pushed /tasks, /routines, /agents, /agent/:id[/settings\|/memory\|/skills], /groups/new, /groups/:id/settings, /files[/:id[/image]], /charts, /search, /me/knowledge, /settings/* — updates = /attention, settings = Me tab, tasks is a pushed page. No Android route for trades, recovery, trading, accessibility, storage, privacy (lab is dev-only). |
-| 2. Page map | Settings root | partial | /me lib/features/me/me_screen.dart — Has account/profile, What I know, running, chat experience, notifications, integrations, models, voice, language, appearance, usage, files, about, sign-out. App lock is in Settings (settings/lock_section.dart). No Accessibility; Storage is only «Clear cache». |
-| 2. Page map | Agent info page | partial | /agent/:id lib/features/agents/agent_profile_screen.dart — Message, Call, settings, memory/knowledge, skills, routines, files, charts, Mandate (read-only), watches, pause, delete. No Trades link (page absent). |
-| 2. Page map | Accessibility / Storage / Privacy (app lock) | partial | Me › Clear cache (lib/features/me/me_actions.dart); system text scale and disable-animations honoured via MediaQuery; app lock in lib/features/lock — No in-app text size/contrast/reduced-motion, no space-used view. |
-| 2. Page map | Chat experience | partial | showChatPrefsSheet in lib/features/conversation/conversation_header.dart (from Me and the chat menu); prefs in lib/state/actions/prefs_actions.dart — Steps/steps-open switches work. 'Detailed status' is stored but unused; '@ suggestions' drives a suggested-reply chip, not an @ list. Send with Enter is desktop-only; no wallpaper. |
+| 1. Web architecture facts | Route model: roots chats\|updates\|tasks\|settings and inner pages | partial | lib/app/routes.dart, lib/app/router.dart: tabs /chats, /market, /me, /attention; pushed /tasks, /routines, /agents, /agent/:id[/settings\|/memory\|/instructions\|/trades\|/skills], /groups/new, /groups/:id/settings, /files[/:id[/image]], /charts, /search, /me/knowledge, /settings, /settings/* (recovery included) — updates = /attention, settings = Me tab, tasks is a pushed page. No Android route for trading, accessibility, storage, privacy (app lock and Clear cache are rows of /settings; lab is dev-only). |
+| 2. Page map | Settings root | partial | /me lib/features/me/me_screen.dart and its /settings page (lib/features/settings/settings_screen.dart) — Has account/profile, What I know, running, chat experience, notifications, integrations, models, voice, language, appearance, usage, files, about, sign-out. App lock is in Settings (settings/lock_section.dart). No Accessibility; Storage is only «Clear cache». |
+| 2. Page map | Accessibility / Storage / Privacy (app lock) | partial | Settings › Clear cache (lib/features/me/me_actions.dart); system text scale and disable-animations honoured via MediaQuery; app lock in lib/features/lock — No in-app text size/contrast/reduced-motion, no space-used view. |
+| 2. Page map | Chat experience | partial | showChatPrefsSheet in lib/features/conversation/conversation_header.dart (from Settings and the chat menu); prefs in lib/state/actions/prefs_actions.dart — Steps/steps-open switches work; 'Detailed status' decides when the conversation's status line shows (agent_status_line.dart); '@ suggestions' turns the @ and / lists and the suggested-reply chip on and off (conversation_composer.dart). Send with Enter is desktop-only. Missing: wallpaper. |
 | 2. Page map | Call page / incoming call page | partial | lib/features/voice/call_overlay.dart, incoming_call.dart, voice_api.dart, voice_transport.dart — Live transcript done (call_transcript.dart). No interrupt: left out at the owner's request. The minimized pill only returns to the call. |
-| 3.1 Market | GenUI 'go market' entry | partial | lib/features/rich/genui/ui_card.dart _route — 'market' opens /charts, not the /market tab. |
 | 3.2 Voice | Full call screen: timer, level wave, fold to strip on every screen, folded call in its own chat (hang up, mute) | partial | lib/features/voice/call_overlay.dart (CallPage, CallPill) — Timer, level meter, Speaker/Mute/End/Minimize, pill on every screen. Pill only reopens the call; no hang-up/mute on the strip or inside the chat (End call is on the ongoing notification). |
 | 3.2 Voice | Interrupt (POST /voice/sessions/{id}/interrupt) | missing | — — Left out at the owner's request: no interrupt control in calls. |
 | 3.3 Tasks | Entry: Tasks root, chat menu «مهمة جديدة», tools sheet «مهمة جديدة», /tasks/:id, /new-task | partial | /tasks from Me; message menu «تحويل إلى مهمة» (conversation_actions.dart CreateTaskFromMessageAction) — No «مهمة جديدة» in the conversation menu or attach sheet; no deep link to a single task. |
-| 3.13 Device authority | Register this device (password + passkey) | missing | account_screen.dart shows 'not available in this app yet' (set_passkeyElsewhere) — Needs Credential Manager and Android asset-links. |
+| 3.13 Device authority | Register this device (password + passkey) | missing | account_screen.dart says registering this phone is not available in the app yet (set_passkeyElsewhere) — Needs Credential Manager in the app. The server's asset-links name this app's package by default (apps/api/src/lonora_api/env.py:22) once its signing fingerprints are set. |
 | 3.17 Watches | Entry: agent page, chat menu Watches sheet, schedules, Market | partial | agent_profile_screen.dart, routine_board.dart, market_screen.dart — No Watches sheet in the conversation menu. |
 | 3.20 Onboarding and auth | Intro slides once per device | missing | — |
 | 3.21 Other web-only owner capabilities | Accessibility (text size, higher contrast, reduced motion) | partial | System text scale + disable-animations honoured via MediaQuery — No in-app controls; no high-contrast palette. |
-| 3.21 Other web-only owner capabilities | Storage & data (space used, clear) | partial | Me › Clear cache (me_actions.dart) — No space-used breakdown. |
-| 3.21 Other web-only owner capabilities | Agent status & safety sheet (status line, task controls, per-account safety) | partial | agent_profile_screen.dart status line (GET /agents/{id}/state); the conversation's safety pill opens the per-account sheet (conversation/safety_pill.dart) — 'detailed status' pref unused; controls live in /tasks and cards. |
+| 3.21 Other web-only owner capabilities | Storage & data (space used, clear) | partial | Settings › Clear cache (me_actions.dart) — No space-used breakdown. |
+| 3.21 Other web-only owner capabilities | Agent status & safety sheet (status line, task controls, per-account safety) | partial | Status line under the name in every direct agent conversation (conversation/agent_status_line.dart, GET /agents/{id}/state every 15 s, shown as the 'detailed status' pref says) and on agent_profile_screen.dart; the conversation's safety pill opens the per-account sheet (conversation/safety_pill.dart) — Missing: task controls in the conversation (no controls sheet; they live in /tasks and cards). |
 | 3.21 Other web-only owner capabilities | Composer extras: camera, drag & drop, paste, voice notes, / commands, Send with Enter, schedule from tools sheet | partial | conversation_composer.dart (camera, photos, files, web search, voice notes, @mentions, / commands) — Missing: tools-sheet entries (new task, schedule, trading). |
 | 3.21 Other web-only owner capabilities | Agent error card (failure family), order sheet, agent steps | partial | conversation_timeline.dart runFailure, run_rows.dart (retry, steps) — Error card and steps done; order sheet (timeline, evidence, broker ticket) missing. |
-| 3.21 Other web-only owner capabilities | New version bar / maintenance page | partial | lib/platform/updates/* (in-app update/manifest); about_screen.dart GET /version; api_error.dart 'maintenance' code — No maintenance overlay polling /health. |
+| 3.21 Other web-only owner capabilities | New version bar / maintenance page | partial | lib/platform/updates/* (in-app update/manifest); about_screen.dart GET /version; api_error.dart 'maintenance' code, with its owner text in l10n/errors.dart serverErrorTexts — No maintenance overlay polling /health. |
 | 3.21 Other web-only owner capabilities | Chat wallpaper | missing | — — Cosmetic. |
 | 4. Security gating | Password step-up + passkey for device enrollment | missing | — — Enrollment not built (3.13). |
 | 5. Web i18n catalog | Owner catalog (Lingui PO, 1637 entries, English msgids) | partial | assets/l10n/ar.json, en.json (815 keys, from apps/mobile) + per-feature *_strings.dart reusing web wording — PO catalog not imported wholesale; web-only strings exist only where a feature ported them. |
@@ -172,6 +167,6 @@ Status: **done** (works against the real server API), **partial** (what is missi
 | 6. Design tokens | visual.ts rich-response metrics | partial | lib/features/rich/visual/visual_view.dart — Chart height 200 matches; other metrics come from lib/design. |
 | 7. Endpoint coverage | POST /auth/devices/enrollment[/verify] | missing | — |
 | 7. Endpoint coverage | GET /market/instruments\|instrument\|quote\|candles\|calendar | partial | market_data.dart — /market/instruments list not called. |
-| 7. Endpoint coverage | GET /voice/sessions/{id}, POST …/interrupt | partial | voice_api.dart (GET snapshot every 2 s) — POST …/interrupt not used: left out at the owner's request. |
+| 7. Endpoint coverage | GET /voice/sessions/{id}, POST …/interrupt | partial | voice_api.dart (GET snapshot 2 s after the last read ended) — POST …/interrupt not used: left out at the owner's request. |
 | 7. Endpoint coverage | GET /version, GET /health | partial | settings_core_data.dart (GET /version, About) — /health (maintenance overlay) not used. |
 
