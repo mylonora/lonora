@@ -647,7 +647,9 @@ async def verify_persistence() -> None:
             [ModelReply(tool_calls=calls), ModelReply(text="read completed")]
         )
         services.router.factory = scripted(fixture)
-        await AgentRuntime(registry, 120, 24).execute(context)
+        # Counting two ~90k-character outputs took over two minutes on a slow CI runner,
+        # past a 120 s lease; this step is about the request's size, not lease expiry.
+        await AgentRuntime(registry, 600, 24).execute(context)
         request = fixture.requests[-1]
         # Reads run concurrently (E1), so either may start first; the next
         # provider call is bounded by the resolved window (E3), as above.
