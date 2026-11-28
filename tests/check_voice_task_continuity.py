@@ -7,6 +7,7 @@ global router/tool loop, truthful status, steering and outcome delivery.
 
 import asyncio
 import json
+import re
 import time
 from typing import Any
 from unittest.mock import patch
@@ -27,6 +28,8 @@ from lonora_voice.realtime import (
 )
 from lonora_voice.sessions import end_voice_session
 from sqlalchemy import func, select
+
+STAMP = re.compile(r"\n\[\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC, [a-z_]+\]$")
 
 
 async def main() -> None:
@@ -179,8 +182,12 @@ async def main() -> None:
                         text="Completed the same analysis after the one-minute revision."
                     )
             else:
-                latest = next(
-                    message.content for message in reversed(messages) if message.role == "user"
+                # A replayed owner turn ends with its date and origin (context/history.py).
+                latest = STAMP.sub(
+                    "",
+                    next(
+                        message.content for message in reversed(messages) if message.role == "user"
+                    ),
                 )
                 if latest == initial:
                     if "start-durable-work" not in completed:

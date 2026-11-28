@@ -179,12 +179,12 @@ if [[ "$ref" == *@sha256:* ]]; then pinned="$ref"; else
 fi
 
 mkdir -p "$home"; chmod 750 "$home"; cd "$home"
-mkdir -p state backups .runtime/releases/android .runtime/releases/ota
+mkdir -p state backups .runtime/releases/android
 chmod 700 state backups
 # Caddy reads the maintenance flag (`lonora` creates maintenance/on during updates).
 mkdir -p maintenance && chmod 755 maintenance
 # The API (uid 10001) reads OTA releases and the APK through a read-only mount.
-chmod 755 .runtime .runtime/releases .runtime/releases/android .runtime/releases/ota
+chmod 755 .runtime .runtime/releases .runtime/releases/android
 
 bundle="$(mktemp -d "$home/.bundle.XXXXXX")"
 trap 'rm -rf "$bundle" "$home/.env.next"' EXIT

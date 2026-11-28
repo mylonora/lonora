@@ -19,7 +19,6 @@ from .middleware.request_id import RequestIdMiddleware
 from .runtime import ApiRuntime
 
 ROUTES = (
-    "mobile_updates",
     "version",
     "auth",
     "device_authority",
