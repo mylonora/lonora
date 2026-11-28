@@ -55,6 +55,14 @@ class _ChatsScreenState extends State<ChatsScreen>
   late final FPopoverController _create = FPopoverController(vsync: this);
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The home shell keeps other tabs' pages offstage with tickers off. Leaving for another tab
+    // ends the selection: on the way back nothing tells Android again that the list holds Back.
+    if (!TickerMode.valuesOf(context).enabled) _selected = null;
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     _create.dispose();
