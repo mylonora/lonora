@@ -291,7 +291,8 @@ async def test_real_browser_cancel_during_scene_ack_closes_context(
     runtime = ChartVisualRuntime(renderer_url, chromium_path, chromium_sandbox=False)
     try:
         task = asyncio.create_task(runtime.capture(value, account_id="account"))
-        for _ in range(100):
+        # Up to 30 s: a cold Chromium launch alone can take several seconds on a slow CI runner.
+        for _ in range(1500):
             browser = runtime._browser
             if browser and browser.contexts and browser.contexts[0].pages:
                 page = browser.contexts[0].pages[0]
