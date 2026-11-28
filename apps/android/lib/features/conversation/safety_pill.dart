@@ -9,7 +9,8 @@
 // and «التعطل والاستعادة» for their accounts; with several accounts every item names its
 // account. The sheet closes with its conversation. Everything here renders the server's
 // presentation-only projection (`GET /agents/{id}/state` `trading_readiness`): it reads, it
-// never decides, settles or sends anything.
+// never decides, settles or sends anything. The pill's read is its conversation's one read of
+// the agent's live state, which the status line (agent_status_line.dart) shares.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -37,16 +38,25 @@ import 'conversation_strings.dart';
 bool hasSafetyPill(Agent agent) =>
     agentTemplate(agent) == 'trading' || showsTradingControl(agent);
 
-/// One read of an agent's live state for its conversation's pill: `GET /agents/{id}/state`
-/// now and every [every] while the conversation is on screen with the app in the front
-/// (apps/mobile lib/agent-live-state.ts), and again shortly after a trading, broker, card or
-/// agent event. A failed read keeps the last state on screen. Once there is a readiness, the
-/// owner's broker connections are read (`GET /trading/connections`) so that, with several,
-/// every item names its account.
+/// One read of an agent's live state for its conversation's status line and, for a trading
+/// agent, its pill: `GET /agents/{id}/state` now and every [every] while the conversation is on
+/// screen with the app in the front (apps/mobile lib/agent-live-state.ts: one poll for both),
+/// and again shortly after a trading, broker, card, agent, task or watch event. A failed read
+/// keeps the last state for the pill and marks it [stale]. For a trading agent, once there is a
+/// readiness, the owner's broker connections are read (`GET /trading/connections`) so that,
+/// with several, every item names its account.
 class AgentReadiness extends ChangeNotifier {
-  AgentReadiness(this.agentId, {@visibleForTesting this.events});
+  AgentReadiness(
+    this.agentId, {
+    required this.trading,
+    @visibleForTesting this.events,
+  });
 
   final String agentId;
+
+  /// The conversation has the pill ([hasSafetyPill]): only then does the readiness show and
+  /// are the connections read.
+  final bool trading;
 
   /// The owner's event feed (the app's realtime feed by default).
   final Stream<LonoraEvent>? events;
@@ -54,6 +64,7 @@ class AgentReadiness extends ChangeNotifier {
   static const every = Duration(seconds: 15);
 
   Json? _state;
+  bool _stale = false;
   List<MarketConnection>? _accounts;
   bool _active = false;
   bool _disposed = false;
@@ -66,14 +77,21 @@ class AgentReadiness extends ChangeNotifier {
   /// The open sheets that follow this readiness (their close).
   final Set<VoidCallback> _sheets = {};
 
+  /// The agent's live state (AgentLiveState JSON), or null until read.
+  Json? get state => _state;
+
+  /// The last read failed: [state] is what an earlier read said.
+  bool get stale => _stale;
+
   /// The agent's `trading_readiness`, or null (not read yet, or no trading projection).
   Json? get readiness {
     final value = _state?['trading_readiness'];
     return value is Map ? asJson(value) : null;
   }
 
-  /// The pill is only the uncertain state (A6): a settled mode has no capsule.
-  bool get showsPill => (asInt(readiness?['unresolved_count']) ?? 0) > 0;
+  /// The pill is only a trading agent's uncertain state (A6): a settled mode has no capsule.
+  bool get showsPill =>
+      trading && (asInt(readiness?['unresolved_count']) ?? 0) > 0;
 
   /// The owner's broker connections, once read (empty until then, or after a failed read).
   List<MarketConnection> get accounts => _accounts ?? const [];
@@ -104,7 +122,10 @@ class AgentReadiness extends ChangeNotifier {
         k.startsWith('broker.') ||
         k == 'owner_action.updated' ||
         k == 'account_authority.updated' ||
-        k == 'agent.updated')) {
+        k == 'agent.updated' ||
+        k.startsWith('task.') ||
+        k.startsWith('watch.') ||
+        k.startsWith('market_watches.'))) {
       return;
     }
     _soon?.cancel();
@@ -114,8 +135,8 @@ class AgentReadiness extends ChangeNotifier {
     );
   }
 
-  /// Reads the state now (and the connections once there is a readiness); the next read
-  /// follows [every] later while [active].
+  /// Reads the state now (and a trading agent's connections once there is a readiness); the
+  /// next read follows [every] later while [active].
   Future<void> refresh() async {
     if (_disposed || !_active) return;
     _timer?.cancel();
@@ -127,14 +148,21 @@ class AgentReadiness extends ChangeNotifier {
       // Never another agent's state.
       if (!_disposed && read == _reads && next['agent_id'] == agentId) {
         _state = next;
+        _stale = false;
         notifyListeners();
       }
     } catch (_) {
-      // The last known state stays on screen.
+      // The last known state stays on the pill; the status line goes.
+      if (!_disposed && read == _reads && !_stale) {
+        _stale = true;
+        notifyListeners();
+      }
     }
     if (_disposed || !_active || read != _reads) return;
     _timer = Timer(every, () => unawaited(refresh()));
-    if (readiness != null && _accounts == null) unawaited(readAccounts());
+    if (trading && readiness != null && _accounts == null) {
+      unawaited(readAccounts());
+    }
   }
 
   /// The owner's connections, for the accounts' names; a failure keeps what was read.
