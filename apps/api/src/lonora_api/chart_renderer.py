@@ -1,7 +1,7 @@
-"""Serve the credential-free chart renderer from the single Web distribution.
+"""Serve the credential-free chart renderer (apps/chart-renderer, KLineChart).
 
-Mobile Web may serve a separate Expo shell. Its chart frame must still use the
-same renderer and licensed assets as Web, never fall back to that Expo shell.
+The renderer's files are not content-hashed, so every response is revalidated: a new release
+never paints a capture with an older renderer.
 """
 
 from pathlib import Path
@@ -20,20 +20,10 @@ def install_chart_renderer(app: FastAPI, root: Path) -> None:
             raise LonoraError("chart_renderer_unavailable" if document else "asset_not_found", 404)
         # No scene, account or credentials are embedded into this public shell.
         # Scene data comes from its validated parent bridge after loading.
-        entry = (
-            document
-            or path.suffix == ".html"
-            or path.name
-            in {
-                "charting_library.js",
-                "charting_library.standalone.js",
-                "asset-manifest.json",
-            }
-        )
         return FileResponse(
             path,
             headers={
-                "Cache-Control": "no-cache" if entry else "public, max-age=3600",
+                "Cache-Control": "no-cache",
                 "X-Content-Type-Options": "nosniff",
                 "Referrer-Policy": "no-referrer",
             },
@@ -46,7 +36,3 @@ def install_chart_renderer(app: FastAPI, root: Path) -> None:
     @app.get("/chart-runtime/{path:path}", include_in_schema=False)
     async def chart_runtime_asset(path: str) -> FileResponse:
         return response(confined_path(build / "chart-runtime", path))
-
-    @app.get("/charting_library/{path:path}", include_in_schema=False)
-    async def chart_vendor_asset(path: str) -> FileResponse:
-        return response(confined_path(build / "charting_library", path))

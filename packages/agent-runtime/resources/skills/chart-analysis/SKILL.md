@@ -24,7 +24,7 @@ description: Inspect broker-backed charts, candles and supported indicators; dra
 5. Inspect after a change. Saved geometry, refreshed scene and acknowledged
    client display are distinct outcomes. On version conflict inspect and reconcile
    actual drawing IDs. Never repeat a mutation just to obtain another response.
-6. For an image use chart_snapshot. renderer=tradingview with actual chart_id and
+6. For an image use chart_snapshot. renderer=visual with actual chart_id and
    en/ar locale captures browser-rendered PNG after applied-revision acknowledgment
    when configured. The semantic fallback is distinct: persisted chart evidence,
    or explicit account/symbol/timeframe for candles only. Report the real source.

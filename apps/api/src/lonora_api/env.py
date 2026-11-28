@@ -34,7 +34,7 @@ class Settings(BaseSettings):
         return [value.upper() for value in values]
 
     web_root: Path = Path("apps/web/dist")
-    chart_renderer_root: Path | None = None
+    chart_renderer_root: Path = Path("apps/chart-renderer")
     chart_renderer_url: str | None = None
     chart_browser_executable: Path | None = None
     chart_browser_sandbox: bool = True

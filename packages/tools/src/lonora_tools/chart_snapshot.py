@@ -19,7 +19,7 @@ from .symbols import read_symbol
 
 
 class SnapshotInput(Contract):
-    renderer: Literal["semantic", "tradingview"] = "semantic"
+    renderer: Literal["semantic", "visual"] = "semantic"
     locale: Literal["en", "ar"] = "en"
     format: Literal["png", "svg"] | None = Field(
         default=None,
@@ -33,8 +33,8 @@ class SnapshotInput(Contract):
 
     @model_validator(mode="after")
     def source(self) -> "SnapshotInput":
-        if self.renderer == "tradingview" and (not self.chart_id or self.format == "svg"):
-            raise ValueError("TradingView capture requires chart_id and PNG format")
+        if self.renderer == "visual" and (not self.chart_id or self.format == "svg"):
+            raise ValueError("A visual capture requires chart_id and PNG format")
         market = (self.account_id, self.symbol, self.timeframe)
         if self.chart_id and any(value is not None for value in market):
             raise ValueError("Use chart_id or explicit market fields, not both")
@@ -58,8 +58,8 @@ def snapshot_result(artifact: dict[str, Any], descriptor: dict[str, Any]) -> dic
 def source_request(args: dict[str, Any]) -> dict[str, Any]:
     if args.get("chart_id"):
         identity = {"chart_id": args["chart_id"]}
-        if args.get("renderer") == "tradingview":
-            identity.update(renderer="tradingview", locale=args.get("locale", "en"))
+        if args.get("renderer") == "visual":
+            identity.update(renderer="visual", locale=args.get("locale", "en"))
         return identity
     return {key: args[key] for key in ("account_id", "symbol", "timeframe")} | {
         "limit": args.get("limit", 300)
@@ -85,7 +85,7 @@ async def snapshot(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]
                 raise LonoraError("artifact_nonce_conflict", 409)
             payload = dict(existing.payload)
             descriptor = existing.state.get("chart_snapshot")
-            if descriptor is None and args.get("renderer") == "tradingview":
+            if descriptor is None and args.get("renderer") == "visual":
                 # A legacy semantic artifact cannot satisfy a browser-pixel request.
                 raise LonoraError("artifact_nonce_conflict", 409)
             if descriptor is not None and descriptor.get("request") != source_request(args):
@@ -128,7 +128,7 @@ async def snapshot(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]
         if scene is None:
             raise LonoraError(str(result.get("code", "chart_data_unavailable")), 409)
         renderer_receipt: dict[str, object] | None = None
-        if args.get("renderer") == "tradingview":
+        if args.get("renderer") == "visual":
             if context.chart_visual is None:
                 raise LonoraError("chart_visual_unconfigured", 503)
             capture = await context.chart_visual.capture(
@@ -142,9 +142,7 @@ async def snapshot(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]
             image = scene_svg(scene)
             content = png_snapshot(image) if image_format == "png" else image.encode()
         descriptor = {
-            "source": "tradingview_renderer"
-            if renderer_receipt is not None
-            else "saved_semantic_scene",
+            "source": "visual_renderer" if renderer_receipt is not None else "saved_semantic_scene",
             "format": image_format,
             "request": source_request(args),
             "chart_id": result["chart"]["id"],
@@ -210,7 +208,7 @@ def tools() -> list[Tool]:
     return [
         Tool(
             "chart_snapshot",
-            "Save a durable chart image with immutable source/revision provenance. Default renderer=semantic uses server SVG/Pillow drawing; renderer=tradingview with chart_id captures actual browser-rendered PNG pixels and applied-revision receipt, when configured. TradingView capture supports locale=en|ar and does not accept SVG or explicit market fields. Read the returned artifact with artifact_read(view_image=true) to inspect its actual pixels before claiming visual verification. Saved/delivered images do not prove the user rendered or saw them. Semantic mode also accepts account_id/symbol/timeframe for candle-only snapshots and format=svg for vector downloads. No execution or trading approval is implied.",
+            "Save a durable chart image with immutable source/revision provenance. Default renderer=semantic uses server SVG/Pillow drawing; renderer=visual with chart_id captures actual browser-rendered PNG pixels of the chart (candles, indicators and saved drawings) and an applied-revision receipt, when configured. Visual capture supports locale=en|ar and does not accept SVG or explicit market fields. Read the returned artifact with artifact_read(view_image=true) to inspect its actual pixels before claiming visual verification. Saved/delivered images do not prove the user rendered or saw them. Semantic mode also accepts account_id/symbol/timeframe for candle-only snapshots and format=svg for vector downloads. No execution or trading approval is implied.",
             SnapshotInput,
             snapshot,
             replay_safe=True,

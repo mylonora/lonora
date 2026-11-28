@@ -1,4 +1,4 @@
-"""Shared renderer hosting never substitutes the Mobile application shell."""
+"""The chart renderer is served from its own directory, every file revalidated."""
 
 from pathlib import Path
 
@@ -10,23 +10,17 @@ from lonora_api.errors import install_errors
 
 
 @pytest.mark.asyncio
-async def test_separate_renderer_root_and_strict_assets(tmp_path: Path):
-    web = tmp_path / "web"
-    (web / "chart-runtime" / "assets").mkdir(parents=True)
-    (web / "charting_library").mkdir()
-    (web / "chart-runtime" / "index.html").write_text("<html>Shared chart</html>")
-    (web / "chart-runtime" / "assets" / "chart.js").write_text("/* chart */")
-    (web / "charting_library" / "chart.js").write_text("/* vendor */")
-    (web / "charting_library" / "charting_library.standalone.js").write_text("/* entry */")
+async def test_renderer_files_and_strict_assets(tmp_path: Path):
+    root = tmp_path / "chart-renderer"
+    (root / "chart-runtime" / "vendor").mkdir(parents=True)
+    (root / "chart-runtime" / "index.html").write_text("<html>Shared chart</html>")
+    (root / "chart-runtime" / "renderer.js").write_text("/* renderer */")
+    (root / "chart-runtime" / "vendor" / "klinecharts.min.js").write_text("/* vendor */")
     (tmp_path / "private.txt").write_text("private")
-    (web / "chart-runtime" / "escape").symlink_to(tmp_path / "private.txt")
+    (root / "chart-runtime" / "escape").symlink_to(tmp_path / "private.txt")
     app = FastAPI()
     install_errors(app)
-    install_chart_renderer(app, web)
-
-    @app.get("/{path:path}")
-    async def mobile_shell(path: str):
-        return {"shell": "expo"}
+    install_chart_renderer(app, root)
 
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="https://lonora.test"
@@ -35,21 +29,21 @@ async def test_separate_renderer_root_and_strict_assets(tmp_path: Path):
         assert frame.status_code == 200 and "Shared chart" in frame.text
         assert frame.headers["cache-control"] == "no-cache"
         assert frame.headers["x-content-type-options"] == "nosniff"
-        assert (await client.get("/chart-runtime/assets/chart.js")).text == "/* chart */"
-        assert (await client.get("/charting_library/chart.js")).text == "/* vendor */"
-        entry = await client.get("/charting_library/charting_library.standalone.js")
-        assert entry.status_code == 200 and entry.headers["cache-control"] == "no-cache"
-        for path in ("/chart-runtime/missing.js", "/charting_library/missing.js"):
-            missing = await client.get(path)
-            assert missing.status_code == 404 and missing.json()["code"] == "asset_not_found"
+        for path, body in (
+            ("/chart-runtime/renderer.js", "/* renderer */"),
+            ("/chart-runtime/vendor/klinecharts.min.js", "/* vendor */"),
+        ):
+            asset = await client.get(path)
+            assert asset.text == body and asset.headers["cache-control"] == "no-cache"
+        missing = await client.get("/chart-runtime/missing.js")
+        assert missing.status_code == 404 and missing.json()["code"] == "asset_not_found"
         escaped = await client.get("/chart-runtime/escape")
         assert escaped.status_code == 403
         assert "private" not in escaped.text
-        assert (await client.get("/app")).json() == {"shell": "expo"}
 
 
 @pytest.mark.asyncio
-async def test_missing_renderer_is_explicit_without_shell_fallback(tmp_path: Path):
+async def test_missing_renderer_is_explicit(tmp_path: Path):
     app = FastAPI()
     install_errors(app)
     install_chart_renderer(app, tmp_path / "not-built")
@@ -59,3 +53,15 @@ async def test_missing_renderer_is_explicit_without_shell_fallback(tmp_path: Pat
         response = await client.get("/charts/render")
         assert response.status_code == 404
         assert response.json()["code"] == "chart_renderer_unavailable"
+
+
+def test_the_shipped_renderer_is_klinecharts():
+    runtime = Path(__file__).resolve().parents[1] / "apps/chart-renderer/chart-runtime"
+    page = (runtime / "index.html").read_text("utf-8")
+    assert 'data-renderer="klinecharts"' in page and 'class="chart-renderer"' in page
+    assert (
+        (runtime / "vendor" / "klinecharts.min.js")
+        .read_text("utf-8")
+        .startswith("/**\n     * @license\n     * KLineChart v10.1.1")
+    )
+    assert (runtime / "vendor" / "LICENSE").is_file() and (runtime / "vendor" / "NOTICE").is_file()

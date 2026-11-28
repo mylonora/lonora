@@ -26,7 +26,7 @@ _MAX_SCENE_BYTES = 4_000_000
 _MAX_PNG_BYTES = 5_000_000
 _BRIDGE = """(() => {
   window.__lonoraCaptureMessages = [];
-  window.ReactNativeWebView = {postMessage: (raw) => {
+  window.LonoraChartHost = {postMessage: (raw) => {
     try { window.__lonoraCaptureMessages.push(JSON.parse(raw)); } catch (_) {}
   }};
 })();"""
@@ -145,7 +145,7 @@ class ChartVisualRuntime:
         if not frozen["candles"] or frozen.get("status") != "ready":
             raise LonoraError("chart_data_unavailable")
         receipt: dict[str, object] = {
-            "renderer": "tradingview",
+            "renderer": "klinecharts",
             "chart_id": frozen["chart_id"],
             "scene_version": frozen["scene_version"],
             "data_revision": frozen["data_revision"],
@@ -232,11 +232,7 @@ class ChartVisualRuntime:
             return False
         if any(part == ".." for part in unquote(requested.path).replace("\\", "/").split("/")):
             return False
-        return (
-            requested.path in {"/charts/render", "/theme-init.js"}
-            or requested.path.startswith("/chart-runtime/")
-            or requested.path.startswith("/charting_library/")
-        )
+        return requested.path == "/charts/render" or requested.path.startswith("/chart-runtime/")
 
     async def capture(
         self,

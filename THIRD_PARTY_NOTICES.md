@@ -140,13 +140,12 @@ remain solely to preserve required source and copyright attribution.
 
 UI primitives include shadcn/Base UI components (MIT); React (MIT), Lingui (MIT),
 Tailwind CSS (MIT), lucide-react (ISC), react-markdown and remark-gfm (MIT).
-Interactive charts use TradingView Advanced Charts v31.2.0 under the owner's
-TradingView license. These proprietary vendor assets are not covered by Lonora's
-Apache-2.0 license. The single distribution in apps/web/public/charting_library
-retains shared assets and English/Arabic locale bundles. Its asset-manifest.json
-records the exact build, source revision and SHA-256 inventory; verify with
-`node apps/web/scripts/verify-chart-assets.mjs`. The former Lightweight Charts
-Web dependency is no longer used.
+The chart renderer (apps/chart-renderer) uses KLineChart v10.1.1, Copyright (c) 2019
+lihu, under the Apache License 2.0. It contains code from TradingView Lightweight
+Charts, Copyright (c) 2019 TradingView, Inc., also under the Apache License 2.0. The
+unmodified build, its LICENSE, NOTICE and the Lightweight Charts license are in
+apps/chart-renderer/chart-runtime/vendor/ (klinecharts.min.js SHA-256
+18fc369aa3ba17a9e190559e12c2c8b60270087817d3b06df78fd7dc77977ad3).
 Voice uses browser WebRTC and the OpenAI GPT-Live API.
 Python dependencies retain their distributions' license notices.
 

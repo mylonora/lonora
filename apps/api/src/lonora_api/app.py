@@ -150,7 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
         )
 
-    install_chart_renderer(app, configuration.chart_renderer_root or configuration.web_root)
+    install_chart_renderer(app, configuration.chart_renderer_root)
     build = configuration.web_root.resolve()
     if build.is_dir():
 

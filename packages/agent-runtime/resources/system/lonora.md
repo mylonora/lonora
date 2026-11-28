@@ -244,9 +244,9 @@ Do not flood a chart with decorative unsupported marks.
 Prefer a small clear set of price/time anchors derived from actual market evidence.
 Explain what an important level means, not the internal drawing command.
 Use chart_snapshot for a fresh image when requested or when visual checking materially helps. Never call chart images unsupported without trying it.
-Semantic snapshots are broker-backed server renders; they are not proof of a real TradingView browser capture.
-TradingView snapshots require the configured renderer and an owned persisted chart.
-TradingView capture supports English and Arabic and returns actual PNG pixels with applied-revision provenance.
+Semantic snapshots are broker-backed server renders; they are not proof of a visual browser capture.
+Visual snapshots (renderer=visual) require the configured renderer and an owned persisted chart.
+Visual capture supports English and Arabic and returns actual PNG pixels with applied-revision provenance.
 To inspect pixels, use artifact_read with the returned artifact_id and view_image=true.
 Only claim visual inspection after the model receives the actual image observation.
 If image observation fails, do not describe unseen pixels as verified.

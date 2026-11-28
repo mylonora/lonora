@@ -39,9 +39,7 @@ from PIL import Image
 
 @contextmanager
 def renderer_server() -> Generator[str]:
-    root = Path(__file__).resolve().parents[1] / "apps/web/dist"
-    if not (root / "chart-runtime/index.html").is_file():
-        raise SystemExit("Build apps/web dedicated chart renderer first")
+    root = Path(__file__).resolve().parents[1] / "apps/chart-renderer"
     app = FastAPI()
     install_chart_renderer(app, root)
     with socket.socket() as sock:
@@ -136,7 +134,7 @@ async def main(url: str) -> None:
             )
             await fails(
                 {
-                    "renderer": "tradingview",
+                    "renderer": "visual",
                     "account_id": connection_id,
                     "symbol": "EURUSDm",
                     "timeframe": "15m",
@@ -158,14 +156,14 @@ async def main(url: str) -> None:
                     chart_id = chart["chart"]["id"]
                     args = {
                         "chart_id": chart_id,
-                        "renderer": "tradingview",
+                        "renderer": "visual",
                         "locale": "ar" if index % 2 else "en",
                     }
                     snapshot = await call("chart_snapshot", args, f"capture-{index}")
                     originals.append(snapshot)
                     descriptor = snapshot["chart_snapshot"]
                     receipt = descriptor["renderer_receipt"]
-                    assert descriptor["source"] == "tradingview_renderer"
+                    assert descriptor["source"] == "visual_renderer"
                     assert receipt["applied"] is True and receipt["locale"] == args["locale"]
                     assert receipt["symbol"] == symbol and receipt["timeframe"] == timeframe
                     assert (
@@ -239,7 +237,7 @@ async def main(url: str) -> None:
                 name="chart_snapshot",
                 arguments={
                     "chart_id": snapshot["chart_id"],
-                    "renderer": "tradingview",
+                    "renderer": "visual",
                     "locale": "en",
                 },
             )
@@ -271,7 +269,7 @@ async def main(url: str) -> None:
                         )
                         result = json.loads(observation.content)
                         assert result["id"] == snapshot["id"]
-                        assert result["chart_snapshot"]["source"] == "tradingview_renderer"
+                        assert result["chart_snapshot"]["source"] == "visual_renderer"
                         return ModelReply(tool_calls=[read_call]), selection
                     observation = next(
                         message
@@ -296,7 +294,7 @@ async def main(url: str) -> None:
                 run = await session.get(RunRow, context.lease.run_id)
                 assert run is not None and "data:image" not in json.dumps(run.execution_state)
             await fails(
-                {"chart_id": snapshot["chart_id"], "renderer": "tradingview"},
+                {"chart_id": snapshot["chart_id"], "renderer": "visual"},
                 "capture-0",
                 "artifacts_not_found",
                 replace(context, thread_id="another-thread"),
@@ -310,7 +308,7 @@ async def main(url: str) -> None:
                 name="chart_snapshot",
                 arguments={
                     "chart_id": originals[-1]["chart_id"],
-                    "renderer": "tradingview",
+                    "renderer": "visual",
                     "locale": "ar",
                 },
             )
@@ -392,7 +390,7 @@ async def main(url: str) -> None:
                     assert run is not None
                     assert "tool_execution_uncertain" not in json.dumps(run.execution_state)
             print(
-                "PASS real TradingView PNGs, exact four-market/four-timeframe AR/EN receipts, immutable replay, locale/format/scope/config guards, same-Agent model image pixels"
+                "PASS real chart renderer PNGs, exact four-market/four-timeframe AR/EN receipts, immutable replay, locale/format/scope/config guards, same-Agent model image pixels"
             )
         finally:
             await visual.close()

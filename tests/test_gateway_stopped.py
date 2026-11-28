@@ -168,7 +168,7 @@ async def test_the_api_starts_the_watch_and_it_outlives_a_failed_pass(
 
     monkeypatch.setattr(api_health, "WATCH_SECONDS", 0.01)
     monkeypatch.setattr(api_health, "tell_owner_if_stopped", told)
-    app = create_app(get_settings().model_copy(update={"chart_renderer_root": None}))
+    app = create_app(get_settings())
     # The API's lifespan starts the watch; one failed pass does not end it.
     async with app.router.lifespan_context(app):
         await asyncio.wait_for(passed.wait(), timeout=10)

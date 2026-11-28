@@ -24,6 +24,7 @@ COPY pyproject.toml LICENSE THIRD_PARTY_NOTICES.md ./
 COPY packages ./packages
 COPY apps/api ./apps/api
 COPY apps/worker ./apps/worker
+COPY apps/chart-renderer ./apps/chart-renderer
 RUN --mount=type=secret,id=system_ca,required=false \
     if [ -f /run/secrets/system_ca ]; then export PIP_CERT=/run/secrets/system_ca REQUESTS_CA_BUNDLE=/run/secrets/system_ca; fi; \
     python -m pip install --no-cache-dir . && \

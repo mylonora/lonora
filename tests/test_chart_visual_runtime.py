@@ -1,4 +1,4 @@
-"""Real licensed renderer captures; no broker credentials or trading mutations."""
+"""Real chart renderer captures (KLineChart); no broker credentials or trading mutations."""
 
 from __future__ import annotations
 
@@ -24,9 +24,7 @@ from PIL import Image
 
 @pytest.fixture(scope="module")
 def renderer_url() -> Iterator[str]:
-    root = Path(__file__).resolve().parents[1] / "apps/web/dist"
-    if not (root / "chart-runtime/index.html").is_file():
-        pytest.skip("Build the dedicated shared Web chart renderer before browser capture tests")
+    root = Path(__file__).resolve().parents[1] / "apps/chart-renderer"
 
     class Handler(SimpleHTTPRequestHandler):
         def do_GET(self) -> None:
@@ -126,12 +124,13 @@ async def test_invalid_or_empty_scene_is_not_synthesized(key: str, value: object
 
 def test_network_allowlist_blocks_other_origins_api_and_mutations() -> None:
     runtime = ChartVisualRuntime("http://127.0.0.1:9000/charts/render")
-    assert runtime._allowed_request("http://127.0.0.1:9000/chart-runtime/assets/app.js", "GET")
-    assert runtime._allowed_request("http://127.0.0.1:9000/charting_library/chart.html?x=1", "GET")
+    assert runtime._allowed_request("http://127.0.0.1:9000/chart-runtime/renderer.js", "GET")
+    assert runtime._allowed_request("http://127.0.0.1:9000/chart-runtime/vendor/a.js?x=1", "GET")
     for url, method in (
         ("http://127.0.0.1:9000/api/accounts", "GET"),
         ("http://127.0.0.1:9000/charts/render", "POST"),
-        ("https://other.invalid/charting_library/a.js", "GET"),
+        ("https://other.invalid/chart-runtime/renderer.js", "GET"),
+        ("http://127.0.0.1:9000/theme-init.js", "GET"),
         ("http://user:secret@127.0.0.1:9000/charts/render", "GET"),
     ):
         assert not runtime._allowed_request(url, method)

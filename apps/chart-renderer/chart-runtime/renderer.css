@@ -1,0 +1,23 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #0f131a;
+  color: #e8ecf4;
+  font-family: "DejaVu Sans", system-ui, sans-serif;
+}
+
+.chart-render-bridge {
+  position: fixed;
+  inset: 0;
+}
+
+.chart-renderer {
+  width: 100%;
+  height: 100%;
+  background: #0f131a;
+}
+
+.chart-renderer[hidden] {
+  display: none;
+}
