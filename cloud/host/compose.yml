@@ -18,6 +18,8 @@ services:
       # staff (sign-ins for the admin panel) and customers/<handle>.caddy (one route each)
       - /srv/lonora/caddy:/etc/caddy/lonora:ro
       - /srv/lonora/run:/run/lonora
+      # The Android app (customer.sh app-release): https://<SITE_DOMAIN>/download/
+      - /srv/lonora/downloads:/srv/downloads:ro
       - caddy-data:/data
       - caddy-config:/config
     networks: [lonora-edge]

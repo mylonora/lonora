@@ -103,6 +103,26 @@ describe("one-click activation on the host", () => {
     assert.ok(!listed.some((file) => file.includes("workspace"))); // workspaces are not backed up (D10)
   });
 
+  test("the Android app: one signing key, kept with the backup; a release needs it", () => {
+    assert.match(script("app-release", "main").stderr, /No signing key yet: run customer\.sh app-key once/);
+    const key = script("app-key");
+    assert.equal(key.status, 0, key.stderr);
+    assert.match(key.stderr, /would run: keytool -genkeypair .*-storepass:env LONORA_KEY_PW/);
+    const props = fs.readFileSync(path.join(home, "keys/android-signing.properties"), "utf8");
+    const password = props.match(/^storePassword=(.+)$/m)[1];
+    assert.ok(password.length >= 24 && !key.stderr.includes(password));
+    assert.equal(fs.statSync(path.join(home, "keys/android-signing.properties")).mode & 0o777, 0o600);
+    assert.equal(script("app-key").status, 73); // never a second key: updates need the first
+    const release = script("app-release", "main");
+    assert.equal(release.status, 0, release.stderr);
+    assert.match(release.stderr, /would run: bash .*apps\/android\/tool\/build_release\.sh --build-number \d+ /);
+    assert.ok(!release.stderr.includes(password));
+    assert.equal(script("backup").status, 0);
+    const night = fs.readdirSync(path.join(home, "backups")).sort().at(-1);
+    const listed = spawnSync("tar", ["-tzf", path.join(home, "backups", night, "keys.tar.gz")], { encoding: "utf8" }).stdout;
+    assert.match(listed, /^keys\/android-signing\.properties$/m);
+  });
+
   test("a release is built once and switches every customer", () => {
     for (const h of ["ann", "bob"]) assert.equal(script("create", h).status, 0);
     const out = script("release", "v0.4.0");

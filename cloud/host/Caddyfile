@@ -43,6 +43,15 @@
 			header_up X-Real-IP {remote_host}
 		}
 	}
+	# The Android app and its update manifest (customer.sh app-release).
+	handle_path /download/* {
+		root * /srv/downloads
+		@manifest path *.json
+		header @manifest Cache-Control "no-cache"
+		@apk path *.apk
+		header @apk Content-Type "application/vnd.android.package-archive"
+		file_server
+	}
 	handle {
 		reverse_proxy unix//run/lonora/site.sock {
 			header_up -X-Staff-Email

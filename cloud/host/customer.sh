@@ -8,6 +8,8 @@
 #   customer.sh [--dry-run] remove <handle>         everything of that customer, its data included
 #   customer.sh [--dry-run] workspace <handle> start|stop   its workspace and browser, on demand
 #   customer.sh [--dry-run] backup                  the databases and every key, kept 7 nights (lonora-backup.timer)
+#   customer.sh [--dry-run] app-key                 the Android app's signing key, once (kept in keys/, backed up)
+#   customer.sh [--dry-run] app-release <git-ref>   build, sign and publish the Android app at /download/
 #
 # create --owner-on-stdin (the site) reads the website account that asked for it on stdin (its email,
 # then its password hash, one per line) and makes it the owner, so the customer signs in with the
@@ -169,10 +171,10 @@ init() {
     grep -q '^POSTGRES_PASSWORD=' "$HOME_DIR/host.env" || printf 'POSTGRES_PASSWORD=%s\n' "$(secret 24)" >>"$HOME_DIR/host.env"
     widen_docker_pools
     [[ -s "$HOME_DIR/caddy/staff" ]] || die "Add a staff sign-in to $HOME_DIR/caddy/staff first (cloud/site/README.md)."
-    mkdir -p "$HOME_DIR/run" "$HOME_DIR/site"
+    mkdir -p "$HOME_DIR/run" "$HOME_DIR/site" "$HOME_DIR/downloads"
     id lonora-site >/dev/null 2>&1 || run useradd --system --home-dir "$HOME_DIR/site" --shell /usr/sbin/nologin lonora-site
     run chown lonora-site "$HOME_DIR/run" "$HOME_DIR/site"
-    chmod 755 "$HOME_DIR" "$HOME_DIR/run" "$HOME_DIR/caddy" "$HOME_DIR/caddy/customers"
+    chmod 755 "$HOME_DIR" "$HOME_DIR/run" "$HOME_DIR/caddy" "$HOME_DIR/caddy/customers" "$HOME_DIR/downloads"
     chmod 600 "$HOME_DIR/caddy/staff"
     run docker compose -f "$HOST/compose.yml" --env-file "$HOME_DIR/host.env" up -d --wait
     # The website may run exactly two commands as root: create and remove a customer.
@@ -184,6 +186,45 @@ init() {
     run systemctl daemon-reload
     run systemctl enable --now lonora-site lonora-backup.timer
     say "Host ready. Next: customer.sh release <git-ref>."
+}
+
+# The Android app's signing key, made once on this host and never anywhere else: every update a
+# customer installs must carry the same key (the nightly backup keeps it, with keys/). Later the same
+# key is uploaded to Google Play App Signing.
+app_key() {
+    local keys="$HOME_DIR/keys" pw
+    [[ ! -e "$keys/android-signing.properties" ]] || refuse "The Android signing key exists already; keep it, or no customer can update."
+    mkdir -p "$keys"
+    pw="$(secret 24)"
+    LONORA_KEY_PW="$pw" run keytool -genkeypair -noprompt -keystore "$keys/android-upload.p12" -storetype PKCS12 \
+        -alias lonora -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Lonora" \
+        -storepass:env LONORA_KEY_PW -keypass:env LONORA_KEY_PW
+    printf 'storeFile=android-upload.p12\nstorePassword=%s\nkeyAlias=lonora\nkeyPassword=%s\n' "$pw" "$pw" >"$keys/android-signing.properties"
+    say "Signing key: $keys/android-upload.p12 (mode 600). Keep a copy off this server."
+}
+
+# Builds the Android app from <git-ref> with this host's key (Flutter 3.47.9 and the Android SDK are
+# needed here, cloud/site/README.md) and publishes it: the APK, a stable lonora.apk for the website's
+# button, and last the update manifest the installed apps read.
+app_release() {
+    local ref="${1:?usage: customer.sh app-release <git-ref>}" src="$HOME_DIR/app-build" out="$HOME_DIR/app-build-out" dl="$HOME_DIR/downloads" apk
+    [[ -s "$HOME_DIR/keys/android-signing.properties" ]] || die "No signing key yet: run customer.sh app-key once."
+    $DRY || command -v flutter >/dev/null || die "Flutter is not installed on this host (cloud/site/README.md, Android app)."
+    rm -rf "$src" "$out"
+    run git init -q "$src"
+    run git -C "$src" fetch -q --depth 1 "$SOURCE_REPO" "$ref"
+    run git -C "$src" checkout -q FETCH_HEAD
+    # versionCode: minutes since 1970, so every release installs over the one before.
+    LONORA_ANDROID_SIGNING_PROPERTIES="$HOME_DIR/keys/android-signing.properties" \
+        run bash "$src/apps/android/tool/build_release.sh" --build-number "$(($(date -u +%s) / 60))" "$out"
+    if ! $DRY; then
+        apk="$(find "$out" -maxdepth 1 -name 'lonora-android-*.apk' | head -n 1)"
+        [[ -n "$apk" && -s "$out/lonora-android.json" ]] || die "The build wrote no APK or manifest."
+        install -m 644 "$apk" "$dl/$(basename "$apk")"
+        install -m 644 "$apk" "$dl/lonora.apk"
+        install -m 644 "$out/lonora-android.json" "$dl/lonora-android.json"
+    fi
+    say "Android app $ref: https://${SITE_DOMAIN:-$BASE_DOMAIN}/download/lonora.apk"
 }
 
 # Every night: the shared PostgreSQL (every customer's database and role), the website's database,
@@ -203,7 +244,7 @@ backup() {
         run node --no-warnings -e 'const [src, dst] = process.argv.slice(1), q = String.fromCharCode(39);
 new (require("node:sqlite").DatabaseSync)(src).exec(`VACUUM INTO ${q}${dst.replaceAll(q, q + q)}${q}`)' "$HOME_DIR/site/site.db" "$out/site.db"
     fi
-    for f in host.env site.env release.env caddy "$HOME_DIR"/customers/*/.env; do
+    for f in host.env site.env release.env caddy keys "$HOME_DIR"/customers/*/.env; do
         f="${f#"$HOME_DIR"/}"
         if [[ -e "$HOME_DIR/$f" ]]; then keys+=("$f"); fi
     done
@@ -220,5 +261,7 @@ case "${1:-}" in
     create | update | remove) customer "${2:-}"; lock 60; "$1" "${@:3}" ;;
     workspace) customer "${2:-}"; lock 60; workspace "${3:-}" ;;
     backup) backup ;;
-    *) sed -n '4,10p' "$0" >&2; exit 2 ;;
+    app-key) app_key ;;
+    app-release) app_release "${2:-}" ;;
+    *) sed -n '4,12p' "$0" >&2; exit 2 ;;
 esac
