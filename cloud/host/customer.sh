@@ -24,7 +24,7 @@ DRY=false
 if [[ "${1:-}" == --dry-run ]]; then DRY=true; shift; fi
 HOME_DIR="${LONORA_HOST_HOME:-/srv/lonora}"
 HOST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SOURCE_REPO=https://github.com/loorksy/lonorabot.git
+SOURCE_REPO=https://github.com/mylonora/lonora.git
 say() { printf 'customer: %s\n' "$*" >&2; }
 die() { say "$*"; exit 1; }
 refuse() { say "$*"; exit 73; } # exit 73: nothing was changed, so the site has nothing to undo

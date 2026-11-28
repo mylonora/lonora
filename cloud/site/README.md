@@ -18,7 +18,7 @@ It lives here only until `loorksy/lonora-cloud` exists (D2). Nothing under `clou
    ```
    curl -fsSL https://get.docker.com | sudo sh
    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash - && sudo apt-get install -y nodejs git
-   sudo git clone https://github.com/loorksy/lonorabot /srv/lonora/src
+   sudo git clone https://github.com/mylonora/lonora /srv/lonora/src
    ```
 3. **إعدادات الخادم** في `/srv/lonora/host.env`: `BASE_DOMAIN=lonora.app` و`SITE_DOMAIN=lonora.app` و`ACME_EMAIL=بريدك`.
 4. **دخول الموظفين:** لكل موظف سطر «البريد ثم البصمة» في `/srv/lonora/caddy/staff`. البصمة من:

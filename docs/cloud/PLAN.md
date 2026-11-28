@@ -774,7 +774,7 @@ same code), `production`. Promotion by tag; database migrations forward-only wit
 
 CI is not running today (P0-T10): restore it before Phase 1; until then the local checks of PHASES.md (definition of done, item 8) apply.
 
-- Lonora image: `.github/workflows/publish-server-image.yml` already publishes `ghcr.io/loorksy/lonorabot`. Add SBOM,
+- Lonora image: `.github/workflows/publish-server-image.yml` already publishes `ghcr.io/mylonora/lonora`. Add SBOM,
   vulnerability scan with a severity gate, image signing and provenance attestation. The control plane accepts a release
   only after verifying its signature and reading `/app/release.json` (`scripts/release_manifest.py`) and
   `infra/release/compatibility.json`.

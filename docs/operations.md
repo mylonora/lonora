@@ -87,7 +87,7 @@ Requirements: Linux with Docker Engine and the Compose plugin, ports 80 and 443 
 domain name pointing at the server. `gpg` is installed automatically on Debian/Ubuntu if missing.
 
 ```sh
-docker run --rm --entrypoint cat ghcr.io/loorksy/lonorabot:main \
+docker run --rm --entrypoint cat ghcr.io/mylonora/lonora:main \
   /app/deploy/infra/compose/install.sh >install.sh
 sudo bash install.sh --domain lonora.example.com --version main
 ```
@@ -253,7 +253,7 @@ on the server, which does not know the workspace disk. Run the new version's com
 once:
 
 ```sh
-docker run --rm --entrypoint cat ghcr.io/loorksy/lonorabot:<version> /app/deploy/infra/compose/lonora >/tmp/lonora-new
+docker run --rm --entrypoint cat ghcr.io/mylonora/lonora:<version> /app/deploy/infra/compose/lonora >/tmp/lonora-new
 sudo LONORA_HOME=/opt/lonora2 bash /tmp/lonora-new update <version>
 ```
 
@@ -382,7 +382,7 @@ While no published image exists (for example while GitHub Actions is unavailable
 server from a checkout:
 
 ```sh
-git clone https://github.com/loorksy/lonorabot /srv/lonorabot && cd /srv/lonorabot && git checkout <commit>
+git clone https://github.com/mylonora/lonora /srv/lonorabot && cd /srv/lonorabot && git checkout <commit>
 sudo bash infra/compose/build-from-source.sh --source /srv/lonorabot --project lonora2 --version v0.3.0
 # it prints the digest, e.g. 127.0.0.1:5055/lonora@sha256:…; use the digest, never the tag:
 sudo bash install.sh … --project lonora2 --version 127.0.0.1:5055/lonora@sha256:…   # new install
@@ -403,7 +403,7 @@ always pull the previous one. Needs `git` and the Docker buildx plugin.
 ## Update
 
 ```sh
-sudo lonora update v0.3.0     # or: main, or ghcr.io/loorksy/lonorabot@sha256:…
+sudo lonora update v0.3.0     # or: main, or ghcr.io/mylonora/lonora@sha256:…
 ```
 
 Everything is checked before anything changes: the tag resolves to an exact digest, the pinned
@@ -474,7 +474,7 @@ update then stops at "reading the owner-control records" and the rollback holds)
 target's two files first, then update as usual:
 
 ```
-IMAGE=ghcr.io/loorksy/lonorabot:<version>
+IMAGE=ghcr.io/mylonora/lonora:<version>
 cd /opt/lonora
 sudo docker pull "$IMAGE"
 for f in lonora lonora-controls.sh; do

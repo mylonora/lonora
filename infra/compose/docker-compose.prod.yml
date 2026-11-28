@@ -31,7 +31,7 @@ services:
       timeout: 3s
       retries: 15
   api:
-    image: ${LONORA_IMAGE:-ghcr.io/loorksy/lonorabot:main}
+    image: ${LONORA_IMAGE:-ghcr.io/mylonora/lonora:main}
     restart: unless-stopped
     env_file: ../../.env
     environment: &runtime
@@ -62,7 +62,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
   migrate:
-    image: ${LONORA_IMAGE:-ghcr.io/loorksy/lonorabot:main}
+    image: ${LONORA_IMAGE:-ghcr.io/mylonora/lonora:main}
     profiles: ["tools"]
     env_file: ../../.env
     environment: *runtime
@@ -74,7 +74,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
   gateway:
-    image: ${LONORA_IMAGE:-ghcr.io/loorksy/lonorabot:main}
+    image: ${LONORA_IMAGE:-ghcr.io/mylonora/lonora:main}
     restart: unless-stopped
     env_file: ../../.env
     environment:
@@ -133,7 +133,7 @@ services:
     cpus: ${LONORA_SEARXNG_CPUS:-0.25}
     pids_limit: 128
   browser:
-    image: ${LONORA_IMAGE:-ghcr.io/loorksy/lonorabot:main}
+    image: ${LONORA_IMAGE:-ghcr.io/mylonora/lonora:main}
     restart: unless-stopped
     command: [python, -m, lonora_tools.browser_service]
     environment:
@@ -171,7 +171,7 @@ services:
   # ranges, Lonora's own address or MetaApi); the workspace joins that namespace and has no
   # network capability. Neither has the Docker socket, the .env file or any Lonora secret.
   workspace-net:
-    image: ${LONORA_IMAGE:-ghcr.io/loorksy/lonorabot:main}
+    image: ${LONORA_IMAGE:-ghcr.io/mylonora/lonora:main}
     restart: unless-stopped
     user: "0:0"
     command: ["python", "-m", "lonora_workspace.netguard"]
@@ -194,7 +194,7 @@ services:
     cap_drop: ["ALL"]
     cap_add: ["NET_ADMIN", "NET_BIND_SERVICE"]
   workspace:
-    image: ${LONORA_IMAGE:-ghcr.io/loorksy/lonorabot:main}
+    image: ${LONORA_IMAGE:-ghcr.io/mylonora/lonora:main}
     restart: unless-stopped
     user: "0:0"
     init: true

@@ -18,7 +18,7 @@
 #                   disk minimums are Lonora's 3584 MB and 10 GB plus the workspace's own.
 #
 # Get this file without a checkout:
-#   docker run --rm --entrypoint cat ghcr.io/loorksy/lonorabot:main /app/deploy/infra/compose/install.sh >install.sh
+#   docker run --rm --entrypoint cat ghcr.io/mylonora/lonora:main /app/deploy/infra/compose/install.sh >install.sh
 #
 # For a new installation only. A preflight checks the home directory, this project's
 # containers and volumes, the ports, free memory and free disk, prints what it found, and
@@ -38,7 +38,7 @@ ENV_FROM_KEYS=" LONORA_DOMAIN LONORA_ENCRYPTION_KEY LONORA_BOOTSTRAP_TOKEN LONOR
 ENV_FROM_KEYS=" ${ENV_FROM_KEYS//$'\n'/ } "   # one space around every name, for the " $name " match
 min_ram_mb="${LONORA_MIN_FREE_RAM_MB:-}" min_disk_gb="${LONORA_MIN_FREE_DISK_GB:-}"
 workspace_memory="${LONORA_WORKSPACE_MEMORY:-4g}" workspace_cpus="${LONORA_WORKSPACE_CPUS:-2}" workspace_disk="${LONORA_WORKSPACE_DISK:-20g}"
-repo="${LONORA_IMAGE_REPO:-ghcr.io/loorksy/lonorabot}"
+repo="${LONORA_IMAGE_REPO:-ghcr.io/mylonora/lonora}"
 domain_given=false
 while (($#)); do
     case "$1" in
