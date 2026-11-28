@@ -18,20 +18,42 @@ APK = Path(os.environ.get("LONORA_TEST_APK", ROOT / "build/app/outputs/flutter-a
 
 
 def run(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, str(SCRIPT), str(APK), *args], capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), str(APK), *args], capture_output=True, text=True
+    )
 
 
-@unittest.skipUnless(APK.exists() and os.environ.get("ANDROID_HOME"), "needs a built APK and ANDROID_HOME")
+@unittest.skipUnless(
+    APK.exists() and os.environ.get("ANDROID_HOME"), "needs a built APK and ANDROID_HOME"
+)
 class ReleaseManifestTest(unittest.TestCase):
     def test_metadata_is_unchanged(self) -> None:
         out = run()
         self.assertEqual(out.returncode, 0, out.stderr)
         info = json.loads(out.stdout)
-        for key in ("file", "sha256", "size", "applicationId", "versionCode", "versionName", "minSdk", "targetSdk", "signerSha256", "signatureSchemes"):
+        for key in (
+            "file",
+            "sha256",
+            "size",
+            "applicationId",
+            "versionCode",
+            "versionName",
+            "minSdk",
+            "targetSdk",
+            "signerSha256",
+            "signatureSchemes",
+        ):
             self.assertIn(key, info)
 
     def test_update_manifest(self) -> None:
-        out = run("--update-manifest", "https://releases.example.com/lonora-android.apk", "--notes-ar", "إصلاحات.", "--notes-en", "Fixes.")
+        out = run(
+            "--update-manifest",
+            "https://releases.example.com/lonora-android.apk",
+            "--notes-ar",
+            "إصلاحات.",
+            "--notes-en",
+            "Fixes.",
+        )
         self.assertEqual(out.returncode, 0, out.stderr)
         manifest = json.loads(out.stdout)
         meta = json.loads(run().stdout)
@@ -52,7 +74,11 @@ class ReleaseManifestTest(unittest.TestCase):
         self.assertNotIn("notes", json.loads(out.stdout))
 
     def test_refuses_links_the_app_would_ignore(self) -> None:
-        for url in ("http://releases.example.com/l.apk", "https://user:pw@example.com/l.apk", "https://lonora.example.com/download/lonora.apk"):
+        for url in (
+            "http://releases.example.com/l.apk",
+            "https://user:pw@example.com/l.apk",
+            "https://lonora.example.com/download/lonora.apk",
+        ):
             out = run("--update-manifest", url)
             self.assertNotEqual(out.returncode, 0, url)
             self.assertEqual(out.stdout, "", url)

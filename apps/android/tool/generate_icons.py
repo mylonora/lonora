@@ -46,8 +46,14 @@ def main() -> None:
     for name, scale in DENSITIES.items():
         _save(_resized(legacy, round(48 * scale)), RES / f"mipmap-{name}" / "ic_launcher.png")
         _save(_resized(legacy, round(48 * scale)), RES / f"mipmap-{name}" / "ic_launcher_round.png")
-        _save(_resized(foreground, round(108 * scale)), RES / f"drawable-{name}" / "ic_launcher_foreground.png")
-        _save(_resized(monochrome, round(108 * scale)), RES / f"drawable-{name}" / "ic_launcher_monochrome.png")
+        _save(
+            _resized(foreground, round(108 * scale)),
+            RES / f"drawable-{name}" / "ic_launcher_foreground.png",
+        )
+        _save(
+            _resized(monochrome, round(108 * scale)),
+            RES / f"drawable-{name}" / "ic_launcher_monochrome.png",
+        )
         # Android 12+ splash icon: 240dp canvas with the mark inside the 160dp safe circle.
         canvas = Image.new("RGBA", (round(240 * scale), round(240 * scale)), (0, 0, 0, 0))
         mark = _resized(logo, round(120 * scale))
@@ -57,7 +63,10 @@ def main() -> None:
         # Pre-12 splash bitmap (centered in launch_background.xml).
         _save(_resized(logo, round(96 * scale)), RES / f"drawable-{name}" / "splash_logo.png")
         # Status-bar notification icon (24dp, white silhouette).
-        _save(_resized(_white_silhouette(monochrome), round(24 * scale)), RES / f"drawable-{name}" / "ic_stat_lonora.png")
+        _save(
+            _resized(_white_silhouette(monochrome), round(24 * scale)),
+            RES / f"drawable-{name}" / "ic_stat_lonora.png",
+        )
 
     anydpi = RES / "mipmap-anydpi-v26"
     anydpi.mkdir(parents=True, exist_ok=True)

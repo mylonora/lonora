@@ -31,13 +31,23 @@ def _build_tool(name: str) -> str:
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
     if not sdk:
         raise SystemExit("ANDROID_HOME is not set")
-    versions = sorted((Path(sdk) / "build-tools").iterdir(), key=lambda p: [int(x) if x.isdigit() else 0 for x in re.split(r"[.-]", p.name)])
+    versions = sorted(
+        (Path(sdk) / "build-tools").iterdir(),
+        key=lambda p: [int(x) if x.isdigit() else 0 for x in re.split(r"[.-]", p.name)],
+    )
     return str(versions[-1] / name)
 
 
 def _badging(apk: Path) -> tuple[str, re.Match[str]]:
-    badging = subprocess.run([_build_tool("aapt2"), "dump", "badging", str(apk)], check=True, capture_output=True, text=True).stdout
-    package = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'", badging)
+    badging = subprocess.run(
+        [_build_tool("aapt2"), "dump", "badging", str(apk)],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    package = re.search(
+        r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'", badging
+    )
     if package is None:
         raise SystemExit("could not read the package from aapt2 badging")
     return badging, package
@@ -48,7 +58,10 @@ def update_manifest(apk: Path, url: str, notes: dict[str, str]) -> dict[str, obj
     link = urlsplit(url)
     if link.scheme != "https" or not link.hostname or link.username or link.password:
         raise SystemExit("the update URL must be https, with a host and no credentials")
-    if link.path.lower().endswith("/download/lonora.apk") or "ai.lonora.mobile" in link.path.lower():
+    if (
+        link.path.lower().endswith("/download/lonora.apk")
+        or "ai.lonora.mobile" in link.path.lower()
+    ):
         raise SystemExit("that link is the Expo companion app (ai.lonora.mobile), not this app")
     _, package = _badging(apk)
     manifest: dict[str, object] = {
@@ -101,6 +114,13 @@ if __name__ == "__main__":
     if args.update_manifest is None:
         main(args.apk)
     else:
-        notes = {lang: text for lang, text in (("ar", args.notes_ar), ("en", args.notes_en)) if text}
-        json.dump(update_manifest(Path(args.apk), args.update_manifest, notes), sys.stdout, ensure_ascii=False, indent=2)
+        notes = {
+            lang: text for lang, text in (("ar", args.notes_ar), ("en", args.notes_en)) if text
+        }
+        json.dump(
+            update_manifest(Path(args.apk), args.update_manifest, notes),
+            sys.stdout,
+            ensure_ascii=False,
+            indent=2,
+        )
         sys.stdout.write("\n")
