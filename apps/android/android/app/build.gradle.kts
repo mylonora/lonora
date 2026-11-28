@@ -117,6 +117,11 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // The lonora.io APK is arm64 only. `--target-platform android-arm64` covers Flutter's
+            // own libraries; this also drops the x86_64 and armeabi-v7a copies of prebuilt plugin
+            // libraries (WebRTC: about 22 MB). Google Play serves one ABI per device from the
+            // App Bundle, so the Play build keeps them all.
+            if (!playBuild) ndk.abiFilters += "arm64-v8a"
         }
     }
 

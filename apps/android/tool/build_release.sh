@@ -141,8 +141,8 @@ version="$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)(\+[0-9]+)?[[
 
 echo "Building Lonora for Android $version${build_number:+ (build $build_number)}, signed with $signing"
 flutter pub get --enforce-lockfile
-# arm64 only: every phone the app supports in practice; a build for all three ABIs is about 2.5
-# times larger (about 115 MB instead of 45 MB).
+# arm64 only: every phone the app supports in practice. This flag covers Flutter's own libraries;
+# app/build.gradle.kts drops the other ABIs of plugin libraries (WebRTC) from release builds.
 flutter build apk --release --target-platform android-arm64 \
   --dart-define="LONORA_UPDATE_MANIFEST=$UPDATE_MANIFEST" \
   ${build_number:+"--build-number=$build_number"}
