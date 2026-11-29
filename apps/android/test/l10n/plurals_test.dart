@@ -1,5 +1,5 @@
 // The count phrases against the TS functions' own outputs (fixtures written by
-// tool/i18n/port_i18n.mjs, which runs the TS for 0, 1, 2, 3, 10, 11, 100 and more).
+// the former tool/i18n/port_i18n.mjs, which ran the TS for 0, 1, 2, 3, 10, 11, 100 and more).
 import 'dart:convert';
 import 'dart:io';
 

@@ -1,9 +1,8 @@
-// The generated catalogs against their TS sources: same keys in both languages, the source
-// counts, and up to date with the sources (re-run tool/i18n/port_i18n.mjs when this fails).
+// The Arabic and English catalogs, the app's source of truth since the Expo app was removed: the
+// same keys in both languages, the counts first ported, and the attention labels' map.
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, String> catalog(String lang) =>
@@ -13,17 +12,6 @@ Map<String, String> catalog(String lang) =>
 final Map<String, dynamic> manifest = jsonDecode(
   File('test/l10n/fixtures/catalog_manifest.json').readAsStringSync(),
 ) as Map<String, dynamic>;
-
-/// The monorepo root, when the TS sources are next to this app.
-final String repo = '../..';
-File source(String path) => File('$repo/$path');
-final bool haveSources = source('apps/mobile/lib/i18n.ts').existsSync();
-
-/// The keys of a `name = { key: [...] }` table, as the inventory counts them.
-List<String> tupleKeys(String path) => RegExp(
-  r'^ {2}(\w+): \[',
-  multiLine: true,
-).allMatches(source(path).readAsStringSync()).map((m) => m[1]!).toList();
 
 void main() {
   final ar = catalog('ar');
@@ -52,53 +40,6 @@ void main() {
       expect(
         keys.where((k) => !k.contains('.') && !k.startsWith('sh_')).length,
         590,
-      );
-    }
-  });
-
-  test('the keys are the sources\' own keys', () {
-    if (!haveSources) return markTestSkipped('TS sources not checked out');
-    final own = tupleKeys('apps/mobile/lib/i18n.ts');
-    final shell = tupleKeys('apps/mobile/lib/labels-shell.ts');
-    final extra = tupleKeys('apps/mobile/lib/labels-shell-extra.ts');
-    expect(own.length, 590);
-    expect(shell.length, 176);
-    expect(extra.length, 2);
-    final incoming = (jsonDecode(
-      source('apps/mobile/lib/incoming-call-labels.json').readAsStringSync(),
-    ) as Map).cast<String, dynamic>();
-    final attention = (manifest['attention'] as Map).keys;
-    final model = (manifest['attentionModel'] as Map).keys;
-    expect(attention.length, 27);
-    expect(model.length, 4);
-    expect(en.keys.toList(), [
-      ...own,
-      ...shell,
-      ...extra,
-      for (final key in (incoming['en'] as Map).keys) 'incoming.$key',
-      for (final code in attention) 'attention.$code',
-      for (final reason in model) 'attention.model.$reason',
-    ]);
-    expect((incoming['ar'] as Map).keys, (incoming['en'] as Map).keys);
-    for (final key in (incoming['en'] as Map).keys) {
-      expect(en['incoming.$key'], (incoming['en'] as Map)[key]);
-      expect(ar['incoming.$key'], (incoming['ar'] as Map)[key]);
-    }
-  });
-
-  test('catalogs and core tables are up to date with the TS sources', () {
-    if (!haveSources) return markTestSkipped('TS sources not checked out');
-    final hashes = <String, String>{
-      for (final entry in (manifest['sources'] as Map).entries)
-        entry.key as String: (entry.value as Map)['sha256'] as String,
-      ...(manifest['core'] as Map).cast<String, String>(),
-    };
-    for (final MapEntry(key: path, value: hash) in hashes.entries) {
-      final now = sha256.convert(source(path).readAsBytesSync()).toString();
-      expect(
-        now,
-        hash,
-        reason: '$path changed: run node tool/i18n/port_i18n.mjs',
       );
     }
   });

@@ -1,5 +1,5 @@
 // The Dart ports of @lonora/core against the TS functions' own outputs: every case in
-// fixtures/core_cases.json was computed by running the TS source (tool/i18n/port_i18n.mjs).
+// fixtures/core_cases.json was computed by running the TS source (the former tool/i18n/port_i18n.mjs).
 import 'dart:convert';
 import 'dart:io';
 

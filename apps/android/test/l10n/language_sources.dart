@@ -6,7 +6,6 @@ import 'dart:io';
 
 import 'package:lonora/app/app_strings.dart';
 import 'package:lonora/avatar/src/avatar_faces.dart';
-import 'package:lonora/l10n/core/core_tables.g.dart';
 import 'package:lonora/l10n/l10n.dart';
 
 typedef Pair = ({String en, String ar});
