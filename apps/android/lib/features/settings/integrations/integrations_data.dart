@@ -232,7 +232,7 @@ class CapabilityReport {
   /// Integrations without a page of their own (economic calendar, web search, webhooks).
   List<Json> get otherIntegrations => [
     for (final i in integrations)
-      if (i['type'] != 'news_feed' && i['type'] != 'telegram') i,
+      if (!{'news_feed', 'telegram', 'telegram_account'}.contains(i['type'])) i,
   ];
 
   Json? sourceOf(Json server) {

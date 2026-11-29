@@ -164,7 +164,7 @@ async def test_the_owner_links_telegram_chooses_channels_and_unlinks(
 ) -> None:
     database()
     from check_streaming import Fixture
-    from lonora_db.schema import SecretRow
+    from lonora_db.schema import IntegrationRow, SecretRow
     from sqlalchemy import select
 
     caplog.set_level(logging.DEBUG)
@@ -193,6 +193,29 @@ async def test_the_owner_links_telegram_chooses_channels_and_unlinks(
                     select(SecretRow).where(SecretRow.name == "telegram_account_session")
                 )
                 assert secret is not None and SESSION not in secret.ciphertext
+                linked = await session.scalar(
+                    select(IntegrationRow).where(
+                        IntegrationRow.payload["type"].as_string() == "telegram_account"
+                    )
+                )
+                assert linked is not None
+            # The general integration routes neither remove nor make the link: only these
+            # routes sign the session out at Telegram and keep it in the vault.
+            removed = await fixture.client.delete(f"/api/integrations/{linked.id}")
+            assert removed.status_code == 409
+            assert removed.json()["code"] == "telegram_account_own_routes"
+            made = await fixture.client.post(
+                "/api/integrations",
+                json={
+                    "payload": {
+                        "type": "telegram_account",
+                        "name": "Telegram",
+                        "secret_id": secret.id,
+                    }
+                },
+            )
+            assert made.status_code == 409
+            assert made.json()["code"] == "telegram_account_own_routes"
             # Unlinking signs the session out at Telegram and deletes it.
             assert (await fixture.request("DELETE", "/telegram-account")) == {"unlinked": True}
             assert world.logged_out == [SESSION]

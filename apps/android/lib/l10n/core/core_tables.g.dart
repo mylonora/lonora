@@ -1468,6 +1468,7 @@ class CapabilityText {
   String get brave_search => _v['brave_search']!;
   String get news_feed => _v['news_feed']!;
   String get telegram => _v['telegram']!;
+  String get telegram_account => _v['telegram_account']!;
   String get webhook => _v['webhook']!;
   String get external => _v['external']!;
   String get agent_authored => _v['agent_authored']!;
@@ -1535,6 +1536,7 @@ const Map<String, CapabilityText> capabilityLabels = {
     'brave_search': 'Brave web search',
     'news_feed': 'News feed',
     'telegram': 'Telegram',
+    'telegram_account': 'Telegram account',
     'webhook': 'Signed webhook',
     'external': 'from',
     'agent_authored': 'written by its agent',
@@ -1599,6 +1601,7 @@ const Map<String, CapabilityText> capabilityLabels = {
     'brave_search': 'بحث Brave',
     'news_feed': 'موجز أخبار',
     'telegram': 'تيليجرام',
+    'telegram_account': 'حساب تيليجرام',
     'webhook': 'خطاف ويب موقّع',
     'external': 'من',
     'agent_authored': 'كتبها وكيلها',

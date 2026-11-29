@@ -362,6 +362,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 3.2: Telethon is pinned at 1.45.0 and loaded by name, so the type checker needs no stubs for it; the client offers only the seven operations of 3.2.
 - 3.2: "channels" are the broadcast channels among the account's chats; groups and private chats are never listed or read.
 - 3.3: the session is one vault secret (`telegram_account_session`, scope integration); the page and the tools appear only when both `LONORA_TELEGRAM_API_ID` and `LONORA_TELEGRAM_API_HASH` are set.
+- 3.4: the general integration routes refuse the `telegram_account` type (`telegram_account_own_routes`), so only `/telegram-account` links and unlinks it and the session never stays behind in the vault; the Integrations list leaves it to its own page.
 - 3.4: a half-finished sign-in lives only in the API process's memory and expires after 5 minutes; restarting the API means starting the sign-in again.
 - 3.5: the gateway step `telegram_channels` (every 30 s, not critical) keeps one listener per installation and starts it again if it drops; posts missed while it was down are not fetched, so a restart wakes no one for old posts.
 - 3.5: the once-per-post record reuses the watch wake receipts, keyed by channel, post and edit time.

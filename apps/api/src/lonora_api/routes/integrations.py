@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import Depends, Request
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.agent_secrets import SecretCreate
+from lonora_core.user_error import LonoraError
 from lonora_db.integrations import IntegrationRepository, feed_site
 from lonora_db.schema import IntegrationRow, ResourceRow
 from lonora_db.trusted_sources import feed_trusted, revoke_feed_sites, trust_source
@@ -21,6 +22,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..middleware.auth import require_owner, runtime
 from . import resource_router
+
+
+def _own_routes(payload: dict[str, Any]) -> None:
+    # The owner's Telegram account is linked and unlinked only through /telegram-account,
+    # which signs the session in and out at Telegram and keeps it in the vault.
+    if payload.get("type") == "telegram_account":
+        raise LonoraError("telegram_account_own_routes", 409)
 
 
 class OwnerIntegrationRepository(IntegrationRepository):
@@ -34,6 +42,7 @@ class OwnerIntegrationRepository(IntegrationRepository):
         thread_id: str | None = None,
         resource_id: str | None = None,
     ) -> ResourceRow:
+        _own_routes(payload)
         row = await super().create(
             session,
             owner_id,
@@ -48,8 +57,21 @@ class OwnerIntegrationRepository(IntegrationRepository):
                 await trust_source(session, owner_id, "feed_domain", domain, via="owner_ui")
         return row
 
+    async def update(
+        self,
+        session: AsyncSession,
+        owner_id: str,
+        resource_id: str,
+        payload: dict[str, Any],
+        version: int,
+    ) -> ResourceRow:
+        _own_routes(payload)
+        _own_routes((await self.get(session, owner_id, resource_id)).payload)
+        return await super().update(session, owner_id, resource_id, payload, version)
+
     async def delete(self, session: AsyncSession, owner_id: str, resource_id: str) -> None:
         row = await self.get(session, owner_id, resource_id, lock=True)
+        _own_routes(row.payload)
         host = feed_site(row.payload) if row.payload.get("type") == "news_feed" else None
         await super().delete(session, owner_id, resource_id)
         if host is None:
