@@ -3,6 +3,7 @@
 library;
 
 import '../bidi.dart' show dotSeparator;
+import '../plurals.dart' show pluralIn;
 import 'core_tables.g.dart';
 import 'text.dart';
 import 'trading_readiness.dart';
@@ -79,6 +80,8 @@ String watchUntil(Map<String, Object?> watch, String locale, DateTime now) {
 String uncertainLine(num count, String locale) {
   final text = agentStatusText(locale);
   if (count <= 1) return text.uncertain;
+  final added = pluralIn(locale, 'uncertainOperations', count);
+  if (added != null) return added;
   final n = isolate(jsString(count));
   if (language(locale) == 'en') return '$n ${text.uncertainMany}';
   return '$n ${count <= 10 ? 'عمليات' : 'عملية'} ${text.uncertainMany}';

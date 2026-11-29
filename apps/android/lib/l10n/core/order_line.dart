@@ -39,12 +39,9 @@ const List<String> _volumeActions = [
   String locale,
 ) {
   final action = jsString(request['action']);
-  final ar = locale.startsWith('ar');
   final labels = tradeActionTextOf(locale);
-  final label = action == 'buy'
-      ? (ar ? 'شراء' : 'Buy')
-      : action == 'sell'
-      ? (ar ? 'بيع' : 'Sell')
+  final label = action == 'buy' || action == 'sell'
+      ? androidCoreTexts['order.$action']!.pick(locale)
       : labels[action] ?? action;
   final volume = _volumeActions.contains(action)
       ? _decimal(request['volume'])

@@ -93,25 +93,25 @@ String approvalEndTone(Map<String, Object?> row) {
 
 /// "Broker ticket" before a broker reference (financial-boundary.ts:244-247).
 String brokerTicketLabel(String locale) =>
-    language(locale) == 'ar' ? 'تذكرة الوسيط' : 'Broker ticket';
+    androidCoreTexts['financial.brokerTicket']!.pick(locale);
 
 /// The label before a price the broker returned with a result; [key] is `price` or
 /// `execution_price` (financial-boundary.ts:249-254).
 String brokerPriceLabel(String key, String locale) {
-  final ar = language(locale) == 'ar';
-  if (key == 'execution_price') return ar ? 'سعر التنفيذ' : 'Execution price';
-  return ar ? 'سعر الوسيط' : 'Broker price';
+  final label = key == 'execution_price'
+      ? 'financial.executionPrice'
+      : 'financial.brokerPrice';
+  return androidCoreTexts[label]!.pick(locale);
 }
 
 /// The reason under a failed result no table explains; never «try again»
 /// (financial-boundary.ts:256-263).
-String failedResultFallback(String locale) => language(locale) == 'ar'
-    ? 'لم يُنفَّذ هذا الطلب.'
-    : 'This request was not carried out.';
+String failedResultFallback(String locale) =>
+    androidCoreTexts['financial.notCarriedOut']!.pick(locale);
 
 /// The label before the broker's own sentence (financial-boundary.ts:265-268).
 String brokerWordsLabel(String locale) =>
-    language(locale) == 'ar' ? 'بكلمات الوسيط' : "In the broker's words";
+    androidCoreTexts['financial.brokerWords']!.pick(locale);
 
 /// One label per run status; unknown statuses read as queued (financial-boundary.ts:282-285).
 String runStatusText(String status, String locale) =>

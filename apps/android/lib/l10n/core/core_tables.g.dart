@@ -2023,6 +2023,24 @@ const Map<String, CoreText> androidCoreTexts = {
     en: 'Trades on its own',
     ar: 'يتداول باستقلال',
   ),
+  // financial_boundary.dart (financial-boundary.ts:244-268).
+  'financial.brokerTicket': CoreText(en: 'Broker ticket', ar: 'تذكرة الوسيط'),
+  'financial.executionPrice': CoreText(
+    en: 'Execution price',
+    ar: 'سعر التنفيذ',
+  ),
+  'financial.brokerPrice': CoreText(en: 'Broker price', ar: 'سعر الوسيط'),
+  'financial.notCarriedOut': CoreText(
+    en: 'This request was not carried out.',
+    ar: 'لم يُنفَّذ هذا الطلب.',
+  ),
+  'financial.brokerWords': CoreText(
+    en: "In the broker's words",
+    ar: 'بكلمات الوسيط',
+  ),
+  // order_line.dart: a market order's action.
+  'order.buy': CoreText(en: 'Buy', ar: 'شراء'),
+  'order.sell': CoreText(en: 'Sell', ar: 'بيع'),
 };
 
 final Map<Object, (int, String, Object)> _built = {};
