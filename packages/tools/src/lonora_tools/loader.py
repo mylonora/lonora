@@ -23,6 +23,7 @@ MODULES = {
     "artifacts": "files",
     "mcp": "research",
     "feeds": "research",
+    "telegram_channels": "research",
     "telegram": "research",
     "capabilities": "research",
     "secrets": "research",

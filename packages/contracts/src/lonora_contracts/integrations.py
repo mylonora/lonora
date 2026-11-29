@@ -6,6 +6,10 @@ calendar connected from a Secret card keeps its URL in the encrypted store (``se
 and only its ``domain`` here. Channels
 deliver incoming messages to one agent's conversation, chosen by agent
 (``deliver_to_agent_id``); the server keeps that conversation in ``thread_id``.
+
+A ``telegram_account`` is the owner's own Telegram account (VISION Amendment 6): its session is
+the encrypted secret ``secret_id``, and ``channels`` are the broadcast channels the owner chose
+for agents to read and watch. Nothing else of the account is kept here.
 """
 
 from typing import Literal
@@ -14,7 +18,14 @@ from pydantic import Field
 
 from .domain import Contract
 
-IntegrationType = Literal["brave_search", "economic_calendar", "news_feed", "telegram", "webhook"]
+IntegrationType = Literal[
+    "brave_search", "economic_calendar", "news_feed", "telegram", "telegram_account", "webhook"
+]
+
+
+class ChosenChannel(Contract):
+    id: str = Field(pattern=r"^\d{1,20}$")
+    title: str = Field(max_length=256)
 
 
 class Integration(Contract):
@@ -27,3 +38,4 @@ class Integration(Contract):
     thread_id: str | None = None
     deliver_to_agent_id: str | None = Field(default=None, max_length=36)
     allowed_destinations: list[str] = Field(default_factory=list[str])
+    channels: list[ChosenChannel] = Field(default_factory=list[ChosenChannel], max_length=200)

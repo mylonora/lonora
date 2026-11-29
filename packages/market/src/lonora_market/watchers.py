@@ -437,6 +437,8 @@ async def check_watches(
                 MarketWatchRow.agent_id.is_not(None),
                 MarketWatchRow.thread_id.is_not(None),
                 MarketWatchRow.payload["enabled"].as_boolean().is_not(False),
+                # A Telegram channel's posts wake its watches as they come (telegram_watch.py).
+                MarketWatchRow.payload["kind"].as_string() != "telegram_channel",
                 or_(lifecycle.is_(None), lifecycle != "expired"),
                 ~blocked("watch", MarketWatchRow.id),
             )

@@ -66,7 +66,7 @@ broker_key() {
 
 # The operator's settings every installation needs, as the site wrote them (site/operator.env): only
 # these names, with plain values, ever reach a customer's .env from there.
-OPERATOR_SETTINGS='LONORA_GOOGLE_CLIENT_ID|LONORA_TELEGRAM_LOGIN_BOT_ID'
+OPERATOR_SETTINGS='LONORA_GOOGLE_CLIENT_ID|LONORA_TELEGRAM_LOGIN_BOT_ID|LONORA_TELEGRAM_API_ID|LONORA_TELEGRAM_API_HASH'
 merge_operator() {
     local file="$HOME_DIR/site/operator.env" line key
     [[ -f "$file" ]] || return 0

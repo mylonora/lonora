@@ -210,6 +210,19 @@ describe("activation and the operator's settings", () => {
     assert.equal(account().status, "active");
   });
 
+  test("the Telegram API id and hash reach every installation; the hash is shown nowhere", async () => {
+    await call(env, "POST", "/api/register", { json: goodSignup() });
+    await staff(env, "POST", "/api/admin/decide", { json: { id: account().id, action: "activate" } });
+    const hash = "0123456789abcdef0123456789abcdef";
+    assert.equal((await staff(env, "POST", "/api/admin/operator", { json: { key: "telegram_api_id", value: "123456" } })).status, 200);
+    assert.equal((await staff(env, "POST", "/api/admin/operator", { json: { key: "telegram_api_hash", value: hash } })).status, 200);
+    const out = await (await staff(env, "GET", "/api/admin/operator")).json();
+    assert.ok(!JSON.stringify(out).includes(hash));
+    await until(async () => (await lastSettingsJob(env))?.status === "done" && fs.readFileSync(path.join(home, "customers", "sara", ".env"), "utf8").includes(hash));
+    assert.match(envFile("sara"), /^LONORA_TELEGRAM_API_ID=123456$/m);
+    assert.match(envFile("sara"), new RegExp(`^LONORA_TELEGRAM_API_HASH=${hash}$`, "m"));
+  });
+
   test("the settings installations need reach every customer's .env, and only those names", async () => {
     await call(env, "POST", "/api/register", { json: goodSignup() });
     await staff(env, "POST", "/api/admin/decide", { json: { id: account().id, action: "activate" } });

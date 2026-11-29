@@ -75,7 +75,7 @@ export type CapabilityServer = {
 };
 export type CapabilityIntegration = {
   id: string;
-  type: "brave_search" | "economic_calendar" | "news_feed" | "telegram" | "webhook";
+  type: "brave_search" | "economic_calendar" | "news_feed" | "telegram" | "telegram_account" | "webhook";
   name: string | null;
   enabled: boolean;
   configured: boolean;

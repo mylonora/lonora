@@ -292,7 +292,7 @@ def tools() -> list[Tool]:
     return [
         Tool(
             "watch_create",
-            "Persist a server-side price, indicator, position, account, calendar or composite dynamic watch. A dynamic relationship detector compares this exact symbol with related_symbol on the same account, using closed-bar relationship_window evidence and relationship_states. It wakes this agent to reassess and never trades. One live watch per dedupe_key.",
+            "Persist a server-side price, indicator, position, account, calendar or composite dynamic watch, or a telegram_channel watch (channel_id from telegram_channels, condition changed) that wakes you with each new or edited post of one of the owner's chosen Telegram channels. A dynamic relationship detector compares this exact symbol with related_symbol on the same account, using closed-bar relationship_window evidence and relationship_states. It wakes this agent to reassess and never trades. One live watch per dedupe_key.",
             Watch,
             create,
             replay_safe=True,

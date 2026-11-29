@@ -9,7 +9,9 @@ from .market_intelligence import DetectorDefinition
 
 
 class Watch(Contract):
-    kind: Literal["price", "indicator", "position", "account", "calendar", "dynamic"] = "price"
+    kind: Literal[
+        "price", "indicator", "position", "account", "calendar", "dynamic", "telegram_channel"
+    ] = "price"
     detector: DetectorDefinition | None = None
     expires_at: datetime | None = None
     confirmation_ttl_seconds: int | None = Field(default=None, ge=1, le=31536000)
@@ -35,6 +37,9 @@ class Watch(Contract):
     integration_id: str | None = None
     currency: str | None = None
     event_id: str | None = None
+    # A ``telegram_channel`` watch (VISION Amendment 6): one of the owner's chosen channels; each
+    # new or edited post wakes the agent with the post as outside content. Never polled.
+    channel_id: str | None = Field(default=None, pattern=r"^\d{1,20}$")
     # One live watch per key and Agent: re-arming the key returns the same watch, or
     # replaces it when the condition changed, so a repeated wake never duplicates it.
     dedupe_key: str | None = Field(default=None, min_length=1, max_length=120)
@@ -58,7 +63,9 @@ class Watch(Contract):
             raise ValueError("watch_expiry_timezone_required")
         if not self.level.is_finite():
             raise ValueError("invalid_watch_level")
-        if self.kind != "calendar" and not self.account_id:
+        if self.kind == "telegram_channel" and (not self.channel_id or self.condition != "changed"):
+            raise ValueError("watch_telegram_channel_required")
+        if self.kind not in {"calendar", "telegram_channel"} and not self.account_id:
             raise ValueError("watch_account_required")
         if self.kind in {"price", "indicator", "dynamic"} and not self.symbol:
             raise ValueError("watch_symbol_required")

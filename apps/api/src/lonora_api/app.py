@@ -55,6 +55,7 @@ ROUTES = (
     "connection_tests",
     "mcp",
     "integrations",
+    "telegram_account",
     "trusted_sources",
     "capabilities",
     "providers",

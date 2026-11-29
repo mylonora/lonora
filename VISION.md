@@ -872,3 +872,16 @@ recommendation («نعم موافق»), with the order that no earlier decision 
 2. The operator's site tells the app where the owner's installation is, and only after the owner has proved who they are. It issues nothing that signs in to an installation. Each installation verifies the sign-in itself. Amendment 3 item 3 is unchanged.
 3. Accounts are created and paid for on the operator's site, not in the app. Amendment 3 items 5 and 13 are unchanged.
 4. Keys and identifiers the operator supplies are entered in the admin panel only.
+
+### Amendment 6 (2026-11-29): the owner's Telegram account and channel signals
+
+Recorded after Amendments 7 and 8, which were recorded first; its number is the owner's.
+
+**Amendment 6: the owner's Telegram account and channel signals.** The owner decided that an owner can link their own Telegram account so that agents read the channels the owner follows, and that an agent can be told to watch a channel and act on its recommendations («يمكن للمستخدم ان يربط حسابه telegram و الوكيل او الوكلاء يمكنهم تصفح قنواته … يمكن ان يطلب المستخدم من الوكيل ان يراقب و ينفذ توصيات من قنوات تلجرام»). The following adds to the mandate:
+1. **Linking.** The owner signs in to Telegram in fixed screens of the app (phone number, login code, two-step password). None of these, and nothing of the session, enters a conversation or reaches a model. The session is stored encrypted in the installation and never leaves it. The operator never holds it.
+2. **Read only, chosen channels only.** Lonora uses the session only to list the owner's channels and to read the posts of channels the owner chose. It never sends, joins, leaves, deletes or marks anything read, and never reads private chats or groups. Unlinking signs the session out and deletes it.
+3. **Agents.** Any agent of the owner may read the chosen channels. A new post in a channel an agent watches wakes that agent as one of its own watches (section 11).
+4. **A post is outside content.** It is never an instruction to an agent and never authorises anything. The agent decides; Lonora builds no copy-trading rule. Every order goes through the execution door under the agent's mode (sections 4 and 6): in Ask each trade needs a Trade Approval card (10.3); in Full the agent trades as the owner's delegate.
+5. **Telegram API identity.** The operator supplies the Telegram API id and hash. They identify the application, not the owner.
+6. **Scope.** Amendment 2 is unchanged: only symbols the owner's MetaTrader broker offers.
+

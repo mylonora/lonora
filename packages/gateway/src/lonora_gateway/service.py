@@ -67,6 +67,8 @@ STEPS = (
     StepSpec("instrument_currencies", 30, 120, critical=False),
     # The owner's economic calendar sources, cached for the account picture (5.4).
     StepSpec("calendar", 600, 120, critical=False),
+    # The owner's chosen Telegram channels: one listener while linked (VISION Amendment 6).
+    StepSpec("telegram_channels", 30, 60, critical=False),
     # Accounts the owner connected from chat: provision, deploy, connect, report.
     StepSpec("broker_provisioning", 10, 900),
     # The closed-trade ledger from broker deal history (mandate 5.5.1).
@@ -254,6 +256,15 @@ class Gateway:
         await self.for_each_owner(
             lambda service: cache_calendar(
                 self.db, service.owner_id, read_secret=service.secrets.read
+            )
+        )
+
+    async def telegram_channels(self) -> None:
+        from lonora_market.telegram_watch import maintain_telegram_listener
+
+        await self.for_each_owner(
+            lambda service: maintain_telegram_listener(
+                self.db, service.secrets.read, service.owner_id
             )
         )
 
@@ -464,6 +475,7 @@ class Gateway:
             "broker_relay": self.relay.iteration,
             "instrument_currencies": self.instrument_currencies,
             "calendar": self.calendar,
+            "telegram_channels": self.telegram_channels,
             "broker_provisioning": self.broker_provisioning,
             "closed_trades": self.closed_trades,
             "close_wakes": self.close_wakes,

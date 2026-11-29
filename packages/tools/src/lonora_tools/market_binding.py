@@ -206,6 +206,8 @@ async def guard_market_tool(
         trading = name.startswith("trade_") and name not in NONFINANCIAL_TRADE_TOOLS
         if trading:
             await require_lease(session, context.lease)
+        if name == "watch_create" and args.get("kind") == "telegram_channel":
+            return args  # A Telegram channel's posts, not a market: nothing to bind.
         if not fixed_market(agent):
             return args
         aligned = align_payload(agent, args)

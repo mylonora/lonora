@@ -13,6 +13,10 @@ export const OPERATOR_SETTINGS = {
   // The Telegram sign-in bot: its token stays on this site; its username is public.
   telegram_bot_token: { secret: true, max: 200, pattern: /^\d{3,20}:[\w-]{20,}$/ },
   telegram_bot_username: { secret: false, max: 64, pattern: /^[A-Za-z][A-Za-z0-9_]{3,31}$/, publish: true },
+  // The owner's own Telegram account (Amendment 6): the application's API id and hash from
+  // my.telegram.org. They identify the application, not an owner; both reach every installation.
+  telegram_api_id: { secret: false, max: 12, pattern: /^\d{3,12}$/ },
+  telegram_api_hash: { secret: true, max: 64, pattern: /^[0-9a-f]{32}$/ },
 };
 
 // What every installation needs, as its .env lines (customer.sh merges only these names): an empty
@@ -22,6 +26,8 @@ export async function deliveredEnv(env) {
   return {
     LONORA_GOOGLE_CLIENT_ID: (await operatorValue(env, "google_client_id")) || "",
     LONORA_TELEGRAM_LOGIN_BOT_ID: bot ? bot.split(":")[0] : "",
+    LONORA_TELEGRAM_API_ID: (await operatorValue(env, "telegram_api_id")) || "",
+    LONORA_TELEGRAM_API_HASH: (await operatorValue(env, "telegram_api_hash")) || "",
   };
 }
 

@@ -32,6 +32,17 @@ class MarketWatchRepository(ResourceRepository):
                 or source.payload.get("type") != "economic_calendar"
             ):
                 raise LonoraError("calendar_integration_not_found", 404)
+        if payload.get("kind") == "telegram_channel":
+            # Only a channel the owner chose for agents (VISION Amendment 6).
+            rows = await session.scalars(
+                select(IntegrationRow).where(
+                    IntegrationRow.owner_id == owner_id,
+                    IntegrationRow.payload["type"].as_string() == "telegram_account",
+                )
+            )
+            chosen = {str(c.get("id")) for row in rows for c in row.payload.get("channels", [])}
+            if str(payload.get("channel_id")) not in chosen:
+                raise LonoraError("telegram_channel_not_chosen", 409)
 
     async def stored_payload(
         self, session: AsyncSession, owner_id: str, agent_id: str, payload: dict[str, Any]
