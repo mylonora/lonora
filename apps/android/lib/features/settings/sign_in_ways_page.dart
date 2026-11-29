@@ -15,7 +15,8 @@ import '../../l10n/l10n.dart';
 import '../../platform/google_identity.dart';
 import '../auth/auth_widgets.dart' show AuthNotice, SecretField;
 import '../auth/cloud.dart';
-import 'integrations/ext_common.dart' show Gutter, PageLoading, pushSettingsPage;
+import 'integrations/ext_common.dart'
+    show Gutter, PageLoading, pushSettingsPage;
 import 'settings_common.dart';
 
 class SignInWaysPage extends StatefulWidget {
