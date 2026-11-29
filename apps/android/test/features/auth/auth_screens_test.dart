@@ -955,8 +955,11 @@ void main() {
     tester.semantics.tap(find.semantics.byLabel('Show password'));
     await tester.pumpAndSettle();
     expect(find.byIcon(FIcons.eyeOff), findsOneWidget);
+    // The switch opens the picker of the fifteen; Arabic is chosen there.
     tester.semantics.tap(find.semantics.byLabel('العربية'));
     await tester.pumpAndSettle();
+    expect(find.text('Deutsch'), findsOneWidget);
+    await tapAndSettle(tester, find.text('العربية').last);
     expect(store.state.prefs.locale, 'ar');
     tester.semantics.tap(
       find.semantics.byLabel(RegExp(r'lonora\.example\.com')),

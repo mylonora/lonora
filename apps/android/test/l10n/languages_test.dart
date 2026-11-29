@@ -56,7 +56,8 @@ void main() {
       final texts = (file['texts'] as Map).cast<String, String>();
       final core = (file['core'] as Map).cast<String, String>();
       final plurals = (file['plurals'] as Map).map(
-        (id, forms) => MapEntry(id as String, (forms as Map).cast<String, String>()),
+        (id, forms) =>
+            MapEntry(id as String, (forms as Map).cast<String, String>()),
       );
 
       test('has exactly the keys English has', () {
@@ -150,7 +151,10 @@ void main() {
         ),
       );
       expect(direction, TextDirection.rtl);
-      expect(find.text(languageFile('he')['texts']['today'] as String), findsOneWidget);
+      expect(
+        find.text(languageFile('he')['texts']['today'] as String),
+        findsOneWidget,
+      );
       for (final tag in ['de', 'ja', 'ru']) {
         expect(isRtlLanguage(tag), isFalse, reason: tag);
       }
@@ -187,7 +191,10 @@ void main() {
           final category = pluralCategory(tag, count);
           expect(
             chatsWord(tag, count),
-            (forms[category] ?? forms['other']!).replaceAll('{count}', '$count'),
+            (forms[category] ?? forms['other']!).replaceAll(
+              '{count}',
+              '$count',
+            ),
             reason: '$tag $count',
           );
         }

@@ -14,7 +14,7 @@ import 'package:lonora/app/routes.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/design/design.dart';
-import 'package:lonora/l10n/l10n.dart' show ltr;
+import 'package:lonora/l10n/l10n.dart' show appLanguages, languageNames, ltr;
 import 'package:lonora/features/settings/about_screen.dart';
 import 'package:lonora/features/settings/account_screen.dart';
 import 'package:lonora/features/settings/appearance_screen.dart';
@@ -170,12 +170,15 @@ void main() {
       of: find.text('Follow system'),
       matching: find.byType(FTileGroup),
     );
-    expect(groupRows(tester, 5), ['Follow system', 'العربية', 'English']);
+    expect(groupRows(tester, 5), [
+      'Follow system',
+      for (final tag in appLanguages) languageNames[tag],
+    ]);
     expect(
       find.descendant(
         of: sheet,
         matching: find.text(
-          '“Follow system” uses Arabic unless the phone is set to English.',
+          '“Follow system” uses the phone’s language when it is one of these, otherwise English.',
         ),
       ),
       findsOneWidget,
