@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from lonora_adapter_kit.types import ModelMessage
+from lonora_contracts.owner_text import say
 from lonora_core.user_error import LonoraError
 from lonora_db.runs import OFFER_OBLIGATION
 from lonora_db.tasks import OWNER_ATTENTION
@@ -125,10 +126,11 @@ async def request_owner_attention(
     and the runtime's own account of what is unfinished leads the message so a
     held answer claiming completion is never the owner's only report.
     """
-    arabic = context.locale == "ar"
     completion = await task_progress(context)
     notice = attention_notice(
-        reason, arabic, [title for _, title in completion.incomplete] if completion else ()
+        reason,
+        context.locale,
+        [title for _, title in completion.incomplete] if completion else (),
     )
     # Every escalation gets its own question id. A Task-control resume cancels the
     # previous question without adding a message (its notice joins the last tool
@@ -144,7 +146,7 @@ async def request_owner_attention(
     state["attention_sequence"] = sequence
     question: dict[str, Any] = {
         "id": f"attention-{len(messages)}-{sequence}",
-        "question": attention_message(notice, text, arabic),
+        "question": attention_message(notice, text, context.locale),
         "choices": [],
         "kind": OWNER_ATTENTION,
         "reason": reason,
@@ -166,9 +168,7 @@ def closing_lines(
     known, and a picked choice that was left undone."""
     text = append_uncertain_line(state, messages, text, locale)
     if registry is not None and choice_left_undone(state, messages, registry):
-        text = append_line(
-            state, messages, text, CHOICE_LINE_AR if locale == "ar" else CHOICE_LINE_EN
-        )
+        text = append_line(state, messages, text, say(locale, CHOICE_LINE_EN, CHOICE_LINE_AR))
     return text
 
 

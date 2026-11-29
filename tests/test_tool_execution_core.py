@@ -459,17 +459,17 @@ def test_runtime_notice_cannot_hide_an_unverified_financial_result() -> None:
 def test_owner_attention_notice_states_the_known_truth_in_the_owner_language() -> None:
     from lonora_agent.runtime_notices import attention_message, attention_notice
 
-    english = attention_notice("task_steps_incomplete", False, ["Verify quote", "Report"])
+    english = attention_notice("task_steps_incomplete", "en", ["Verify quote", "Report"])
     assert english.startswith("This task is not finished. Steps not completed yet: Verify quote;")
-    message = attention_message(english, "Everything is done.", False)
+    message = attention_message(english, "Everything is done.", "en")
     assert message.startswith(english) and message.endswith("Latest report: Everything is done.")
-    assert attention_message(english, "  ", False) == english
-    arabic = attention_notice("task_wait_required", True)
+    assert attention_message(english, "  ", "en") == english
+    arabic = attention_notice("task_wait_required", "ar")
     assert arabic.startswith("هذه المهمة المستمرة غير مراقَبة")
-    assert "آخر تقرير: تم" in attention_message(arabic, "تم", True)
-    limited = attention_notice("tool_round_limit", False, [f"step {n}" for n in range(14)])
+    assert "آخر تقرير: تم" in attention_message(arabic, "تم", "ar")
+    limited = attention_notice("tool_round_limit", "en", [f"step {n}" for n in range(14)])
     assert "work limit" in limited and "(+2)" in limited
-    assert attention_notice("guardrail_halt", False).startswith("This task stopped before")
+    assert attention_notice("guardrail_halt", "en").startswith("This task stopped before")
 
 
 def test_an_exhausted_read_route_expires_with_a_new_review_epoch() -> None:

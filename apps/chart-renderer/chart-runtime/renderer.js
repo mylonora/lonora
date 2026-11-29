@@ -22,32 +22,42 @@
     else if (window.parent !== window) window.parent.postMessage(message, location.origin);
   }
 
+  // Lonora's fifteen languages; any other reads English.
+  const LANGUAGES = ["ar", "en", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "tr", "zh-Hans"];
+
   function localeOf(value) {
-    return value === "ar" ? "ar" : "en";
+    return LANGUAGES.includes(value) ? value : "en";
   }
 
   function applyLocale(locale) {
     document.documentElement.lang = locale;
-    document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
+    document.documentElement.dir = locale === "ar" || locale === "he" ? "rtl" : "ltr";
   }
 
-  kc.registerLocale("ar", {
-    time: "الوقت ",
-    open: "الافتتاح ",
-    high: "الأعلى ",
-    low: "الأدنى ",
-    close: "الإغلاق ",
-    volume: "الحجم ",
-    turnover: "القيمة ",
-    change: "التغير ",
-    second: "ث",
-    minute: "د",
-    hour: "س",
-    day: "ي",
-    week: "أ",
-    month: "ش",
-    year: "سنة",
-  });
+  // The chart library carries English (en-US) and Simplified Chinese (zh-CN); the rest are here.
+  function chartLocale(locale) {
+    return locale === "en" ? "en-US" : locale === "zh-Hans" ? "zh-CN" : locale;
+  }
+
+  const TOOLTIP_WORDS = {
+    ar: ["الوقت ", "الافتتاح ", "الأعلى ", "الأدنى ", "الإغلاق ", "الحجم ", "القيمة ", "التغير ", "ث", "د", "س", "ي", "أ", "ش", "سنة"],
+    de: ["Zeit: ", "Eröffnung: ", "Hoch: ", "Tief: ", "Schluss: ", "Volumen: ", "Umsatz: ", "Änderung: ", "s", "", "h", "T", "W", "M", "J"],
+    es: ["Hora: ", "Apertura: ", "Máximo: ", "Mínimo: ", "Cierre: ", "Volumen: ", "Importe: ", "Cambio: ", "s", "", "h", "d", "sem", "mes", "año"],
+    fr: ["Heure : ", "Ouverture : ", "Haut : ", "Bas : ", "Clôture : ", "Volume : ", "Montant : ", "Variation : ", "s", "", "h", "j", "sem", "mois", "an"],
+    he: ["זמן: ", "פתיחה: ", "גבוה: ", "נמוך: ", "סגירה: ", "נפח: ", "מחזור: ", "שינוי: ", "שנ׳", "", "שע׳", "י׳", "שב׳", "ח׳", "שנה"],
+    it: ["Ora: ", "Apertura: ", "Massimo: ", "Minimo: ", "Chiusura: ", "Volume: ", "Controvalore: ", "Variazione: ", "s", "", "h", "g", "sett", "mese", "anno"],
+    ja: ["時間：", "始値：", "高値：", "安値：", "終値：", "出来高：", "売買代金：", "変化：", "秒", "", "時間", "日", "週", "月", "年"],
+    ko: ["시간: ", "시가: ", "고가: ", "저가: ", "종가: ", "거래량: ", "거래대금: ", "변동: ", "초", "", "시간", "일", "주", "월", "년"],
+    nl: ["Tijd: ", "Open: ", "Hoog: ", "Laag: ", "Slot: ", "Volume: ", "Omzet: ", "Verandering: ", "s", "", "u", "d", "w", "mnd", "jr"],
+    pl: ["Czas: ", "Otwarcie: ", "Maks.: ", "Min.: ", "Zamknięcie: ", "Wolumen: ", "Obrót: ", "Zmiana: ", "s", "", "godz.", "d", "tydz.", "mies.", "rok"],
+    "pt-BR": ["Hora: ", "Abertura: ", "Máxima: ", "Mínima: ", "Fechamento: ", "Volume: ", "Giro: ", "Variação: ", "s", "", "h", "d", "sem", "mês", "ano"],
+    ru: ["Время: ", "Открытие: ", "Максимум: ", "Минимум: ", "Закрытие: ", "Объём: ", "Оборот: ", "Изменение: ", "с", "", "ч", "д", "нед", "мес", "г"],
+    tr: ["Zaman: ", "Açılış: ", "Yüksek: ", "Düşük: ", "Kapanış: ", "Hacim: ", "İşlem tutarı: ", "Değişim: ", "sn", "", "sa", "g", "hf", "ay", "yıl"],
+  };
+  const TOOLTIP_KEYS = ["time", "open", "high", "low", "close", "volume", "turnover", "change", "second", "minute", "hour", "day", "week", "month", "year"];
+  Object.entries(TOOLTIP_WORDS).forEach(([name, words]) =>
+    kc.registerLocale(name, Object.fromEntries(TOOLTIP_KEYS.map((key, i) => [key, words[i]])))
+  );
 
   // ---- The scene: the same bounds the server enforces (visual.py) ----
 
@@ -443,7 +453,7 @@
     applyLocale(locale);
     surface.hidden = false;
     chart.resize();
-    chart.setLocale(locale === "ar" ? "ar" : "en-US");
+    chart.setLocale(chartLocale(locale));
     chart.removeOverlay();
     chart.removeIndicator();
 

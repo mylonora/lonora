@@ -15,6 +15,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal
 
 from .instrument_names import instrument_name
+from .owner_text import owner_language, say
 
 FieldType = Literal["instrument", "account", "watch", "enum", "price", "text", "int", "bool"]
 
@@ -152,8 +153,10 @@ def compose_bubble(
     ``names`` maps identity field names to the server's own names (watch names, account
     labels); instruments are named from the instrument table.
     """
-    language = "en" if language == "en" else "ar"
-    template = intent.templates[language]
+    tag = owner_language(language)
+    # An added language translates the English template (its {dir:…|…} words included).
+    template = say(tag, intent.templates["en"], intent.templates["ar"])
+    language = "ar" if tag == "ar" else "en"
     names = names or {}
 
     def fill(match: re.Match[str]) -> str:
@@ -235,7 +238,9 @@ def isolate(value: str) -> str:
 
 def watch_name(watch: dict[str, Any], language: str) -> str:
     """What one watch waits for, exactly as the status line and the watch list say it."""
-    text = WATCH_WORDS["en" if language.startswith("en") else "ar"]
+    text = {
+        key: say(language, word, WATCH_WORDS["ar"][key]) for key, word in WATCH_WORDS["en"].items()
+    }
     condition = text.get(watch.get("condition") or "", "") if watch.get("condition") else ""
     level_raw = watch.get("level")
     level = isolate(level_raw) if level_raw is not None and level_raw != "0" else ""

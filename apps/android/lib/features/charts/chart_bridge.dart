@@ -6,6 +6,7 @@ import 'dart:ui' show Color;
 
 import '../../core/json.dart';
 import '../../design/tokens.dart' show LnPalette;
+import '../../l10n/languages.dart';
 
 /// The bridge version both sides speak; a message of another version is ignored.
 const chartBridgeVersion = 1;
@@ -117,7 +118,7 @@ String chartSceneMessage(
 }) => _message('lonora.chart.scene', {
   'scene': scene,
   'account_id': accountId,
-  'locale': locale == 'ar' ? 'ar' : 'en',
+  'locale': appLanguage(locale),
 });
 
 /// The fields of a server scene that stamp it or carry its quote, which the page does not draw: a

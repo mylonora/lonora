@@ -4,6 +4,7 @@ import json
 from typing import Any, cast
 
 from lonora_adapter_kit.types import ModelMessage
+from lonora_contracts.owner_text import say
 
 from ..runtime_notices import is_request
 
@@ -132,11 +133,10 @@ def unsettled_wait_result(messages: list[ModelMessage], locale: str) -> str | No
         for call in message.tool_calls
         if call.name in FINANCIAL_CALLS
     }
-    arabic = locale == "ar"
-    unknown = (
-        "تعذر تأكيد نتيجة الطلب؛ سأتحقق من حساب الوسيط قبل أي إعادة إرسال."
-        if arabic
-        else "The request outcome could not be confirmed. I will check the broker account before any resend."
+    unknown = say(
+        locale,
+        "The request outcome could not be confirmed. I will check the broker account before any resend.",
+        "تعذر تأكيد نتيجة الطلب؛ سأتحقق من حساب الوسيط قبل أي إعادة إرسال.",
     )
     for message in reversed(messages):
         # Runtime notices, observations and another agent's words are not a new owner
@@ -176,31 +176,29 @@ def unsettled_wait_result(messages: list[ModelMessage], locale: str) -> str | No
         if not unsettled:
             return unknown if data.get("ok") is False else None
         if len(rows) != 1:
-            return (
-                "لم تتأكد جميع نتائج طلبات التداول؛ سأتحقق من حالة الحساب قبل أي إعادة إرسال."
-                if arabic
-                else "Not all trading outcomes are confirmed. I will check the account state before any resend."
+            return say(
+                locale,
+                "Not all trading outcomes are confirmed. I will check the account state before any resend.",
+                "لم تتأكد جميع نتائج طلبات التداول؛ سأتحقق من حالة الحساب قبل أي إعادة إرسال.",
             )
         result = unsettled[0]
         status = result.get("status")
         if status in {"failed", "rejected"}:
-            reason = _known_financial_failure(result.get("code"), arabic)
-            return (
-                "لم يُنفّذ الطلب" + (": " + reason if reason else ".")
-                if arabic
-                else "The request was not executed" + (": " + reason if reason else ".")
+            reason = _known_financial_failure(result.get("code"), locale)
+            return say(locale, "The request was not executed", "لم يُنفّذ الطلب") + (
+                ": " + reason if reason else "."
             )
         if status == "ambiguous":
-            return (
-                "نتيجة الطلب غير محسومة؛ سأتحقق من حساب الوسيط قبل أي إعادة إرسال."
-                if arabic
-                else "The request outcome is uncertain. I will check the broker account before any resend."
+            return say(
+                locale,
+                "The request outcome is uncertain. I will check the broker account before any resend.",
+                "نتيجة الطلب غير محسومة؛ سأتحقق من حساب الوسيط قبل أي إعادة إرسال.",
             )
         return unknown
     return None
 
 
-def _known_financial_failure(code: Any, arabic: bool) -> str | None:
+def _known_financial_failure(code: Any, locale: str) -> str | None:
     # Only documented server/broker codes select these safe human descriptions.
     # Arbitrary provider descriptions may contain credentials or account IDs.
     causes = {
@@ -222,4 +220,4 @@ def _known_financial_failure(code: Any, arabic: bool) -> str | None:
     }
     name = str(code or "").upper().removeprefix("TRADE_RETCODE_").removeprefix("ERR_")
     cause = causes.get(name)
-    return cause[0 if arabic else 1] if cause else None
+    return say(locale, cause[1], cause[0]) if cause else None

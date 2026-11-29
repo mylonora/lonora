@@ -6,6 +6,8 @@ from functools import lru_cache
 from importlib.resources import files
 from typing import Any, cast
 
+from lonora_contracts.owner_text import owner_language, translations
+
 
 @lru_cache(maxsize=1)
 def catalogs() -> dict[str, dict[str, str]]:
@@ -18,7 +20,9 @@ def catalogs() -> dict[str, dict[str, str]]:
 
 
 def attention_text(code: str, locale: str, parameters: Mapping[str, Any] | None = None) -> str:
-    catalog = catalogs().get(locale, catalogs()["ar"])
+    tag = owner_language(locale)
+    # An added language's file translates the codes; one it lacks reads in English.
+    catalog = catalogs().get(tag) or {**catalogs()["en"], **translations(tag).get("attention", {})}
     if code == "model_access_failed" and parameters:
         # The provider's fixed name and the failure family; never the provider's message.
         family = catalog.get(code + "_" + str(parameters.get("reason")))

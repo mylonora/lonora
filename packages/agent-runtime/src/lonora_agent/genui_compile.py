@@ -32,6 +32,8 @@ from lonora_contracts.genui import (
 from lonora_contracts.genui_expr import environment, evaluate, references, render_template, show
 from lonora_contracts.genui_intents import REGISTRY, intent_denied
 from lonora_contracts.instrument_names import known_names
+from lonora_contracts.languages import LANGUAGES
+from lonora_contracts.owner_text import say, translations
 from lonora_core.public_reply import public_reply_violation, redact_private_reply
 from lonora_core.search_fold import TASHKEEL, fold
 from lonora_db.genui_slots import PreviousGrant, SlotRecord
@@ -183,11 +185,11 @@ def _grant_markets(grant: PreviousGrant, lang: str) -> str:
     """One ended grant as the Mandate card writes it (owner-actions.ts), without the
     direction isolates: they take no width."""
     if grant.full:
-        markets = "Full delegation" if lang == "en" else "تفويض كامل"
+        markets = say(lang, "Full delegation", "تفويض كامل")
     elif grant.scope == "account":
-        markets = "every pair on the account" if lang == "en" else "كل أزواج الحساب"
+        markets = say(lang, "every pair on the account", "كل أزواج الحساب")
     else:
-        markets = (", " if lang == "en" else "، ").join(grant.symbols)
+        markets = ("، " if lang == "ar" else ", ").join(grant.symbols)
     if grant.account:
         markets = f"{markets} · {grant.account}"
     return markets
@@ -195,14 +197,32 @@ def _grant_markets(grant: PreviousGrant, lang: str) -> str:
 
 def _previous_grants_line(grants: tuple[PreviousGrant, ...], lang: str) -> str:
     """The Mandate card's one line naming the grants that ended (14.3.18.2)."""
-    joined = ("; " if lang == "en" else "؛ ").join(_grant_markets(grant, lang) for grant in grants)
+    joined = ("؛ " if lang == "ar" else "; ").join(_grant_markets(grant, lang) for grant in grants)
     if len(grants) > 1:
-        if lang == "en":
-            return f"Its earlier signed grants ({joined}) have ended; this card replaces them."
-        return f"انتهت صلاحياته الموقّعة السابقة ({joined})، وهذه البطاقة تحلّ محلّها."
-    if lang == "en":
-        return f"Its earlier signed grant ({joined}) has ended; this card replaces it."
-    return f"انتهت صلاحيته الموقّعة السابقة ({joined})، وهذه البطاقة تحلّ محلّها."
+        return say(
+            lang,
+            "Its earlier signed grants ({grants}) have ended; this card replaces them.",
+            "انتهت صلاحياته الموقّعة السابقة ({grants})، وهذه البطاقة تحلّ محلّها.",
+            grants=joined,
+        )
+    return say(
+        lang,
+        "Its earlier signed grant ({grants}) has ended; this card replaces it.",
+        "انتهت صلاحيته الموقّعة السابقة ({grants})، وهذه البطاقة تحلّ محلّها.",
+        grants=joined,
+    )
+
+
+def _every(en: str, ar: str, **values: str) -> tuple[str, ...]:
+    """A card text in each of the fifteen languages, so the tallest sets the height."""
+    return tuple(say(tag, en, ar, **values) for tag in LANGUAGES)
+
+
+def _translated(words: tuple[str, ...]) -> tuple[str, ...]:
+    """Fixed-card words with their translation in every added language's file (the clients'
+    own words, so an agent's card cannot pass for a fixed one in any language)."""
+    added = [translations(tag).get("text", {}).get(word) for tag in LANGUAGES for word in words]
+    return tuple(dict.fromkeys([*words, *(word for word in added if word)]))
 
 
 def _extra(line: tuple[float, float, int], *texts: str, base: int = 1) -> int:
@@ -226,26 +246,40 @@ def slot_height(card: str, record: SlotRecord) -> tuple[int, int]:
             SETTLE
             + _extra(
                 SUB_LINE,
-                f"{operation} · at 20 Nov, 12:05 · by {record.name or 'an agent'}",
-                f"{operation} · في 20 نوفمبر، 12:05 · من {record.name or 'وكيل'}",
+                *(
+                    say(
+                        tag,
+                        "{operation} · at 20 Nov, 12:05 · by {name}",
+                        "{operation} · في 20 نوفمبر، 12:05 · من {name}",
+                        operation=operation,
+                        name=record.name or say(tag, "an agent", "وكيل"),
+                    )
+                    for tag in LANGUAGES
+                ),
             )
-            + _extra(SUB_LINE, f"Account: {record.account}", f"الحساب: {record.account}", base=2)
+            + _extra(
+                SUB_LINE,
+                *_every("Account: {account}", "الحساب: {account}", account=record.account),
+                base=2,
+            )
         )
         return height, height
     if card == "mandate":
         height = MANDATE + _extra(
-            TITLE_LINE, f"{record.name} · Now: Ask", f"{record.name} · الآن: يستأذن"
+            TITLE_LINE, *_every("{name} · Now: Ask", "{name} · الآن: يستأذن", name=record.name)
         )
         if record.previous_grants:
             # A further sub-paragraph, as the replaces line: 6 px, then 21 px a wrapped line.
             height += 6 + SUB_LINE[2] * max(
-                wrapped_lines(_previous_grants_line(record.previous_grants, "en"), SUB_LINE),
-                wrapped_lines(_previous_grants_line(record.previous_grants, "ar"), SUB_LINE),
+                wrapped_lines(_previous_grants_line(record.previous_grants, tag), SUB_LINE)
+                for tag in LANGUAGES
             )
         return height, height
     labels = record.labels or ("",)
     asked = (
-        _extra(SUB_LINE, f"Asked by {record.name}", f"يطلبها {record.name}") if record.name else 0
+        _extra(SUB_LINE, *_every("Asked by {name}", "يطلبها {name}", name=record.name))
+        if record.name
+        else 0
     )
     if record.broker:
         height = (
@@ -253,8 +287,11 @@ def slot_height(card: str, record: SlotRecord) -> tuple[int, int]:
             + asked
             + _extra(
                 SUB_LINE,
-                f"Account on server ( ) {record.account}",
-                f"الحساب على الخادم ( ) {record.account}",
+                *_every(
+                    "Account on server ( ) {account}",
+                    "الحساب على الخادم ( ) {account}",
+                    account=record.account,
+                ),
             )
         )
         return height, height
@@ -263,15 +300,17 @@ def slot_height(card: str, record: SlotRecord) -> tuple[int, int]:
         SECRET
         + SECRET_FIELD * max(len(labels) - 1, 0)
         + _extra(TITLE_LINE, record.label)
-        + _extra(SUB_LINE, f"Name: {record.detail}", f"الاسم: {record.detail}", base=0)
+        + _extra(SUB_LINE, *_every("Name: {name}", "الاسم: {name}", name=record.detail), base=0)
         * bool(record.detail)
         + asked
-        + _extra(SUB_LINE, f"Saves: {names}", f"تُحفظ: {names}")
+        + _extra(SUB_LINE, *_every("Saves: {names}", "تُحفظ: {names}", names=names))
         + sum(_extra(SUB_LINE, label) for label in labels)
     )
     replaces = 6 + SUB_LINE[2] * max(
-        wrapped_lines(f"Replaces what was saved before: {names}", SUB_LINE),
-        wrapped_lines(f"تحلّ محل ما حُفظ سابقًا: {names}", SUB_LINE),
+        wrapped_lines(text, SUB_LINE)
+        for text in _every(
+            "Replaces what was saved before: {names}", "تحلّ محل ما حُفظ سابقًا: {names}", names=names
+        )
     )
     return height, height + (replaces if record.waiting else 0)
 
@@ -687,10 +726,12 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", _folded(text)).split())
 
 
-FIXED_PLAIN = frozenset(_plain(label) for label in FIXED_LABELS)
-CONTROL_PLAIN = FIXED_PLAIN | frozenset(_plain(label) for label in FIXED_CONTROL_LABELS)
-WHOLE_PLAIN = frozenset(_plain(label) for label in FIXED_WHOLE)
-MARKS_PLAIN = tuple(_plain(mark) for mark in FRAME_MARKS)
+FIXED_PLAIN = frozenset(_plain(label) for label in _translated(FIXED_LABELS))
+CONTROL_PLAIN = FIXED_PLAIN | frozenset(
+    _plain(label) for label in _translated(FIXED_CONTROL_LABELS)
+)
+WHOLE_PLAIN = frozenset(_plain(label) for label in _translated(FIXED_WHOLE))
+MARKS_PLAIN = tuple(_plain(mark) for mark in _translated(FRAME_MARKS))
 # The frame's own icon: an agent's node never wears it.
 FRAME_ICON = "shield"
 LITERAL = re.compile(r"'([^']*)'")
@@ -710,8 +751,8 @@ STATE_PARTS = re.compile(
     rf"[·•|\u2013\u2014]|(?<![\w{TASHKEEL}])[-/\u0640]|[-/\u0640](?![\w{TASHKEEL}])"
 )
 STATE_LINE = re.compile(
-    rf"(?:^|[^\w\s])\s*(?:{'|'.join(map(_folded, MODE_NOW))})[^\w:]*:"
-    rf"\W*(?:{'|'.join(map(_folded, MODE_WORDS))})\W*$"
+    rf"(?:^|[^\w\s])\s*(?:{'|'.join(map(re.escape, map(_folded, _translated(MODE_NOW))))})[^\w:]*:"
+    rf"\W*(?:{'|'.join(map(re.escape, map(_folded, _translated(MODE_WORDS))))})\W*$"
 )
 
 

@@ -1565,7 +1565,7 @@ async def test_a_rich_only_limit_report_is_not_taken_for_silence():
             await execute_run(context, load_tools(), 120, 1)
         row = await reload(fixture, run.id)
         # The model answered with something; only an empty answer is its silence.
-        assert row.result == limit_fallback(True), row.result
+        assert row.result == limit_fallback("ar"), row.result
     finally:
         await fixture.close()
 

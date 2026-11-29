@@ -12,6 +12,7 @@ from typing import Any, cast
 
 from lonora_adapter_kit.types import ModelMessage
 from lonora_contracts.genui import SLOT, CardError, parse_lines
+from lonora_contracts.owner_text import say
 from lonora_contracts.visual_response import RichContent
 from lonora_core.public_reply import redact_private_reply
 from lonora_db.genui_slots import SlotRecord, slot_records
@@ -222,13 +223,12 @@ class VisualReplyProjector:
         self.context, self.messages = context, messages
         self.public_ids = public_broker_ids(messages)
         self.diagnostics: list[dict[str, Any]] = []
-        arabic = context.locale == "ar"
-        self.failure = (
-            "تعذر عرض هذا الجزء التفاعلي."
-            if arabic
-            else "This interactive section could not be displayed."
+        self.failure = say(
+            context.locale,
+            "This interactive section could not be displayed.",
+            "تعذر عرض هذا الجزء التفاعلي.",
         )
-        self.unavailable = "غير متاح" if arabic else "Unavailable"
+        self.unavailable = say(context.locale, "Unavailable", "غير متاح")
         self.missing_binding_logged = False
         self.capabilities: UiCapabilities = capabilities()
         self.scope: AgentScope | None = None

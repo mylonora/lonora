@@ -15,6 +15,7 @@ from typing import Any, cast
 
 from lonora_adapter_kit.context_sections import unescape_context_text
 from lonora_adapter_kit.types import ModelMessage
+from lonora_contracts.owner_text import say
 
 NOTICE_OPEN = "<runtime_notice>"
 NOTICE_CLOSE = "</runtime_notice>"
@@ -153,13 +154,13 @@ def finish_instruction(reason: str, detail: str = "", *, background: bool = Fals
 BACKGROUND_FINISH = " A background run with nothing new for the owner ends with an empty reply."
 
 
-def limit_fallback(arabic: bool) -> str:
-    return (
+def limit_fallback(locale: str) -> str:
+    return say(
+        locale,
+        "I stopped before finishing because this run reached its limit, and nothing further "
+        "was executed after that point. Ask me to continue when you want me to resume.",
         "توقفت قبل إنهاء العمل لأن هذه الجولة بلغت حدّها، ولم يُنفَّذ أي إجراء بعد ذلك. "
-        "اطلب مني المتابعة عندما تريد الاستئناف."
-        if arabic
-        else "I stopped before finishing because this run reached its limit, and nothing further "
-        "was executed after that point. Ask me to continue when you want me to resume."
+        "اطلب مني المتابعة عندما تريد الاستئناف.",
     )
 
 
@@ -193,38 +194,43 @@ _ATTENTION_CAUSE = {
 }
 
 
-def attention_notice(reason: str, arabic: bool, incomplete: Sequence[str] = ()) -> str:
+def attention_notice(reason: str, locale: str, incomplete: Sequence[str] = ()) -> str:
     """Deterministic truth about unfinished Task work, in the owner's language.
 
     It leads the owner-attention message so a held answer that claims progress
     can never be the only account of work that the runtime knows is unfinished.
     """
     cause = _ATTENTION_CAUSE.get(reason, _ATTENTION_CAUSE["task_steps_incomplete"])
-    parts = [cause[1] if arabic else cause[0]]
+    parts = [say(locale, *cause)]
     if incomplete:
-        listed = ("، " if arabic else "; ").join(incomplete[:12])
+        listed = ("، " if locale == "ar" else "; ").join(incomplete[:12])
         more = len(incomplete) - 12
         if more > 0:
             listed += f" (+{more})"
         parts.append(
-            "الخطوات غير المكتملة: " + listed + "."
-            if arabic
-            else "Steps not completed yet: " + listed + "."
+            say(
+                locale,
+                "Steps not completed yet: {steps}.",
+                "الخطوات غير المكتملة: {steps}.",
+                steps=listed,
+            )
         )
     parts.append(
-        "أحتاج توجيهك قبل المتابعة: ردّ هنا، أو عدّل المهمة أو استأنفها أو أوقفها مؤقتًا أو ألغها."
-        if arabic
-        else "I need your direction before continuing: reply here, or revise, resume, pause or "
-        "cancel the task."
+        say(
+            locale,
+            "I need your direction before continuing: reply here, or revise, resume, pause or "
+            "cancel the task.",
+            "أحتاج توجيهك قبل المتابعة: ردّ هنا، أو عدّل المهمة أو استأنفها أو أوقفها مؤقتًا أو ألغها.",
+        )
     )
     return " ".join(parts)
 
 
-def attention_message(notice: str, held: str, arabic: bool) -> str:
+def attention_message(notice: str, held: str, locale: str) -> str:
     held = held.strip()
     if not held or held == notice:
         return notice
-    return notice + "\n\n" + ("آخر تقرير: " if arabic else "Latest report: ") + held
+    return notice + "\n\n" + say(locale, "Latest report: ", "آخر تقرير: ") + held
 
 
 def resumed_notice(action: str) -> str:

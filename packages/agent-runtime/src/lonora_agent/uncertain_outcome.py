@@ -14,6 +14,7 @@ import json
 from typing import Any, cast
 
 from lonora_adapter_kit.types import ModelMessage
+from lonora_contracts.owner_text import say
 
 from .runtime_notices import is_request
 
@@ -150,11 +151,10 @@ def unconfirmed_change(state: dict[str, Any], messages: list[ModelMessage]) -> b
 
 
 def uncertain_line(state: dict[str, Any], messages: list[ModelMessage], locale: str) -> str | None:
-    arabic = locale == "ar"
     if uncertain_operations(state, messages):
-        return LINE_AR if arabic else LINE_EN
+        return say(locale, LINE_EN, LINE_AR)
     if unconfirmed_change(state, messages):
-        return CHANGE_AR if arabic else CHANGE_EN
+        return say(locale, CHANGE_EN, CHANGE_AR)
     return None
 
 

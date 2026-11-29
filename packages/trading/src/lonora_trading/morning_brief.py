@@ -12,11 +12,13 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from statistics import median
-from typing import Any, Literal, cast
+from typing import Any, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from lonora_contracts.broker_activity import BrokerRecoverySnapshot
 from lonora_contracts.domain import utcnow
+from lonora_contracts.languages import Language
+from lonora_contracts.owner_text import say
 from lonora_contracts.runs import RunRequest
 from lonora_core.attention import CARD_ATTENTION
 from lonora_core.run_state import TERMINAL
@@ -89,7 +91,7 @@ REPORT_CHARACTERS = 1500
 # How long the brief waits for the agents it woke for their weekly reports.
 REPORT_WAIT = timedelta(minutes=30)
 
-Locale = Literal["ar", "en"]
+Locale = Language
 
 
 # --- When ---------------------------------------------------------------------------
@@ -608,7 +610,7 @@ def _say(table: dict[str, tuple[str, str]], key: object, locale: Locale) -> str:
     pair = table.get(str(key))
     if pair is None:
         return "" if key is None else str(key)
-    return pair[0 if locale == "ar" else 1]
+    return say(locale, pair[1], pair[0])
 
 
 def _signed(value: str) -> str:

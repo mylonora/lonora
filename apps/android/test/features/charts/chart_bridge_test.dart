@@ -71,6 +71,10 @@ void main() {
       );
       expect(
         jsonDecode(chartSceneMessage(scene, accountId: null, locale: 'fr')),
+        containsPair('locale', 'fr'),
+      );
+      expect(
+        jsonDecode(chartSceneMessage(scene, accountId: null, locale: 'sv')),
         containsPair('locale', 'en'),
       );
       expect(jsonDecode(chartToolMessage('trend_line')), {

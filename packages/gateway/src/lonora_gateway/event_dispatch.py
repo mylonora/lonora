@@ -11,6 +11,7 @@ from lonora_channels.telegram.runtime import decode_update
 from lonora_contracts.attention import BROKER_HEALTH_CODES
 from lonora_contracts.domain import MessageCreate
 from lonora_contracts.events import EventEnvelope
+from lonora_contracts.owner_text import say
 from lonora_core.user_error import LonoraError
 from lonora_db.attention import mandatory_current, policy
 from lonora_db.client import Database
@@ -47,7 +48,7 @@ log = logging.getLogger("lonora.channels")
 
 
 def offer_text(locale: str, code: str) -> str:
-    return OFFER_TEXT.get(locale, OFFER_TEXT["ar"]).format(code=code)
+    return say(locale, OFFER_TEXT["en"], OFFER_TEXT["ar"], code=code)
 
 
 # A channel request never holds the delivery loop longer than this.

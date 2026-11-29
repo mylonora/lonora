@@ -572,7 +572,7 @@ async def test_the_tool_less_limit_report_never_publishes_a_bridged_trade_claim(
     assert complete.await_args is not None and complete.await_args.args[2] == []
     # The bridged proposal was resolved for the truth gate and never executed.
     assert resolved == [["trade_execute"]] and executed == []
-    assert run.result == limit_fallback(False)
+    assert run.result == limit_fallback("en")
     assert "Done" not in await published_deltas(context)
 
 

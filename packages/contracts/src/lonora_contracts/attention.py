@@ -6,6 +6,7 @@ from typing import Any, Literal
 from pydantic import Field, field_validator
 
 from .domain import Contract
+from .languages import Language
 
 AttentionImportance = Literal[
     "critical", "action_required", "important_change", "opportunity", "informational", "silent"
@@ -151,7 +152,7 @@ class AttentionNotification(Contract):
 class AttentionPolicy(Contract):
     opportunities: bool = True
     informational: bool = False
-    locale: Literal["ar", "en"] = "ar"
+    locale: Language = "ar"
 
 
 class AttentionClassification(Contract):

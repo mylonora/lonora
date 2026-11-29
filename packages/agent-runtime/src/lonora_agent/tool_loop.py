@@ -359,7 +359,7 @@ async def finish_turn(
             # turn of calls or a card without text leaves the fixed report, and an order
             # nothing verified is that report (5.3.3).
             text = unverified_financial_result(messages, context.locale) or limit_fallback(
-                context.locale == "ar"
+                context.locale
             )
         if reply.rich_content is None or not reply.text.strip():
             state.pop("rich_content", None)
