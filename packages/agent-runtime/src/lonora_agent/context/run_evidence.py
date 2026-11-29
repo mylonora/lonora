@@ -79,6 +79,9 @@ EXTERNAL_TOOLS = frozenset(
         # Third-party calendar and news feeds (event names, headlines, summaries).
         "economic_calendar_read",
         "news_feed_read",
+        # Posts and titles of the owner's chosen Telegram channels, written by others.
+        "telegram_channels",
+        "telegram_channel_read",
         # Another model's text, possibly echoing injected evidence.
         "consult_model",
         # Delegated, peer or supervised Agents' model-written results and memory.
