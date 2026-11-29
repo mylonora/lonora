@@ -280,12 +280,12 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] Phase 0 gate passed and merged to `main`
 
 **Phase 1**
-- [ ] 1.1 Admin settings page
-- [ ] 1.2 Provisioning service
-- [ ] 1.3 Installation, hosted mode
-- [ ] 1.4 The owner sees every use
-- [ ] 1.5 Android
-- [ ] 1.6 Documents
+- [x] 1.1 Admin settings page
+- [x] 1.2 Provisioning service
+- [x] 1.3 Installation, hosted mode
+- [x] 1.4 The owner sees every use
+- [x] 1.5 Android
+- [x] 1.6 Documents
 - [ ] Phase 1 gate passed and merged to `main`
 
 **Phase 2**
@@ -331,9 +331,27 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 0.5: where `/usr/bin/chromium` is missing (tests/test_web_browser.py launches it, as CI's runners have it), the script links it to the pinned Playwright's full Chromium.
 - 0.5: the local database role is `lonora` with the local-only password `lonora-local-only`, like CI's `ci-only-password`; never a production server.
 
+- 1.1: the delivery of a setting to installations (operator.env, `customer.sh settings`) is built in 2.6 with the first setting installations need; Phase 1's only setting stays on the site.
+- 1.2: an installation's key is `<handle>.<secret>`; `customer.sh` (create and update) writes its SHA-256 to `/srv/lonora/broker-keys/<handle>`, which the site reads, because the site cannot run `update`.
+- 1.2: the narrowed token's rules are applications `trading-account-management-api`, `metaapi-rest-api`, `metaapi-rpc-api`, `metaapi-real-time-streaming-api`, roles `reader` and `writer`, resources the installation's own accounts; checked on the first real run (Owner checklist).
+- 1.2: MetaApi refusing the company token answers `broker_provisioning_unavailable`, never `broker_token_rejected`, so an installation never forgets its token over the operator's problem.
+- 1.2: MetaApi's long-running 202 is waited for up to 50 s, then answered as a timeout; the installation's next pass sends the same create (same transaction id).
+- 1.2: the service keeps only which installation owns each MetaApi account id, never the login or server.
+- 1.3: the hosted refusals (token replacement, linking by account id and API key) apply only to an installation that provisions through the service; one holding its owner's own token keeps both, exactly as today.
+- 1.3: the narrowed token is written directly with `metaapi_token_lease`, not through `replace_token`; a renewal moves the connections' version under their send locks so adapters take the new token; a create or remove does not (the old token stays valid).
+- 1.3: a renewal is due at the earlier of 3 days and half the token's life; a failed one is tried again after 15 minutes.
+- 1.3: the new broker health code `broker_token_expiring` is raised for each connection on the token, withdrawn by the next renewal that succeeds.
+- 1.4, 1.5: `GET /trading/provisioning` gives both the hosted flag and the audit rows; the account page shows the latest 20 rows of that account and of the installation as a whole (renewals).
+- 1.5: on Lonora Cloud the add-account row opens Chats, with a toast saying what to send Lonora.
+- Not built in Phase 1: the per-connection cost confirmation of P1-T12 (D28 is still Proposed); every account is created at MetaApi's `regular` reliability, as today (D29 is still Proposed).
+
 ## Owner checklist
 
 What only the owner can do, in order, with what he should see.
 
 - Phase 0: nothing to do. Future Claude sessions on this repository prepare themselves at start.
-
+- Phase 1, on the server: add `SETTINGS_KEY=` with the output of `openssl rand -base64 32` to `/srv/lonora/site.env` (keep a copy), then `sudo systemctl restart lonora-site`. You should see «مفاتيح المشغّل» at the top of the admin panel.
+- Phase 1, on the server: `sudo /srv/lonora/src/cloud/host/customer.sh release <the commit on main>`. Every customer's installation gets its key for the broker service.
+- Phase 1, in the admin panel: paste the company MetaApi token in «رمز MetaApi الخاص بالشركة» and save. You should see «محفوظ» with the date, and never the token again.
+- Phase 1, on the phone, with a test customer (not your own installation): tell Lonora in chat "connect my MT5 demo account", give the account number and server, type the password on the card. Lonora should report the balance, and «إعدادات ← التكاملات ← حساب التداول» should show «سجل Lonora Cloud» with «إنشاء الحساب لدى MetaApi».
+- Phase 1, on that run: ask a Claude session to read the narrowed token's expiry on that installation (it should be 14 days, or the longest MetaApi gives) and to try creating an account with that token (MetaApi must refuse).
