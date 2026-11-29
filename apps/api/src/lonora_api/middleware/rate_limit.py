@@ -12,6 +12,10 @@ from starlette.types import ASGIApp
 BUCKETS = {
     "/api/auth/login": "password",
     "/api/auth/mobile/login": "password",
+    # Signing in with Google or Telegram, and changing the password (VISION Amendment 8).
+    "/api/auth/mobile/google": "password",
+    "/api/auth/mobile/telegram": "password",
+    "/api/auth/password": "password",
     "/api/onboarding": "password",
     "/api/auth/devices/enrollment": "enrollment",
     "/api/auth/devices/enrollment/verify": "enrollment_verify",

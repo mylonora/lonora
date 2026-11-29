@@ -3,9 +3,10 @@
 // its value.
 import { audit, json, readJson, sameOrigin } from "../../_lib/core.js";
 import { operatorSettings, setOperatorSetting } from "../../_lib/operator.js";
+import { deliverSettings, lastSettingsJob } from "../../_lib/provision.js";
 
 export async function onRequestGet({ env }) {
-  return json({ ok: true, settings: await operatorSettings(env) });
+  return json({ ok: true, settings: await operatorSettings(env), delivery: await lastSettingsJob(env) });
 }
 
 export async function onRequestPost({ request, env, data }) {
@@ -15,5 +16,7 @@ export async function onRequestPost({ request, env, data }) {
   const error = await setOperatorSetting(env, body.key, body.value, data.staff);
   if (error) return json({ ok: false, error }, 400);
   await audit(env, data.staff, "operator_setting", null, { key: body.key, cleared: !String(body.value ?? "").trim() });
-  return json({ ok: true, settings: await operatorSettings(env) });
+  // Installations that need it get it: one job updates every one of them.
+  await deliverSettings(env, data.staff);
+  return json({ ok: true, settings: await operatorSettings(env), delivery: await lastSettingsJob(env) });
 }

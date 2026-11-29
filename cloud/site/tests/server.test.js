@@ -26,7 +26,7 @@ test("serves the website and the admin page with the security headers", async ()
 
 test("routes the API to the handlers, and only lowercase route names", async () => {
   assert.equal((await fetch(`${base}/api/me`)).status, 401);
-  assert.deepEqual(await (await fetch(`${base}/api/config`)).json(), { turnstile_site_key: null });
+  assert.deepEqual(await (await fetch(`${base}/api/config`)).json(), { turnstile_site_key: null, google_client_id: null, telegram_bot_username: null });
   assert.equal((await fetch(`${base}/api/_lib/core`)).status, 404);
   assert.equal((await fetch(`${base}/api/nope`)).status, 404);
   assert.equal((await fetch(`${base}/api/me`, { method: "DELETE" })).status, 405);

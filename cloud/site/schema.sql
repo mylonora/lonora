@@ -88,3 +88,23 @@ CREATE TABLE IF NOT EXISTS broker_audit (
   result TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS broker_audit_handle ON broker_audit (handle, at);
+-- One run of `customer.sh settings` after the operator changed a setting installations need
+-- (_lib/provision.js deliverSettings): it puts the settings into every customer's .env.
+CREATE TABLE IF NOT EXISTS settings_jobs (
+  id TEXT PRIMARY KEY,
+  status TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed')),
+  error TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+-- The ways an account signs in besides its password (VISION Amendment 8): one Google identity and one
+-- Telegram identity at most. An account made with one of them has no password ("none").
+CREATE TABLE IF NOT EXISTS identities (
+  provider TEXT NOT NULL CHECK (provider IN ('google', 'telegram')),
+  subject TEXT NOT NULL,
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (provider, subject),
+  UNIQUE (account_id, provider)
+);

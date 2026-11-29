@@ -5,6 +5,7 @@
 #   customer.sh [--dry-run] release <git-ref>       build the release image once, switch every customer
 #   customer.sh [--dry-run] create <handle> [--owner-on-stdin]   a customer's database, keys, Lonora and route
 #   customer.sh [--dry-run] update <handle>         one customer onto the current release image
+#   customer.sh [--dry-run] settings                every customer with the operator's current settings
 #   customer.sh [--dry-run] remove <handle>         everything of that customer, its data included
 #   customer.sh [--dry-run] workspace <handle> start|stop   its workspace and browser, on demand
 #   customer.sh [--dry-run] backup                  the databases and every key, kept 7 nights (lonora-backup.timer)
@@ -12,8 +13,8 @@
 #   customer.sh [--dry-run] app-release <git-ref>   build, sign and publish the Android app at /download/
 #
 # create --owner-on-stdin (the site) reads the website account that asked for it on stdin (its email,
-# then its password hash, one per line) and makes it the owner, so the customer signs in with the
-# password they signed up with; it then prints one line on stdout, instance_url=https://<handle>.<BASE_DOMAIN>/.
+# then its password hash or "none", then google=<subject> and telegram=<id> for the other ways it signs
+# in, one per line) and makes it the owner, so the customer signs in the way they signed up; it then prints one line on stdout, instance_url=https://<handle>.<BASE_DOMAIN>/.
 # Run by hand without it, create prints setup_link=https://<handle>.<BASE_DOMAIN>/#token=… instead.
 # Progress goes to stderr and never holds a secret: the database password and the encryption key
 # exist only in the customer's env file (mode 600). --dry-run prints every Docker and system command
@@ -63,12 +64,37 @@ broker_key() {
     if getent group lonora-site >/dev/null; then run chgrp lonora-site "$HOME_DIR/broker-keys" "$HOME_DIR/broker-keys/$handle"; fi
 }
 
+# The operator's settings every installation needs, as the site wrote them (site/operator.env): only
+# these names, with plain values, ever reach a customer's .env from there.
+OPERATOR_SETTINGS='LONORA_GOOGLE_CLIENT_ID|LONORA_TELEGRAM_LOGIN_BOT_ID'
+merge_operator() {
+    local file="$HOME_DIR/site/operator.env" line key
+    [[ -f "$file" ]] || return 0
+    while IFS= read -r line; do
+        [[ "$line" =~ ^($OPERATOR_SETTINGS)=[A-Za-z0-9._:-]*$ ]] || continue
+        key="${line%%=*}"
+        sed -i "/^$key=/d" "$dir/.env"
+        printf '%s\n' "$line" >>"$dir/.env"
+    done <"$file"
+}
+
+# The owner on stdin: an email, a website password hash or "none", then google=/telegram= lines.
+valid_owner() {
+    local lines line
+    mapfile -t lines <<<"$1"
+    [[ "${lines[0]:-}" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]] || return 1
+    [[ "${lines[1]:-}" =~ ^(pbkdf2-sha256\$[0-9]+\$[0-9a-f]+\$[0-9a-f]{64}|none)$ ]] || return 1
+    for line in "${lines[@]:2}"; do
+        [[ -z "$line" || "$line" =~ ^(google=[0-9A-Za-z_-]{1,255}|telegram=[0-9]{1,20})$ ]] || return 1
+    done
+}
+
 create() {
     [[ ! -e "$dir" ]] || refuse "$handle already exists; choose another handle."
     [[ -s "$HOME_DIR/release.env" ]] || die "No release yet: run customer.sh release <git-ref>."
     local password token owner=""
-    [[ "${1:-}" != --owner-on-stdin ]] || owner="$(head -c 512)"
-    [[ -z "$owner" || "$owner" =~ ^[^[:space:]@]+@[^[:space:]@]+$'\n'pbkdf2-sha256\$[0-9]+\$[0-9a-f]+\$[0-9a-f]{64}$'\n'?$ ]] ||
+    [[ "${1:-}" != --owner-on-stdin ]] || owner="$(head -c 1024)"
+    [[ -z "$owner" ]] || valid_owner "$owner" ||
         refuse "The owner on stdin is not an email and a website password hash."
     password="$(secret 24)" token="$(secret 32)"
     mkdir -p "$dir/workspace"
@@ -85,6 +111,7 @@ LONORA_WORKSPACE_HOST_ADDRESSES=$(host_addresses)
 LONORA_CHATGPT_SIGN_IN=off
 EOF
     broker_key
+    merge_operator
     say "Creating the database and role $db."
     printf 'CREATE ROLE "%s" LOGIN PASSWORD '\''%s'\'';\nCREATE DATABASE "%s" OWNER "%s";\nREVOKE ALL ON DATABASE "%s" FROM PUBLIC;\n' \
         "$db" "$password" "$db" "$db" "$db" | psql_admin
@@ -116,10 +143,21 @@ update() {
     # apps (docs/cloud/DECISIONS.md D6); installs made before this line get it here.
     grep -q '^LONORA_CHATGPT_SIGN_IN=' "$dir/.env" || printf 'LONORA_CHATGPT_SIGN_IN=off\n' | run_in tee -a "$dir/.env" >/dev/null
     broker_key
+    merge_operator
     local running
     running="$(compose ps --services --status running | grep -E '^(workspace-net|workspace|browser)$' | tr '\n' ' ' || true)"
     # shellcheck disable=SC2086 # one word per running on-demand service
     compose up -d --wait --wait-timeout 240 api gateway $running && say "$handle runs the current release."
+}
+
+# Every customer, with the settings the operator just changed (the site runs this).
+settings() {
+    local d
+    for d in "$HOME_DIR"/customers/*/; do
+        [[ -f "$d/.env" ]] || continue
+        customer "$(basename "$d")"
+        update
+    done
 }
 
 remove() {
@@ -195,8 +233,9 @@ init() {
     chmod 755 "$HOME_DIR" "$HOME_DIR/run" "$HOME_DIR/caddy" "$HOME_DIR/caddy/customers" "$HOME_DIR/downloads"
     chmod 600 "$HOME_DIR/caddy/staff"
     run docker compose -f "$HOST/compose.yml" --env-file "$HOME_DIR/host.env" up -d --wait
-    # The website may run exactly two commands as root: create and remove a customer.
-    printf 'lonora-site ALL=(root) NOPASSWD: %s create *, %s remove *\n' "$HOST/customer.sh" "$HOST/customer.sh" |
+    # The website may run exactly three commands as root: create and remove a customer, and apply the
+    # operator's settings to every customer.
+    printf 'lonora-site ALL=(root) NOPASSWD: %s create *, %s remove *, %s settings\n' "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" |
         run_in install -m 440 /dev/stdin /etc/sudoers.d/lonora-site
     run visudo -cqf /etc/sudoers.d/lonora-site
     run install -m 644 "$HOST/lonora-site.service" /etc/systemd/system/lonora-site.service
@@ -277,6 +316,7 @@ case "${1:-}" in
     init) lock 60; init ;;
     release) release "${2:-}" ;;
     create | update | remove) customer "${2:-}"; lock 60; "$1" "${@:3}" ;;
+    settings) lock 60; settings ;;
     workspace) customer "${2:-}"; lock 60; workspace "${3:-}" ;;
     backup) backup ;;
     app-key) app_key ;;

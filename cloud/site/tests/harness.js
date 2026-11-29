@@ -1,5 +1,7 @@
 // Test harness: the host server's own D1-compatible database and request dispatch (cloud/host/server.mjs),
 // with a stubbed Turnstile. Staff are signed in the way the proxy passes them: X-Staff-Email.
+import os from "node:os";
+import path from "node:path";
 import { handle, openDb } from "../../host/server.mjs";
 
 export const ORIGIN = "https://lonora.test";
@@ -28,6 +30,7 @@ export function makeEnv(overrides = {}) {
     TERMS_VERSION: "t1",
     RISK_VERSION: "r1",
     PRIVACY_VERSION: "p1",
+    OPERATOR_ENV: path.join(os.tmpdir(), `lonora-operator-${crypto.randomUUID()}.env`),
     ...overrides,
   };
 }

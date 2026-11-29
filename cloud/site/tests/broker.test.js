@@ -123,8 +123,9 @@ const files = () => fs.readdirSync(dir).filter((f) => f.startsWith("site.db")).m
 describe("operator settings", () => {
   test("the company token is never returned and is unreadable in the database file", async () => {
     const out = await ok(await staff(env, "GET", "/api/admin/operator"));
-    assert.deepEqual(out.settings.map(({ updated_at, ...s }) => s), [{ key: "metaapi_token", secret: true, set: true }]);
-    assert.ok(out.settings[0].updated_at);
+    const token = out.settings.find((s) => s.key === "metaapi_token");
+    assert.deepEqual({ ...token, updated_at: undefined }, { key: "metaapi_token", secret: true, set: true, updated_at: undefined });
+    assert.ok(token.updated_at);
     assert.ok(!JSON.stringify(out).includes(COMPANY));
     env.DB.raw.exec("PRAGMA wal_checkpoint(FULL)");
     assert.ok(!files().includes(COMPANY));

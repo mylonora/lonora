@@ -4,10 +4,33 @@
 // A secret value never reaches the audit, the CSV export or a log line.
 import { nowIso } from "./core.js";
 
-// key: { secret, max }. The company MetaApi token is read only by the broker service (broker.js).
+// key: { secret, max, pattern, publish }. The company MetaApi token is read only by the broker service
+// (broker.js). A published one is in the public settings the app and the website read (api/config.js).
 export const OPERATOR_SETTINGS = {
   metaapi_token: { secret: true, max: 4096 },
+  // Sign-in with Google (Amendment 8): the OAuth client id of the web client, public by design.
+  google_client_id: { secret: false, max: 200, pattern: /^[\w.-]+\.apps\.googleusercontent\.com$/, publish: true },
+  // The Telegram sign-in bot: its token stays on this site; its username is public.
+  telegram_bot_token: { secret: true, max: 200, pattern: /^\d{3,20}:[\w-]{20,}$/ },
+  telegram_bot_username: { secret: false, max: 64, pattern: /^[A-Za-z][A-Za-z0-9_]{3,31}$/, publish: true },
 };
+
+// What every installation needs, as its .env lines (customer.sh merges only these names): an empty
+// value clears one. The bot's id is the public part of its token.
+export async function deliveredEnv(env) {
+  const bot = await operatorValue(env, "telegram_bot_token");
+  return {
+    LONORA_GOOGLE_CLIENT_ID: (await operatorValue(env, "google_client_id")) || "",
+    LONORA_TELEGRAM_LOGIN_BOT_ID: bot ? bot.split(":")[0] : "",
+  };
+}
+
+// The public settings: what the app and the website show sign-in with.
+export async function publishedSettings(env) {
+  const out = {};
+  for (const [key, spec] of Object.entries(OPERATOR_SETTINGS)) if (spec.publish) out[key] = (await operatorValue(env, key)) || null;
+  return out;
+}
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -58,7 +81,7 @@ export async function setOperatorSetting(env, key, value, staff) {
   const spec = OPERATOR_SETTINGS[key];
   if (!spec) return "setting";
   const text = typeof value === "string" ? value.trim() : "";
-  if (text.length > spec.max || /[\u0000-\u001f\u007f]/.test(text)) return "setting_value";
+  if (text.length > spec.max || /[\u0000-\u001f\u007f]/.test(text) || (text && spec.pattern && !spec.pattern.test(text))) return "setting_value";
   let stored = text;
   if (spec.secret && text) {
     stored = await seal(env, key, text);

@@ -41,12 +41,15 @@ async def create_owner(email: str) -> None:
 
 
 async def import_owner_from_stdin() -> None:
-    """customer.sh create (Lonora Cloud): the owner's email and website password hash, one per line."""
-    email, password_hash = sys.stdin.readline().strip(), sys.stdin.readline().strip()
+    """customer.sh create (Lonora Cloud): the owner's email, website password hash (or ``none``),
+    then ``google=<subject>`` and ``telegram=<id>`` for the other ways it signs in, one per line."""
+    lines = [line.strip() for line in sys.stdin.read().splitlines()]
+    email, password_hash = (lines + ["", ""])[:2]
+    ways = dict(line.split("=", 1) for line in lines[2:] if "=" in line)
     db = Database.connect(get_settings().database_url)
     try:
         async with db.sessions() as session, session.begin():
-            await import_owner(session, email, password_hash)
+            await import_owner(session, email, password_hash, ways)
     finally:
         await db.close()
 

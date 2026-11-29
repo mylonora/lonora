@@ -159,13 +159,13 @@ function text(value, min, max) {
   return v.length >= min && v.length <= max ? v : null;
 }
 
-// Returns { value } or { error: "<field>" }.
-export function validateRegistration(body) {
+// Returns { value } or { error: "<field>" }. An account made with Google or Telegram has no password.
+export function validateRegistration(body, { password = true } = {}) {
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (email.length > 254 || !EMAIL.test(email)) return { error: "email" };
   const name = text(body.name, 1, 80);
   if (!name) return { error: "name" };
-  if (typeof body.password !== "string" || body.password.length < 10 || body.password.length > 128) return { error: "password" };
+  if (password && (typeof body.password !== "string" || body.password.length < 10 || body.password.length > 128)) return { error: "password" };
   const country = typeof body.country === "string" ? body.country.trim().toUpperCase() : "";
   if (!/^[A-Z]{2}$/.test(country)) return { error: "country" };
   if (body.lang !== "ar" && body.lang !== "en") return { error: "lang" };

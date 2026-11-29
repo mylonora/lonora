@@ -10,7 +10,9 @@
 // Without HOST_SCRIPT, provisioning is off and staff activate by hand with an address and a setup link.
 
 import { execFile } from "node:child_process";
+import fs from "node:fs";
 import { audit, nowIso, randomToken } from "./core.js";
+import { deliveredEnv } from "./operator.js";
 
 const RESERVED = new Set([
   "www", "admin", "api", "app", "my", "status", "mail", "smtp", "docs", "help", "support", "billing", "portal",
@@ -92,7 +94,10 @@ export async function startProvisioning(env, account, handle, staff) {
     .bind(job.id, account.id, handle, `lonora-${handle}`, now, now)
     .run();
   const { password_hash: hash } = await env.DB.prepare("SELECT password_hash FROM accounts WHERE id = ?").bind(account.id).first();
-  const out = await host(env, ["create", handle, "--owner-on-stdin"], `${account.email}\n${hash}\n`);
+  // The account's other ways to sign in go to its installation once, with it (VISION Amendment 8).
+  const { results: ways } = await env.DB.prepare("SELECT provider, subject FROM identities WHERE account_id = ? ORDER BY provider").bind(account.id).all();
+  const owner = [account.email, hash, ...ways.map((w) => `${w.provider}=${w.subject}`)].join("\n");
+  const out = await host(env, ["create", handle, "--owner-on-stdin"], `${owner}\n`);
   const url = /^instance_url=(https:\/\/[a-z0-9.-]+\/)$/m.exec(out.stdout)?.[1];
   if (out.ok && url) {
     await env.DB.prepare("UPDATE provision_jobs SET status = 'ready', updated_at = ? WHERE id = ?").bind(nowIso(), job.id).run();
@@ -137,4 +142,36 @@ export async function expireStaleJobs(env) {
     await env.DB.prepare("UPDATE accounts SET status = 'approved' WHERE id = ? AND status = 'provisioning'").bind(job.account_id).run();
     await audit(env, "system", "provision_failed", job.account_id, { error: "timeout" });
   }
+}
+
+// The operator's settings every installation needs (_lib/operator.js deliveredEnv): written to
+// OPERATOR_ENV, which customer.sh merges into each customer's .env (only those names); when they
+// changed, one job runs `customer.sh settings` to restart every customer with them. Returns { done },
+// the job's promise (null when nothing changed or provisioning is off); the request does not wait for it.
+export async function deliverSettings(env, staff) {
+  const file = env.OPERATOR_ENV || "/srv/lonora/site/operator.env";
+  const text = Object.entries(await deliveredEnv(env)).map(([k, v]) => `${k}=${v}\n`).join("");
+  let before = null;
+  try {
+    before = fs.readFileSync(file, "utf8");
+  } catch {
+    before = null;
+  }
+  if (before === text) return null;
+  fs.writeFileSync(file, text, { mode: 0o600 });
+  if (!provisioningEnabled(env)) return null;
+  const id = randomToken(16);
+  const now = nowIso();
+  await env.DB.prepare("INSERT INTO settings_jobs (id, status, created_by, created_at, updated_at) VALUES (?, 'running', ?, ?, ?)").bind(id, staff, now, now).run();
+  const done = host(env, ["settings"]).then(async (out) => {
+    await env.DB.prepare("UPDATE settings_jobs SET status = ?, error = ?, updated_at = ? WHERE id = ?")
+      .bind(out.ok ? "done" : "failed", out.ok ? null : out.error, nowIso(), id)
+      .run();
+    await audit(env, "system", out.ok ? "settings_delivered" : "settings_delivery_failed", null, out.ok ? {} : { error: out.error });
+  });
+  return { done };
+}
+
+export async function lastSettingsJob(env) {
+  return env.DB.prepare("SELECT status, error, created_at, updated_at FROM settings_jobs ORDER BY created_at DESC, rowid DESC LIMIT 1").first();
 }

@@ -38,6 +38,22 @@ class OwnerRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class OwnerIdentityRow(Base):
+    """A way the owner signs in besides the password (VISION Amendment 8): their Google account's
+    subject or their Telegram user id, one each at most."""
+
+    __tablename__ = "ln_owner_identities"
+    __table_args__ = (
+        CheckConstraint("provider IN ('google','telegram')", name="ln_owner_identity_provider"),
+    )
+    owner_id: Mapped[str] = mapped_column(
+        ForeignKey("ln_owners.id", ondelete="CASCADE"), primary_key=True
+    )
+    provider: Mapped[str] = mapped_column(String(16), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class SessionRow(Base):
     __tablename__ = "ln_sessions"
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)

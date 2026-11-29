@@ -860,3 +860,15 @@ recommendation («نعم موافق»), with the order that no earlier decision 
    name and the failure family. The provider's own message never leaves the server. As for the other five kinds, the
    push carries no button and decides nothing, and quiet hours do not hold it.
 4. **Unchanged.** Execution Receipts and reports still send no push. Section 6 is untouched.
+
+### Amendment 7 (2026-11-29): Lonora is not distributed
+
+**Amendment 7: Lonora is not distributed.** The owner decided that the project's code is not available to anyone and that the repository becomes private («المشروع لن يكون متاح لاي شخص، هذا مشروع شخصي، سوف اقوم بقفل المستودع لاحقاً»). Lonora reaches people only through Lonora Cloud. The words "offered self-hosted" in Amendment 3 item 1 no longer apply. Running an installation without the hosted settings stays supported in the code, because the owner's own installation and the tests use it, but nothing is built, documented or designed for outside self-hosters.
+
+### Amendment 8 (2026-11-29): one app bound to Lonora Cloud; sign-in with Google and Telegram
+
+**Amendment 8: one app bound to Lonora Cloud; sign-in with Google and Telegram.** The owner decided that the start screen asks for no server address, that the app is bound to the service, that the user signs in normally, that sign-in with Google and with Telegram is added, and that everything the operator must supply is pasted in the admin panel («واجهة البداية لاداعي لي ادخال عنوان السيرفر التطبيق يجب ان يكون مربوط بلسيرفر، المستخدم يسجل دخول طبيعي … نضيف تسجيل بستخدام جوجل و تلجرام و كل شيء لازم نلصقه في واجهة الادمن»). The following adds to the mandate:
+1. The app carries the address of Lonora Cloud. The owner signs in with email and password, with Google or with Telegram, and the app opens their own installation.
+2. The operator's site tells the app where the owner's installation is, and only after the owner has proved who they are. It issues nothing that signs in to an installation. Each installation verifies the sign-in itself. Amendment 3 item 3 is unchanged.
+3. Accounts are created and paid for on the operator's site, not in the app. Amendment 3 items 5 and 13 are unchanged.
+4. Keys and identifiers the operator supplies are entered in the admin panel only.

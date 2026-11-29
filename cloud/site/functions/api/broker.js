@@ -6,35 +6,15 @@
 // installation, reads nothing of an account beyond its connection state, and never trades. The broker
 // password passes once, in memory, to MetaApi: it is never stored, queued, audited or logged. Every
 // call writes one audit row (time, installation, operation, account, result) that the owner can list.
-import fs from "node:fs";
-import path from "node:path";
-import { clientIp, json, nowIso, randomToken, rateLimited, readJson, sha256, timingSafeEqual } from "../_lib/core.js";
+import { clientIp, json, nowIso, randomToken, rateLimited, readJson } from "../_lib/core.js";
+import { installation } from "../_lib/installation.js";
 import { MetaApiError, describe, metaApi } from "../_lib/metaapi.js";
 import { operatorValue } from "../_lib/operator.js";
-import { validHandle } from "../_lib/provision.js";
 
-const KEYS_DIR = "/srv/lonora/broker-keys";
 const ACCOUNT_ID = /^[A-Za-z0-9-]{1,64}$/;
 const LOGIN = /^\d{1,20}$/;
 const SERVER = /^[\w .-]{2,80}$/;
 const ACTIONS = { deploy: "deploy", undeploy: "undeploy", redeploy: "redeploy" };
-
-// The installation a key belongs to: "<handle>.<secret>", checked against the hash customer.sh wrote,
-// for an account that is active.
-async function installation(request, env) {
-  const key = /^Bearer (\S{20,200})$/.exec(request.headers.get("authorization") || "")?.[1];
-  const handle = key?.split(".")[0];
-  if (!handle || !validHandle(handle)) return null;
-  let stored;
-  try {
-    stored = fs.readFileSync(path.join(env.BROKER_KEYS_DIR || KEYS_DIR, handle), "utf8").trim();
-  } catch {
-    return null;
-  }
-  if (!timingSafeEqual(await sha256(key), stored)) return null;
-  const account = await env.DB.prepare("SELECT status FROM accounts WHERE handle = ?").bind(handle).first();
-  return account?.status === "active" ? handle : null;
-}
 
 async function owned(env, handle) {
   const { results } = await env.DB.prepare("SELECT account_id FROM broker_accounts WHERE handle = ? ORDER BY created_at").bind(handle).all();
