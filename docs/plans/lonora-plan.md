@@ -306,7 +306,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 3.5 Gateway
 - [x] 3.6 Agents
 - [x] 3.7 Android
-- [ ] Phase 3 gate passed and merged to `main`
+- [x] Phase 3 gate passed and merged to `main`
 
 **Phase 4**
 - [ ] 4.1 Languages in the app
