@@ -143,6 +143,21 @@ void main() {
       expect(m.url.host, 'releases.example.com');
     });
 
+    test('notes in a language they lack read in English', () {
+      final m = ReleaseManifest.parse(
+        {
+          'package': pkg,
+          'version_name': '1.2.0',
+          'version_code': 12,
+          'url': 'https://releases.example.com/lonora-android-1.2.0.apk',
+          'notes': {'ar': 'إصلاحات', 'en': 'Fixes'},
+        },
+        appPackage: pkg,
+        lang: 'de',
+      )!;
+      expect(m.notes, 'Fixes');
+    });
+
     test(
       'reads the APK\'s and its signer\'s SHA-256; a malformed one is left out',
       () {
