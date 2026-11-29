@@ -194,6 +194,14 @@ SOFTWARE.
 
 The request-budget estimator uses `tiktoken` 0.12.0 (MIT License, Copyright (c) 2022 OpenAI), distributed as a dependency with its license. Encoding data is fetched from OpenAI's published encoding URLs during setup/build and hash-verified by tiktoken; model requests use verified local cache data or an explicit conservative fallback. No reference Agent implementation code is included by this integration.
 
+## Telegram channel reading
+
+The owner's own Telegram account (VISION Amendment 6) is read through Telethon
+1.45.0 (MIT License, Copyright (c) 2016-Present LonamiWebs), with its
+dependencies pyaes 1.6.1 (MIT), rsa 4.9.1 (Apache-2.0) and pyasn1 0.6.5
+(BSD-2-Clause), all distributed as dependencies with their licenses. Lonora uses
+it to list and read the broadcast channels the owner chooses; it sends nothing.
+
 ## Server chart captures
 
 Python Playwright1.58.0 (Apache-2.0, Microsoft) supplies its licensed automation

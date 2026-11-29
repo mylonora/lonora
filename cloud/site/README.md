@@ -41,6 +41,7 @@ It lives here only until `loorksy/lonora-cloud` exists (D2). Nothing under `clou
 - **النسخ الموجودة قبل هذا:** `sudo customer.sh update <الاسم>` لكل عميل (أو إصدار جديد بـ `release`) يعطي نسخته مفتاحها لخدمة الربط. النسخة التي ربط صاحبها حسابه برمزه الخاص تبقى كما هي.
 - **الدخول بـ Google:** في Google Cloud Console أنشئ مشروعاً، ثم من «APIs & Services ← Credentials» عميلَي OAuth: الأول من نوع **Web application** وأضف في «Authorized JavaScript origins» عنوان الموقع (`https://lonora.app`)، والثاني من نوع **Android** باسم الحزمة `ai.lonora.android` وبصمة SHA-1 لمفتاح توقيع التطبيق (من `keytool -list -v -keystore /srv/lonora/keys/android-upload.p12`). الصق **Web client ID** (ينتهي بـ `apps.googleusercontent.com`) في «معرّف عميل Google». يصل إلى كل النسخ تلقائياً.
 - **الدخول بـ Telegram:** من @BotFather أنشئ بوتاً للدخول (`/newbot`)، ثم `/setdomain` واكتب `lonora.app` (لزر الدخول في الموقع)، ثم من «Bot Settings ← Configure Mini App» فعّل التطبيق المصغر بالعنوان `https://lonora.app/telegram/` (لدخول التطبيق). الصق رمز البوت في «رمز بوت الدخول في Telegram» واسمه (دون @) في «اسم بوت الدخول في Telegram». الرمز يبقى في الموقع فقط؛ النسخ تأخذ رقم البوت العام وحده.
+- **قراءة قنوات Telegram من حساب العميل:** ادخل my.telegram.org بحساب Telegram خاص بالشركة، ثم «API development tools» وأنشئ تطبيقاً. الصق **api_id** في «Telegram API ID» و**api_hash** في «Telegram API hash». يصلان إلى كل النسخ تلقائياً؛ كل عميل يربط حسابه هو من هاتفه.
 - **مرة واحدة بعد هذا التحديث:** `sudo customer.sh init` لكي يسمح الخادم للموقع بتحديث العملاء بهذه الإعدادات (`customer.sh settings`)، ثم `sudo customer.sh app-release <الالتزام>` لكي يحمل التطبيق عنوان Lonora Cloud ولا يسأل عن خادم.
 
 ### كل يوم
@@ -74,6 +75,10 @@ Every key and identifier the company supplies is pasted in the admin panel only,
 ### Sign-in with Google and Telegram (VISION Amendment 8)
 
 The app carries the site's address (`customer.sh app-release` builds it with `LONORA_CLOUD_URL`), so sign-in asks for no server. `/api/app/locate` answers the account's state and, once active, its installation's address, after an email and password, a Google ID token or Telegram Mini App data; the installation then checks the sign-in itself. The website's own sign-up and sign-in offer the same three ways. Settings in the admin panel: `google_client_id` (public; delivered to installations as `LONORA_GOOGLE_CLIENT_ID` and published by `/api/config`), `telegram_bot_token` (secret, this site only; installations get only the bot's public id, `LONORA_TELEGRAM_LOGIN_BOT_ID`) and `telegram_bot_username` (public). Saving a delivered setting writes `/srv/lonora/site/operator.env` and runs `customer.sh settings`, which merges only those names into every customer's `.env` and restarts it. The bot's Mini App (BotFather) is `https://<SITE_DOMAIN>/telegram/`; its domain for the login widget is the site's. An installation keeps its owner's website account in step through `/api/installation` (a new password as the site's own hash, a sign-in way added or removed), with its own key.
+
+### The owner's own Telegram account (VISION Amendment 6)
+
+Each owner may link their own Telegram account in the app (Settings → Integrations → Telegram account) so their agents can read and watch the broadcast channels they choose. The application identity comes from my.telegram.org (API development tools): `telegram_api_id` (public) and `telegram_api_hash` (secret) in the admin panel, delivered to every installation as `LONORA_TELEGRAM_API_ID` and `LONORA_TELEGRAM_API_HASH` by `customer.sh settings`. They identify the application, not an owner; the owner's Telegram session stays in their own installation's vault.
 
 ### Daily use
 

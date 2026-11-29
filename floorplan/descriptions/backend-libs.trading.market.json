@@ -87,6 +87,10 @@
     "packages/market/src/lonora_market/watchers.py": {
       "name": "Market watchers",
       "description": "Evaluates each live market watch against fresh data and fires it when its condition is met, disabling one that keeps failing."
+    },
+    "packages/market/src/lonora_market/telegram_watch.py": {
+      "name": "Telegram channel watches",
+      "description": "Keeps one listener per owner on their chosen channels and wakes each agent watching a channel once for every new post and once for each edit."
     }
   }
 }

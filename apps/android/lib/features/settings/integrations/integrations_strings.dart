@@ -35,6 +35,61 @@ const Map<String, List<String>> _integrationsStrings = {
     'Send Lonora the account number and the server name as your MT5 app shows them, then type the password on the card that appears.',
   ],
   'ix_cloudRecord': ['سجل Lonora Cloud', 'Lonora Cloud record'],
+  // The owner's own Telegram account (VISION Amendment 6).
+  'ix_tgAccount': ['حساب Telegram', 'Telegram account'],
+  'ix_tgAccountHint': [
+    'لتقرأ وكلاؤك القنوات التي تختارها',
+    'For your agents to read the channels you choose',
+  ],
+  'ix_tgNote': [
+    'يقرأ Lonora القنوات التي تختارها فقط. لا يرسل شيئًا، ولا ينضم إلى شيء أو يغادره، ولا يعلّم شيئًا كمقروء، ولا يقرأ محادثاتك أو مجموعاتك.',
+    'Lonora only reads the channels you choose. It never sends, joins, leaves or marks anything read, and never reads your chats or groups.',
+  ],
+  'ix_tgPhone': [
+    'رقم الهاتف بالصيغة الدولية',
+    'Phone number, international format',
+  ],
+  'ix_tgCode': [
+    'رمز الدخول الذي أرسله Telegram',
+    'The login code Telegram sent',
+  ],
+  'ix_tgPassword': [
+    'كلمة مرور التحقق بخطوتين',
+    'Two-step verification password',
+  ],
+  'ix_tgChannels': ['القنوات التي يقرأها وكلاؤك', 'Channels your agents read'],
+  'ix_tgNoChannels': ['لا قنوات تتابعها.', 'You follow no channels.'],
+  'ix_tgUnlink': ['فصل حساب Telegram', 'Unlink Telegram account'],
+  'ix_tgUnlinkTitle': ['فصل حساب Telegram؟', 'Unlink the Telegram account?'],
+  'ix_tgUnlinkBody': [
+    'يُسجَّل خروج Lonora من حسابك وتُحذف جلسته، ولن يقرأ وكلاؤك أي قناة بعد الآن.',
+    'Lonora signs out of your account and deletes its session; your agents read no channel any more.',
+  ],
+  'ix_tgUnavailable': [
+    'ربط حساب Telegram غير متاح على هذا الخادم بعد.',
+    'Linking a Telegram account is not available on this server yet.',
+  ],
+  'telegram_code_invalid': ['الرمز غير صحيح.', 'That code is not right.'],
+  'telegram_code_expired': [
+    'انتهت صلاحية الرمز. ابدأ من جديد.',
+    'The code expired. Start again.',
+  ],
+  'telegram_password_invalid': [
+    'كلمة المرور غير صحيحة.',
+    'That password is not right.',
+  ],
+  'telegram_phone_invalid': [
+    'رقم الهاتف غير صحيح.',
+    'That phone number is not valid.',
+  ],
+  'telegram_sign_in_expired': [
+    'انتهت مهلة الدخول. ابدأ من جديد.',
+    'The sign-in timed out. Start again.',
+  ],
+  'telegram_rate_limited': [
+    'طلب Telegram الانتظار قليلًا. حاول لاحقًا.',
+    'Telegram asked to wait a little. Try again later.',
+  ],
   'ix_cloudRecordNote': [
     'كل استخدام لحساب MetaApi الخاص بـ Lonora Cloud لنسختك يُسجَّل هنا. لا يقرأ صفقاتك ولا يتداول.',
     'Every use of Lonora Cloud\'s MetaApi account for your installation is recorded here. It never reads your trades or trades.',

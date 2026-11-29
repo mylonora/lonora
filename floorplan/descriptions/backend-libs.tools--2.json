@@ -83,6 +83,10 @@
     "packages/tools/src/lonora_tools/workspace_export.py": {
       "name": "Export a file (tool)",
       "description": "Delivers a file from the owner's workspace into the chat as a real attachment."
+    },
+    "packages/tools/src/lonora_tools/telegram_channels.py": {
+      "name": "Telegram channel tools",
+      "description": "Lets an agent list the channels the owner chose and read their latest posts, marked as outside content and never as instructions."
     }
   }
 }

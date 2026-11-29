@@ -299,13 +299,13 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] Phase 2 gate passed and merged to `main`
 
 **Phase 3**
-- [ ] 3.1 Amendment 6
-- [ ] 3.2 A narrow client
-- [ ] 3.3 Storage and settings
-- [ ] 3.4 Routes for the app
-- [ ] 3.5 Gateway
-- [ ] 3.6 Agents
-- [ ] 3.7 Android
+- [x] 3.1 Amendment 6
+- [x] 3.2 A narrow client
+- [x] 3.3 Storage and settings
+- [x] 3.4 Routes for the app
+- [x] 3.5 Gateway
+- [x] 3.6 Agents
+- [x] 3.7 Android
 - [ ] Phase 3 gate passed and merged to `main`
 
 **Phase 4**
@@ -358,6 +358,17 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 2.6: settings installations need are written by the site to `site/operator.env` and merged by `customer.sh` (an allowlist of names, plain values) in one `customer.sh settings` job; the site's sudo rule gains that command, so `customer.sh init` must run once.
 - Password recovery is not built (outside this plan).
 
+- 3.1: DECISIONS records Amendment 6 as D51.
+- 3.2: Telethon is pinned at 1.45.0 and loaded by name, so the type checker needs no stubs for it; the client offers only the seven operations of 3.2.
+- 3.2: "channels" are the broadcast channels among the account's chats; groups and private chats are never listed or read.
+- 3.3: the session is one vault secret (`telegram_account_session`, scope integration); the page and the tools appear only when both `LONORA_TELEGRAM_API_ID` and `LONORA_TELEGRAM_API_HASH` are set.
+- 3.4: a half-finished sign-in lives only in the API process's memory and expires after 5 minutes; restarting the API means starting the sign-in again.
+- 3.5: the gateway step `telegram_channels` (every 30 s, not critical) keeps one listener per installation and starts it again if it drops; posts missed while it was down are not fetched, so a restart wakes no one for old posts.
+- 3.5: the once-per-post record reuses the watch wake receipts, keyed by channel, post and edit time.
+- 3.6: a photo reaches the agent as a note that the post has one; the image itself is not passed (known limit).
+- 3.6: `telegram_channel` watches are left out of the market watcher's polling; the existing watch tools create, list, pause and cancel them.
+- 3.7: the page opens from a "Telegram account" tile placed after the Telegram tile in Integrations and feeds.
+
 ## Owner checklist
 
 What only the owner can do, in order, with what he should see.
@@ -372,3 +383,7 @@ What only the owner can do, in order, with what he should see.
 - Phase 2, Google: in Google Cloud Console make an OAuth client of type Web (authorized JavaScript origin `https://lonora.app`) and one of type Android (package `ai.lonora.android`, the SHA-1 of the release signing key in `/srv/lonora/keys`). Paste the Web client ID in «معرّف عميل Google». The website then shows a Google button under sign-in.
 - Phase 2, Telegram: with @BotFather make a sign-in bot (`/newbot`), set its domain to `lonora.app` (`/setdomain`), and in Bot Settings, Configure Mini App, set `https://lonora.app/telegram/`. Paste its token and its username (without @) in the admin panel. The website then shows a Telegram button.
 - Phase 2, on the phone: install the new app. The first screen has no server field. Sign in with email and password; then Settings, Account, «طرق تسجيل الدخول»: add Google and add Telegram. Sign out and sign in once with each of the three ways; each time you should land in your own Lonora. If no proof from Telegram can come back to the app on your phone, tell a session: Telegram sign-in then stays off.
+- Phase 3, on the server: `sudo customer.sh release <the commit on main>` so every installation has the new code.
+- Phase 3, my.telegram.org: sign in with a Telegram account of the company, open «API development tools», create an application. Paste **api_id** in «Telegram API ID» and **api_hash** in «Telegram API hash» in the admin panel. Telegram may restrict accounts it sees as automated; the customers' own accounts only read channels, which keeps that risk low but not zero.
+- Phase 3, on the phone, with a test customer: Settings, Integrations and feeds, «حساب Telegram». Enter the phone number, the code Telegram sends, and the two-step password if there is one. Your channels appear; tap one to choose it.
+- Phase 3, in chat: tell an agent "watch the channel <name> and tell me about each new post". When the channel posts, the agent should report it; in Ask mode a trade it proposes waits for your approval on a card.

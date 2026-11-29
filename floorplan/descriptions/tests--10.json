@@ -183,6 +183,10 @@
     "tests/test_trial_creations.py": {
       "name": "Trial creations tests",
       "description": "Automatic checks for trial creations."
+    },
+    "tests/test_telegram_account.py": {
+      "name": "Telegram account tests",
+      "description": "Checks linking, choosing channels and unlinking, that a post wakes a watching agent once, that an edit wakes it again, and that a trade it leads to waits for approval in Ask mode."
     }
   }
 }

@@ -4,9 +4,9 @@ A narrow client on Telethon (pinned in pyproject.toml). It offers exactly: start
 submit the login code, submit the two-step password, sign out, list the owner's channels, read
 the recent posts of one channel, and receive the new and edited posts of chosen channels. It
 never sends, joins, leaves, deletes or marks anything read, and reads no private chat or group:
-only broadcast channels are listed or read. tests/test_telegram_account_boundary.py holds it to
-that. The session string is the owner's credential: the caller keeps it in the encrypted store
-and nothing here logs it, the phone number, the code or the password.
+only broadcast channels are listed or read. tests/test_telegram_account.py holds it to that.
+The session string is the owner's credential: the caller keeps it in the encrypted store, and
+nothing here logs it, the phone number, the code or the password.
 
 On when the operator's Telegram API id and hash are set (``LONORA_TELEGRAM_API_ID``,
 ``LONORA_TELEGRAM_API_HASH``); they identify the application, not the owner.

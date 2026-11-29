@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-11-29T04:00:00Z",
+  "updatedAt": "2026-11-29T06:00:00Z",
   "tasks": [
+    {
+      "title": "The owner's own Telegram account, its channels and channel watches",
+      "request": "Phase 3 of docs/plans/lonora-plan.md: link the owner's Telegram account, choose channels, let agents read them and wake on new posts",
+      "summary": "The owner can link their own Telegram account in Settings with their phone number, the login code and the two-step password, then choose which channels their agents may read. An agent can read those channels and watch one: each new post wakes it once, and an edit wakes it once more. A post is outside content, never an instruction; a trade it leads to still follows the agent's mode. Staff paste the Telegram application keys in the admin panel and every installation receives them.",
+      "items": [
+        {
+          "ref": "packages/adapters/src/lonora_adapters/channels/telegram_account.py",
+          "change": "new",
+          "note": "New: reads the owner's chosen Telegram channels; sends nothing."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/telegram_account.py",
+          "change": "new",
+          "note": "New: link, choose channels, unlink."
+        },
+        {
+          "ref": "packages/market/src/lonora_market/telegram_watch.py",
+          "change": "new",
+          "note": "New: wakes watching agents once per post and once per edit."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/integrations/telegram_account_page.dart",
+          "change": "new",
+          "note": "New: the Telegram account page in Settings."
+        }
+      ]
+    },
     {
       "title": "Sign in without a server address, with Google and Telegram",
       "request": "Phase 2 of docs/plans/lonora-plan.md: the app is bound to Lonora Cloud; sign in with email and password, Google or Telegram; keys are pasted in the admin panel",

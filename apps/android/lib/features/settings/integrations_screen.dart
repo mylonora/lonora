@@ -28,6 +28,7 @@ import 'integrations/integrations_data.dart';
 import 'integrations/mcp_pages.dart';
 import 'integrations/providers_page.dart';
 import 'integrations/sources_sheet.dart';
+import 'integrations/telegram_account_page.dart';
 import 'settings_common.dart';
 
 class IntegrationsScreen extends StatefulWidget {
@@ -484,6 +485,19 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
                   ],
                 ),
                 onTap: () => _openTelegram(telegram, orderedAgents),
+              ),
+              WrapTile(
+                icon: FIcons.user,
+                title: context.t('ix_tgAccount'),
+                subtitle: context.t('ix_tgAccountHint'),
+                trailing: chevron,
+                onTap: () async {
+                  await pushSettingsPage<void>(
+                    context,
+                    const TelegramAccountPage(),
+                  );
+                  if (mounted) await _load();
+                },
               ),
             ],
           ),

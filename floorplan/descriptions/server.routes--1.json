@@ -119,6 +119,10 @@
     "apps/api/src/lonora_api/routes/memory.py": {
       "name": "Memory & owner profile",
       "description": "Reads and updates each agent's memory and the owner's own profile, preferences and the lines of what Lonora knows about them, keeping a history any change can be undone from."
+    },
+    "apps/api/src/lonora_api/routes/telegram_account.py": {
+      "name": "Telegram account requests",
+      "description": "Links the owner's Telegram account step by step, keeps its session in the vault, lets the owner choose the channels agents may read, and unlinks it."
     }
   },
   "routes": {

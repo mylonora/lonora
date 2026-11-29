@@ -163,6 +163,10 @@
     "packages/adapters/src/lonora_adapters/models/__init__.py": {
       "name": "Model adapters package",
       "description": "Marks the AI-model connections as one package; holds no logic of its own."
+    },
+    "packages/adapters/src/lonora_adapters/channels/telegram_account.py": {
+      "name": "Owner's Telegram account client",
+      "description": "Signs in to the owner's own Telegram account with a phone, a code and a two-step password, lists and reads the broadcast channels they follow, and listens for new posts. It sends nothing."
     }
   }
 }

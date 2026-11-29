@@ -1207,6 +1207,10 @@
     "apps/android/lib/state/reply_stream.dart": {
       "name": "Reply stream",
       "description": "Port of packages/core/src/reply-stream.ts (accumulateStream / seedStream)."
+    },
+    "apps/android/lib/features/settings/integrations/telegram_account_page.dart": {
+      "name": "Telegram account page",
+      "description": "Where the owner links their Telegram account with phone, code and password, picks the channels agents read, and unlinks it."
     }
   }
 }

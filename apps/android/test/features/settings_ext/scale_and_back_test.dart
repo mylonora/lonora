@@ -182,6 +182,8 @@ void main() {
           await tester.drag(inner, const Offset(0, -400));
           await tester.pump();
         }
+        // A drag that starts on a pressable row leaves its press-feedback timer; let it run out.
+        await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       });
