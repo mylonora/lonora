@@ -1,46 +1,38 @@
-# Porting Lonora's words to Android
+# Lonora's languages
 
-`port_i18n.mjs` copies the Expo app's own wording into the Android app. It never writes new
-wording: it bundles the TypeScript sources with esbuild, runs them, and writes what they hold.
+Fifteen languages, Arabic first (VISION 17): `ar`, `en`, `de`, `es`, `fr`, `he`, `it`, `ja`,
+`ko`, `nl`, `pl`, `pt-BR`, `ru`, `tr`, `zh-Hans`. Arabic and Hebrew read right to left. Every
+added language uses the fixed words of [glossary.md](glossary.md).
 
-| Output | From |
-|---|---|
-| `assets/l10n/ar.json`, `assets/l10n/en.json` (flat `key → text`) | `apps/mobile/lib/i18n.ts` (590 own keys) and its spreads `labels-shell.ts` (176 `sh_*`) and `labels-shell-extra.ts` (2); `incoming-call-labels.json` as `incoming.<key>` (16); `attention-labels.ts` as `attention.<code>` (27, the label each code names) and `attention.model.<reason>` (4) |
-| `lib/l10n/core/core_tables.g.dart` | the text tables of the `@lonora/core` modules the UI shows (owner actions, owner profile, financial boundary, agent permission errors, ChatGPT plan, agent status, agent model, capabilities, trading readiness, trade actions, order line, turn activity), module-private tables included |
-| `test/l10n/fixtures/*.json` | the TS functions' own outputs (plural phrases for 0, 1, 2, 3, 10, 11, 100 and more, `fill()`, and every ported `@lonora/core` function on a set of server-shaped inputs), plus `catalog_manifest.json` (source key counts and hashes) |
+## Where the words live
 
-Keys keep their source names; only the extra sources get a namespace. Keys keep source order.
+Arabic and English are written where they are used; each added language is one file per part
+of the product, translating all of it.
 
-## Run
+| Part | Arabic and English | Each added language |
+|---|---|---|
+| Android app | `apps/android/assets/l10n/{ar,en}.json` (the catalog), `'key': ['ar', 'en']` tables features register in code, and the core tables in `lib/l10n/core/core_tables.g.dart` | `apps/android/assets/l10n/<tag>.json`: `texts` (catalog and registered keys), `core` (core texts, keyed by their English), `plurals` (count phrases by plural category) |
+| Server | `say(locale, "English", "Arabic")` in the code, and `packages/bus/src/lonora_bus/attention_messages.json` | `packages/contracts/src/lonora_contracts/languages/<tag>.json`: `text` (keyed by the English), `attention` (by code) |
+| Chart (both copies) | the shared verbatim block of `apps/android/assets/chart/lonora-chart.js` and `apps/chart-renderer/chart-runtime/renderer.js` | the same block, `TOOLTIP_WORDS` |
+| Cloud public page | `<span class="ar">` / `<span class="en">` pairs in `cloud/site/public/index.html` | `cloud/site/public/i18n/<tag>.json`, keyed by the English span's HTML |
 
-Node 22 and esbuild are needed. esbuild comes with the repository's `pnpm install` (through
-`tsx`); without it, install esbuild anywhere and point `LONORA_I18N_TOOLS` at it, or install
-it into `tool/i18n/.tools` (ignored by git):
+The staff admin panel stays Arabic. A text a language's file lacks reads in English.
 
-```sh
-npm install --prefix apps/android/tool/i18n/.tools esbuild@0.28.2   # once, if needed
-export PATH=/opt/flutter/bin:$PATH                                   # dart, for dart format
-node apps/android/tool/i18n/port_i18n.mjs                            # from the repo root
-cd apps/android && flutter test test/l10n
-```
+The catalogs were first ported from the removed Expo app by a converter that no longer exists;
+the committed files are now the source. `apps/android/test/l10n/fixtures` keep the outputs the
+TS functions gave then, for the ported functions' tests.
 
-The converter pins `TZ=UTC` and uses fixed dates, so the same sources always give the same
-bytes. It runs `dart format` on the generated Dart file (it warns if `dart` is missing).
-`test/l10n/catalog_test.dart` fails when a source changed after the last run: run the
-converter again and commit what changes.
+## Adding or changing a text
 
-## When the sources change
+1. Write it in Arabic and English where it is used (a catalog key, a registered table, a core
+   table, or `say(...)` on the server).
+2. Add its translation to each added language's file. The language tests say what is missing:
+   `apps/android/test/l10n/languages_test.dart`, `tests/test_owner_languages.py` and the Cloud
+   site's `tests/languages.test.js`.
+3. Placeholders (`{name}`, `{0}`, `{count}`) stay exactly as in English; HTML tags on the
+   Cloud page too.
 
-- A new or changed label in `apps/mobile/lib/i18n.ts` (or the shell files, the incoming-call
-  JSON, the attention map): re-run; nothing else to do.
-- A new table in a ported `@lonora/core` module: add it to `CORE` (private tables) and
-  `buildCoreTables` in `port_i18n.mjs`; a changed function: update its Dart port in
-  `lib/l10n/core/` (each cites its TS lines) and its fixture inputs in `coreFixtures`.
-- `network-strip.tsx`'s inline waiting phrase is copied into the converter; a guard fails the
-  run if the component's text changes.
-
-## Android-only text
-
-New UI text that Lonora does not have yet is registered by the feature, never added to these
-generated files: `L10n.instance.register({'key': ['النص', 'The text']})`. Registering an
-existing Lonora key with other words fails an assert: reuse Lonora's label instead.
+A count phrase that changes with the number goes into `pluralSources`
+(`lib/l10n/plurals.dart`) and each file's `plurals`, one form per plural category of the
+language (CLDR): `one`/`other`, Hebrew `one`/`two`/`other`, Polish and Russian
+`one`/`few`/`many`/`other`, Japanese, Korean and Chinese `other`.
