@@ -159,6 +159,14 @@
     "packages/contracts/src/lonora_contracts/market_watch.py": {
       "name": "Watch shape",
       "description": "The shape of a market watch."
+    },
+    "packages/contracts/src/lonora_contracts/languages.py": {
+      "name": "The fifteen languages",
+      "description": "The fifteen language tags the server accepts, Arabic first."
+    },
+    "packages/contracts/src/lonora_contracts/owner_text.py": {
+      "name": "Owner text in each language",
+      "description": "Picks the server's words for the owner in their language: Arabic and English as written, the other thirteen from one file each, English when a word is missing."
     }
   }
 }

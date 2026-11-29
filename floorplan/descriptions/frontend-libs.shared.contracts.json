@@ -87,6 +87,10 @@
     "packages/contracts/src/visual-response.ts": {
       "name": "Rich reply shapes (apps)",
       "description": "The shapes of an agent's rich reply and its values."
+    },
+    "packages/contracts/src/languages.ts": {
+      "name": "The fifteen languages",
+      "description": "The fifteen language tags shared by the web code, Arabic first."
     }
   }
 }

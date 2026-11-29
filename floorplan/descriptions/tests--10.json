@@ -187,6 +187,14 @@
     "tests/test_telegram_account.py": {
       "name": "Telegram account tests",
       "description": "Checks linking, choosing channels and unlinking, that a post wakes a watching agent once, that an edit wakes it again, and that a trade it leads to waits for approval in Ask mode."
+    },
+    "tests/test_owner_languages.py": {
+      "name": "Server language tests",
+      "description": "Checks every added language translates every alert and owner sentence the server writes, keeps placeholders, and that pushes and bubbles follow the language."
+    },
+    "tests/owner_text_sources.py": {
+      "name": "Server owner text finder",
+      "description": "Finds every English sentence the server writes for owners, so the language tests know what each language must translate."
     }
   }
 }

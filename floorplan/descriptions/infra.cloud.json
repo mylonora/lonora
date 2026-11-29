@@ -135,6 +135,10 @@
     "cloud/site/tests/site.test.js": {
       "name": "Website tests",
       "description": "Checks registration, sign-in, sessions and the admin panel's decisions, log and export."
+    },
+    "cloud/site/tests/languages.test.js": {
+      "name": "Website language tests",
+      "description": "Checks each added language's file for the public page translates the same texts and keeps their markup."
     }
   }
 }

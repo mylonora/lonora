@@ -802,7 +802,7 @@
     },
     "apps/android/lib/features/settings/language.dart": {
       "name": "Language",
-      "description": "The interface language choice."
+      "description": "The interface language choice: one of the fifteen, or follow the phone."
     },
     "apps/android/lib/features/settings/lock_section.dart": {
       "name": "Lock section",
@@ -1090,11 +1090,11 @@
     },
     "apps/android/lib/l10n/l10n.dart": {
       "name": "L10n",
-      "description": "Lonora's words on Android."
+      "description": "Lonora's words on Android in fifteen languages, each added one loaded from its own file."
     },
     "apps/android/lib/l10n/plurals.dart": {
       "name": "Plurals",
-      "description": "The Expo app's hand-written count phrases, with its Arabic counts (one, two, 3–10, 11 and more)."
+      "description": "Count phrases: the Expo app's own Arabic and English ones, and each added language's forms by its plural categories."
     },
     "apps/android/lib/main.dart": {
       "name": "Main",
@@ -1211,6 +1211,10 @@
     "apps/android/lib/features/settings/integrations/telegram_account_page.dart": {
       "name": "Telegram account page",
       "description": "Where the owner links their Telegram account with phone, code and password, picks the channels agents read, and unlinks it."
+    },
+    "apps/android/lib/l10n/languages.dart": {
+      "name": "The fifteen languages",
+      "description": "Lonora's fifteen languages, each in its own name, which read right to left, and how any phone or saved language maps onto one of them."
     }
   }
 }
