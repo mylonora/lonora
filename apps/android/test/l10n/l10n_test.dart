@@ -126,7 +126,7 @@ void main() {
   });
 
   group('locale', () {
-    test('setLocale normalises to ar or en and notifies', () {
+    test('setLocale normalises to one of the fifteen and notifies', () {
       final seen = <Locale>[];
       l10n.localeListenable.addListener(
         () => seen.add(l10n.localeListenable.value),
@@ -134,7 +134,19 @@ void main() {
       l10n.setLocale(const Locale('en', 'GB'));
       l10n.setLocale(const Locale('ar', 'SA'));
       l10n.setLocale(const Locale('fr'));
-      expect(seen, const [Locale('en'), Locale('ar'), Locale('en')]);
+      l10n.setLocale(const Locale('he'));
+      expect(l10n.isRtl, isTrue);
+      l10n.setLocale(const Locale('pt', 'PT'));
+      expect(l10n.lang, 'pt-BR');
+      l10n.setLocale(const Locale('sv'));
+      expect(seen, const [
+        Locale('en'),
+        Locale('ar'),
+        Locale('fr'),
+        Locale('he'),
+        Locale('pt', 'BR'),
+        Locale('en'),
+      ]);
       expect(l10n.lang, 'en');
       expect(l10n.isRtl, isFalse);
     });
@@ -158,7 +170,8 @@ void main() {
       await tester.pump();
       expect(find.text('Today 2 chats'), findsOneWidget);
       expect(l10n.lang, 'en');
-      expect(l10n.delegate.isSupported(const Locale('de')), isFalse);
+      expect(l10n.delegate.isSupported(const Locale('de')), isTrue);
+      expect(l10n.delegate.isSupported(const Locale('sv')), isFalse);
     });
   });
 

@@ -6,12 +6,10 @@ library;
 import '../bidi.dart';
 import '../format.dart';
 import 'core_tables.g.dart';
-import 'text.dart';
 import 'values.dart';
 
 /// The Capabilities labels in [locale]'s language (capabilities.ts:157-159).
-CapabilityText capabilityText(String locale) =>
-    capabilityLabels[language(locale)]!;
+CapabilityText capabilityText(String locale) => capabilityTextOf(locale);
 
 String _dot(List<String?> parts) =>
     parts.where((part) => part != null && part.isNotEmpty).join(dotSeparator);
@@ -20,7 +18,7 @@ String? _day(Object? value, String locale) {
   if (!truthy(value)) return null;
   final date = parseDate(value);
   if (date == null) return null;
-  return isolate(formatDate('MMMd', language(locale), date));
+  return isolate(formatDate('MMMd', locale, date));
 }
 
 String? _waitingWrites(

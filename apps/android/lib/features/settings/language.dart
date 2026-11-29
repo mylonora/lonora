@@ -1,5 +1,5 @@
-// The interface language choice: Arabic, English, or following the phone. Shared by the Settings
-// page's Language row and the Appearance page.
+// The interface language choice: one of Lonora's fifteen languages, or following the phone.
+// Shared by the Settings page's Language row, the Appearance page and the sign-in screens.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FTileGroup;
@@ -10,56 +10,55 @@ import '../../state/actions/base.dart';
 import '../../state/actions/prefs_actions.dart';
 import 'settings_common.dart';
 
-/// A language choice. [system] follows the phone (Arabic unless the phone is in English, the
-/// rule of `LoadPrefsAction`).
-enum LanguageChoice { system, ar, en }
+/// The choice that follows the phone (its language when it is one of the fifteen, else English,
+/// the rule of `LoadPrefsAction`).
+const String followPhone = 'system';
 
-/// Whether the owner picked a language or the phone's decides.
-LanguageChoice currentLanguageChoice(String locale) {
+/// [followPhone], then the fifteen languages in the picker's order.
+const List<String> languageChoices = [followPhone, ...appLanguages];
+
+/// The owner's choice: [followPhone] when no language is stored, else the language's tag.
+String currentLanguageChoice(String locale) {
   try {
-    if (localeFollowsSystem) return LanguageChoice.system;
+    if (localeFollowsSystem) return followPhone;
   } catch (_) {
     // No device prefs registered (previews): show the effective language.
   }
-  return locale == 'en' ? LanguageChoice.en : LanguageChoice.ar;
+  return appLanguage(locale);
 }
 
-/// The language's own name («العربية», "English"), or «حسب النظام» for [LanguageChoice.system].
-String languageChoiceLabel(BuildContext context, LanguageChoice choice) =>
-    switch (choice) {
-      LanguageChoice.system => context.t('set_followSystem'),
-      LanguageChoice.ar => 'العربية',
-      LanguageChoice.en => 'English',
-    };
+/// The language's own name («العربية», "Deutsch"), or «حسب النظام» for [followPhone].
+String languageChoiceLabel(BuildContext context, String choice) =>
+    choice == followPhone
+    ? context.t('set_followSystem')
+    : languageNames[choice] ?? choice;
 
 /// Applies [choice]: a fixed language through [SetLocaleAction], or the phone's language.
-Future<void> applyLanguageChoice(BuildContext context, LanguageChoice choice) =>
-    switch (choice) {
-      LanguageChoice.ar => context.dispatchAndWait(SetLocaleAction('ar')),
-      LanguageChoice.en => context.dispatchAndWait(SetLocaleAction('en')),
-      LanguageChoice.system => context.dispatchAndWait(
-        FollowSystemLocaleAction(),
-      ),
-    };
+Future<void> applyLanguageChoice(BuildContext context, String choice) =>
+    choice == followPhone
+    ? context.dispatchAndWait(FollowSystemLocaleAction())
+    : context.dispatchAndWait(SetLocaleAction(choice));
 
-/// The language picker: a sheet with the three choices and, under them, what «Follow system»
-/// means (the Appearance page's footer); a choice applies at once.
+/// The language picker: a sheet with every choice and, under them, what «Follow system» means
+/// (the Appearance page's footer); a choice applies at once.
 Future<void> pickLanguage(BuildContext context) async {
   final locale = context.read().prefs.locale;
   final current = currentLanguageChoice(locale);
-  final chosen = await showLnSheet<LanguageChoice>(
+  final chosen = await showLnSheet<String>(
     context,
     title: context.t('language'),
-    builder: (sheet) => FTileGroup(
-      description: Text(sheet.t('set_languageHint')),
-      children: [
-        for (final choice in LanguageChoice.values)
-          ChoiceTile(
-            title: languageChoiceLabel(sheet, choice),
-            selected: choice == current,
-            onSelect: () => Navigator.of(sheet).pop(choice),
-          ),
-      ],
+    builder: (sheet) => SingleChildScrollView(
+      child: FTileGroup(
+        description: Text(sheet.t('set_languageHint')),
+        children: [
+          for (final choice in languageChoices)
+            ChoiceTile(
+              title: languageChoiceLabel(sheet, choice),
+              selected: choice == current,
+              onSelect: () => Navigator.of(sheet).pop(choice),
+            ),
+        ],
+      ),
     ),
   );
   if (chosen == null || chosen == current || !context.mounted) return;

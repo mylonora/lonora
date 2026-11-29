@@ -12,8 +12,7 @@ import 'text.dart';
 import 'values.dart';
 
 /// The model card's labels in [locale]'s language (agent-model.ts:62-64).
-AgentModelText agentModelText(String locale) =>
-    agentModelLabels[language(locale)]!;
+AgentModelText agentModelText(String locale) => agentModelTextOf(locale);
 
 /// A model's name as the owner recognizes it, isolated for Arabic text; null if none. [label]
 /// is a ModelLabel JSON (agent-model.ts:70-74).

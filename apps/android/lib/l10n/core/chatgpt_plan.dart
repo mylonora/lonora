@@ -4,7 +4,6 @@ library;
 
 import '../bidi.dart';
 import 'core_tables.g.dart';
-import 'text.dart';
 import 'values.dart';
 
 /// The ChatGPT plan's provider id (chatgpt-plan.ts:16-17).
@@ -14,7 +13,7 @@ const String chatgptProvider = 'openai_chatgpt';
 const String manageUsageUrl = 'https://chatgpt.com/settings/usage';
 
 /// The plan's labels in [locale]'s language (chatgpt-plan.ts:78-80).
-ChatGptText chatgptText(String locale) => chatgptLabels[language(locale)]!;
+ChatGptText chatgptText(String locale) => chatgptTextOf(locale);
 
 /// A Secret card that signs in with ChatGPT instead of taking a key; [card] is the
 /// OwnerAction JSON (chatgpt-plan.ts:91-99).

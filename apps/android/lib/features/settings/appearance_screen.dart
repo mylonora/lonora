@@ -63,7 +63,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
           title: context.t('language'),
           footer: context.t('set_languageHint'),
           children: [
-            for (final choice in LanguageChoice.values)
+            for (final choice in languageChoices)
               ChoiceTile(
                 title: languageChoiceLabel(context, choice),
                 selected: language == choice,

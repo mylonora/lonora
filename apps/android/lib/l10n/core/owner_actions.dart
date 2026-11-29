@@ -6,6 +6,7 @@ library;
 
 import '../bidi.dart' show dotSeparator;
 import '../fill.dart';
+import '../languages.dart';
 import 'chatgpt_plan.dart';
 import 'core_tables.g.dart';
 import 'text.dart';
@@ -17,8 +18,7 @@ import 'values.dart';
 const String ownerActionChanged = 'owner_action_card_changed';
 
 /// The card labels in [locale]'s language (owner-actions.ts:392-394).
-OwnerActionText ownerActionText(String locale) =>
-    ownerActionLabels[language(locale)]!;
+OwnerActionText ownerActionText(String locale) => ownerActionTextOf(locale);
 
 /// What a button sends: confirm (with an outcome for a resolve card, or the Mandate card's
 /// mode) or cancel (owner-actions.ts:396-405).
@@ -170,7 +170,7 @@ String? _accountLabel(Object? account, OwnerActionText text) {
 
 String _actionLabel(String? action, String lang) {
   if (action == null || action.isEmpty) return '';
-  return tradeActionLabels[lang]![action] ?? isolate(action);
+  return tradeActionTextOf(lang)[action] ?? isolate(action);
 }
 
 /// A broker card's purpose (raised only by the broker tools); null for every other card
@@ -434,8 +434,8 @@ OwnerActionSpec ownerActionCard(
   String locale,
   DateTime now,
 ) {
-  final lang = language(locale);
-  final text = ownerActionLabels[lang]!;
+  final lang = appLanguage(locale);
+  final text = ownerActionTextOf(lang);
   final facts = obj(card['facts']);
   final account = truthy(facts['several_accounts'])
       ? _accountLabel(facts['account'], text)

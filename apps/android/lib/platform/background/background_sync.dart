@@ -138,7 +138,7 @@ class BackgroundCheckDeps {
       },
       store: FilePollStore(),
       l10n: (lang) async {
-        final l10n = await L10n.load(locale: Locale(lang));
+        final l10n = await L10n.load(locale: L10n.localeOf(appLanguage(lang)));
         registerPlatformStrings(l10n);
         await LnNotifications.init(l10n, appIsolate: false);
         return l10n;

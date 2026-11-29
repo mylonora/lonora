@@ -3,16 +3,14 @@
 library;
 
 import 'core_tables.g.dart';
-import 'text.dart';
 import 'values.dart';
 
 /// The owner's words for each trade action (trade-action-labels.ts:1-27).
-TradeActionText tradeActionText(String locale) =>
-    tradeActionLabels[language(locale)]!;
+TradeActionText tradeActionText(String locale) => tradeActionTextOf(locale);
 
 /// «منفَّذ» / "Filled" … for an order-line state (order-line.ts:68-70).
 String orderLineText(String state, String locale) =>
-    orderLineLabels[locale.startsWith('ar') ? 'ar' : 'en']![state] ?? '';
+    orderLineTextOf(locale)[state] ?? '';
 
 String? _decimal(Object? value) {
   if (value is num && value.isFinite) return jsString(value);
@@ -42,7 +40,7 @@ const List<String> _volumeActions = [
 ) {
   final action = jsString(request['action']);
   final ar = locale.startsWith('ar');
-  final labels = tradeActionLabels[ar ? 'ar' : 'en']!;
+  final labels = tradeActionTextOf(locale);
   final label = action == 'buy'
       ? (ar ? 'شراء' : 'Buy')
       : action == 'sell'

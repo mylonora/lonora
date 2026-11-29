@@ -95,8 +95,11 @@ class _LonoraAppState extends State<LonoraApp> with WidgetsBindingObserver {
           locale: store.state.prefs.locale,
         ),
         builder: (context, vm) {
-          final locale = Locale(vm.locale);
-          L10n.instance.setLocale(locale);
+          final locale = L10n.localeOf(appLanguage(vm.locale));
+          // An added language switches once its file is loaded (the delegate loads it).
+          if (L10n.instance.hasLanguage(vm.locale)) {
+            L10n.instance.setLocale(locale);
+          }
           return MaterialApp.router(
             title: 'Lonora',
             debugShowCheckedModeBanner: false,

@@ -1,5 +1,9 @@
-/// Lonora's words on Android: the Expo app's own catalogs (assets/l10n/{ar,en}.json, made by
-/// tool/i18n/port_i18n.mjs), Arabic first (default `ar`, right to left) with English.
+/// Lonora's words on Android in fifteen languages ([appLanguages]), Arabic first (default `ar`,
+/// right to left like Hebrew). Arabic and English are the catalogs assets/l10n/{ar,en}.json plus
+/// the tables features register in code; each added language is one file,
+/// `assets/l10n/<tag>.json`, translating all of it: `texts` (catalog and registered keys), `core`
+/// (the @lonora/core tables, keyed by their English) and `plurals` (count phrases by plural
+/// category). A text missing in a language reads in English.
 ///
 /// ```dart
 /// final l10n = await L10n.load();                 // once, before runApp
@@ -14,10 +18,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'core/text.dart';
 import 'core/time_separators.dart';
 import 'errors.dart';
 import 'fill.dart';
 import 'format.dart';
+import 'languages.dart';
 import 'plurals.dart' as plurals;
 
 export 'attention.dart';
@@ -26,9 +32,10 @@ export 'core/core.dart';
 export 'errors.dart';
 export 'fill.dart';
 export 'format.dart';
+export 'languages.dart';
 export 'plurals.dart';
 
-/// The app's labels in Arabic and English, the current locale, and the Expo app's helpers
+/// The app's labels in its fifteen languages, the current locale, and the Expo app's helpers
 /// bound to it.
 class L10n {
   /// Catalogs given directly (tests, previews). The app uses [load].
@@ -41,10 +48,30 @@ class L10n {
 
   /// Arabic is the default and first language.
   static const Locale defaultLocale = Locale('ar');
-  static const List<Locale> supportedLocales = [Locale('ar'), Locale('en')];
+
+  /// The fifteen languages, in the picker's order.
+  static final List<Locale> supportedLocales = [
+    for (final tag in appLanguages) localeOf(tag),
+  ];
 
   static const String arAsset = 'assets/l10n/ar.json';
   static const String enAsset = 'assets/l10n/en.json';
+
+  /// The file of an added language.
+  static String assetOf(String tag) => 'assets/l10n/$tag.json';
+
+  /// The Flutter locale of one of the fifteen tags.
+  static Locale localeOf(String tag) => switch (tag) {
+    'pt-BR' => const Locale('pt', 'BR'),
+    'zh-Hans' => const Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hans',
+    ),
+    _ => Locale(tag),
+  };
+
+  /// The tag of [locale] among the fifteen, English when it is none of them.
+  static String tagOf(Locale locale) => appLanguage(locale.toLanguageTag());
 
   static L10n? _instance;
 
@@ -67,39 +94,58 @@ class L10n {
     await ensureDateFormatting();
     Map<String, String> read(String text) =>
         (jsonDecode(text) as Map<String, dynamic>).cast<String, String>();
-    return _instance = L10n(
-      ar: read(texts[0]),
-      en: read(texts[1]),
-      locale: locale,
-    );
+    final l10n = L10n(ar: read(texts[0]), en: read(texts[1]), locale: locale);
+    await l10n.useLanguage(l10n.lang, bundle: assets);
+    return _instance = l10n;
   }
 
-  /// `ar` for any Arabic locale, otherwise `en`.
-  static Locale normalize(Locale locale) =>
-      locale.languageCode.toLowerCase().startsWith('ar')
-      ? const Locale('ar')
-      : const Locale('en');
+  /// [locale] as one of the fifteen ([tagOf]).
+  static Locale normalize(Locale locale) => localeOf(tagOf(locale));
 
   final Map<String, Map<String, String>> _catalogs;
   final ValueNotifier<Locale> _locale;
   final Set<String> _missing = {};
 
-  /// The current locale, `ar` or `en`.
+  /// The current locale, one of [supportedLocales].
   Locale get locale => _locale.value;
 
   /// Notifies when the locale changes (the app rebuilds with it).
   ValueListenable<Locale> get localeListenable => _locale;
 
-  /// `ar` or `en`: the `locale` the TS functions take.
-  String get lang => _locale.value.languageCode;
+  /// The current language's tag (`ar`, `en`, `de`, `pt-BR`…): the `locale` the TS functions take.
+  String get lang => tagOf(_locale.value);
 
-  /// Arabic reads right to left (the TS `rtl = locale === "ar"`).
-  bool get isRtl => lang == 'ar';
+  /// Arabic and Hebrew read right to left.
+  bool get isRtl => isRtlLanguage(lang);
   TextDirection get textDirection =>
       isRtl ? TextDirection.rtl : TextDirection.ltr;
 
-  /// Switches the language; persisting the choice is the app store's job.
+  /// Switches the language; persisting the choice is the app store's job, and an added
+  /// language's file is loaded first by [useLanguage] (until then its texts read in English).
   void setLocale(Locale locale) => _locale.value = normalize(locale);
+
+  /// Whether [tag]'s texts are here (Arabic and English always; an added language once loaded).
+  bool hasLanguage(String tag) => _catalogs.containsKey(appLanguage(tag));
+
+  /// Loads [tag]'s file once, when it is an added language (Arabic and English are always here).
+  Future<void> useLanguage(String tag, {AssetBundle? bundle}) async {
+    if (_catalogs.containsKey(tag) || !appLanguages.contains(tag)) return;
+    final text = await (bundle ?? rootBundle).loadString(assetOf(tag));
+    addLanguage(tag, jsonDecode(text) as Map<String, dynamic>);
+  }
+
+  /// Adds an added language from its file's contents (`texts`, `core`, `plurals`).
+  void addLanguage(String tag, Map<String, dynamic> file) {
+    Map<String, dynamic> part(String name) =>
+        (file[name] as Map<String, dynamic>?) ?? const {};
+    _catalogs[tag] = part('texts').cast<String, String>();
+    coreTranslations[tag] = part('core').cast<String, String>();
+    plurals.pluralTranslations[tag] = {
+      for (final MapEntry(:key, :value) in part('plurals').entries)
+        key: (value as Map<String, dynamic>).cast<String, String>(),
+    };
+    coreTranslationsVersion++;
+  }
 
   /// The delegate to give MaterialApp (with the Global*Localizations delegates).
   LocalizationsDelegate<L10n> get delegate => L10nDelegate(this);
@@ -111,9 +157,9 @@ class L10n {
   /// Every key, in source order.
   Iterable<String> get keys => _catalogs['en']!.keys;
 
-  /// The raw label of [key] in [language] (`ar` or `en`, default the current one): a key
-  /// missing there reads in English, a key missing everywhere reads as itself, and both are
-  /// reported in debug builds.
+  /// The raw label of [key] in [language] (a tag, default the current one): a key missing there
+  /// reads in English, a key missing everywhere reads as itself, and both are reported in debug
+  /// builds.
   String translate(String key, [String? language]) {
     final lang = language ?? this.lang;
     final own = _catalogs[lang]?[key];
@@ -152,9 +198,10 @@ class L10n {
     );
   }
 
-  /// Adds a feature's own labels, as `'key': ['ar text', 'en text']`, for Android-only UI.
-  /// Lonora's existing labels are never replaced: reuse them instead (a different text for
-  /// an existing key fails an assert in debug builds and is ignored).
+  /// Adds a feature's own labels, as `'key': ['ar text', 'en text']`, for Android-only UI; each
+  /// added language's file translates them under the same key. Lonora's existing labels are
+  /// never replaced: reuse them instead (a different text for an existing key fails an assert in
+  /// debug builds and is ignored).
   void register(Map<String, List<String>> table) {
     for (final MapEntry(:key, :value) in table.entries) {
       if (value.length != 2) {
@@ -210,15 +257,20 @@ class L10nDelegate extends LocalizationsDelegate<L10n> {
   final L10n l10n;
 
   @override
-  bool isSupported(Locale locale) {
-    final code = locale.languageCode.toLowerCase();
-    return code == 'ar' || code == 'en';
-  }
+  bool isSupported(Locale locale) =>
+      matchLanguage(locale.toLanguageTag()) != null;
 
   @override
   Future<L10n> load(Locale locale) {
-    l10n.setLocale(locale);
-    return SynchronousFuture(l10n);
+    final tag = L10n.tagOf(locale);
+    if (l10n._catalogs.containsKey(tag)) {
+      l10n.setLocale(locale);
+      return SynchronousFuture(l10n);
+    }
+    return l10n.useLanguage(tag).then((_) {
+      l10n.setLocale(locale);
+      return l10n;
+    });
   }
 
   @override

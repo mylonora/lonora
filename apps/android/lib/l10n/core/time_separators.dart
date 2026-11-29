@@ -4,7 +4,6 @@
 library;
 
 import '../format.dart';
-import 'text.dart';
 import 'values.dart';
 
 int _localDay(DateTime date) =>
@@ -38,12 +37,11 @@ String formatTimeSeparator(
   final date = parseDate(createdAt);
   if (date == null) return '';
   final clock = (now ?? DateTime.now()).toLocal();
-  final lang = language(locale);
-  final time = formatDate('jm', lang, date);
+  final time = formatDate('jm', locale, date);
   if (_localDay(clock) == _localDay(date)) return time;
   final day = formatDate(
     date.year != clock.year ? 'yMMMMd' : 'MMMMd',
-    lang,
+    locale,
     date,
   );
   return '$day $time';

@@ -5,6 +5,8 @@ library;
 
 import '../bidi.dart';
 import '../format.dart';
+import '../languages.dart';
+import '../plurals.dart' show pluralIn;
 import 'core_tables.g.dart';
 import 'text.dart';
 import 'values.dart';
@@ -13,7 +15,7 @@ export '../bidi.dart' show isolate, listSeparator;
 
 /// The trading-safety sheet's labels in [locale]'s language (trading-readiness.ts:73-75).
 TradingSafetyText tradingSafetyText(String locale) =>
-    tradingSafetyLabels[language(locale)]!;
+    tradingSafetyTextOf(locale);
 
 /// A short local time today, otherwise day and time; isolated for Arabic text
 /// (trading-readiness.ts:77-88: `toLocaleString(language, {hour, minute: "2-digit"})`, with
@@ -26,7 +28,12 @@ String readinessTime(Object iso, String locale, DateTime now) {
       when.year == local.year &&
       when.month == local.month &&
       when.day == local.day;
-  final lang = language(locale);
+  final lang = appLanguage(locale);
+  if (lang != 'ar' && lang != 'en') {
+    // An added language: its own day and time forms.
+    final time = formatDate('jm', lang, when);
+    return isolate(sameDay ? time : '${formatDate('MMMd', lang, when)} $time');
+  }
   final pattern = sameDay
       ? 'hh:mm a'
       : lang == 'ar'
@@ -47,67 +54,61 @@ String tradingReadinessLine(
   final lang = language(locale);
   final ar = lang == 'ar';
   final params = obj(readiness['params']);
-  String until(Object? iso, String openEn, String openAr) => truthy(iso)
-      ? '${ar ? 'حتى' : 'until'} ${readinessTime(iso!, locale, now)}'
-      : ar
-      ? openAr
-      : openEn;
+  String word(String key) => androidCoreTexts[key]!.pick(locale);
+  String until(Object? iso) => truthy(iso)
+      ? '${word('readiness.until')} ${readinessTime(iso!, locale, now)}'
+      : word('readiness.untilStopped');
   switch (readiness['state']) {
     case 'no_trading':
-      return ar
-          ? 'لا يتداول$dotSeparatorتحليل فقط'
-          : 'No trading${dotSeparator}analysis only';
+      return '${word('readiness.noTrading')}$dotSeparator${word('readiness.analysisOnly')}';
     case 'agent_paused':
-      return ar
-          ? 'الوكيل متوقف مؤقتًا$dotSeparatorلا صفقات جديدة'
-          : 'Agent paused${dotSeparator}no new trades';
+      return '${word('readiness.agentPaused')}$dotSeparator${word('readiness.noNewTrades')}';
     case 'uncertain':
       final count = number(params['count']) ?? 1;
-      final head = ar
-          ? count == 1
-                ? 'عملية بانتظار تأكيد الوسيط'
-                : 'عمليات بانتظار تأكيد الوسيط: ${isolate(jsString(count))}'
-          : count == 1
-          ? '1 operation awaiting broker confirmation'
-          : '${jsString(count)} operations awaiting broker confirmation';
+      final head =
+          pluralIn(locale, 'operationsAwaitingBroker', count) ??
+          (ar
+              ? count == 1
+                    ? 'عملية بانتظار تأكيد الوسيط'
+                    : 'عمليات بانتظار تأكيد الوسيط: ${isolate(jsString(count))}'
+              : count == 1
+              ? '1 operation awaiting broker confirmation'
+              : '${jsString(count)} operations awaiting broker confirmation');
       final symbol = str(params['symbol']);
       final held = symbol != null && symbol.isNotEmpty
-          ? ar
-                ? '$dotSeparatorالمخاطرة الجديدة على ${isolate(symbol)} معلّقة'
-                : '${dotSeparator}new risk on $symbol held'
+          ? dotSeparator +
+                word('readiness.riskHeld')
+                    .replaceAll('{symbol}', ar ? isolate(symbol) : symbol)
           : '';
       return head + held;
     case 'ask_me':
-      return ar ? 'يسألك قبل كل صفقة' : 'Asks you before each trade';
+      return word('readiness.asksFirst');
     case 'on_its_own':
       // Full: every account and market, until the mode changes; no grant terms apply.
       if (readiness['trading_mode'] == 'full') {
-        return ar ? 'يتداول باستقلال' : 'Trades on its own';
+        return word('readiness.onItsOwn');
       }
       final accounts = number(params['account_count']) ?? 1;
       if (accounts > 1) {
-        return ar
-            ? 'يتداول باستقلال على ${isolate(jsString(accounts))} حسابات'
-            : 'Trades on its own on ${jsString(accounts)} accounts';
+        return pluralIn(locale, 'onItsOwnAccounts', accounts) ??
+            (ar
+                ? 'يتداول باستقلال على ${isolate(jsString(accounts))} حسابات'
+                : 'Trades on its own on ${jsString(accounts)} accounts');
       }
       final accountId = str(params['account_id']);
       final account = truthy(accountId) ? accountName?.call(accountId!) : null;
-      final text = tradingSafetyLabels[lang]!;
+      final text = tradingSafetyTextOf(locale);
       final markets = truthy(params['full_delegation'])
           ? text.fullDelegation
           : params['symbol_scope'] == 'account'
           ? text.allPairs
           : strings(params['symbols']).map(isolate).join(listSeparator(locale));
-      final end = until(
-        params['valid_until'],
-        'until you stop it',
-        'حتى توقفه',
-      );
+      final end = until(params['valid_until']);
       final named = account != null && account.isNotEmpty
           ? '$dotSeparator${isolate(account)}'
           : '';
       final scope = markets.isNotEmpty ? '$dotSeparator$markets' : '';
-      return '${ar ? 'يتداول باستقلال' : 'Trades on its own'}$named$scope$dotSeparator$end';
+      return '${word('readiness.onItsOwn')}$named$scope$dotSeparator$end';
   }
   return '';
 }

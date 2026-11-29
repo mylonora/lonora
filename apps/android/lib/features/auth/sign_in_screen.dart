@@ -20,11 +20,11 @@ import '../../app/routes.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
-import '../../state/actions/prefs_actions.dart';
 import '../../state/actions/session_actions.dart';
 import '../../state/app_state.dart';
 import '../../core/api/api_error.dart';
 import '../../platform/google_identity.dart';
+import '../settings/language.dart';
 import '../settings/settings_common.dart';
 import 'auth_widgets.dart';
 import 'cloud.dart';
@@ -207,10 +207,8 @@ class _SignInScreenState extends State<SignInScreen> {
         children: [
           ScreenHeader(
             trailing: _LanguageChip(
-              label: locale == 'ar' ? 'English' : 'العربية',
-              onTap: () => context.dispatch(
-                SetLocaleAction(locale == 'ar' ? 'en' : 'ar'),
-              ),
+              label: languageNames[appLanguage(locale)]!,
+              onTap: () => pickLanguage(context),
             ),
           ),
           Expanded(
@@ -684,10 +682,8 @@ class _CloudSignInState extends State<_CloudSignIn> {
         children: [
           ScreenHeader(
             trailing: _LanguageChip(
-              label: locale == 'ar' ? 'English' : 'العربية',
-              onTap: () => context.dispatch(
-                SetLocaleAction(locale == 'ar' ? 'en' : 'ar'),
-              ),
+              label: languageNames[appLanguage(locale)]!,
+              onTap: () => pickLanguage(context),
             ),
           ),
           Expanded(

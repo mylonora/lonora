@@ -15,17 +15,22 @@ import 'package:intl/intl.dart';
 
 import 'core/text.dart';
 import 'core/values.dart';
+import 'languages.dart';
 
-/// Loads the date symbols of both app languages (DateFormat needs them); [L10n.load] runs it.
+/// Loads the date symbols of every app language (DateFormat needs them); [L10n.load] runs it.
 Future<void> ensureDateFormatting() async {
-  await initializeDateFormatting('ar');
-  await initializeDateFormatting('en');
+  for (final tag in appLanguages) {
+    await initializeDateFormatting(intlLocale(tag));
+  }
 }
 
 /// `Intl.DateTimeFormat` output of an `intl` pattern, with ICU's narrow no-break space before
 /// AM/PM printed as the space JavaScript engines use, and the digits of [dateDigits].
 String formatDate(String pattern, String locale, DateTime date) => dateDigits(
-  DateFormat(pattern, locale).format(date).replaceAll('\u{202f}', ' '),
+  DateFormat(
+    pattern,
+    intlLocale(appLanguage(locale)),
+  ).format(date).replaceAll('\u{202f}', ' '),
   locale,
 );
 

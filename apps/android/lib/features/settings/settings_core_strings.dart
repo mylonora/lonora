@@ -13,8 +13,8 @@ const Map<String, List<String>> _settingsStrings = {
   // Appearance and language.
   'set_followSystem': ['حسب النظام', 'Follow system'],
   'set_languageHint': [
-    '«حسب النظام» يستخدم العربية ما لم تكن لغة الهاتف الإنجليزية.',
-    '“Follow system” uses Arabic unless the phone is set to English.',
+    '«حسب النظام» يستخدم لغة الهاتف إن كانت من هذه اللغات، وإلا الإنجليزية.',
+    '“Follow system” uses the phone’s language when it is one of these, otherwise English.',
   ],
   // Notifications on this phone.
   'set_thisPhone': ['على هذا الهاتف', 'On this phone'],

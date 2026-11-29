@@ -1,11 +1,44 @@
-/// The Expo app's hand-written count phrases, with its Arabic counts (one, two, 3–10, 11 and more).
-/// [locale] is the app locale, `ar` or `en`, as in the TS.
+/// The Expo app's hand-written count phrases, with its Arabic counts (one, two, 3–10, 11 and more),
+/// and every added language's own plural forms (CLDR categories, from its file's `plurals`).
+/// [locale] is the app's language tag.
 library;
+
+import 'package:intl/intl.dart';
+
+import 'languages.dart';
+
+/// The added languages' count phrases: tag → phrase id → plural category → text with `{count}`.
+/// [L10n] fills a language's entry when it loads that language's file.
+final Map<String, Map<String, Map<String, String>>> pluralTranslations = {};
+
+/// [count]'s plural category in [locale]'s language (CLDR): zero, one, two, few, many or other.
+String pluralCategory(String locale, num count) => Intl.pluralLogic(
+  count,
+  locale: intlLocale(appLanguage(locale)),
+  zero: 'zero',
+  one: 'one',
+  two: 'two',
+  few: 'few',
+  many: 'many',
+  other: 'other',
+  useExplicitNumberCases: false,
+);
+
+/// Phrase [id] for [count] in an added language, from its file; null in Arabic and English
+/// (their phrases are written here) and when the file lacks it.
+String? pluralIn(String locale, String id, num count) {
+  final forms = pluralTranslations[appLanguage(locale)]?[id];
+  if (forms == null) return null;
+  final text = forms[pluralCategory(locale, count)] ?? forms['other'];
+  return text?.replaceAll('{count}', '$count');
+}
 
 /// «محادثة واحدة» / "one chat" (apps/mobile/lib/i18n.ts:997-1004 `chatsWord`). English
 /// writes 2 in digits like every other count (Arabic keeps its dual).
 String chatsWord(String locale, int count) {
-  if (locale == 'en') return count == 1 ? 'one chat' : '$count chats';
+  final added = pluralIn(locale, 'chats', count);
+  if (added != null) return added;
+  if (locale != 'ar') return count == 1 ? 'one chat' : '$count chats';
   if (count == 1) return 'محادثة واحدة';
   if (count == 2) return 'محادثتان';
   return count <= 10 ? '$count محادثات' : '$count محادثة';
@@ -14,7 +47,9 @@ String chatsWord(String locale, int count) {
 /// The toast after the offline queue went out by itself (Q6), with Web's Arabic plural forms
 /// (apps/mobile/lib/i18n.ts:1005-1016 `waitingSentText`).
 String waitingSentText(String locale, int count) {
-  if (locale == 'en') {
+  final added = pluralIn(locale, 'waitingSent', count);
+  if (added != null) return added;
+  if (locale != 'ar') {
     return count == 1
         ? 'One waiting message was sent'
         : count == 2
@@ -32,7 +67,9 @@ String waitingSentText(String locale, int count) {
 /// (apps/mobile/lib/i18n.ts:1017-1023 `agentsWord`). English writes 2 in digits like every
 /// other count (Arabic keeps its dual).
 String agentsWord(String locale, int count) {
-  if (locale == 'en') return count == 1 ? 'one agent' : '$count agents';
+  final added = pluralIn(locale, 'agents', count);
+  if (added != null) return added;
+  if (locale != 'ar') return count == 1 ? 'one agent' : '$count agents';
   if (count == 1) return 'وكيل واحد';
   if (count == 2) return 'وكيلان';
   return count <= 10
@@ -46,6 +83,8 @@ String agentsWord(String locale, int count) {
 /// (apps/mobile/components/shell/network-strip.tsx:33-46).
 String networkWaitingText(String locale, int queued) {
   if (queued <= 0) return '';
+  final added = pluralIn(locale, 'networkWaiting', queued);
+  if (added != null) return added;
   if (locale == 'ar') {
     return queued == 1
         ? 'رسالة واحدة تنتظر'

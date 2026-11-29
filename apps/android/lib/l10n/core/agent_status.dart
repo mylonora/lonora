@@ -9,8 +9,7 @@ import 'trading_readiness.dart';
 import 'values.dart';
 
 /// The status labels in [locale]'s language (agent-status.ts:98-100).
-AgentStatusText agentStatusText(String locale) =>
-    agentStatusLabels[language(locale)]!;
+AgentStatusText agentStatusText(String locale) => agentStatusTextOf(locale);
 
 String? _metricLabel(Object? metric, AgentStatusText text) =>
     agentStatusMetrics.contains(metric) ? text[metric as String] : null;

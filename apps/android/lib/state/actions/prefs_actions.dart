@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../app/services.dart';
 import '../../core/json.dart';
 import '../../core/storage/local_store.dart';
+import '../../l10n/l10n.dart';
 import '../app_state.dart';
 import 'base.dart';
 
@@ -55,11 +56,9 @@ class LoadPrefsAction extends AppAction {
     );
   }
 
-  /// Lonora is Arabic-first; English when the phone itself is not in Arabic and is English.
-  static String _systemDefaultLocale() {
-    final system = PlatformDispatcher.instance.locale.languageCode;
-    return system == 'en' ? 'en' : 'ar';
-  }
+  /// The phone's language when it is one of Lonora's fifteen, English otherwise.
+  static String _systemDefaultLocale() =>
+      appLanguage(PlatformDispatcher.instance.locale.toLanguageTag());
 }
 
 void _applyNativeNightMode(AppThemeMode mode) {
@@ -90,6 +89,7 @@ class SetLocaleAction extends AppAction {
 
   @override
   Future<AppState> reduce() async {
+    await L10n.instance.useLanguage(locale);
     await devicePrefs.setString(_localeKey, locale);
     return state.copyWith(prefs: state.prefs.copyWith(locale: locale));
   }
@@ -103,11 +103,9 @@ class FollowSystemLocaleAction extends AppAction {
   @override
   Future<AppState> reduce() async {
     await devicePrefs.remove(_localeKey);
-    return state.copyWith(
-      prefs: state.prefs.copyWith(
-        locale: LoadPrefsAction._systemDefaultLocale(),
-      ),
-    );
+    final locale = LoadPrefsAction._systemDefaultLocale();
+    await L10n.instance.useLanguage(locale);
+    return state.copyWith(prefs: state.prefs.copyWith(locale: locale));
   }
 }
 
