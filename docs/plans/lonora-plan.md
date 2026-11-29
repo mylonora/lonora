@@ -370,9 +370,27 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 3.6: `telegram_channel` watches are left out of the market watcher's polling; the existing watch tools create, list, pause and cancel them.
 - 3.7: the page opens from a "Telegram account" tile placed after the Telegram tile in Integrations and feeds.
 
+- 4.1: the follow-the-phone rule matches by language: any Portuguese reads Português (Brasil), any Chinese 简体中文, `iw` Hebrew; an owner's stored choice ('ar' or 'en') is kept.
+- 4.1: the sign-in chip keeps its label (English, or Arabic on an English screen) and opens the picker; the Appearance page lists the fifteen, and its follow-the-phone line says the new rule (its Arabic and English goldens change for that alone: the old line would be false).
+- 4.1: numbers keep the English grouping in every language but Arabic, so prices read as the broker shows them; dates use each language's own month and day names.
+- 4.2: an added language's file holds `texts` (catalog and registered keys), `core` (core texts keyed by their English, so a changed English shows as missing) and `plurals`; it is loaded when chosen, and a missing text reads in English.
+- 4.2: the converter that read the deleted Expo app is removed and its notes rewritten as docs/i18n/README.md; the two catalog tests that compared against those sources went with it.
+- 4.3: count phrases with a number use each language's CLDR plural categories (`intl`); other texts with a count are phrased so the noun does not change with it.
+- 4.4: translations were written per language by subagents on a cheaper model from one set of sources, checked by script (every id, placeholders, HTML tags, plural forms) and in samples against the glossary.
+- 4.5: server owner text goes through `say(locale, en, ar)` in `lonora_contracts.owner_text`, one file per added language (`lonora_contracts/languages/<tag>.json`); an unknown language reads English, where it read Arabic before.
+- 4.5: the conversation language is the owner's reply language mapped to the nearest of the fifteen; without one, Arabic script reads Arabic and Latin text reads the app's language when it is an added one.
+- 4.5: a signed-in owner's push language follows the app language when it changes.
+- 4.5: the fixed-card guard and the card height measure every language: their words come from the language files, the server taking the app's translation where the English is the same.
+- 4.5: the agents' own chart captures (`chart_snapshot`) stay Arabic and English: widening that always-loaded tool would pass the tool schema budget.
+- 4.6: the chart library carries English and Simplified Chinese; the eleven others register their tooltip words in the shared verbatim block.
+- 4.7: the Cloud page shows its English spans in an added language's words from `/i18n/<tag>.json`; the account's language is a new `language` column, added to an existing database at start, because the old `lang` column's check allows only Arabic and English and rebuilding a table other tables reference is riskier.
+- 4.7: Hebrew and Japanese goldens show the test engine's placeholder glyphs (its fonts have neither script): they prove nothing overflows, not the glyphs' shapes.
+
 ## Owner checklist
 
 What only the owner can do, in order, with what he should see.
+
+- Before the server steps of any phase: `sudo git -C /srv/lonora/src pull`, then `sudo systemctl restart lonora-site`. The website and `customer.sh` run from that copy, so without it the site keeps its old code.
 
 - Phase 0: nothing to do. Future Claude sessions on this repository prepare themselves at start.
 - Phase 1, on the server: add `SETTINGS_KEY=` with the output of `openssl rand -base64 32` to `/srv/lonora/site.env` (keep a copy), then `sudo systemctl restart lonora-site`. You should see «مفاتيح المشغّل» at the top of the admin panel.
@@ -388,3 +406,5 @@ What only the owner can do, in order, with what he should see.
 - Phase 3, my.telegram.org: sign in with a Telegram account of the company, open «API development tools», create an application. Paste **api_id** in «Telegram API ID» and **api_hash** in «Telegram API hash» in the admin panel. Telegram may restrict accounts it sees as automated; the customers' own accounts only read channels, which keeps that risk low but not zero.
 - Phase 3, on the phone, with a test customer: Settings, Integrations and feeds, «حساب Telegram». Enter the phone number, the code Telegram sends, and the two-step password if there is one. Your channels appear; tap one to choose it.
 - Phase 3, in chat: tell an agent "watch the channel <name> and tell me about each new post". When the channel posts, the agent should report it; in Ask mode a trade it proposes waits for your approval on a card.
+- Phase 4, on the server: after the pull and restart above, `sudo customer.sh release <the commit on main>` and `sudo customer.sh app-release <the commit on main>`. The website's language menu (top of the page) lists the fifteen languages.
+- Phase 4, on the phone: install the new app; Settings, Language: choose Deutsch, then עברית (the screens turn right to left), then back. Pushes from then on come in the chosen language. The translations were written by Claude and checked by script and in samples, not by native speakers: ask a speaker of each language to read the app before you advertise it.
