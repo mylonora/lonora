@@ -10,7 +10,7 @@ import json
 import logging
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import timedelta
@@ -107,12 +107,17 @@ class FakeService:
                 raise LonoraError("broker_provisioning_unavailable", 502)
             return {"token": self.token()}
         if op == "audit":
-            return {"rows": [{"at": "2026-11-28T10:00:00Z", "op": o, "account_id": None, "result": "ok"} for o in self.ops[:-1]]}
+            return {
+                "rows": [
+                    {"at": "2026-11-28T10:00:00Z", "op": o, "account_id": None, "result": "ok"}
+                    for o in self.ops[:-1]
+                ]
+            }
         raise AssertionError(op)
 
 
 @contextmanager
-def hosted_mode(service: FakeService) -> Iterator[None]:
+def hosted_mode(service: FakeService) -> Generator[None]:
     from lonora_adapters.brokers.hosted_provisioning import KEY, URL, HostedProvisioning
 
     with (
@@ -255,7 +260,9 @@ async def test_the_service_token_is_renewed_and_a_failing_renewal_warns_before_e
             assert await version(connection_id) == before + 1
             # A failing renewal with over 7 days left only waits; under 7 days it warns.
             service.renew_fails = True
-            await renew_hosted_token(db, secrets, fixture.owner, now=now + timedelta(days=3, minutes=1))
+            await renew_hosted_token(
+                db, secrets, fixture.owner, now=now + timedelta(days=3, minutes=1)
+            )
             assert await expiring() == []
             await renew_hosted_token(db, secrets, fixture.owner, now=now + timedelta(days=8))
             items = await expiring()
@@ -264,7 +271,9 @@ async def test_the_service_token_is_renewed_and_a_failing_renewal_warns_before_e
             # Trading goes on with the current token, and the next good renewal withdraws it.
             assert await version(connection_id) == before + 1
             service.renew_fails = False
-            await renew_hosted_token(db, secrets, fixture.owner, now=now + timedelta(days=8, minutes=20))
+            await renew_hosted_token(
+                db, secrets, fixture.owner, now=now + timedelta(days=8, minutes=20)
+            )
             assert [i.status for i in await expiring()] == ["suppressed"]
             assert await version(connection_id) == before + 2
             lease = json.loads(await broker_value(fixture, METAAPI_TOKEN_LEASE) or "{}")
@@ -342,13 +351,20 @@ async def test_an_owner_entered_token_is_left_untouched_on_lonora_cloud() -> Non
             assert again["asks_for"] == ["PASSWORD"]
             await world.save(again["owner_action"]["id"], {"PASSWORD": PASSWORD})
             await world.gateway()
-            assert (await world.card(again["owner_action"]["id"])).result["provisioning"] == "connected"
+            assert (await world.card(again["owner_action"]["id"])).result[
+                "provisioning"
+            ] == "connected"
             secrets = BrokerSecrets(fixture.runtime.db, key(fixture), fixture.owner)
-            await renew_hosted_token(fixture.runtime.db, secrets, fixture.owner, now=utcnow() + timedelta(days=30))
+            await renew_hosted_token(
+                fixture.runtime.db, secrets, fixture.owner, now=utcnow() + timedelta(days=30)
+            )
             assert service.ops == []
             assert await broker_value(fixture, METAAPI_TOKEN) == TOKEN
             assert await broker_value(fixture, METAAPI_TOKEN_LEASE) is None
-            assert (await fixture.request("GET", "/trading/provisioning")) == {"hosted": False, "audit": []}
+            assert (await fixture.request("GET", "/trading/provisioning")) == {
+                "hosted": False,
+                "audit": [],
+            }
     finally:
         FakeMetaApiBroker.terminals.clear()
         await clean(fixture)
