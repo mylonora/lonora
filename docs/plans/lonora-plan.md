@@ -286,7 +286,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 1.4 The owner sees every use
 - [x] 1.5 Android
 - [x] 1.6 Documents
-- [ ] Phase 1 gate passed and merged to `main`
+- [x] Phase 1 gate passed and merged to `main`
 
 **Phase 2**
 - [ ] 2.1 Amendment 8
