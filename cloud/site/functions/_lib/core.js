@@ -151,6 +151,8 @@ export async function readJson(request, maxBytes = 8192) {
 }
 
 export const USES = ["watch", "trade", "analysis", "news", "brief", "other"];
+// Lonora's fifteen languages (plan Phase 4), Arabic first.
+export const LANGUAGES = ["ar", "en", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "tr", "zh-Hans"];
 const EMAIL = /^[^\s@<>()[\]\\,;:"]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 function text(value, min, max) {
@@ -168,14 +170,16 @@ export function validateRegistration(body, { password = true } = {}) {
   if (password && (typeof body.password !== "string" || body.password.length < 10 || body.password.length > 128)) return { error: "password" };
   const country = typeof body.country === "string" ? body.country.trim().toUpperCase() : "";
   if (!/^[A-Z]{2}$/.test(country)) return { error: "country" };
-  if (body.lang !== "ar" && body.lang !== "en") return { error: "lang" };
+  if (!LANGUAGES.includes(body.lang)) return { error: "lang" };
   const broker = body.broker === undefined || body.broker === "" ? null : text(body.broker, 1, 80);
   if (body.broker && !broker) return { error: "broker" };
   const uses = Array.isArray(body.uses) ? [...new Set(body.uses)] : [];
   if (uses.length > USES.length || uses.some((u) => !USES.includes(u))) return { error: "uses" };
   if (body.accept_terms !== true) return { error: "accept_terms" };
   if (body.accept_risk !== true) return { error: "accept_risk" };
-  return { value: { email, name, password: body.password, country, lang: body.lang, broker, uses } };
+  // `lang` keeps Arabic or English (the table's own check); `language` is the chosen one of the fifteen.
+  const lang = body.lang === "ar" ? "ar" : "en";
+  return { value: { email, name, password: body.password, country, lang, language: body.lang, broker, uses } };
 }
 
 // Staff sign in at the reverse proxy (basic_auth on /admin and /api/admin in cloud/host/Caddyfile), which
@@ -196,7 +200,7 @@ export function publicAccount(a) {
     email: a.email,
     name: a.name,
     status: a.status,
-    lang: a.lang,
+    lang: a.language || a.lang,
     created_at: a.created_at,
     reason: a.status === "rejected" || a.status === "suspended" ? a.reason || null : null,
     instance_url: a.status === "active" ? a.instance_url : null,

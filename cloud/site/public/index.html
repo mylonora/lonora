@@ -49,7 +49,7 @@ html[dir="ltr"]{--dir:1}
 html{background:var(--bg);-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--nav-h) + 16px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:300;font-size:17px;line-height:1.7;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden;text-rendering:optimizeLegibility}
 html[lang="ar"] body{font-weight:340;line-height:1.85}
-html[lang="ar"] .en,html[lang="en"] .ar{display:none!important}
+html[lang="ar"] .en,html:not([lang="ar"]) .ar{display:none!important}
 img,svg,canvas{display:block;max-width:100%}
 a{color:inherit}
 button{font:inherit;color:inherit}
@@ -128,6 +128,7 @@ html[dir="rtl"] .btn:hover .arrow{transform:scaleX(-1) translateX(3px)}
 .lang-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink-2);cursor:pointer;font-size:13px;transition:border-color var(--t2),color var(--t2)}
 .lang-btn:hover{border-color:var(--line-3);color:var(--ink)}
 .lang-btn svg{width:15px;height:15px}
+.lang-btn select{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
 .menu-btn{display:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line-2);background:rgba(255,255,255,.03);align-items:center;justify-content:center;cursor:pointer}
 .menu-btn span{position:relative;width:16px;height:1.5px;background:var(--ink);transition:transform var(--t2) var(--ease),background-color var(--t1)}
 .menu-btn span::before,.menu-btn span::after{content:"";position:absolute;inset-inline:0;height:1.5px;background:var(--ink);transition:transform var(--t2) var(--ease)}
@@ -961,7 +962,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
       <a href="#company" data-route="company"><span class="ar">الشركة</span><span class="en">Company</span></a>
     </nav>
     <div class="nav-actions">
-      <button class="lang-btn" type="button" data-lang-toggle aria-label="Switch language"><svg aria-hidden="true"><use href="#i-globe"/></svg><span class="ar">English</span><span class="en">العربية</span></button>
+      <label class="lang-btn"><svg aria-hidden="true"><use href="#i-globe"/></svg><select data-lang-select aria-label="Language"><option value="ar">العربية</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="he">עברית</option><option value="it">Italiano</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="nl">Nederlands</option><option value="pl">Polski</option><option value="pt-BR">Português (Brasil)</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="zh-Hans">简体中文</option></select></label>
       <a class="btn btn-ghost btn-sm hide-sm" href="#login" data-auth="out"><span class="ar">دخول</span><span class="en">Sign in</span></a>
       <a class="btn btn-primary btn-sm hide-sm" href="#start" data-auth="out"><span class="ar">أنشئ حسابًا</span><span class="en">Create account</span></a>
       <a class="btn btn-primary btn-sm hide-sm" href="#account" data-auth="in" hidden><span class="ar">حسابي</span><span class="en">My account</span></a>
@@ -1959,7 +1960,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
               <div class="field"><label for="r-pass"><span class="ar">كلمة المرور</span><span class="en">Password</span></label><div class="pw"><input class="input" id="r-pass" name="password" type="password" autocomplete="new-password" dir="ltr" minlength="10" maxlength="128" required aria-describedby="h-r-pass e-r-pass"><button type="button" data-pw aria-label="Show password"><svg aria-hidden="true"><use href="#i-eye"/></svg></button></div><div class="meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="hint" id="h-r-pass"><span class="ar">من 10 إلى 128 حرفًا.</span><span class="en">10 to 128 characters.</span></span><span class="err" id="e-r-pass"></span></div>
               <div class="about-2">
                 <div class="field"><label for="r-country"><span class="ar">البلد</span><span class="en">Country</span></label><select class="input" id="r-country" name="country" required aria-describedby="e-r-country"><option value="" data-ar="اختر بلدك" data-en="Choose your country">اختر بلدك</option><optgroup label="الدول العربية" data-ar="الدول العربية" data-en="Arab countries"><option value="SA" data-ar="السعودية" data-en="Saudi Arabia">السعودية</option><option value="AE" data-ar="الإمارات" data-en="United Arab Emirates">الإمارات</option><option value="KW" data-ar="الكويت" data-en="Kuwait">الكويت</option><option value="QA" data-ar="قطر" data-en="Qatar">قطر</option><option value="BH" data-ar="البحرين" data-en="Bahrain">البحرين</option><option value="OM" data-ar="عُمان" data-en="Oman">عُمان</option><option value="JO" data-ar="الأردن" data-en="Jordan">الأردن</option><option value="EG" data-ar="مصر" data-en="Egypt">مصر</option><option value="IQ" data-ar="العراق" data-en="Iraq">العراق</option><option value="LB" data-ar="لبنان" data-en="Lebanon">لبنان</option><option value="PS" data-ar="فلسطين" data-en="Palestine">فلسطين</option><option value="MA" data-ar="المغرب" data-en="Morocco">المغرب</option><option value="DZ" data-ar="الجزائر" data-en="Algeria">الجزائر</option><option value="TN" data-ar="تونس" data-en="Tunisia">تونس</option><option value="LY" data-ar="ليبيا" data-en="Libya">ليبيا</option></optgroup><optgroup label="دول أخرى" data-ar="دول أخرى" data-en="Other countries"><option value="TR" data-ar="تركيا" data-en="Türkiye">تركيا</option><option value="GB" data-ar="المملكة المتحدة" data-en="United Kingdom">المملكة المتحدة</option><option value="DE" data-ar="ألمانيا" data-en="Germany">ألمانيا</option><option value="FR" data-ar="فرنسا" data-en="France">فرنسا</option><option value="NL" data-ar="هولندا" data-en="Netherlands">هولندا</option><option value="ES" data-ar="إسبانيا" data-en="Spain">إسبانيا</option><option value="IT" data-ar="إيطاليا" data-en="Italy">إيطاليا</option><option value="SE" data-ar="السويد" data-en="Sweden">السويد</option><option value="CH" data-ar="سويسرا" data-en="Switzerland">سويسرا</option><option value="US" data-ar="الولايات المتحدة" data-en="United States">الولايات المتحدة</option><option value="CA" data-ar="كندا" data-en="Canada">كندا</option><option value="AU" data-ar="أستراليا" data-en="Australia">أستراليا</option><option value="MY" data-ar="ماليزيا" data-en="Malaysia">ماليزيا</option><option value="ID" data-ar="إندونيسيا" data-en="Indonesia">إندونيسيا</option><option value="PK" data-ar="باكستان" data-en="Pakistan">باكستان</option><option value="IN" data-ar="الهند" data-en="India">الهند</option><option value="NG" data-ar="نيجيريا" data-en="Nigeria">نيجيريا</option><option value="ZA" data-ar="جنوب أفريقيا" data-en="South Africa">جنوب أفريقيا</option><option value="KE" data-ar="كينيا" data-en="Kenya">كينيا</option></optgroup></select><span class="err" id="e-r-country"></span></div>
-                <fieldset class="about-q" id="r-lang" aria-describedby="e-r-lang"><legend><span class="ar">لغة حسابك</span><span class="en">Your language</span></legend><div class="opt-row two"><label class="opt"><input type="radio" name="lang" value="ar" checked><span class="box"></span><span>العربية</span></label><label class="opt"><input type="radio" name="lang" value="en"><span class="box"></span><span>English</span></label></div><span class="err" id="e-r-lang"></span></fieldset>
+                <fieldset class="about-q" id="r-lang" aria-describedby="e-r-lang"><legend><span class="ar">لغة حسابك</span><span class="en">Your language</span></legend><div class="opt-row"><label class="opt"><input type="radio" name="lang" value="ar" checked><span class="box"></span><span>العربية</span></label><label class="opt"><input type="radio" name="lang" value="en"><span class="box"></span><span>English</span></label><label class="opt"><input type="radio" name="lang" value="de"><span class="box"></span><span>Deutsch</span></label><label class="opt"><input type="radio" name="lang" value="es"><span class="box"></span><span>Español</span></label><label class="opt"><input type="radio" name="lang" value="fr"><span class="box"></span><span>Français</span></label><label class="opt"><input type="radio" name="lang" value="he"><span class="box"></span><span>עברית</span></label><label class="opt"><input type="radio" name="lang" value="it"><span class="box"></span><span>Italiano</span></label><label class="opt"><input type="radio" name="lang" value="ja"><span class="box"></span><span>日本語</span></label><label class="opt"><input type="radio" name="lang" value="ko"><span class="box"></span><span>한국어</span></label><label class="opt"><input type="radio" name="lang" value="nl"><span class="box"></span><span>Nederlands</span></label><label class="opt"><input type="radio" name="lang" value="pl"><span class="box"></span><span>Polski</span></label><label class="opt"><input type="radio" name="lang" value="pt-BR"><span class="box"></span><span>Português (Brasil)</span></label><label class="opt"><input type="radio" name="lang" value="ru"><span class="box"></span><span>Русский</span></label><label class="opt"><input type="radio" name="lang" value="tr"><span class="box"></span><span>Türkçe</span></label><label class="opt"><input type="radio" name="lang" value="zh-Hans"><span class="box"></span><span>简体中文</span></label></div><span class="err" id="e-r-lang"></span></fieldset>
               </div>
               <div class="field"><label for="r-broker"><span class="ar">وسيطك في MT5 (اختياري)</span><span class="en">Your MT5 broker (optional)</span></label><input class="input" id="r-broker" name="broker" maxlength="80" autocomplete="off" aria-describedby="h-r-broker e-r-broker"><span class="hint" id="h-r-broker"><span class="ar">الاسم فقط. لا نطلب هنا رقم الحساب ولا كلمة مروره.</span><span class="en">The name only. We never ask for the account number or its password here.</span></span><span class="err" id="e-r-broker"></span></div>
               <fieldset class="about-q" id="r-uses" aria-describedby="e-r-uses"><legend><span class="ar">لماذا تريد Lonora؟ (اختياري)</span><span class="en">What do you want Lonora for? (optional)</span></legend><div class="opt-row uses"><label class="opt"><input type="checkbox" name="uses" value="watch"><span class="box"></span><span><span class="ar">مراقبة السوق وصفقاتي</span><span class="en">Watching the market and my trades</span></span></label><label class="opt"><input type="checkbox" name="uses" value="trade"><span class="box"></span><span><span class="ar">التداول نيابةً عني</span><span class="en">Trading for me</span></span></label><label class="opt"><input type="checkbox" name="uses" value="analysis"><span class="box"></span><span><span class="ar">التحليل</span><span class="en">Analysis</span></span></label><label class="opt"><input type="checkbox" name="uses" value="news"><span class="box"></span><span><span class="ar">الأخبار</span><span class="en">News</span></span></label><label class="opt"><input type="checkbox" name="uses" value="brief"><span class="box"></span><span><span class="ar">ملخص الصباح</span><span class="en">A morning brief</span></span></label><label class="opt"><input type="checkbox" name="uses" value="other"><span class="box"></span><span><span class="ar">شيء آخر</span><span class="en">Something else</span></span></label></div><span class="err" id="e-r-uses"></span></fieldset>
@@ -2081,7 +2082,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
     <div class="f-bottom">
       <span>© <span id="year">2026</span> Lonora. <span class="ar">جميع الحقوق محفوظة.</span><span class="en">All rights reserved.</span></span>
       <span class="f-risk"><span class="ar">التداول بالرافعة ينطوي على مخاطر عالية، وقد تخسر رأس مالك كله. لا نعد بأي ربح.</span><span class="en">Leveraged trading carries high risk and you may lose all of your capital. We promise no profit.</span></span>
-      <button class="lang-btn" type="button" data-lang-toggle><svg aria-hidden="true"><use href="#i-globe"/></svg><span class="ar">English</span><span class="en">العربية</span></button>
+      <label class="lang-btn"><svg aria-hidden="true"><use href="#i-globe"/></svg><select data-lang-select aria-label="Language"><option value="ar">العربية</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="he">עברית</option><option value="it">Italiano</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="nl">Nederlands</option><option value="pl">Polski</option><option value="pt-BR">Português (Brasil)</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="zh-Hans">简体中文</option></select></label>
     </div>
   </div>
   <div class="wordmark" aria-hidden="true">Lonora</div>
@@ -2104,7 +2105,11 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
   function $(s, r){ return (r || document).querySelector(s); }
   function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function store(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
-  function L(){ return html.lang === 'en' ? 'en' : 'ar'; }
+  // Arabic, else English: an added language shows the English spans in its own words (tr).
+  function L(){ return html.lang === 'ar' ? 'ar' : 'en'; }
+  var LANGS = ["ar", "en", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt-BR", "ru", "tr", "zh-Hans"];
+  var I18N = {};
+  function tr(s){ var m = I18N[html.lang]; return (m && m[s]) || s; }
   if('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
   /* ---------- dynamic strings ---------- */
@@ -2118,7 +2123,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
         memEmpty:'Nothing here yet. Teach me something below.', memWrite:'Write something for me to remember.',
         contactOff:"Nothing was sent: the contact form isn't connected to the server yet.", signedOut:'You signed out.'}
   };
-  function t(k, vars){ var s = (T[L()] || T.ar)[k] || k; if(vars){ for(var key in vars){ s = s.split('{' + key + '}').join(vars[key]); } } return s; }
+  function t(k, vars){ var s = tr((T[L()] || T.ar)[k] || k); if(vars){ for(var key in vars){ s = s.split('{' + key + '}').join(vars[key]); } } return s; }
 
   /* ---------- toast ---------- */
   var toastTimer;
@@ -2129,20 +2134,28 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
 
   /* ---------- language ---------- */
   function setLang(lang){
-    html.lang = lang; html.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    if(LANGS.indexOf(lang) < 0) lang = 'ar';
+    if(lang !== 'ar' && lang !== 'en' && !I18N[lang]){
+      // An added language: its words first, then the switch (English if they cannot load).
+      fetch('/i18n/' + lang + '.json').then(function(r){ return r.ok ? r.json() : null; })
+        .then(function(m){ if(m){ I18N[lang] = m; setLang(lang); } else setLang('en'); }, function(){ setLang('en'); });
+      return;
+    }
+    html.lang = lang; html.dir = lang === 'ar' || lang === 'he' ? 'rtl' : 'ltr';
     store('lonora-lang', lang);
-    $$('[data-lang-toggle]').forEach(function(b){ b.setAttribute('aria-label', t('toEn')); });
+    $$('[data-lang-select]').forEach(function(s){ s.value = lang; });
+    $$('.en').forEach(function(el){ if(el.dataset.src === undefined) el.dataset.src = el.innerHTML; var v = tr(el.dataset.src); if(el.innerHTML !== v) el.innerHTML = v; });
     $$('[data-pw]').forEach(pwLabel);
     words = null;
-    $$('[data-ph-ar]').forEach(function(i){ i.placeholder = i.getAttribute(lang === 'ar' ? 'data-ph-ar' : 'data-ph-en') || ''; });
+    $$('[data-ph-ar]').forEach(function(i){ i.placeholder = lang === 'ar' ? i.getAttribute('data-ph-ar') || '' : tr(i.getAttribute('data-ph-en') || ''); });
     // <option> and <optgroup> labels can't hold the .ar/.en spans, so they switch here
-    $$('option[data-ar],optgroup[data-ar]').forEach(function(o){ var v = o.getAttribute('data-' + lang) || ''; if(o.tagName === 'OPTGROUP') o.label = v; else o.textContent = v; });
+    $$('option[data-ar],optgroup[data-ar]').forEach(function(o){ var v = lang === 'ar' ? o.getAttribute('data-ar') || '' : tr(o.getAttribute('data-en') || ''); if(o.tagName === 'OPTGROUP') o.label = v; else o.textContent = v; });
     updateTitle(); memCount();
     requestAnimationFrame(function(){ wordsUpdate(); if(window.LonoraWorld) LonoraWorld.layout(); });
   }
-  $$('[data-lang-toggle]').forEach(function(b){ b.addEventListener('click', function(){ setLang(L() === 'ar' ? 'en' : 'ar'); }); });
+  $$('[data-lang-select]').forEach(function(s){ s.addEventListener('change', function(){ setLang(s.value); }); });
 
-  function updateTitle(){ if(current){ var k = L() === 'ar' ? 'titleAr' : 'titleEn'; if(current.dataset[k]) document.title = current.dataset[k]; } }
+  function updateTitle(){ if(current){ var k = L() === 'ar' ? 'titleAr' : 'titleEn'; if(current.dataset[k]) document.title = tr(current.dataset[k]); } }
 
   /* ---------- router ---------- */
   var ROUTES = ['home','product','trading','plans','security','company','updates','start','login','account','legal'];
@@ -2470,7 +2483,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
       chk('email', !(regWay && regWay.google) && (v.email.length > 254 || !EMAIL_RE.test(v.email)));
       chk('password', !regWay && (v.password.length < 10 || v.password.length > 128));
       chk('country', !/^[A-Z]{2}$/.test(v.country));
-      chk('lang', v.lang !== 'ar' && v.lang !== 'en');
+      chk('lang', LANGS.indexOf(v.lang) < 0);
       chk('broker', v.broker.length > 80);
       chk('accept_terms', !v.accept_terms);
       chk('accept_risk', !v.accept_risk);
@@ -2715,8 +2728,8 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
   /* ---------- boot ---------- */
   var y = $('#year'); if(y) y.textContent = new Date().getFullYear();
   var saved = store('lonora-lang');
-  setLang(saved === 'en' ? 'en' : 'ar');
-  var rl = $('#r-lang input[value="' + L() + '"]'); if(rl) rl.checked = true;   // the account's language starts as the site's
+  setLang(LANGS.indexOf(saved) >= 0 ? saved : 'ar');
+  var rl = $('#r-lang input[value="' + html.lang + '"]'); if(rl) rl.checked = true;   // the account's language starts as the site's
   if(!LIVE) showPreview(true);
   authNav();
   route();

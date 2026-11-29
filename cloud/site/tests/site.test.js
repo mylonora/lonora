@@ -36,6 +36,13 @@ describe("registration", () => {
     assert.ok(!a.password_hash.includes("correct horse"));
   });
 
+  test("any of the fifteen languages is the account's; `lang` keeps Arabic or English", async () => {
+    const res = await call(env, "POST", "/api/register", { json: goodSignup({ lang: "de" }) });
+    assert.equal(res.status, 202);
+    assert.equal(row().language, "de");
+    assert.equal(row().lang, "en");
+  });
+
   test("a second signup with the same email gets the same answer and changes nothing", async () => {
     await call(env, "POST", "/api/register", { json: goodSignup() });
     const before = row();
@@ -47,7 +54,7 @@ describe("registration", () => {
 
   for (const [field, value] of [
     ["email", "not-an-email"], ["email", `${"a".repeat(250)}@x.io`], ["name", ""], ["name", "x".repeat(81)],
-    ["password", "short"], ["password", "x".repeat(129)], ["country", "ARE"], ["lang", "fr"], ["broker", "x".repeat(81)],
+    ["password", "short"], ["password", "x".repeat(129)], ["country", "ARE"], ["lang", "sv"], ["broker", "x".repeat(81)],
     ["uses", ["trade", "crypto"]], ["accept_terms", false], ["accept_risk", undefined],
   ]) {
     test(`invalid ${field} is refused and nothing is stored`, async () => {

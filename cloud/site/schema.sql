@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   handle TEXT UNIQUE,
   country TEXT NOT NULL,
   lang TEXT NOT NULL CHECK (lang IN ('ar', 'en')),
+  -- One of the fifteen languages (plan Phase 4); `lang` keeps Arabic or English for older readers.
+  language TEXT,
   broker TEXT,
   uses TEXT NOT NULL DEFAULT '[]',
   password_hash TEXT NOT NULL,

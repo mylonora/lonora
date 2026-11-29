@@ -40,6 +40,11 @@ export function openDb(file = ":memory:") {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON");
   db.exec(fs.readFileSync(path.join(SITE, "schema.sql"), "utf8"));
+  // A database made before the fifteen languages gains their column (CREATE TABLE IF NOT EXISTS
+  // leaves an existing table as it was).
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'language'").get()) {
+    db.exec("ALTER TABLE accounts ADD COLUMN language TEXT");
+  }
   return { raw: db, prepare: (sql) => new Statement(db, sql) };
 }
 

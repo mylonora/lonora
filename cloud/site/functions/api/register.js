@@ -38,18 +38,18 @@ export async function onRequestPost({ request, env }) {
   }
   const id = randomToken(16);
   const result = await env.DB.prepare(
-    `INSERT INTO accounts (id, email, name, country, lang, broker, uses, password_hash, status,
+    `INSERT INTO accounts (id, email, name, country, lang, language, broker, uses, password_hash, status,
        terms_version, risk_version, privacy_version, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING`,
   )
     .bind(
-      id, v.email, v.name, v.country, v.lang, v.broker, JSON.stringify(v.uses), way ? "none" : await hashPassword(v.password),
+      id, v.email, v.name, v.country, v.lang, v.language, v.broker, JSON.stringify(v.uses), way ? "none" : await hashPassword(v.password),
       env.TERMS_VERSION || "draft", env.RISK_VERSION || "draft", env.PRIVACY_VERSION || "draft", nowIso(),
     )
     .run();
   if (result.meta?.changes === 1) {
     if (way) await env.DB.prepare("INSERT INTO identities (provider, subject, account_id, created_at) VALUES (?, ?, ?, ?)").bind(way.provider, way.subject, id, nowIso()).run();
-    await audit(env, "visitor", "registered", id, { country: v.country, lang: v.lang, ...(way ? { way: way.provider } : {}) });
+    await audit(env, "visitor", "registered", id, { country: v.country, lang: v.language, ...(way ? { way: way.provider } : {}) });
   }
   return json(ACCEPTED, 202);
 }
