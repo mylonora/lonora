@@ -11,6 +11,7 @@ export { REACTION_EMOJIS } from "./domain";
 export type * from "./events";
 export type * from "./genui";
 export * from "./genui-catalog";
+export * from "./languages";
 export type * from "./models";
 export type * from "./notifications";
 export type * from "./owner-actions";

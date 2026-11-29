@@ -6,10 +6,12 @@
  * and the labels say so instead of promising a notification on a closed phone.
  */
 
+import { type AppLanguage, appLanguages } from "@lonora/contracts";
+
 export type ReachMe = "notify" | "message" | "call";
 export const reachMeChannels: readonly ReachMe[] = ["notify", "message", "call"];
-export type ReplyLanguage = "auto" | "ar" | "en";
-export const replyLanguages: readonly ReplyLanguage[] = ["auto", "ar", "en"];
+export type ReplyLanguage = "auto" | AppLanguage;
+export const replyLanguages: readonly ReplyLanguage[] = ["auto", ...appLanguages];
 
 type Text = { readonly en: string; readonly ar: string };
 
@@ -42,6 +44,19 @@ const languages: Readonly<Record<ReplyLanguage, Text>> = {
   auto: { en: "The language of my latest message", ar: "لغة آخر رسالة مني" },
   ar: { en: "Arabic", ar: "العربية" },
   en: { en: "English", ar: "الإنجليزية" },
+  de: { en: "German", ar: "الألمانية" },
+  es: { en: "Spanish", ar: "الإسبانية" },
+  fr: { en: "French", ar: "الفرنسية" },
+  he: { en: "Hebrew", ar: "العبرية" },
+  it: { en: "Italian", ar: "الإيطالية" },
+  ja: { en: "Japanese", ar: "اليابانية" },
+  ko: { en: "Korean", ar: "الكورية" },
+  nl: { en: "Dutch", ar: "الهولندية" },
+  pl: { en: "Polish", ar: "البولندية" },
+  "pt-BR": { en: "Portuguese (Brazil)", ar: "البرتغالية (البرازيل)" },
+  ru: { en: "Russian", ar: "الروسية" },
+  tr: { en: "Turkish", ar: "التركية" },
+  "zh-Hans": { en: "Simplified Chinese", ar: "الصينية المبسطة" },
 };
 
 const labels = {

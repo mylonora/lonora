@@ -1,3 +1,4 @@
+import type { AppLanguage } from "./languages";
 export type AttentionImportance =
   | "critical"
   | "action_required"
@@ -107,7 +108,7 @@ export interface AttentionNotification {
 export interface AttentionPolicy {
   opportunities: boolean;
   informational: boolean;
-  locale: "ar" | "en";
+  locale: AppLanguage;
 }
 /**
  * What the "needs your attention" view (mandate 11.7) lists: the owner's events, the

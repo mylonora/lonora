@@ -915,6 +915,19 @@ const Map<String, CoreText> replyLanguageTexts = {
   ),
   'ar': CoreText(en: 'Arabic', ar: 'العربية'),
   'en': CoreText(en: 'English', ar: 'الإنجليزية'),
+  'de': CoreText(en: 'German', ar: 'الألمانية'),
+  'es': CoreText(en: 'Spanish', ar: 'الإسبانية'),
+  'fr': CoreText(en: 'French', ar: 'الفرنسية'),
+  'he': CoreText(en: 'Hebrew', ar: 'العبرية'),
+  'it': CoreText(en: 'Italian', ar: 'الإيطالية'),
+  'ja': CoreText(en: 'Japanese', ar: 'اليابانية'),
+  'ko': CoreText(en: 'Korean', ar: 'الكورية'),
+  'nl': CoreText(en: 'Dutch', ar: 'الهولندية'),
+  'pl': CoreText(en: 'Polish', ar: 'البولندية'),
+  'pt-BR': CoreText(en: 'Portuguese (Brazil)', ar: 'البرتغالية (البرازيل)'),
+  'ru': CoreText(en: 'Russian', ar: 'الروسية'),
+  'tr': CoreText(en: 'Turkish', ar: 'التركية'),
+  'zh-Hans': CoreText(en: 'Simplified Chinese', ar: 'الصينية المبسطة'),
 };
 
 /// packages/core/src/owner-profile.ts:47 `labels`

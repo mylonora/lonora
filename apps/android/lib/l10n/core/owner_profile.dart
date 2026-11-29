@@ -2,6 +2,7 @@
 /// channels, reply languages, revision authors) and its error texts.
 library;
 
+import '../languages.dart';
 import 'core_tables.g.dart';
 import 'values.dart';
 
@@ -9,7 +10,7 @@ import 'values.dart';
 const List<String> reachMeChannels = ['notify', 'message', 'call'];
 
 /// The reply languages in the offered order (owner-profile.ts:11-12).
-const List<String> replyLanguages = ['auto', 'ar', 'en'];
+const List<String> replyLanguages = ['auto', ...appLanguages];
 
 /// Every [ownerProfileLabel] key (owner-profile.ts:219).
 final List<String> ownerProfileLabelKeys = List.unmodifiable(
