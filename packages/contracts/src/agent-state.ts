@@ -3,7 +3,14 @@ import type { TradingReadiness } from "./trading";
 
 export type AgentWatchSummary = {
   id: string;
-  kind: "price" | "indicator" | "position" | "account" | "calendar" | "dynamic" | "telegram_channel";
+  kind:
+    | "price"
+    | "indicator"
+    | "position"
+    | "account"
+    | "calendar"
+    | "dynamic"
+    | "telegram_channel";
   account_id: string | null;
   symbol: string | null;
   condition:
