@@ -105,6 +105,7 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Self-update of the lonora.io build (UpdateInstaller.kt).
         MethodChannel(messenger, "ai.lonora.android/updates").setMethodCallHandler(UpdateInstaller(this))
+        MethodChannel(messenger, "ai.lonora.android/google").setMethodCallHandler(GoogleIdentity(this))
 
         EventChannel(messenger, "ai.lonora.android/shares").setStreamHandler(
             object : EventChannel.StreamHandler {

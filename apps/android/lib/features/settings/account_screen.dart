@@ -4,8 +4,8 @@
 // hours follow (the Web owner form's zone, `reach_me.timezone`) (`PUT /owner/preferences`,
 // only the fields sent change), the server and this session's end, the passkey devices
 // (read-only: registering one needs Credential Manager and the server's assetlinks, which name
-// the Expo app only), and sign-out. Lonora has no password change, session list or account
-// deletion route, so none is offered. No secret is ever shown.
+// the Expo app only), and sign-out. The password and the other ways to sign in are on their own page
+// (sign_in_ways_page.dart); there is no session list or account deletion route. No secret is ever shown.
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -23,11 +23,14 @@ import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/actions/session_actions.dart';
 import '../../state/app_state.dart';
+import '../auth/cloud.dart' show Cloud;
 import '../auth/server_check.dart';
 import '../me/me_data.dart';
 import '../me/me_screen.dart' show OwnerInitialAvatar, confirmSignOut;
 import 'settings_common.dart';
+import 'integrations/ext_common.dart' show pushSettingsPage;
 import 'settings_core_data.dart';
+import 'sign_in_ways_page.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -277,7 +280,13 @@ class _AccountScreenState extends State<AccountScreen> {
             LnListTile(
               title: context.t('server'),
               value: server == null ? null : ltr(serverHost(server)),
-              onTap: () => context.push(Routes.server),
+              // A build bound to Lonora Cloud has no server to choose (VISION Amendment 8).
+              onTap: Cloud.bound ? null : () => context.push(Routes.server),
+            ),
+            LnListTile(
+              title: context.t('auth_ways'),
+              onTap: () =>
+                  pushSettingsPage<void>(context, const SignInWaysPage()),
             ),
             if (_sessionEnds != null)
               LnListTile(

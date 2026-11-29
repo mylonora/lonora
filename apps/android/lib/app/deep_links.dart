@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/api/api_client.dart';
 import '../core/json.dart';
+import '../features/auth/cloud.dart' show pendingTelegramProof;
 import '../state/app_state.dart';
 import 'routes.dart';
 
@@ -69,6 +70,7 @@ const _shares = EventChannel('ai.lonora.android/shares');
 /// - `lonora://connect?server=https://…[&token=…]` → connect confirmation
 /// - `lonora://thread/<id>[?around=<seq>]` → conversation (notification taps use the same)
 /// - `lonora://agent/<id>` → agent profile
+/// - `lonora://telegram#<Mini App data>` → the Telegram sign-in that waits for it
 class DeepLinks {
   DeepLinks({required this.store, required this.router});
 
@@ -100,6 +102,14 @@ class DeepLinks {
   }
 
   void open(Uri uri) {
+    // Telegram's Mini App data for a sign-in that waits for it (features/auth/cloud.dart).
+    if (uri.scheme == 'lonora' && uri.host == 'telegram') {
+      final data = Uri.decodeComponent(uri.fragment);
+      if (data.isNotEmpty && data.length <= 4096) {
+        pendingTelegramProof.value = data;
+      }
+      return;
+    }
     final location = locationFor(uri);
     if (location == null) return;
     if (store.state.session.status != SessionStatus.unknown) {

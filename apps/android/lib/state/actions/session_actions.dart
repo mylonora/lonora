@@ -105,16 +105,22 @@ class _SignedInAction extends AppAction {
   }
 }
 
-/// `POST /api/auth/mobile/login` → opaque bearer stored in secure storage.
+/// `POST /api/auth/mobile/login` → opaque bearer stored in secure storage. With [way], the
+/// installation's Google or Telegram sign-in (`/auth/mobile/google|telegram`) and its [proof]
+/// instead of the password (VISION Amendment 8).
 class SignInAction extends AppAction {
   SignInAction({
     required this.server,
-    required this.email,
-    required this.password,
+    this.email = '',
+    this.password = '',
+    this.way,
+    this.proof = const {},
   });
   final String server;
   final String email;
   final String password;
+  final String? way;
+  final Json proof;
 
   @override
   Future<AppState?> reduce() async {
@@ -122,10 +128,10 @@ class SignInAction extends AppAction {
     apiClient.configure(server: server, token: null);
     try {
       final data = asJson(
-        await apiClient.post('/auth/mobile/login', {
-          'email': email.trim(),
-          'password': password,
-        }),
+        await apiClient.post(
+          way == null ? '/auth/mobile/login' : '/auth/mobile/$way',
+          way == null ? {'email': email.trim(), 'password': password} : proof,
+        ),
       );
       final token = asString(data['token']);
       final ownerJson = asJson(data['owner']);

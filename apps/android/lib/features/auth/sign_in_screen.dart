@@ -3,6 +3,10 @@
 // without an owner shows the setup form (setup token from the server configuration or a connect
 // link). Under the sign-in form, «ما عندك حساب؟ سجّل من lonora.io» opens Lonora Cloud's sign-up
 // in the browser (a Lonora Cloud server's owner is the website account).
+//
+// A build that carries Lonora Cloud's address (cloud.dart) shows no server at all (VISION Amendment
+// 8): email and password, Google or Telegram; the site says where the owner's installation is,
+// which then checks the sign-in itself. A first-setup link still opens the server form.
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -19,8 +23,11 @@ import '../../state/actions/base.dart';
 import '../../state/actions/prefs_actions.dart';
 import '../../state/actions/session_actions.dart';
 import '../../state/app_state.dart';
+import '../../core/api/api_error.dart';
+import '../../platform/google_identity.dart';
 import '../settings/settings_common.dart';
 import 'auth_widgets.dart';
+import 'cloud.dart';
 import 'server_check.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -159,6 +166,7 @@ class _SignInScreenState extends State<SignInScreen> {
     final session = context.select((AppState s) => s.session);
     final locale = context.select((AppState s) => s.prefs.locale);
     final linked = session.pendingSetupToken;
+    if (Cloud.bound && linked == null) return const _CloudSignIn();
     // The server the owner chose last (a connect link sets it too); a link's token is only
     // ever used for the server it was issued for.
     final server = session.lastServer ?? linked?.server;
@@ -330,7 +338,8 @@ class _SignInScreenState extends State<SignInScreen> {
 class _SignUpLink extends StatefulWidget {
   const _SignUpLink();
 
-  static final url = Uri.parse('https://lonora.io/#start');
+  static Uri get url =>
+      Cloud.bound ? Cloud.signUp : Uri.parse('https://lonora.io/#start');
 
   @override
   State<_SignUpLink> createState() => _SignUpLinkState();
@@ -354,7 +363,9 @@ class _SignUpLinkState extends State<_SignUpLink> {
     final ln = context.ln;
     final c = ln.colors;
     final question = context.t('auth_noAccount');
-    final action = context.t('auth_signUpAt');
+    final action = context.t(
+      Cloud.bound ? 'auth_createAccount' : 'auth_signUpAt',
+    );
     return Semantics(
       link: true,
       linkUrl: _SignUpLink.url,
@@ -490,6 +501,324 @@ class _ServerRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Lonora Cloud's sign-in: no server field. The site answers the account's state and, once it is
+/// active, its installation's address; the installation checks the sign-in itself.
+class _CloudSignIn extends StatefulWidget {
+  const _CloudSignIn();
+
+  @override
+  State<_CloudSignIn> createState() => _CloudSignInState();
+}
+
+class _CloudSignInState extends State<_CloudSignIn> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
+  CloudConfig? _config;
+  bool _google = false;
+  bool _busy = false;
+  bool _waitingTelegram = false;
+  String? _error;
+
+  /// The account's state when it is not active yet (or no more), with its page on the website.
+  CloudPlace? _closed;
+
+  @override
+  void initState() {
+    super.initState();
+    _email.text = context.read().session.lastEmail ?? '';
+    unawaited(_loadConfig());
+  }
+
+  Future<void> _loadConfig() async {
+    try {
+      final config = await Cloud.api.config();
+      final google =
+          config.googleClientId != null && await GoogleIdentity.available();
+      if (mounted) {
+        setState(() {
+          _config = config;
+          _google = google;
+        });
+      }
+    } catch (_) {
+      // Sign-in with the password stands without the public settings.
+    }
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _passwordFocus.dispose();
+    super.dispose();
+  }
+
+  /// One attempt: [locate] finds the installation, [action] signs in there.
+  Future<void> _attempt(
+    Future<CloudPlace?> Function() locate,
+    SignInAction Function(String server) action, {
+    String refused = 'unauthorized',
+  }) async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _busy = true;
+      _error = null;
+      _closed = null;
+    });
+    try {
+      final place = await locate();
+      if (place == null || !mounted) return;
+      if (place.state != 'active' || place.server == null) {
+        setState(() => _closed = place);
+        return;
+      }
+      await context.dispatchAndWait(action(place.server!));
+      if (mounted) _password.clear();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _error = e.code == 'unauthorized' && refused != 'unauthorized'
+            ? context.t(refused)
+            : errorMessage(context, e),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = errorMessage(context, e));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _waitingTelegram = false;
+        });
+      }
+    }
+  }
+
+  void _withPassword() {
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty || password.isEmpty) return;
+    _attempt(
+      () => Cloud.api.locate({
+        'method': 'password',
+        'email': email,
+        'password': password,
+      }),
+      (server) =>
+          SignInAction(server: server, email: email, password: password),
+    );
+  }
+
+  void _withGoogle() {
+    final clientId = _config?.googleClientId;
+    if (clientId == null) return;
+    final s = signInSecret();
+    String? token;
+    _attempt(
+      () async {
+        token = await GoogleIdentity.idToken(
+          clientId: clientId,
+          nonce: s.commitment,
+        );
+        if (token == null) return null; // the owner closed Google's sheet
+        return Cloud.api.locate({'method': 'google', 'id_token': token});
+      },
+      (server) => SignInAction(
+        server: server,
+        way: 'google',
+        proof: {'id_token': token, 'secret': s.secret},
+      ),
+      refused: 'auth_wayUnknown',
+    );
+  }
+
+  void _withTelegram() {
+    final bot = _config?.telegramBot;
+    if (bot == null) return;
+    final s = signInSecret();
+    String? data;
+    _attempt(
+      () async {
+        final answer = nextTelegramProof();
+        setState(() => _waitingTelegram = true);
+        await openExternalUrl(
+          context,
+          Uri.https('t.me', '/$bot', {'startapp': s.commitment}),
+        );
+        data = await answer;
+        if (data == null) {
+          if (mounted) {
+            setState(() => _error = context.t('auth_telegramTimeout'));
+          }
+          return null;
+        }
+        return Cloud.api.locate({'method': 'telegram', 'init_data': data});
+      },
+      (server) => SignInAction(
+        server: server,
+        way: 'telegram',
+        proof: {'init_data': data, 'secret': s.secret},
+      ),
+      refused: 'auth_wayUnknown',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ln = context.ln;
+    final c = ln.colors;
+    final locale = context.select((AppState s) => s.prefs.locale);
+    final expired = context.select((AppState s) => s.session.expired);
+    final closed = _closed;
+    final ready =
+        !_busy && _email.text.trim().isNotEmpty && _password.text.isNotEmpty;
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: Column(
+        children: [
+          ScreenHeader(
+            trailing: _LanguageChip(
+              label: locale == 'ar' ? 'English' : 'العربية',
+              onTap: () => context.dispatch(
+                SetLocaleAction(locale == 'ar' ? 'en' : 'ar'),
+              ),
+            ),
+          ),
+          Expanded(
+            child: AutofillGroup(
+              child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  LnSpace.xl,
+                  LnSpace.md,
+                  LnSpace.xl,
+                  LnSpace.xxl + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: [
+                  Center(
+                    child: Image.asset(
+                      'assets/brand/logo.png',
+                      width: 64,
+                      height: 64,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  const SizedBox(height: LnSpace.xl),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      context.t('signIn'),
+                      style: ln.text.largeTitle.copyWith(color: c.fg),
+                    ),
+                  ),
+                  const SizedBox(height: LnSpace.xs),
+                  Text(
+                    context.t('auth_cloudHint'),
+                    style: ln.text.caption.copyWith(color: c.fgMuted),
+                  ),
+                  const SizedBox(height: LnSpace.lg),
+                  if (expired) ...[
+                    AuthNotice(
+                      text: context.t('auth_sessionEnded'),
+                      kind: AuthNoticeKind.info,
+                    ),
+                    const SizedBox(height: LnSpace.md),
+                  ],
+                  LtrField(
+                    label: context.t('email'),
+                    child: LnTextField(
+                      controller: _email,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [
+                        AutofillHints.email,
+                        AutofillHints.username,
+                      ],
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _passwordFocus.requestFocus(),
+                    ),
+                  ),
+                  const SizedBox(height: LnSpace.md),
+                  SecretField(
+                    controller: _password,
+                    focusNode: _passwordFocus,
+                    label: context.t('password'),
+                    enabled: !_busy,
+                    ltr: true,
+                    autofillHints: const [AutofillHints.password],
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _withPassword(),
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: LnSpace.md),
+                    AuthNotice(text: _error!),
+                  ],
+                  if (closed != null) ...[
+                    const SizedBox(height: LnSpace.md),
+                    AuthNotice(
+                      text: context.t(switch (closed.state) {
+                        'suspended' => 'auth_suspended',
+                        'rejected' => 'auth_rejected',
+                        _ => 'auth_pending',
+                      }),
+                      kind: AuthNoticeKind.info,
+                    ),
+                    const SizedBox(height: LnSpace.sm),
+                    BlockButton(
+                      label: context.t('auth_account'),
+                      variant: BlockButtonVariant.secondary,
+                      onPressed: () => openExternalUrl(
+                        context,
+                        Uri.parse(closed.accountUrl),
+                      ),
+                    ),
+                  ],
+                  if (_waitingTelegram) ...[
+                    const SizedBox(height: LnSpace.md),
+                    AuthNotice(
+                      text: context.t('auth_telegramWaiting'),
+                      kind: AuthNoticeKind.info,
+                    ),
+                  ],
+                  const SizedBox(height: LnSpace.xl),
+                  BlockButton(
+                    label: context.t(_busy ? 'connecting' : 'signIn'),
+                    loading: _busy,
+                    onPressed: ready ? _withPassword : null,
+                  ),
+                  if (_google) ...[
+                    const SizedBox(height: LnSpace.sm),
+                    BlockButton(
+                      label: context.t('auth_google'),
+                      variant: BlockButtonVariant.secondary,
+                      onPressed: _busy ? null : _withGoogle,
+                    ),
+                  ],
+                  if (_config?.telegramBot != null) ...[
+                    const SizedBox(height: LnSpace.sm),
+                    BlockButton(
+                      label: context.t('auth_telegram'),
+                      variant: BlockButtonVariant.secondary,
+                      onPressed: _busy ? null : _withTelegram,
+                    ),
+                  ],
+                  const SizedBox(height: LnSpace.sm),
+                  const _SignUpLink(),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

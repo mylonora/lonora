@@ -33,6 +33,81 @@ const Map<String, List<String>> _authStrings = {
   // Under «تسجيل الدخول»: a Lonora Cloud account is made on the website (the second part opens
   // https://lonora.io/#start in the browser).
   'auth_noAccount': ['ما عندك حساب؟', 'No account?'],
+  // Lonora Cloud's sign-in (VISION Amendment 8): no server address; email and password, Google or
+  // Telegram; the account is made on the website.
+  'auth_cloudHint': [
+    'ادخل بالحساب الذي أنشأته على موقع Lonora.',
+    'Sign in with the account you made on the Lonora website.',
+  ],
+  'auth_google': ['المتابعة باستخدام Google', 'Continue with Google'],
+  'auth_telegram': ['المتابعة باستخدام Telegram', 'Continue with Telegram'],
+  'auth_createAccount': ['أنشئ حسابًا', 'Create an account'],
+  'auth_telegramWaiting': [
+    'أكمل في Telegram، ثم عُد إلى Lonora.',
+    'Finish in Telegram, then come back to Lonora.',
+  ],
+  'auth_telegramTimeout': [
+    'لم يصل الرد من Telegram. حاول مرة أخرى.',
+    'No answer came from Telegram. Try again.',
+  ],
+  'auth_pending': [
+    'حسابك بانتظار الموافقة. تجد حالته في حسابك على الموقع.',
+    'Your account is waiting for approval. Its state is on your account on the website.',
+  ],
+  'auth_suspended': [
+    'حسابك موقوف. افتح حسابك على الموقع لمعرفة السبب.',
+    'Your account is suspended. Open your account on the website to see why.',
+  ],
+  'auth_rejected': [
+    'لم تتم الموافقة على حسابك. افتح حسابك على الموقع لمعرفة السبب.',
+    'Your account was not approved. Open your account on the website to see why.',
+  ],
+  'auth_account': ['الحساب', 'Account'],
+  'auth_wayUnknown': [
+    'هذا الحساب غير مربوط بحساب Lonora. ادخل بالبريد وكلمة المرور، ثم أضفه من الإعدادات.',
+    'This account is not linked to Lonora. Sign in with your email and password, then add it in Settings.',
+  ],
+  // Settings: the owner's ways to sign in.
+  'auth_ways': ['طرق تسجيل الدخول', 'Ways to sign in'],
+  'auth_wayPassword': ['كلمة المرور', 'Password'],
+  'auth_wayGoogle': ['Google', 'Google'],
+  'auth_wayTelegram': ['Telegram', 'Telegram'],
+  'auth_wayOn': ['مضاف', 'Added'],
+  'auth_wayOff': ['غير مضاف', 'Not added'],
+  'auth_wayAdd': ['إضافة', 'Add'],
+  'auth_wayRemove': ['إزالة', 'Remove'],
+  'auth_wayRemoveTitle': ['إزالة طريقة الدخول؟', 'Remove this way to sign in?'],
+  'auth_wayRemoveBody': [
+    'لن تستطيع الدخول بها بعد الآن، هنا وعلى الموقع.',
+    'You will no longer sign in with it, here and on the website.',
+  ],
+  'auth_wayAdded': ['أُضيفت طريقة الدخول.', 'Way to sign in added.'],
+  'auth_wayRemoved': ['أُزيلت طريقة الدخول.', 'Way to sign in removed.'],
+  'auth_changePassword': ['تغيير كلمة المرور', 'Change password'],
+  'auth_setPassword': ['تعيين كلمة مرور', 'Set a password'],
+  'auth_currentPassword': ['كلمة المرور الحالية', 'Current password'],
+  'auth_newPassword': ['كلمة المرور الجديدة', 'New password'],
+  'auth_passwordChanged': [
+    'تغيرت كلمة المرور، هنا وعلى الموقع.',
+    'Password changed, here and on the website.',
+  ],
+  'auth_save': ['حفظ', 'Save'],
+  'sign_in_last_way': [
+    'لا تُزال آخر طريقة لتسجيل الدخول.',
+    'The last way to sign in cannot be removed.',
+  ],
+  'sign_in_way_taken': [
+    'هذا الحساب مربوط بحساب Lonora آخر.',
+    'This account is linked to another Lonora account.',
+  ],
+  'cloud_account_unavailable': [
+    'تعذّر الوصول إلى حسابك على Lonora Cloud، ولم يتغير شيء. حاول بعد قليل.',
+    'Lonora Cloud could not be reached, and nothing changed. Try again shortly.',
+  ],
+  'sign_in_unavailable': [
+    'هذه الطريقة غير متاحة الآن.',
+    'This way to sign in is not available now.',
+  ],
   'auth_signUpAt': ['سجّل من lonora.io', 'Sign up at lonora.io'],
   'invalid_email': [
     'أدخل بريدًا إلكترونيًا صحيحًا.',
