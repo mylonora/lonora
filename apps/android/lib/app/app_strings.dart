@@ -21,6 +21,7 @@ import '../features/tasks/tasks_strings.dart';
 import '../features/voice/voice_strings.dart';
 import '../l10n/l10n.dart';
 import '../platform/platform_strings.dart';
+import '../platform/updates/update_strings.dart';
 
 /// Android-only shell labels (tab destinations). Everything else uses Lonora's own catalog.
 void registerAppStrings() => L10n.instance.register({
@@ -56,4 +57,5 @@ void registerAllStrings() {
   registerVoiceStrings(l10n);
   registerLockStrings(l10n);
   registerPlatformStrings(l10n);
+  registerUpdateStrings(l10n);
 }

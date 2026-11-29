@@ -392,13 +392,15 @@ Future<void> deleteSecret(String id) async {
 String mcpLevelText(L10n l10n, Json server) {
   final writes = asStringList(server['write_tools']).length;
   final reads = asStringList(server['trusted_tools']).length - writes;
-  String count(int n, String noun) => plural(
-    n,
-    one: l10n.t('ix_${noun}1'),
-    two: l10n.t('ix_${noun}2'),
-    few: l10n.t('ix_${noun}sFew', [n]),
-    many: l10n.t('ix_${noun}sMany', [n]),
-  );
+  String count(int n, String noun) =>
+      pluralIn(l10n.lang, '${noun}s', n) ??
+      plural(
+        n,
+        one: l10n.t('ix_${noun}1'),
+        two: l10n.t('ix_${noun}2'),
+        few: l10n.t('ix_${noun}sFew', [n]),
+        many: l10n.t('ix_${noun}sMany', [n]),
+      );
 
   return [
     if (reads > 0) count(reads, 'readTool'),

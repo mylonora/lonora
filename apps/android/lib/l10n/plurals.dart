@@ -24,6 +24,43 @@ String pluralCategory(String locale, num count) => Intl.pluralLogic(
   useExplicitNumberCases: false,
 );
 
+/// The count phrases each added language's file writes in its `plurals` part, by id, with their
+/// English forms for the translator. Every form carries `{count}`: in many languages the "one"
+/// category also holds 21, 31 and the like.
+const Map<String, Map<String, String>> pluralSources = {
+  'chats': {'one': '{count} chat', 'other': '{count} chats'},
+  'agents': {'one': '{count} agent', 'other': '{count} agents'},
+  'waitingSent': {
+    'one': '{count} waiting message was sent',
+    'other': '{count} waiting messages were sent',
+  },
+  'networkWaiting': {
+    'one': '{count} message waiting',
+    'other': '{count} messages waiting',
+  },
+  'operationsAwaitingBroker': {
+    'one': '{count} operation awaiting broker confirmation',
+    'other': '{count} operations awaiting broker confirmation',
+  },
+  'onItsOwnAccounts': {
+    'one': 'Trades on its own on {count} account',
+    'other': 'Trades on its own on {count} accounts',
+  },
+  'uncertainOperations': {
+    'one': '{count} unconfirmed operation',
+    'other': '{count} unconfirmed operations',
+  },
+  'unpricedRequests': {
+    'one': '{count} request has no list price',
+    'other': '{count} requests have no list price',
+  },
+  'readTools': {'one': '{count} read tool', 'other': '{count} read tools'},
+  'writeTools': {
+    'one': '{count} non-financial write tool',
+    'other': '{count} non-financial write tools',
+  },
+};
+
 /// Phrase [id] for [count] in an added language, from its file; null in Arabic and English
 /// (their phrases are written here) and when the file lacks it.
 String? pluralIn(String locale, String id, num count) {

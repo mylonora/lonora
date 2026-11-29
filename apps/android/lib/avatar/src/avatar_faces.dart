@@ -3,6 +3,7 @@
 // labels of apps/mobile/lib/i18n.ts:17-32.
 import 'package:flutter/widgets.dart';
 
+import '../../l10n/core/text.dart' show CoreText;
 import 'motion.dart' show resolveAvatarFace;
 
 /// One selectable face. [id] is what `Agent.avatar` stores.
@@ -14,9 +15,22 @@ class AvatarFace {
   final String en;
   final String ar;
 
-  /// The label for [locale] (Arabic for `ar`, English otherwise).
-  String label(Locale? locale) => locale?.languageCode == 'ar' ? ar : en;
+  /// The label in [locale]'s language (an added language translates the English in its file).
+  String label(Locale? locale) =>
+      CoreText(en: en, ar: ar).pick(locale?.toLanguageTag() ?? 'en');
 }
+
+/// The avatar's other words, in [avatarWord].
+const Map<String, CoreText> avatarWords = {
+  'color': CoreText(en: 'Color', ar: 'اللون'),
+  'face': CoreText(en: 'Face', ar: 'الوجه'),
+  'onItsOwn': CoreText(en: 'Trades on its own', ar: 'يتداول بنفسه'),
+};
+
+/// [key]'s word in the nearest [Localizations] locale's language.
+String avatarWord(BuildContext context, String key) => avatarWords[key]!.pick(
+  Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'en',
+);
 
 /// All faces in studio order; `orb` (the four signal bars) first.
 const List<AvatarFace> avatarFaces = [

@@ -5,6 +5,7 @@ import 'core/agent_permission_errors.dart';
 import 'core/financial_boundary.dart';
 import 'core/owner_actions.dart';
 import 'core/owner_profile.dart';
+import 'core/text.dart';
 
 /// The text for an `ApiError.code` (apps/mobile/lib/session.tsx:192-209 `errorText`):
 /// `agentPermissionError` → `financialBoundaryError` → `ownerActionError` (with the ChatGPT
@@ -28,9 +29,14 @@ String errorTextFor(
       ownerProfileError(code, locale) ??
       (hasLabel(code)
           ? label(code)
-          : serverErrorTexts[code]?[locale == 'ar' ? 0 : 1] ??
-                fallback ??
-                label('request_failed'));
+          : _serverText(code, locale) ?? fallback ?? label('request_failed'));
+}
+
+/// [serverErrorTexts]' words for [code] in [locale]'s language (an added language translates
+/// the English in its file's `core` part).
+String? _serverText(String code, String locale) {
+  final text = serverErrorTexts[code];
+  return text == null ? null : coreIn(locale, text[1], text[0]);
 }
 
 /// Android-only owner texts, as `[ar, en]`, for codes the server can answer this app with and

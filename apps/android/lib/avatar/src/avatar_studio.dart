@@ -48,7 +48,6 @@ class AvatarStudioGrid extends StatelessWidget {
         (Theme.of(context).brightness == Brightness.dark
             ? LnPalette.dark
             : LnPalette.light);
-    final arabic = avatarIsArabic(context);
     final locale = Localizations.maybeLocaleOf(context);
     final selectedFace = resolveAvatarFace(face);
     final shell = resolveAvatarColor(agentId, color).color;
@@ -58,7 +57,7 @@ class AvatarStudioGrid extends StatelessWidget {
       fontSize: 12,
       fontWeight: FontWeight.w600,
     );
-    final colorLabel = arabic ? 'اللون' : 'Color';
+    final colorLabel = avatarWord(context, 'color');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,7 +80,7 @@ class AvatarStudioGrid extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: colors.border)),
           ),
-          child: Text(arabic ? 'الوجه' : 'Face', style: heading),
+          child: Text(avatarWord(context, 'face'), style: heading),
         ),
         LayoutBuilder(
           builder: (context, constraints) {

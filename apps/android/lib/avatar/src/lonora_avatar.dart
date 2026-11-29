@@ -336,7 +336,7 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
       width: crownSize,
       height: crownSize,
       child: Semantics(
-        label: avatarIsArabic(context) ? 'يتداول بنفسه' : 'Trades on its own',
+        label: avatarWord(context, 'onItsOwn'),
         child: IgnorePointer(
           child: CustomPaint(
             painter: AvatarCrownPainter(

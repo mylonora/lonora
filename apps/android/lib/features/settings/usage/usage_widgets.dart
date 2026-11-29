@@ -613,13 +613,18 @@ class UsageKpis extends StatelessWidget {
         label: context.t('us_avgCost'),
         value: usd(priced > 0 ? t.cost / priced : 0),
         note: t.unpricedRequests > 0
-            ? plural(
-                t.unpricedRequests,
-                one: context.t('us_unpriced1'),
-                two: context.t('us_unpriced2'),
-                few: context.t('us_unpricedFew', [t.unpricedRequests]),
-                many: context.t('us_unpricedMany', [t.unpricedRequests]),
-              )
+            ? pluralIn(
+                    context.l10n.lang,
+                    'unpricedRequests',
+                    t.unpricedRequests,
+                  ) ??
+                  plural(
+                    t.unpricedRequests,
+                    one: context.t('us_unpriced1'),
+                    two: context.t('us_unpriced2'),
+                    few: context.t('us_unpricedFew', [t.unpricedRequests]),
+                    many: context.t('us_unpricedMany', [t.unpricedRequests]),
+                  )
             : context.t('us_perCompleted'),
       ),
     ];

@@ -2041,6 +2041,9 @@ const Map<String, CoreText> androidCoreTexts = {
   // order_line.dart: a market order's action.
   'order.buy': CoreText(en: 'Buy', ar: 'شراء'),
   'order.sell': CoreText(en: 'Sell', ar: 'بيع'),
+  // genui/functions.dart DayLabel.
+  'genui.today': CoreText(en: 'Today', ar: 'اليوم'),
+  'genui.tomorrow': CoreText(en: 'Tomorrow', ar: 'غدًا'),
 };
 
 final Map<Object, (int, String, Object)> _built = {};

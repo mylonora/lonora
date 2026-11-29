@@ -3,6 +3,8 @@
 // digits, en-US grouping). A bad argument returns null: "" in templates, a dash in formatters.
 import 'dart:math' as math;
 
+import '../../../l10n/core/core_tables.g.dart' show androidCoreTexts;
+import '../../../l10n/format.dart' show formatDate;
 import 'expr.dart';
 
 typedef GenuiFunction = Object? Function(
@@ -152,6 +154,16 @@ String? _dayLabel(FormatContext context, Object? value) {
   final today = localDate(context.now ?? DateTime.now(), context.timezone);
   final tomorrow = DateTime.parse('${today}T12:00:00Z')
       .add(const Duration(days: 1));
+  if (!en && context.language != 'ar') {
+    // An added language: its own day and month names.
+    final lang = context.language;
+    final name = value == today
+        ? androidCoreTexts['genui.today']!.pick(lang)
+        : value == _isoDay(tomorrow)
+        ? androidCoreTexts['genui.tomorrow']!.pick(lang)
+        : formatDate('EEEE', lang, date);
+    return '$name ${formatDate('MMMMd', lang, date)}';
+  }
   final month = (en ? _enMonths : _arMonths)[date.month - 1];
   final name = value == today
       ? (en ? 'Today' : 'اليوم')
