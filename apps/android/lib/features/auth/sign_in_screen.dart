@@ -207,7 +207,8 @@ class _SignInScreenState extends State<SignInScreen> {
         children: [
           ScreenHeader(
             trailing: _LanguageChip(
-              label: languageNames[appLanguage(locale)]!,
+              // Opens the picker; it names English, or Arabic on an English screen.
+              label: appLanguage(locale) == 'en' ? 'العربية' : 'English',
               onTap: () => pickLanguage(context),
             ),
           ),
@@ -682,7 +683,8 @@ class _CloudSignInState extends State<_CloudSignIn> {
         children: [
           ScreenHeader(
             trailing: _LanguageChip(
-              label: languageNames[appLanguage(locale)]!,
+              // Opens the picker; it names English, or Arabic on an English screen.
+              label: appLanguage(locale) == 'en' ? 'العربية' : 'English',
               onTap: () => pickLanguage(context),
             ),
           ),

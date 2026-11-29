@@ -18,15 +18,12 @@ void main() {
       await store.dispatchAndWait(LoadPrefsAction());
       expect(store.state.prefs.locale, 'ar');
       expect(localeFollowsSystem, isFalse);
-      expect(currentLanguageChoice('ar'), LanguageChoice.ar);
+      expect(currentLanguageChoice('ar'), 'ar');
 
       await store.dispatchAndWait(FollowSystemLocaleAction());
       expect(devicePrefs.getString('lonora.locale'), isNull);
       expect(localeFollowsSystem, isTrue);
-      expect(
-        currentLanguageChoice(store.state.prefs.locale),
-        LanguageChoice.system,
-      );
+      expect(currentLanguageChoice(store.state.prefs.locale), followPhone);
 
       // The same language a launch without a stored choice picks.
       final relaunched = Store<AppState>(initialState: const AppState());
@@ -35,7 +32,10 @@ void main() {
 
       await store.dispatchAndWait(SetLocaleAction('en'));
       expect(localeFollowsSystem, isFalse);
-      expect(currentLanguageChoice('en'), LanguageChoice.en);
+      expect(currentLanguageChoice('en'), 'en');
+
+      await store.dispatchAndWait(SetLocaleAction('ja'));
+      expect(currentLanguageChoice('ja'), 'ja');
     },
   );
 }

@@ -89,7 +89,7 @@ class SetLocaleAction extends AppAction {
 
   @override
   Future<AppState> reduce() async {
-    await L10n.instance.useLanguage(locale);
+    await L10n.maybeInstance?.useLanguage(locale);
     await devicePrefs.setString(_localeKey, locale);
     return state.copyWith(prefs: state.prefs.copyWith(locale: locale));
   }
@@ -104,7 +104,7 @@ class FollowSystemLocaleAction extends AppAction {
   Future<AppState> reduce() async {
     await devicePrefs.remove(_localeKey);
     final locale = LoadPrefsAction._systemDefaultLocale();
-    await L10n.instance.useLanguage(locale);
+    await L10n.maybeInstance?.useLanguage(locale);
     return state.copyWith(prefs: state.prefs.copyWith(locale: locale));
   }
 }

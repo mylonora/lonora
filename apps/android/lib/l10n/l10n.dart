@@ -80,6 +80,9 @@ class L10n {
       _instance ?? (throw StateError('L10n.load() has not run yet'));
   static set instance(L10n value) => _instance = value;
 
+  /// The instance, or null before [load] (tests that need no words).
+  static L10n? get maybeInstance => _instance;
+
   /// Loads both catalogs and the date symbols, once at startup, and makes the result
   /// [instance]. [locale] is the saved choice (the app store keeps it), `ar` by default.
   static Future<L10n> load({
