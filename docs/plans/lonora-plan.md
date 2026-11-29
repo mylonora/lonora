@@ -277,7 +277,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 0.4 `DESIGN.md`
 - [x] 0.5 `.claude/settings.json` and the setup script
 - [x] 0.6 `CLAUDE.md` section
-- [ ] Phase 0 gate passed and merged to `main`
+- [x] Phase 0 gate passed and merged to `main`
 
 **Phase 1**
 - [ ] 1.1 Admin settings page
@@ -334,4 +334,6 @@ Decisions taken where the plan is silent, one line each (section 2).
 ## Owner checklist
 
 What only the owner can do, in order, with what he should see.
+
+- Phase 0: nothing to do. Future Claude sessions on this repository prepare themselves at start.
 
