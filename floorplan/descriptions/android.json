@@ -336,6 +336,10 @@
       "name": "Auth widgets",
       "description": "Small pieces shared by the sign-in, server and connect screens."
     },
+    "apps/android/lib/features/auth/cloud.dart": {
+      "name": "Lonora Cloud",
+      "description": "The service address the app carries, and the calls that find the owner's own Lonora after they sign in."
+    },
     "apps/android/lib/features/auth/connect_screen.dart": {
       "name": "Connect screen",
       "description": "`lonora://connect?server=…&token=…` (Lonora Cloud's \"Open in the app\")."
@@ -852,6 +856,10 @@
       "name": "Settings screen",
       "description": "The Settings page (Routes.settings), pushed from the Me tab's «الإعدادات» card."
     },
+    "apps/android/lib/features/settings/sign_in_ways_page.dart": {
+      "name": "Ways to sign in",
+      "description": "Settings page to change the password and add or remove Google and Telegram as ways to sign in."
+    },
     "apps/android/lib/features/settings/usage/usage_data.dart": {
       "name": "Usage data",
       "description": "The usage dashboard's data (lonora-api-contract §13."
@@ -1103,6 +1111,10 @@
     "apps/android/lib/platform/background/poll_store.dart": {
       "name": "Poll store",
       "description": "Where the background check keeps its cursor."
+    },
+    "apps/android/lib/platform/google_identity.dart": {
+      "name": "Google sign-in",
+      "description": "Asks Android for a Google sign-in for Lonora Cloud, on phones with Google services."
     },
     "apps/android/lib/platform/heads_up.dart": {
       "name": "Heads up",

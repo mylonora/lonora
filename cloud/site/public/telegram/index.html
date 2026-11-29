@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Lonora · Telegram</title>
+<!-- The sign-in bot's Mini App (VISION Amendment 8): Telegram opens it from the Lonora app's
+     t.me/<bot>?startapp=<commitment> link and gives it initData, signed by Telegram. One tap hands
+     that data back to the Lonora app (through return.html), which sends it, with the secret only
+     the app holds, to the owner's own installation. Nothing is sent to this site from here. -->
+<script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<style>
+:root{--bg:#FFFFFF;--ink:#1F1F1F;--muted:#9E1F1F1F;--btn:#141414;--on:#FFFFFF;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--ink:#FFFFFF;--muted:#99FFFFFF;--btn:#FFFFFF;--on:#141414}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Tahoma,sans-serif}
+main{max-width:360px;padding:24px;text-align:center}
+h1{font-size:20px;margin:0 0 8px}
+p{color:var(--muted);margin:0 0 24px}
+button{width:100%;min-height:48px;border:0;border-radius:999px;background:var(--btn);color:var(--on);font:inherit;font-weight:500;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <h1>Lonora</h1>
+  <p><span lang="ar">اضغط للعودة إلى تطبيق Lonora وإكمال الدخول.</span><br><span lang="en" dir="ltr">Tap to go back to the Lonora app and finish signing in.</span></p>
+  <button id="go" type="button">العودة إلى Lonora · Back to Lonora</button>
+</main>
+<script>
+(function(){
+  var app = window.Telegram && window.Telegram.WebApp;
+  if(app) app.ready();
+  document.getElementById('go').addEventListener('click', function(){
+    var data = app && app.initData;
+    if(!data) return;
+    // openLink must follow a tap; the fragment never reaches a server.
+    app.openLink(location.origin + '/telegram/return.html#' + encodeURIComponent(data));
+  });
+})();
+</script>
+</body>
+</html>

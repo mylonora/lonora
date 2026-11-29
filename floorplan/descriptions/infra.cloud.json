@@ -12,6 +12,14 @@
       "name": "Website helpers",
       "description": "Shared pieces of the website: password hashing, sessions, the bot check, rate limits, input checks, and recognising staff signed in at the server's front door."
     },
+    "cloud/site/functions/_lib/identity.js": {
+      "name": "Sign-in proofs",
+      "description": "Checks a Google sign-in and Telegram's sign-in data on the website, without ever keeping them."
+    },
+    "cloud/site/functions/_lib/installation.js": {
+      "name": "Installation keys",
+      "description": "Recognises a customer's installation by its own key, for the services it calls on the website."
+    },
     "cloud/site/functions/_lib/metaapi.js": {
       "name": "Company MetaApi account",
       "description": "The calls the broker service makes to MetaApi with the company's token: manage accounts and hand out limited tokens, never trade."
@@ -52,6 +60,10 @@
       "name": "Operator keys page (API)",
       "description": "Lets staff save the operator's keys and see only whether each is set and when."
     },
+    "cloud/site/functions/api/app/locate.js": {
+      "name": "Find my Lonora (app)",
+      "description": "Tells the app where the owner's own Lonora is, only after they prove who they are, and gives nothing that signs in."
+    },
     "cloud/site/functions/api/broker.js": {
       "name": "Broker provisioning service",
       "description": "Creates, starts, stops and removes each customer's MetaApi accounts for their own installation only, records every use, and never stores a password."
@@ -59,6 +71,10 @@
     "cloud/site/functions/api/config.js": {
       "name": "Public settings",
       "description": "Gives the website pages the one public setting they need, the bot check's site key."
+    },
+    "cloud/site/functions/api/installation.js": {
+      "name": "Account sync (installation)",
+      "description": "Lets an installation keep its owner's website account in step when the password or a sign-in way changes."
     },
     "cloud/site/functions/api/login.js": {
       "name": "Website sign-in",
@@ -84,6 +100,14 @@
       "name": "Company website",
       "description": "The public Lonora Cloud website in Arabic and English, with sign-up, sign-in and the customer's account page."
     },
+    "cloud/site/public/telegram/index.html": {
+      "name": "Telegram sign-in page",
+      "description": "The small page Telegram opens for signing in to the app, which hands Telegram's proof back to the app."
+    },
+    "cloud/site/public/telegram/return.html": {
+      "name": "Back to the app",
+      "description": "Opens the Lonora app with Telegram's proof, which never reaches a server."
+    },
     "cloud/site/schema.sql": {
       "name": "Website tables",
       "description": "The tables of the website's database: accounts, sessions, the decision log, rate limits and activation attempts."
@@ -103,6 +127,10 @@
     "cloud/site/tests/server.test.js": {
       "name": "Website server tests",
       "description": "Checks the website server over real web requests: pages, security headers, routing, size limits and the staff-only gate."
+    },
+    "cloud/site/tests/signin.test.js": {
+      "name": "Sign-in tests (website)",
+      "description": "Checks signing up and in with Google and Telegram, finding the installation, account sync and settings delivery."
     },
     "cloud/site/tests/site.test.js": {
       "name": "Website tests",

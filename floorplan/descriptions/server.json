@@ -51,6 +51,10 @@
     "apps/api/src/lonora_api/server.py": {
       "name": "Server startup",
       "description": "Starts the server: it ensures the owner account exists, then serves the apps on a host and port and the `lonora` command on a local socket, in one process."
+    },
+    "apps/api/src/lonora_api/sign_in_ways.py": {
+      "name": "Google and Telegram sign-in",
+      "description": "Checks a Google or Telegram sign-in on the owner's own Lonora, and keeps the website account in step when a way or the password changes."
     }
   },
   "routes": {

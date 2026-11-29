@@ -876,6 +876,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
 @keyframes cdIn{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.chart-t .cd{opacity:1;animation:none}}
 
+.alt-ways{display:grid;gap:10px;justify-items:center;margin-top:18px}.alt-ways p{margin:0}
 </style>
 </head>
 <body>
@@ -1968,6 +1969,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
               <span class="err" id="e-r-risk"></span>
               <div class="hp" aria-hidden="true"><label for="r-website">Website</label><input id="r-website" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true"></div>
               <div class="field" style="margin:18px 0 0"><div class="ts" id="regTs"></div><p class="ts-note" id="regTsNote" hidden></p><span class="err" id="e-regTs" aria-live="assertive"></span></div>
+              <div class="alt-ways" id="regWays" hidden><p class="muted"><span class="ar">أو أنشئ الحساب بـ Google أو Telegram بدل البريد وكلمة المرور (املأ بقية الحقول أولاً):</span><span class="en">Or create it with Google or Telegram instead of an email and password (fill in the other fields first):</span></p><div id="regGoogle"></div><div id="regTelegram"></div></div>
               <p class="form-err" id="regErr" role="alert"></p>
               <div class="reg-actions"><button class="btn btn-primary btn-lg" type="submit" id="regBtn"><span class="ar">أنشئ الحساب</span><span class="en">Create account</span><svg class="arrow" aria-hidden="true"><use href="#i-arrow"/></svg></button><span class="muted"><span class="ar">لديك حساب؟</span><span class="en">Have an account?</span> <a class="link" href="#login"><span class="ar">ادخل</span><span class="en">Sign in</span></a></span></div>
             </form>
@@ -2011,6 +2013,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
           <div class="field" style="margin:4px 0 0"><div class="ts" id="loginTs"></div><p class="ts-note" id="loginTsNote" hidden></p><span class="err" id="e-loginTs" aria-live="assertive"></span></div>
           <p class="form-err" id="loginErr" role="alert"></p>
           <button class="btn btn-primary" type="submit" id="loginBtn" style="width:100%;margin-top:18px"><span class="ar">دخول</span><span class="en">Sign in</span></button>
+          <div class="alt-ways" id="loginWays" hidden><p class="muted"><span class="ar">أو ادخل بـ</span><span class="en">Or sign in with</span></p><div id="loginGoogle"></div><div id="loginTelegram"></div></div>
         </form>
         <p class="muted" style="font-size:14px;margin:18px 0 0;text-align:center"><span class="ar">ليس لديك حساب؟</span><span class="en">No account yet?</span> <a class="link" href="#start" style="font-size:14px"><span class="ar">أنشئ حسابك</span><span class="en">Create your account</span></a></p>
       </div>
@@ -2395,6 +2398,8 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
     return api('GET', '/api/config').then(function(r){
       if(r.net){ showPreview(true); return undefined; }
       TS.key = (r.status === 200 && r.data && typeof r.data.turnstile_site_key === 'string' && r.data.turnstile_site_key) || null;
+      TS.cfg = (r.status === 200 && r.data) || {};
+      altWays(TS.cfg);
       return TS.key;
     });
   }
@@ -2437,6 +2442,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
 
   /* ---------- create your account: POST /api/register ---------- */
   var reg = $('#regForm');
+  var regWay = null;   // {google: id token} or {telegram: widget answer}: no password (Amendment 8)
   if(reg){
     var R = {name:$('#r-name'), email:$('#r-email'), password:$('#r-pass'), country:$('#r-country'), lang:$('#r-lang'),
              broker:$('#r-broker'), uses:$('#r-uses'), accept_terms:$('#r-terms'), accept_risk:$('#r-risk')};
@@ -2461,8 +2467,8 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
       var first = null;
       function chk(k, bad){ if(!setErr(R[k], bad ? k : '') && !first) first = R[k]; }
       chk('name', !v.name || v.name.length > 80);
-      chk('email', v.email.length > 254 || !EMAIL_RE.test(v.email));
-      chk('password', v.password.length < 10 || v.password.length > 128);
+      chk('email', !(regWay && regWay.google) && (v.email.length > 254 || !EMAIL_RE.test(v.email)));
+      chk('password', !regWay && (v.password.length < 10 || v.password.length > 128));
       chk('country', !/^[A-Z]{2}$/.test(v.country));
       chk('lang', v.lang !== 'ar' && v.lang !== 'en');
       chk('broker', v.broker.length > 80);
@@ -2475,6 +2481,7 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
       if(tsBad) return;
       v.turnstile = TS.tokens.regTs || '';
       v.website = $('#r-website').value;
+      if(regWay){ v.password = undefined; if(regWay.google) v.email = undefined; Object.assign(v, regWay); regWay = null; }
       busy(regBtn, true);
       api('POST', '/api/register', v).then(function(r){
         busy(regBtn, false);
@@ -2531,6 +2538,42 @@ html[dir="rtl"] .wtag{padding:4px 9px 4px 11px}
         formErr('loginErr', r.status === 429 ? 'rate' : r.status === 403 ? 'origin' : 'server');
       });
     });
+  }
+
+  /* ---------- Google and Telegram (VISION Amendment 8): shown once the operator set them ---------- */
+  function wayLogin(way){
+    api('POST', '/api/login', Object.assign({turnstile:TS.tokens.loginTs || ''}, way)).then(function(r){
+      if(r.status === 200){ signedIn(true); location.hash = '#account'; return; }
+      formErr('loginErr', r.status === 401 ? 'credentials' : r.status === 429 ? 'rate' : 'server');
+    });
+  }
+  function wayRegister(way){ regWay = way; if(reg) reg.requestSubmit(); }
+  window.lonoraTelegramLogin = function(user){ wayLogin({telegram:user}); };
+  window.lonoraTelegramRegister = function(user){ wayRegister({telegram:user}); };
+  function telegramButton(box, bot, handler){
+    if(!box || box.firstChild) return;
+    var s = document.createElement('script');
+    s.async = true; s.src = 'https://telegram.org/js/telegram-widget.js?22';
+    s.setAttribute('data-telegram-login', bot); s.setAttribute('data-size', 'large');
+    s.setAttribute('data-onauth', handler + '(user)'); s.setAttribute('data-request-access', 'write');
+    box.appendChild(s);
+  }
+  function altWays(cfg){
+    var google = typeof cfg.google_client_id === 'string' && cfg.google_client_id;
+    var bot = typeof cfg.telegram_bot_username === 'string' && /^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(cfg.telegram_bot_username) && cfg.telegram_bot_username;
+    $$('.alt-ways').forEach(function(el){ el.hidden = !google && !bot; });
+    if(bot){ telegramButton($('#loginTelegram'), bot, 'lonoraTelegramLogin'); telegramButton($('#regTelegram'), bot, 'lonoraTelegramRegister'); }
+    if(!google || window.google && window.google.accounts) return;
+    var g = document.createElement('script');
+    g.async = true; g.src = 'https://accounts.google.com/gsi/client';
+    g.onload = function(){
+      var id = window.google.accounts.id;
+      id.initialize({client_id:google, callback:function(resp){
+        if(location.hash === '#start') wayRegister({google:resp.credential}); else wayLogin({google:resp.credential});
+      }});
+      ['#loginGoogle', '#regGoogle'].forEach(function(sel){ var box = $(sel); if(box) id.renderButton(box, {theme:'outline', size:'large', text:'continue_with'}); });
+    };
+    document.head.appendChild(g);
   }
 
   /* ---------- your account: GET /api/me (polled every 20 s while the server is being prepared) ---------- */

@@ -104,6 +104,10 @@
       "name": "Reply language tag",
       "description": "Lets the owner's reply language be any language tag, not only Arabic or English."
     },
+    "packages/db/migrations/versions/0202_owner_identities.py": {
+      "name": "Owner sign-in ways (migration)",
+      "description": "Adds the table of the owner's other ways to sign in: a Google account and a Telegram account."
+    },
     "packages/db/src/lonora_db/__init__.py": {
       "name": "Database package",
       "description": "Marks the database code as one package; holds no logic of its own."

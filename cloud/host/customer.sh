@@ -273,6 +273,7 @@ app_release() {
     run git -C "$src" checkout -q FETCH_HEAD
     # versionCode: minutes since 1970, so every release installs over the one before.
     LONORA_ANDROID_SIGNING_PROPERTIES="$HOME_DIR/keys/android-signing.properties" \
+        LONORA_CLOUD_URL="https://${SITE_DOMAIN:-$BASE_DOMAIN}" \
         run bash "$src/apps/android/tool/build_release.sh" --build-number "$(($(date -u +%s) / 60))" "$out"
     if ! $DRY; then
         apk="$(find "$out" -maxdepth 1 -name 'lonora-android-*.apk' | head -n 1)"

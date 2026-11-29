@@ -39,6 +39,9 @@ It lives here only until `loorksy/lonora-cloud` exists (D2). Nothing under `clou
 
 - **رمز MetaApi الخاص بالشركة:** من حساب الشركة على metaapi.cloud (صفحة API access token). الصقه في «رمز MetaApi الخاص بالشركة» واضغط «حفظ». بعده يربط كل عميل حسابه MT5 من المحادثة برقم الحساب والخادم وكلمة المرور فقط، دون رمز. كلمة المرور تمر مرة واحدة إلى MetaApi ولا تُحفظ عندنا. الموقع وحده يقرأ رمز الشركة، ولا يصل إلى أي نسخة؛ تأخذ كل نسخة رمزاً مقيّداً بحساباتها هي، صالحاً 14 يوماً ويتجدد كل 3 أيام. ويرى العميل كل استخدام في صفحة حساب التداول في التطبيق.
 - **النسخ الموجودة قبل هذا:** `sudo customer.sh update <الاسم>` لكل عميل (أو إصدار جديد بـ `release`) يعطي نسخته مفتاحها لخدمة الربط. النسخة التي ربط صاحبها حسابه برمزه الخاص تبقى كما هي.
+- **الدخول بـ Google:** في Google Cloud Console أنشئ مشروعاً، ثم من «APIs & Services ← Credentials» عميلَي OAuth: الأول من نوع **Web application** وأضف في «Authorized JavaScript origins» عنوان الموقع (`https://lonora.app`)، والثاني من نوع **Android** باسم الحزمة `ai.lonora.android` وبصمة SHA-1 لمفتاح توقيع التطبيق (من `keytool -list -v -keystore /srv/lonora/keys/android-upload.p12`). الصق **Web client ID** (ينتهي بـ `apps.googleusercontent.com`) في «معرّف عميل Google». يصل إلى كل النسخ تلقائياً.
+- **الدخول بـ Telegram:** من @BotFather أنشئ بوتاً للدخول (`/newbot`)، ثم `/setdomain` واكتب `lonora.app` (لزر الدخول في الموقع)، ثم من «Bot Settings ← Configure Mini App» فعّل التطبيق المصغر بالعنوان `https://lonora.app/telegram/` (لدخول التطبيق). الصق رمز البوت في «رمز بوت الدخول في Telegram» واسمه (دون @) في «اسم بوت الدخول في Telegram». الرمز يبقى في الموقع فقط؛ النسخ تأخذ رقم البوت العام وحده.
+- **مرة واحدة بعد هذا التحديث:** `sudo customer.sh init` لكي يسمح الخادم للموقع بتحديث العملاء بهذه الإعدادات (`customer.sh settings`)، ثم `sudo customer.sh app-release <الالتزام>` لكي يحمل التطبيق عنوان Lonora Cloud ولا يسأل عن خادم.
 
 ### كل يوم
 
@@ -60,13 +63,17 @@ It lives here only until `loorksy/lonora-cloud` exists (D2). Nothing under `clou
 
 The Arabic steps above, in short: A records for `lonora.app` and `*.lonora.app`; Docker, Node 22 and git; the repository in `/srv/lonora/src`; `host.env` (`BASE_DOMAIN`, `SITE_DOMAIN`, `ACME_EMAIL`, optional `WORKSPACE_DISK`, default `10g`); one `email bcrypt-hash` line per staff member in `/srv/lonora/caddy/staff`; `site.env` (`SITE_ORIGIN`, `BASE_DOMAIN`, `ADMIN_EMAILS`, Turnstile keys, document versions, and `SETTINGS_KEY` from `openssl rand -base64 32`, which seals the keys pasted in the admin panel: keep a copy, without it they cannot be read); then `customer.sh init` and `customer.sh release <full commit id>`.
 
-`init` widens Docker's network pools once (`/etc/docker/daemon.json`: 256 networks of /24 in `10.201.0.0/16`, since the default of about 30 would stop new customers after nine or ten), starts the shared services, creates the `lonora-site` user, installs `lonora-site.service` and the nightly `lonora-backup.timer`, and allows that user exactly two root commands: `customer.sh create *` and `customer.sh remove *` (`/etc/sudoers.d/lonora-site`). The website listens only on a unix socket that Caddy reaches.
+`init` widens Docker's network pools once (`/etc/docker/daemon.json`: 256 networks of /24 in `10.201.0.0/16`, since the default of about 30 would stop new customers after nine or ten), starts the shared services, creates the `lonora-site` user, installs `lonora-site.service` and the nightly `lonora-backup.timer`, and allows that user exactly three root commands: `customer.sh create *`, `customer.sh remove *` and `customer.sh settings` (`/etc/sudoers.d/lonora-site`). The website listens only on a unix socket that Caddy reaches.
 
 ### Operator keys
 
 Every key and identifier the company supplies is pasted in the admin panel only, under **«مفاتيح المشغّل»**, never by a customer. A secret one is sealed with `SETTINGS_KEY` and never shown again; the panel shows only whether it is set and when, and the audit names the setting, never its value.
 
 - **The company MetaApi token** (`metaapi_token`): with it, customers connect an MT5 account in chat with the account number, server and password only (VISION Amendment 3 item 10). The broker service (`functions/api/broker.js`) is its only reader: each installation calls it with its own key (`customer.sh` writes the key into the installation's `.env` and its SHA-256 into `/srv/lonora/broker-keys/<handle>`) to create, deploy, undeploy, update and remove its own MetaApi accounts, and gets back a token narrowed to them (14 days, renewed every 3 days). The password passes once, in memory, to MetaApi; every call is audited (time, installation, operation, account, result) and the owner sees the list in the app. `customer.sh update <handle>` gives an older installation its key; one whose owner entered their own MetaApi token keeps using it.
+
+### Sign-in with Google and Telegram (VISION Amendment 8)
+
+The app carries the site's address (`customer.sh app-release` builds it with `LONORA_CLOUD_URL`), so sign-in asks for no server. `/api/app/locate` answers the account's state and, once active, its installation's address, after an email and password, a Google ID token or Telegram Mini App data; the installation then checks the sign-in itself. The website's own sign-up and sign-in offer the same three ways. Settings in the admin panel: `google_client_id` (public; delivered to installations as `LONORA_GOOGLE_CLIENT_ID` and published by `/api/config`), `telegram_bot_token` (secret, this site only; installations get only the bot's public id, `LONORA_TELEGRAM_LOGIN_BOT_ID`) and `telegram_bot_username` (public). Saving a delivered setting writes `/srv/lonora/site/operator.env` and runs `customer.sh settings`, which merges only those names into every customer's `.env` and restarts it. The bot's Mini App (BotFather) is `https://<SITE_DOMAIN>/telegram/`; its domain for the login widget is the site's. An installation keeps its owner's website account in step through `/api/installation` (a new password as the site's own hash, a sign-in way added or removed), with its own key.
 
 ### Daily use
 
@@ -88,4 +95,4 @@ Every key and identifier the company supplies is pasted in the admin panel only,
 
 ### Tests
 
-`npm test` runs 63 tests with Node's built-in runner: the site through `server.mjs` with an in-memory SQLite, and activation with the real `customer.sh` in dry-run mode (`--dry-run` prints every Docker and system command instead of running it; files go to `LONORA_HOST_HOME`). Turnstile is stubbed. The legal texts are drafts until counsel reviews them (D20).
+`npm test` runs 74 tests with Node's built-in runner: the site through `server.mjs` with an in-memory SQLite, and activation with the real `customer.sh` in dry-run mode (`--dry-run` prints every Docker and system command instead of running it; files go to `LONORA_HOST_HOME`). Turnstile is stubbed. The legal texts are drafts until counsel reviews them (D20).

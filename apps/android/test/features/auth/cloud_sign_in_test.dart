@@ -94,7 +94,11 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
   }
 
-  Future<ScriptedApi> pump(WidgetTester tester, {String locale = 'en'}) async {
+  Future<ScriptedApi> pump(
+    WidgetTester tester, {
+    String locale = 'en',
+    AppThemeMode theme = AppThemeMode.light,
+  }) async {
     final api = await setUpServices();
     for (final way in ['login', 'google', 'telegram']) {
       api.on(
@@ -106,7 +110,11 @@ void main() {
         },
       );
     }
-    final Store<AppState> store = testStore(signedIn: false, locale: locale);
+    final Store<AppState> store = testStore(
+      signedIn: false,
+      locale: locale,
+      theme: theme,
+    );
     setFeatureViewport(tester);
     await tester.pumpWidget(
       featureApp(store, testRouter(const SignInScreen())),
@@ -255,4 +263,19 @@ void main() {
       expect(api.callsTo('DELETE', '/auth/ways/telegram'), hasLength(1));
     });
   });
+
+  for (final v in [
+    (name: 'light_ar', locale: 'ar', theme: AppThemeMode.light),
+    (name: 'dark_en', locale: 'en', theme: AppThemeMode.dark),
+  ]) {
+    testWidgets('golden cloud sign-in ${v.name}', (tester) async {
+      await withRealShadows(() async {
+        await pump(tester, locale: v.locale, theme: v.theme);
+        await expectLater(
+          find.byType(WidgetsApp),
+          matchesGoldenFile('goldens/cloud_sign_in_${v.name}.png'),
+        );
+      });
+    });
+  }
 }

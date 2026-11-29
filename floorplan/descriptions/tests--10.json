@@ -44,6 +44,10 @@
       "name": "Secret scopes tests",
       "description": "Automatic checks for secret scopes."
     },
+    "tests/test_sign_in_ways.py": {
+      "name": "Sign-in ways tests",
+      "description": "Checks that Google and Telegram sign in only the recorded owner, that nothing the website holds signs in, and that the last way stays."
+    },
     "tests/test_skill_packages.py": {
       "name": "Skill packages tests",
       "description": "Automatic checks for skill packages."
@@ -160,13 +164,13 @@
       "name": "Trade symbol strictness tests",
       "description": "Automatic checks for trade symbol strictness."
     },
-    "tests/test_trading_mode_tools.py": {
-      "name": "Trading mode tools tests",
-      "description": "Automatic checks for trading mode tools."
-    },
     "tests/test_trading_mode.py": {
       "name": "Trading mode tests",
       "description": "Automatic checks for trading mode."
+    },
+    "tests/test_trading_mode_tools.py": {
+      "name": "Trading mode tools tests",
+      "description": "Automatic checks for trading mode tools."
     },
     "tests/test_trading_readiness.py": {
       "name": "Trading readiness tests",

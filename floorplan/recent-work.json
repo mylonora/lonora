@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-11-29T03:00:00Z",
+  "updatedAt": "2026-11-29T04:00:00Z",
   "tasks": [
+    {
+      "title": "Sign in without a server address, with Google and Telegram",
+      "request": "Phase 2 of docs/plans/lonora-plan.md: the app is bound to Lonora Cloud; sign in with email and password, Google or Telegram; keys are pasted in the admin panel",
+      "summary": "The app now carries Lonora Cloud's address, so its first screen asks for no server: the owner signs in with email and password, with Google or with Telegram, the website says where their own Lonora is, and their Lonora checks the sign-in itself. The website offers the same three ways to sign up and sign in. The owner can change the password and add or remove Google and Telegram in Settings, and the website account follows. Staff paste the Google and Telegram keys in the admin panel, and every installation receives what it needs.",
+      "items": [
+        {
+          "ref": "cloud/site/functions/api/app/locate.js",
+          "change": "new",
+          "note": "New: tells the app where the owner's Lonora is, after a proof."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/sign_in_ways.py",
+          "change": "new",
+          "note": "New: Google and Telegram sign-in checked on the owner's own Lonora."
+        },
+        {
+          "ref": "apps/android/lib/features/auth/sign_in_screen.dart",
+          "change": "changed",
+          "note": "Shows no server in a Lonora Cloud build, with Google and Telegram."
+        },
+        {
+          "ref": "cloud/host/customer.sh",
+          "change": "changed",
+          "note": "Delivers the operator's settings to every customer and builds the app with the service's address."
+        }
+      ]
+    },
     {
       "title": "Connect a broker account on Lonora Cloud without a token",
       "request": "Phase 1 of docs/plans/lonora-plan.md: on Lonora Cloud the customer connects with account number, server and password only; the company's MetaApi token is pasted in the admin panel",

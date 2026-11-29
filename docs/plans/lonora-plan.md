@@ -289,13 +289,13 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] Phase 1 gate passed and merged to `main`
 
 **Phase 2**
-- [ ] 2.1 Amendment 8
-- [ ] 2.2 Bind the app
-- [ ] 2.3 Site
-- [ ] 2.4 Installation
-- [ ] 2.5 Android
-- [ ] 2.6 Admin settings
-- [ ] 2.7 Documents
+- [x] 2.1 Amendment 8
+- [x] 2.2 Bind the app
+- [x] 2.3 Site
+- [x] 2.4 Installation
+- [x] 2.5 Android
+- [x] 2.6 Admin settings
+- [x] 2.7 Documents
 - [ ] Phase 2 gate passed and merged to `main`
 
 **Phase 3**
@@ -345,6 +345,19 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 1.5: on Lonora Cloud the add-account row opens Chats, with a toast saying what to send Lonora.
 - Not built in Phase 1: the per-connection cost confirmation of P1-T12 (D28 is still Proposed); every account is created at MetaApi's `regular` reliability, as today (D29 is still Proposed).
 
+- 2.1: Amendment 7 is recorded with Amendment 8, since no step records it otherwise; DECISIONS already had a D49, so the sign-in decision is D50.
+- 2.3, 2.4: every Google or Telegram proof carries a one-time commitment, the SHA-256 of a secret the app makes for that sign-in and sends to the installation alone (the Google token's nonce, the Mini App's start parameter), so the proof the site sees on its way signs nobody in.
+- 2.3: the website joins a Google identity to the account with the same verified email when it signs in there; an installation accepts only identities handed over at activation or added by its signed-in owner.
+- 2.3: an account made with Google or Telegram keeps no password (`none`); its installation is imported so, and the owner can set one in Settings.
+- 2.3: `/api/app/locate` answers `pending` (pending, approved, provisioning), `active`, `suspended` or `rejected`.
+- 2.4: the installation keeps the website account in step through `/api/installation` with its Phase 1 key; a new password reaches the site as the site's own hash, made on the installation.
+- 2.4: the Google and Telegram sign-in routes and the password change count in the password rate-limit bucket.
+- 2.2: a build without `LONORA_CLOUD_URL` (debug builds, tests) keeps the server step; in a bound build a first-setup link still opens the server form, and the account page's server row opens nothing.
+- 2.5: Telegram in the app: `https://t.me/<bot>?startapp=<commitment>` opens the bot's Mini App at `<site>/telegram/`, which hands Telegram's data back through `<site>/telegram/return.html` and `lonora://telegram#…`.
+- 2.5: Google in the app goes through Android's Credential Manager (`GetSignInWithGoogleOption` with the nonce; androidx.credentials 1.5.0, googleid 1.1.1); the button is hidden without Google Play services or without a client id.
+- 2.6: settings installations need are written by the site to `site/operator.env` and merged by `customer.sh` (an allowlist of names, plain values) in one `customer.sh settings` job; the site's sudo rule gains that command, so `customer.sh init` must run once.
+- Password recovery is not built (outside this plan).
+
 ## Owner checklist
 
 What only the owner can do, in order, with what he should see.
@@ -355,3 +368,7 @@ What only the owner can do, in order, with what he should see.
 - Phase 1, in the admin panel: paste the company MetaApi token in «رمز MetaApi الخاص بالشركة» and save. You should see «محفوظ» with the date, and never the token again.
 - Phase 1, on the phone, with a test customer (not your own installation): tell Lonora in chat "connect my MT5 demo account", give the account number and server, type the password on the card. Lonora should report the balance, and «إعدادات ← التكاملات ← حساب التداول» should show «سجل Lonora Cloud» with «إنشاء الحساب لدى MetaApi».
 - Phase 1, on that run: ask a Claude session to read the narrowed token's expiry on that installation (it should be 14 days, or the longest MetaApi gives) and to try creating an account with that token (MetaApi must refuse).
+- Phase 2, on the server, once: `sudo /srv/lonora/src/cloud/host/customer.sh init` (lets the site update customers with the new keys), then `sudo customer.sh release <the commit on main>` and `sudo customer.sh app-release <the commit on main>`. The new app on the download page asks for no server.
+- Phase 2, Google: in Google Cloud Console make an OAuth client of type Web (authorized JavaScript origin `https://lonora.app`) and one of type Android (package `ai.lonora.android`, the SHA-1 of the release signing key in `/srv/lonora/keys`). Paste the Web client ID in «معرّف عميل Google». The website then shows a Google button under sign-in.
+- Phase 2, Telegram: with @BotFather make a sign-in bot (`/newbot`), set its domain to `lonora.app` (`/setdomain`), and in Bot Settings, Configure Mini App, set `https://lonora.app/telegram/`. Paste its token and its username (without @) in the admin panel. The website then shows a Telegram button.
+- Phase 2, on the phone: install the new app. The first screen has no server field. Sign in with email and password; then Settings, Account, «طرق تسجيل الدخول»: add Google and add Telegram. Sign out and sign in once with each of the three ways; each time you should land in your own Lonora. If no proof from Telegram can come back to the app on your phone, tell a session: Telegram sign-in then stays off.

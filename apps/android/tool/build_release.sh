@@ -143,8 +143,11 @@ echo "Building Lonora for Android $version${build_number:+ (build $build_number)
 flutter pub get --enforce-lockfile
 # arm64 only: every phone the app supports in practice. This flag covers Flutter's own libraries;
 # app/build.gradle.kts drops the other ABIs of plugin libraries (WebRTC) from release builds.
+# LONORA_CLOUD_URL (customer.sh app-release sets it): Lonora Cloud's address, which a release
+# build carries so sign-in asks for no server (VISION Amendment 8). Without it, the server step stays.
 flutter build apk --release --target-platform android-arm64 \
   --dart-define="LONORA_UPDATE_MANIFEST=$UPDATE_MANIFEST" \
+  ${LONORA_CLOUD_URL:+"--dart-define=LONORA_CLOUD_URL=$LONORA_CLOUD_URL"} \
   ${build_number:+"--build-number=$build_number"}
 
 built="build/app/outputs/flutter-apk/app-release.apk"

@@ -84,6 +84,7 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     <summary>مفاتيح المشغّل</summary>
     <p class="meta">كل مفتاح أو معرّف تزوّده الشركة يُلصق هنا فقط، ولا يدخله العميل أبداً. المفتاح السري يُحفظ مشفّراً ولا يُعرض بعد حفظه: تظهر حالته فقط. احفظ قيمة فارغة لحذفه.</p>
     <div class="actions" id="opsList"></div>
+    <p class="meta" id="opsJob" aria-live="polite"></p>
   </details>
   <div class="tabs" role="toolbar" aria-label="الحالة" id="tabs"></div>
   <div class="bar">
@@ -232,10 +233,18 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     try { await api("/api/admin/settings", { wallet: $("#wallet").value.trim(), price: $("#price").value.trim() }); toast("حُفظ."); } catch (err) { toast(err.message, true); }
     btn.disabled = false;
   });
-  const OPS = { metaapi_token: { label: "رمز MetaApi الخاص بالشركة", hint: "من حساب الشركة على metaapi.cloud (API access token)" } };
+  const OPS = {
+    metaapi_token: { label: "رمز MetaApi الخاص بالشركة", hint: "من حساب الشركة على metaapi.cloud (API access token)" },
+    google_client_id: { label: "معرّف عميل Google (Web client ID)", hint: "…apps.googleusercontent.com من Google Cloud Console" },
+    telegram_bot_token: { label: "رمز بوت الدخول في Telegram", hint: "من BotFather، مثل 123456:ABC…" },
+    telegram_bot_username: { label: "اسم بوت الدخول في Telegram", hint: "بدون @، مثل LonoraSignInBot" },
+  };
+  const JOBS = { running: "يُحدَّث العملاء الآن…", done: "وصلت الإعدادات إلى كل العملاء.", failed: "تعذّر تحديث العملاء:" };
   async function loadOps() {
     let out;
     try { out = await api("/api/admin/operator"); } catch { return; }
+    const job = out.delivery;
+    $("#opsJob").textContent = job ? [JOBS[job.status], job.error || "", date(job.updated_at)].filter(Boolean).join(" ") : "";
     $("#opsList").replaceChildren(...out.settings.map((s) => {
       const input = el("input", { type: s.secret ? "password" : "text", dir: "ltr", autocomplete: "off", placeholder: OPS[s.key]?.hint || s.key });
       if (!s.secret) input.value = s.value || "";
