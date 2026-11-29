@@ -328,6 +328,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 0.5: Flutter is prepared only with `bash scripts/session_setup.sh android` (or `LONORA_SETUP_ANDROID=1`), so a session that needs no Flutter does not wait for a 1 GB download at start.
 - 0.5: the setup script installs the floorplan plugin itself, because cloud sessions skip the marketplaces a repository's settings declare.
 - 0.5: where the preinstalled browsers belong to another Playwright version, the script installs the pinned version's Chromium under `~/.cache/ms-playwright` and exports `PLAYWRIGHT_BROWSERS_PATH`.
+- 0.5: where `/usr/bin/chromium` is missing (tests/test_web_browser.py launches it, as CI's runners have it), the script links it to the pinned Playwright's full Chromium.
 - 0.5: the local database role is `lonora` with the local-only password `lonora-local-only`, like CI's `ci-only-password`; never a production server.
 
 ## Owner checklist

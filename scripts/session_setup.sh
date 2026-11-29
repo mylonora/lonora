@@ -87,7 +87,15 @@ with sync_playwright() as p: p.chromium.launch().close()'
     env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD .venv/bin/python -m playwright install chromium || return 1
   .venv/bin/python -c "$check" && env_lines+=("export PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH")
 }
-[ -x .venv/bin/python ] && step "chromium for playwright" chromium
+# tests/test_web_browser.py launches /usr/bin/chromium, as CI's runners have it: where it is missing,
+# it becomes this Playwright's own full Chromium.
+system_chromium() {
+  [ -e /usr/bin/chromium ] && return 0
+  local exe
+  exe=$(.venv/bin/python -c 'from playwright.sync_api import sync_playwright
+with sync_playwright() as p: print(p.chromium.executable_path)') && [ -x "$exe" ] && as_root ln -s "$exe" /usr/bin/chromium
+}
+[ -x .venv/bin/python ] && step "chromium for playwright" chromium && step "/usr/bin/chromium" system_chromium
 
 # Android: Flutter and Node 22, only when asked.
 android() {
