@@ -376,7 +376,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 4.2: an added language's file holds `texts` (catalog and registered keys), `core` (core texts keyed by their English, so a changed English shows as missing) and `plurals`; it is loaded when chosen, and a missing text reads in English.
 - 4.2: the converter that read the deleted Expo app is removed and its notes rewritten as docs/i18n/README.md; the two catalog tests that compared against those sources went with it.
 - 4.3: count phrases with a number use each language's CLDR plural categories (`intl`); other texts with a count are phrased so the noun does not change with it.
-- 4.4: translations were written per language by subagents on a cheaper model from one set of sources, checked by script (every id, placeholders, HTML tags, plural forms) and in samples against the glossary.
+- 4.4: translations were written per language by subagents from one set of sources: a cheaper model began, and when its usage limit stopped it the session's own model finished the remaining chunks; all were checked by script (every id, placeholders, HTML tags, plural forms) and in samples against the glossary.
 - 4.5: server owner text goes through `say(locale, en, ar)` in `lonora_contracts.owner_text`, one file per added language (`lonora_contracts/languages/<tag>.json`); an unknown language reads English, where it read Arabic before.
 - 4.5: the conversation language is the owner's reply language mapped to the nearest of the fifteen; without one, Arabic script reads Arabic and Latin text reads the app's language when it is an added one.
 - 4.5: a signed-in owner's push language follows the app language when it changes.
