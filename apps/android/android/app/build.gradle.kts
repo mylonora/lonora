@@ -133,6 +133,8 @@ dependencies {
     implementation("androidx.credentials:credentials:1.5.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    // GoogleApiAvailability: whether the phone has Google Play services at all.
+    implementation("com.google.android.gms:play-services-base:18.5.0")
 }
 
 androidComponents {
