@@ -21,6 +21,9 @@ WORKSPACE = "workspace"
 BROKER = "broker"
 # The owner's one MetaApi API token (scope ``broker``); connections made from chat name it.
 METAAPI_TOKEN = "metaapi_token"
+# Beside a token that Lonora Cloud's provisioning service issued (never one the owner entered):
+# its expiry and last renewal, as JSON. Only a token marked so is ever renewed or replaced by it.
+METAAPI_TOKEN_LEASE = "metaapi_token_lease"
 SCOPES = (BROKER, "provider", "integration", WORKSPACE)
 WORKSPACE_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 # Where a connection names its secrets: an MCP server saved from a Secret card also

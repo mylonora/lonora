@@ -55,6 +55,8 @@ SYSTEM_ATTENTION = {
     "broker_connection_lost": "action_required",
     # Nothing for the owner to do: the adapter retries at the time MetaApi gives.
     "broker_rate_limited": "important_change",
+    # Lonora Cloud's token renewal keeps failing with under 7 days left (trading goes on).
+    "broker_token_expiring": "action_required",
     # Raised by the API while no Gateway runs (lonora_gateway.health, Amendment 5).
     "gateway_stopped": "action_required",
     # A model provider refused background work; only the owner can fix it (Amendment 5).

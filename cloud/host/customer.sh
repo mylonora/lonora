@@ -51,6 +51,18 @@ reload_proxy() { run docker exec lonora-caddy caddy reload --config /etc/caddy/C
 # Every global address of this host: the customer's workspace may reach none of them.
 host_addresses() { { ip -o addr show scope global 2>/dev/null | awk '{print $4}' | sed 's#/.*##'; hostname -I 2>/dev/null | tr ' ' '\n'; } | grep -E '^[0-9a-fA-F:.]+$' | sort -u | tr '\n' ' ' || true; }
 
+# The installation's key for the broker service (cloud/site/functions/api/broker.js): the key in its .env,
+# only its SHA-256 for the site, in broker-keys/<handle>. Made once; update gives one to older installs.
+broker_key() {
+    grep -q '^LONORA_BROKER_PROVISIONER_KEY=' "$dir/.env" ||
+        printf 'LONORA_BROKER_PROVISIONER_URL=https://%s/api/broker\nLONORA_BROKER_PROVISIONER_KEY=%s.%s\n' \
+            "${SITE_DOMAIN:-$BASE_DOMAIN}" "$handle" "$(secret 32)" >>"$dir/.env"
+    mkdir -p "$HOME_DIR/broker-keys"
+    sed -n 's/^LONORA_BROKER_PROVISIONER_KEY=//p' "$dir/.env" | tr -d '\n' | sha256sum | cut -d' ' -f1 >"$HOME_DIR/broker-keys/$handle"
+    chmod 750 "$HOME_DIR/broker-keys" && chmod 640 "$HOME_DIR/broker-keys/$handle"
+    if getent group lonora-site >/dev/null; then run chgrp lonora-site "$HOME_DIR/broker-keys" "$HOME_DIR/broker-keys/$handle"; fi
+}
+
 create() {
     [[ ! -e "$dir" ]] || refuse "$handle already exists; choose another handle."
     [[ -s "$HOME_DIR/release.env" ]] || die "No release yet: run customer.sh release <git-ref>."
@@ -72,6 +84,7 @@ LONORA_CHART_RENDERER_URL=http://$project-api:8000/charts/render
 LONORA_WORKSPACE_HOST_ADDRESSES=$(host_addresses)
 LONORA_CHATGPT_SIGN_IN=off
 EOF
+    broker_key
     say "Creating the database and role $db."
     printf 'CREATE ROLE "%s" LOGIN PASSWORD '\''%s'\'';\nCREATE DATABASE "%s" OWNER "%s";\nREVOKE ALL ON DATABASE "%s" FROM PUBLIC;\n' \
         "$db" "$password" "$db" "$db" "$db" | psql_admin
@@ -102,6 +115,7 @@ update() {
     # Sign in with ChatGPT stays off on Lonora Cloud until OpenAI approves it for remotely hosted
     # apps (docs/cloud/DECISIONS.md D6); installs made before this line get it here.
     grep -q '^LONORA_CHATGPT_SIGN_IN=' "$dir/.env" || printf 'LONORA_CHATGPT_SIGN_IN=off\n' | run_in tee -a "$dir/.env" >/dev/null
+    broker_key
     local running
     running="$(compose ps --services --status running | grep -E '^(workspace-net|workspace|browser)$' | tr '\n' ' ' || true)"
     # shellcheck disable=SC2086 # one word per running on-demand service
@@ -110,7 +124,7 @@ update() {
 
 remove() {
     if [[ -f "$dir/.env" ]]; then compose down --volumes --remove-orphans; fi
-    rm -f "$HOME_DIR/caddy/customers/$handle.caddy"
+    rm -f "$HOME_DIR/caddy/customers/$handle.caddy" "$HOME_DIR/broker-keys/$handle"
     reload_proxy
     if mountpoint -q "$dir/workspace"; then run umount "$dir/workspace"; fi
     run sed -i "\\#^$dir/workspace.img #d" /etc/fstab

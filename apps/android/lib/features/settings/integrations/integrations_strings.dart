@@ -28,6 +28,43 @@ const Map<String, List<String>> _integrationsStrings = {
   'ix_simulation': ['محاكاة', 'Simulation'],
   'ix_simulationAgents': ['محاكاة · {0}', 'Simulation · {0}'],
   'ix_noAgents': ['دون وكلاء', 'No agents'],
+  // Lonora Cloud: accounts connect in chat, through the operator's MetaApi account.
+  'ix_linkInChat': ['ربط حساب من المحادثة', 'Connect an account in chat'],
+  'ix_linkInChatHint': [
+    'أرسل إلى Lonora رقم الحساب واسم الخادم كما يظهران في تطبيق MT5، ثم اكتب كلمة المرور في البطاقة التي تظهر.',
+    'Send Lonora the account number and the server name as your MT5 app shows them, then type the password on the card that appears.',
+  ],
+  'ix_cloudRecord': ['سجل Lonora Cloud', 'Lonora Cloud record'],
+  'ix_cloudRecordNote': [
+    'كل استخدام لحساب MetaApi الخاص بـ Lonora Cloud لنسختك يُسجَّل هنا. لا يقرأ صفقاتك ولا يتداول.',
+    'Every use of Lonora Cloud\'s MetaApi account for your installation is recorded here. It never reads your trades or trades.',
+  ],
+  'ix_cloudRecordEmpty': ['لا استخدام مسجّل بعد.', 'Nothing recorded yet.'],
+  'ix_cloudOp_create': [
+    'إنشاء الحساب لدى MetaApi',
+    'Account created at MetaApi',
+  ],
+  'ix_cloudOp_find': ['البحث عن الحساب', 'Account looked up'],
+  'ix_cloudOp_accounts': ['قراءة الحسابات', 'Accounts read'],
+  'ix_cloudOp_state': ['قراءة حالة الاتصال', 'Connection state read'],
+  'ix_cloudOp_deploy': ['تشغيل الحساب', 'Account started'],
+  'ix_cloudOp_undeploy': ['إيقاف تشغيل الحساب', 'Account stopped'],
+  'ix_cloudOp_redeploy': ['إعادة تشغيل الحساب', 'Account restarted'],
+  'ix_cloudOp_password': ['تغيير كلمة المرور', 'Password changed'],
+  'ix_cloudOp_remove': [
+    'حذف الحساب من MetaApi',
+    'Account removed from MetaApi',
+  ],
+  'ix_cloudOp_renew': ['تجديد رمز الاتصال', 'Connection token renewed'],
+  'ix_cloudOk': ['تم', 'Done'],
+  'attention.broker_token_expiring': [
+    'لم يتجدد رمز الاتصال وبقي له أقل من سبعة أيام',
+    'The connection token was not renewed and expires within 7 days',
+  ],
+  'broker_token_hosted': [
+    'في Lonora Cloud يُربط الحساب من المحادثة برقم الحساب والخادم وكلمة المرور، دون رمز MetaApi.',
+    'On Lonora Cloud you connect an account in chat with its number, server and password; no MetaApi token is needed.',
+  ],
   'ix_broker': ['الوسيط', 'Broker'],
   'ix_accountType': ['نوع الحساب', 'Account type'],
   'ix_accountNumber': ['رقم الحساب', 'Account number'],

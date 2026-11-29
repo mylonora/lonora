@@ -28,6 +28,10 @@ BROKER_READERS = {
     "packages/gateway/src/lonora_gateway/service.py",
     # Rotating a password and replacing the token (9.3), run by that gateway step.
     "packages/trading/src/lonora_trading/broker_manage.py",
+    # Lonora Cloud's provisioning service client, which stores the narrowed token it hands
+    # back, and the gateway step that renews it (Amendment 3 item 10).
+    "packages/adapters/src/lonora_adapters/brokers/hosted_provisioning.py",
+    "packages/trading/src/lonora_trading/hosted_token.py",
 }
 
 

@@ -159,6 +159,10 @@
     "tests/test_execution_quality.py": {
       "name": "Execution quality tests",
       "description": "Automatic checks for execution quality."
+    },
+    "tests/test_hosted_provisioning.py": {
+      "name": "Lonora Cloud broker connection tests",
+      "description": "Checks that on Lonora Cloud the owner connects with a password only, the token is stored and renewed, and an owner's own token is never touched."
     }
   }
 }

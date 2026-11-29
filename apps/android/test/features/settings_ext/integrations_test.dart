@@ -91,6 +91,29 @@ void main() {
       expect(find.textContaining('Names only'), findsOneWidget);
     });
 
+    testWidgets(
+      'on Lonora Cloud an account is connected in chat, with no token form',
+      (tester) async {
+        await pumpPage(
+          tester,
+          const IntegrationsScreen(),
+          routes: (api) => api.on(
+            'GET /trading/provisioning',
+            (_) => {'hosted': true, 'audit': <Object?>[]},
+          ),
+        );
+        expect(find.text('Add a trading account'), findsNothing);
+        await tapAndSettle(tester, find.text('Connect an account in chat'));
+        expect(find.byType(BrokerFormPage), findsNothing);
+        expect(find.text('stub:/chats'), findsOneWidget);
+        expect(
+          find.textContaining('the server name as your MT5 app'),
+          findsOneWidget,
+        );
+        await flushToasts(tester);
+      },
+    );
+
     testWidgets('a server is reviewed, then trusted with the preview digest', (
       tester,
     ) async {
@@ -450,6 +473,61 @@ void main() {
       expect(find.textContaining('Mandate'), findsOneWidget);
       await tapAndSettle(tester, find.text('متداول الذهب').last);
       expect(find.text('stub:/agent/a-gold/settings'), findsOneWidget);
+    });
+
+    testWidgets(
+      'on Lonora Cloud the account lists every use of the operator\'s MetaApi',
+      (tester) async {
+        await pumpPage(
+          tester,
+          const BrokerAccountPage(connectionId: 'c-exness'),
+          routes: (api) {
+            accountRoutes(api);
+            api.on(
+              'GET /trading/provisioning',
+              (_) => {
+                'hosted': true,
+                'audit': [
+                  {
+                    'at': '2026-11-28T09:00:00Z',
+                    'op': 'renew',
+                    'account_id': null,
+                    'result': 'broker_provisioning_unavailable',
+                  },
+                  {
+                    'at': '2026-11-28T08:00:00Z',
+                    'op': 'deploy',
+                    'account_id': 'someone-else',
+                    'result': 'ok',
+                  },
+                  {
+                    'at': '2026-11-27T08:00:00Z',
+                    'op': 'create',
+                    'account_id': '7d1c2a40-5f2e-4c6b-9a77-0b1e2f3a4b5c',
+                    'result': 'ok',
+                  },
+                ],
+              },
+            );
+          },
+        );
+        await scrollTo(tester, find.text('Lonora Cloud record'));
+        expect(find.text('Account created at MetaApi'), findsOneWidget);
+        expect(find.text('Connection token renewed'), findsOneWidget);
+        expect(find.text('Account started'), findsNothing);
+        expect(find.textContaining('never reads your trades'), findsOneWidget);
+      },
+    );
+
+    testWidgets('a self-hosted account shows no Lonora Cloud record', (
+      tester,
+    ) async {
+      await pumpPage(
+        tester,
+        const BrokerAccountPage(connectionId: 'c-exness'),
+        routes: accountRoutes,
+      );
+      expect(find.text('Lonora Cloud record'), findsNothing);
     });
 
     testWidgets('«Outage and recovery» of the account: its state while down', (

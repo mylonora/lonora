@@ -25,13 +25,20 @@ It lives here only until `loorksy/lonora-cloud` exists (D2). Nothing under `clou
    ```
    sudo docker run --rm -it caddy:2.10-alpine caddy hash-password
    ```
-5. **إعدادات الموقع** في `/srv/lonora/site.env` (لا يقرؤها غير الجذر): `SITE_ORIGIN=https://lonora.app`، `BASE_DOMAIN=lonora.app`، `ADMIN_EMAILS=` (البريد نفسه، وبينها فاصلة)، و`TERMS_VERSION` و`RISK_VERSION` و`PRIVACY_VERSION`.
+5. **إعدادات الموقع** في `/srv/lonora/site.env` (لا يقرؤها غير الجذر): `SITE_ORIGIN=https://lonora.app`، `BASE_DOMAIN=lonora.app`، `ADMIN_EMAILS=` (البريد نفسه، وبينها فاصلة)، و`TERMS_VERSION` و`RISK_VERSION` و`PRIVACY_VERSION`، و`SETTINGS_KEY=` من الأمر `openssl rand -base64 32` (يشفّر به الموقع المفاتيح التي تلصقها في لوحة الإدارة؛ احتفظ بنسخة منه، فبدونه لا تُقرأ).
 6. **التشغيل:**
    ```
    sudo /srv/lonora/src/cloud/host/customer.sh init
    sudo /srv/lonora/src/cloud/host/customer.sh release <رقم الالتزام الكامل>
    ```
    الأول يشغّل الخدمات المشتركة والموقع. الثاني يبني صورة Lonora مرة واحدة.
+
+### مفاتيح المشغّل (مرة واحدة، ثم عند تغييرها)
+
+كل مفتاح أو معرّف تزوّده الشركة يُلصق في لوحة الإدارة فقط، في قسم **«مفاتيح المشغّل»** أعلى الصفحة، ولا يدخله العميل أبداً. المفتاح السري يُحفظ مشفّراً ولا يُعرض بعد حفظه؛ تظهر حالته فقط («محفوظ» وتاريخه). لحذفه احفظ قيمة فارغة.
+
+- **رمز MetaApi الخاص بالشركة:** من حساب الشركة على metaapi.cloud (صفحة API access token). الصقه في «رمز MetaApi الخاص بالشركة» واضغط «حفظ». بعده يربط كل عميل حسابه MT5 من المحادثة برقم الحساب والخادم وكلمة المرور فقط، دون رمز. كلمة المرور تمر مرة واحدة إلى MetaApi ولا تُحفظ عندنا. الموقع وحده يقرأ رمز الشركة، ولا يصل إلى أي نسخة؛ تأخذ كل نسخة رمزاً مقيّداً بحساباتها هي، صالحاً 14 يوماً ويتجدد كل 3 أيام. ويرى العميل كل استخدام في صفحة حساب التداول في التطبيق.
+- **النسخ الموجودة قبل هذا:** `sudo customer.sh update <الاسم>` لكل عميل (أو إصدار جديد بـ `release`) يعطي نسخته مفتاحها لخدمة الربط. النسخة التي ربط صاحبها حسابه برمزه الخاص تبقى كما هي.
 
 ### كل يوم
 
@@ -51,9 +58,15 @@ It lives here only until `loorksy/lonora-cloud` exists (D2). Nothing under `clou
 
 ### One-time host setup
 
-The Arabic steps above, in short: A records for `lonora.app` and `*.lonora.app`; Docker, Node 22 and git; the repository in `/srv/lonora/src`; `host.env` (`BASE_DOMAIN`, `SITE_DOMAIN`, `ACME_EMAIL`, optional `WORKSPACE_DISK`, default `10g`); one `email bcrypt-hash` line per staff member in `/srv/lonora/caddy/staff`; `site.env` (`SITE_ORIGIN`, `BASE_DOMAIN`, `ADMIN_EMAILS`, Turnstile keys, document versions); then `customer.sh init` and `customer.sh release <full commit id>`.
+The Arabic steps above, in short: A records for `lonora.app` and `*.lonora.app`; Docker, Node 22 and git; the repository in `/srv/lonora/src`; `host.env` (`BASE_DOMAIN`, `SITE_DOMAIN`, `ACME_EMAIL`, optional `WORKSPACE_DISK`, default `10g`); one `email bcrypt-hash` line per staff member in `/srv/lonora/caddy/staff`; `site.env` (`SITE_ORIGIN`, `BASE_DOMAIN`, `ADMIN_EMAILS`, Turnstile keys, document versions, and `SETTINGS_KEY` from `openssl rand -base64 32`, which seals the keys pasted in the admin panel: keep a copy, without it they cannot be read); then `customer.sh init` and `customer.sh release <full commit id>`.
 
 `init` widens Docker's network pools once (`/etc/docker/daemon.json`: 256 networks of /24 in `10.201.0.0/16`, since the default of about 30 would stop new customers after nine or ten), starts the shared services, creates the `lonora-site` user, installs `lonora-site.service` and the nightly `lonora-backup.timer`, and allows that user exactly two root commands: `customer.sh create *` and `customer.sh remove *` (`/etc/sudoers.d/lonora-site`). The website listens only on a unix socket that Caddy reaches.
+
+### Operator keys
+
+Every key and identifier the company supplies is pasted in the admin panel only, under **«مفاتيح المشغّل»**, never by a customer. A secret one is sealed with `SETTINGS_KEY` and never shown again; the panel shows only whether it is set and when, and the audit names the setting, never its value.
+
+- **The company MetaApi token** (`metaapi_token`): with it, customers connect an MT5 account in chat with the account number, server and password only (VISION Amendment 3 item 10). The broker service (`functions/api/broker.js`) is its only reader: each installation calls it with its own key (`customer.sh` writes the key into the installation's `.env` and its SHA-256 into `/srv/lonora/broker-keys/<handle>`) to create, deploy, undeploy, update and remove its own MetaApi accounts, and gets back a token narrowed to them (14 days, renewed every 3 days). The password passes once, in memory, to MetaApi; every call is audited (time, installation, operation, account, result) and the owner sees the list in the app. `customer.sh update <handle>` gives an older installation its key; one whose owner entered their own MetaApi token keeps using it.
 
 ### Daily use
 
@@ -75,4 +88,4 @@ The Arabic steps above, in short: A records for `lonora.app` and `*.lonora.app`;
 
 ### Tests
 
-`npm test` runs 51 tests with Node's built-in runner: the site through `server.mjs` with an in-memory SQLite, and activation with the real `customer.sh` in dry-run mode (`--dry-run` prints every Docker and system command instead of running it; files go to `LONORA_HOST_HOME`). Turnstile is stubbed. The legal texts are drafts until counsel reviews them (D20).
+`npm test` runs 63 tests with Node's built-in runner: the site through `server.mjs` with an in-memory SQLite, and activation with the real `customer.sh` in dry-run mode (`--dry-run` prints every Docker and system command instead of running it; files go to `LONORA_HOST_HOME`). Turnstile is stubbed. The legal texts are drafts until counsel reviews them (D20).

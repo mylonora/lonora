@@ -205,9 +205,7 @@ async def rotate_password(
             return "broker_rotation_superseded"  # another card's password since an earlier pass
         if payload.provider != "metaapi" or not payload.secret_id:
             return "broker_not_metaapi"
-        provisioning = broker_provisioning.provisioning_client(
-            await secrets.read(payload.secret_id)
-        )
+        provisioning = await broker_provisioning.provisioning_for(secrets, payload.secret_id)
         try:
             async with send_locked(db, owner_id, connection_id):
                 # Under the send lock: a send that won the lock may have ended uncertain.
@@ -269,6 +267,10 @@ async def replace_token(
     """Make the owner's new MetaApi token the one every MetaApi connection names. It must
     see every connected account first; otherwise nothing changes (a token of another
     MetaApi user would cut every account off)."""
+    from lonora_adapters.brokers.hosted_provisioning import hosted
+
+    if await hosted(secrets):
+        return "broker_token_hosted"  # Lonora Cloud's service issues this installation's token.
     pending = await secrets.named("metaapi_token_next:" + card.id)
     if pending is None:
         return "broker_secret_required"
@@ -291,7 +293,7 @@ async def replace_token(
         return "broker_token_mismatch"
     old = {config.secret_id for _, config in rows if config.secret_id}
     checked = sorted(connection for connection, _ in rows)
-    async with _all_send_locked(db, owner_id, checked):
+    async with all_send_locked(db, owner_id, checked):
         async with db.sessions() as session, session.begin():
             # A connection made or removed since the check is caught here, and then
             # nothing changes (connect takes the same provisioning lock).
@@ -316,7 +318,7 @@ async def replace_token(
 
 
 @asynccontextmanager
-async def _all_send_locked(
+async def all_send_locked(
     db: Database, owner_id: str, connection_ids: list[str]
 ) -> AsyncGenerator[None]:
     """Every account's send lock, in one order, so two holders never wait on each other."""

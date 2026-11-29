@@ -58,6 +58,13 @@ class BrokerSecrets:
             if not await secret_in_use(session, self._owner_id, secret_id):
                 await session.delete(row)
 
+    async def write(self, values: dict[str, str]) -> dict[str, str]:
+        """Commit broker values together (Lonora Cloud's narrowed token and its lease)."""
+        async with self._db.sessions() as session, session.begin():
+            return {
+                name: await self.write_in_session(session, name, v) for name, v in values.items()
+            }
+
     async def write_in_session(self, session: AsyncSession, name: str, value: str) -> str:
         """Commit a broker value with its connection; a rejected connection writes nothing."""
         return await encrypt_in_session(session, self._cipher, self._owner_id, name, value, BROKER)

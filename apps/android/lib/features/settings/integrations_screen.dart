@@ -43,6 +43,10 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
   List<BrokerConnection>? _connections;
   List<ProviderStatus>? _providers;
   List<Json>? _secrets;
+
+  /// Lonora Cloud connects accounts in chat (`GET /trading/provisioning`); unknown reads as
+  /// not, and the form's request then answers why.
+  bool _hostedBroker = false;
   Object? _error;
 
   /// Why each read failed on its last attempt (null once it answers): a section that has
@@ -123,9 +127,11 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
       attempt(fetchConnections),
       attempt(fetchProviders),
       attempt(fetchSecrets),
+      attempt(fetchProvisioning),
     ]);
     if (!mounted || mine != _serial) return;
-    final failures = results.whereType<_Failed>().toList();
+    // The provisioning read never fails the page: it only chooses the add-account tile.
+    final failures = results.take(4).whereType<_Failed>().toList();
     Object? failed(int i) =>
         results[i] is _Failed ? (results[i]! as _Failed).error : null;
     final stale = [
@@ -139,10 +145,11 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
       if (results[1] case final List<BrokerConnection> c) _connections = c;
       if (results[2] case final List<ProviderStatus> p) _providers = p;
       if (results[3] case final List<Json> s) _secrets = s;
+      if (results[4] case final BrokerProvisioning p) _hostedBroker = p.hosted;
       _reportError = failed(0);
       _connectionsError = failed(1);
       _providersError = failed(2);
-      _error = failures.length == results.length ? failures.first.error : null;
+      _error = failures.length == 4 ? failures.first.error : null;
     });
     if (pulled && stale.isNotEmpty) showErrorToast(context, stale.first!);
   }
@@ -174,6 +181,13 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
   }
 
   Future<void> _linkBroker() async {
+    if (_hostedBroker) {
+      // Lonora Cloud: the account is connected in chat, where Lonora asks for its number and
+      // server and shows the password card.
+      LnToast.show(context, context.t('ix_linkInChatHint'));
+      context.go(Routes.chats);
+      return;
+    }
     final id = await pushSettingsPage<String>(context, const BrokerFormPage());
     if (id == null || !mounted) return;
     LnToast.show(
@@ -327,9 +341,13 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
               (row) => _openBroker(row.id),
             ),
             LnListTile(
-              icon: FIcons.plus,
+              icon: _hostedBroker ? FIcons.messageCircle : FIcons.plus,
               title: context.t(
-                connections.isEmpty ? 'ix_linkAccount' : 'ix_addAccount',
+                _hostedBroker
+                    ? 'ix_linkInChat'
+                    : connections.isEmpty
+                    ? 'ix_linkAccount'
+                    : 'ix_addAccount',
               ),
               enabled: _connections != null,
               onTap: _linkBroker,

@@ -12,6 +12,14 @@
       "name": "Website helpers",
       "description": "Shared pieces of the website: password hashing, sessions, the bot check, rate limits, input checks, and recognising staff signed in at the server's front door."
     },
+    "cloud/site/functions/_lib/metaapi.js": {
+      "name": "Company MetaApi account",
+      "description": "The calls the broker service makes to MetaApi with the company's token: manage accounts and hand out limited tokens, never trade."
+    },
+    "cloud/site/functions/_lib/operator.js": {
+      "name": "Operator keys",
+      "description": "Keeps the keys the operator pastes in the admin panel, secret ones encrypted and never shown again."
+    },
     "cloud/site/functions/_lib/provision.js": {
       "name": "One-click activation",
       "description": "When staff press Activate, asks the shared server to create the customer's own Lonora, then turns the account active with its one-time setup link; on failure it undoes what the attempt made, never an installation that was already there, so staff can retry."
@@ -39,6 +47,14 @@
     "cloud/site/functions/api/admin/export.js": {
       "name": "Account export",
       "description": "Downloads every account as a spreadsheet file, made safe so no cell can run as a formula."
+    },
+    "cloud/site/functions/api/admin/operator.js": {
+      "name": "Operator keys page (API)",
+      "description": "Lets staff save the operator's keys and see only whether each is set and when."
+    },
+    "cloud/site/functions/api/broker.js": {
+      "name": "Broker provisioning service",
+      "description": "Creates, starts, stops and removes each customer's MetaApi accounts for their own installation only, records every use, and never stores a password."
     },
     "cloud/site/functions/api/config.js": {
       "name": "Public settings",
@@ -71,6 +87,10 @@
     "cloud/site/schema.sql": {
       "name": "Website tables",
       "description": "The tables of the website's database: accounts, sessions, the decision log, rate limits and activation attempts."
+    },
+    "cloud/site/tests/broker.test.js": {
+      "name": "Broker service tests",
+      "description": "Checks the company token stays hidden, one customer cannot touch another's account, a retried connect makes one account and no password is kept."
     },
     "cloud/site/tests/harness.js": {
       "name": "Website test kit",

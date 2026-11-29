@@ -13,6 +13,7 @@ export type AttentionCode =
   | "broker_account_undeployed"
   | "broker_connection_lost"
   | "broker_rate_limited"
+  | "broker_token_expiring"
   | "external_broker_activity"
   | "setup_confirmed"
   | "thesis_invalidated"
@@ -54,6 +55,8 @@ export const ATTENTION_EVENTS: Partial<Record<AttentionCode, AttentionEvent>> = 
   broker_account_undeployed: "broker_health",
   broker_connection_lost: "broker_health",
   broker_rate_limited: "broker_health",
+  // Lonora Cloud's narrowed token is not renewed and has under 7 days left.
+  broker_token_expiring: "broker_health",
   // Lonora's own background work stopped (Amendment 5): no Gateway is running, or a model
   // provider refused access to background work (one item per route and cause).
   gateway_stopped: "background_health",

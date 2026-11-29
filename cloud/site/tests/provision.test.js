@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { sha256 } from "../functions/_lib/core.js";
 import { validHandle } from "../functions/_lib/provision.js";
 import { call, goodSignup, installFetch, makeEnv, staff } from "./harness.js";
 
@@ -190,5 +191,41 @@ describe("one-click activation on the host", () => {
     await call(env, "POST", "/api/register", { json: goodSignup() });
     assert.equal((await activate()).status, 400); // instance_url required
     assert.ok(!fs.existsSync(path.join(home, "customers/sara")));
+  });
+
+  test("each installation gets its own broker key; the site keeps only its hash and accepts it", async () => {
+    await activate();
+    const key = setting("sara", "LONORA_BROKER_PROVISIONER_KEY");
+    assert.match(key, /^sara\.[A-Za-z0-9_-]{40,}$/);
+    assert.equal(setting("sara", "LONORA_BROKER_PROVISIONER_URL"), "https://lonora.test/api/broker");
+    const hashFile = path.join(home, "broker-keys", "sara");
+    assert.equal(fs.readFileSync(hashFile, "utf8").trim(), await sha256(key));
+    assert.ok(!fs.readFileSync(hashFile, "utf8").includes(key.split(".")[1]));
+    env.BROKER_KEYS_DIR = path.join(home, "broker-keys");
+    const asked = (k) => call(env, "POST", "/api/broker", { json: { op: "audit" }, origin: null, headers: { authorization: `Bearer ${k}` } });
+    assert.equal((await asked(key)).status, 200);
+    assert.equal((await asked(`${key}x`)).status, 401);
+  });
+
+  test("the workspace never holds the broker key and cannot reach this host, where the service runs", () => {
+    const yml = fs.readFileSync(path.join(path.dirname(SCRIPT), "customer.yml"), "utf8");
+    const block = (name) => yml.split(/\n {2}(?=[a-z-]+:\n)/).find((b) => b.startsWith(`${name}:\n`));
+    for (const name of ["browser", "workspace-net", "workspace"]) assert.match(block(name), /\n {4}env_file: \[\]\n/, name);
+    assert.match(block("workspace-net"), /LONORA_WORKSPACE_HOST_ADDRESSES: \$\{LONORA_WORKSPACE_HOST_ADDRESSES/);
+    assert.doesNotMatch(block("workspace"), /BROKER_PROVISIONER/);
+  });
+
+  test("update gives an older installation its broker key once, and remove forgets the hash", async () => {
+    await activate();
+    const file = path.join(home, "customers", "sara", ".env");
+    fs.writeFileSync(file, envFile("sara").replace(/^LONORA_BROKER_PROVISIONER_.*\n/gm, ""));
+    assert.equal(script("update", "sara").status, 0);
+    const key = setting("sara", "LONORA_BROKER_PROVISIONER_KEY");
+    assert.equal(script("update", "sara").status, 0);
+    assert.equal(setting("sara", "LONORA_BROKER_PROVISIONER_KEY"), key);
+    assert.equal(envFile("sara").match(/^LONORA_BROKER_PROVISIONER_KEY=/gm).length, 1);
+    assert.equal(fs.readFileSync(path.join(home, "broker-keys", "sara"), "utf8").trim(), await sha256(key));
+    assert.equal(script("remove", "sara").status, 0);
+    assert.ok(!fs.existsSync(path.join(home, "broker-keys", "sara")));
   });
 });

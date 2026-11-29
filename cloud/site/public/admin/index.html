@@ -80,6 +80,11 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
       <button class="btn primary" id="savePay" type="button">حفظ</button>
     </div></div>
   </details>
+  <details class="card" id="ops">
+    <summary>مفاتيح المشغّل</summary>
+    <p class="meta">كل مفتاح أو معرّف تزوّده الشركة يُلصق هنا فقط، ولا يدخله العميل أبداً. المفتاح السري يُحفظ مشفّراً ولا يُعرض بعد حفظه: تظهر حالته فقط. احفظ قيمة فارغة لحذفه.</p>
+    <div class="actions" id="opsList"></div>
+  </details>
   <div class="tabs" role="toolbar" aria-label="الحالة" id="tabs"></div>
   <div class="bar">
     <label class="sr" for="q" hidden>بحث</label>
@@ -102,6 +107,7 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     handle: "الاسم الفرعي: أحرف إنجليزية صغيرة وأرقام وشرطة، من 3 إلى 30، ويبدأ بحرف.", handle_taken: "هذا الاسم الفرعي مستخدم.",
     server_exists: "لهذا الحساب نسخة Lonora؛ أكّد حذفها أيضاً.", provision_failed: "تعذّر التجهيز.", deprovision_failed: "تعذّر حذف النسخة.",
     wallet: "عنوان محفظة TRON يبدأ بـ T وطوله 34 حرفاً.", price: "السعر حتى 200 حرف.",
+    setting: "إعداد غير معروف.", setting_value: "القيمة طويلة جداً أو فيها رموز غير مقبولة.", settings_key: "لم يُضبط SETTINGS_KEY في site.env، فلا يُحفظ مفتاح سري.",
   };
   let status = "pending";
   let counts = {};
@@ -226,10 +232,27 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     try { await api("/api/admin/settings", { wallet: $("#wallet").value.trim(), price: $("#price").value.trim() }); toast("حُفظ."); } catch (err) { toast(err.message, true); }
     btn.disabled = false;
   });
+  const OPS = { metaapi_token: { label: "رمز MetaApi الخاص بالشركة", hint: "من حساب الشركة على metaapi.cloud (API access token)" } };
+  async function loadOps() {
+    let out;
+    try { out = await api("/api/admin/operator"); } catch { return; }
+    $("#opsList").replaceChildren(...out.settings.map((s) => {
+      const input = el("input", { type: s.secret ? "password" : "text", dir: "ltr", autocomplete: "off", placeholder: OPS[s.key]?.hint || s.key });
+      if (!s.secret) input.value = s.value || "";
+      const save = el("button", { class: "btn primary", type: "button", onclick: async () => {
+        save.disabled = true;
+        try { await api("/api/admin/operator", { key: s.key, value: input.value }); toast("حُفظ."); await loadOps(); } catch (err) { toast(err.message, true); }
+        save.disabled = false;
+      } }, "حفظ");
+      const state = s.set ? `محفوظ · ${date(s.updated_at)}` : "غير محفوظ";
+      if (!s.set) $("#ops").open = true;
+      return el("div", { class: "line" }, el("span", { class: "name" }, OPS[s.key]?.label || s.key), el("span", { class: `pill ${s.set ? "active" : "pending"}` }, state), input, save);
+    }));
+  }
   $("#refresh").addEventListener("click", load);
   $("#q").addEventListener("input", () => { clearTimeout(load.t); load.t = setTimeout(load, 300); });
   $("#export").addEventListener("click", () => { location.href = "/api/admin/export"; });
-  tabs(); load(); loadPay();
+  tabs(); load(); loadPay(); loadOps();
   // While an account is being prepared, refresh every 20 seconds.
   setInterval(() => { if (status === "provisioning" || (counts.provisioning || 0) > 0) load(); }, 20000);
 })();

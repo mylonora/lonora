@@ -129,6 +129,16 @@ Future<List<BrokerConnection>> fetchConnections() async =>
         .map(BrokerConnection.fromJson)
         .toList();
 
+/// Lonora Cloud's broker provisioning (`GET /trading/provisioning`): whether this installation
+/// connects accounts through it (from chat, with no token), and its record of every use for this
+/// installation: `at`, `op`, `account_id` (a MetaApi id, or none) and `result` (`ok` or a code).
+typedef BrokerProvisioning = ({bool hosted, List<Json> audit});
+
+Future<BrokerProvisioning> fetchProvisioning() async {
+  final j = asJson(await api.get('/trading/provisioning'));
+  return (hosted: asBool(j['hosted']), audit: asJsonList(j['audit']));
+}
+
 /// The fields each trading adapter takes (apps/web ConnectionPages.tsx `brokerProviders`).
 typedef BrokerField = ({String name, bool secret, bool required});
 

@@ -590,6 +590,8 @@ BROKER_CAUSES = {
     # Changing a saved connection's password or token.
     "broker_not_metaapi": "The saved connection is not a MetaApi connection with a token, so "
     "Lonora sent nothing to MetaApi.",
+    "broker_token_hosted": "On Lonora Cloud the provisioning service provides and renews the "
+    "MetaApi token, so there is no token to replace; nothing was changed.",
     "broker_operation_unsettled": "An operation on this account has no confirmed outcome "
     "yet, so Lonora did not go on with the change; it can once that is settled.",
     "broker_token_mismatch": "The new MetaApi API token does not see every connected MetaApi "

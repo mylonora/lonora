@@ -82,6 +82,7 @@ COUNTED_ELSEWHERE = (
     "broker_account_undeployed",
     "broker_connection_lost",
     "broker_rate_limited",
+    "broker_token_expiring",
 )
 # A weekly report reaches the brief bounded, as the agent's own words.
 REPORT_CHARACTERS = 1500

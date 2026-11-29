@@ -88,7 +88,9 @@ class BrokerManager:
 
     async def provisioning(self, owner_id: str, connection_id: str) -> Any:
         """A MetaApi provisioning client on this connection's token (account-entity calls
-        only). The token stays in the broker layer; the caller gets the client."""
+        only), or Lonora Cloud's provisioning service when the installation uses it. The token
+        stays in the broker layer; the caller gets the client."""
+        from .hosted_provisioning import hosted_for
         from .metaapi_provisioning import MetaApiProvisioning
 
         async with self.db.sessions() as session:
@@ -96,6 +98,9 @@ class BrokerManager:
             config = BrokerConnection.model_validate(row.payload)
         if config.provider != "metaapi" or not config.secret_id:
             raise LonoraError("broker_not_metaapi", 409)
+        service = await hosted_for(self._secrets)
+        if service is not None:
+            return service
         factory = getattr(self, "provisioning_factory", MetaApiProvisioning)
         return factory(await self._secrets.read(config.secret_id))
 

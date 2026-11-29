@@ -24,6 +24,10 @@
       "name": "Approval drift",
       "description": "Ends a trade approval if the price has moved out of its band since it was shown, and wakes the agent."
     },
+    "packages/trading/src/lonora_trading/authority_verdict.py": {
+      "name": "Door verdict",
+      "description": "Says, without deciding anything, what the execution door does now with each kind of trade request: send it, wait for the owner's approval, or refuse it with the door's reason."
+    },
     "packages/trading/src/lonora_trading/broker_manage.py": {
       "name": "Manage a broker account",
       "description": "Carries out the owner's broker-account changes from chat: switch on or off, disconnect, change the password or token, and start the account running again."
@@ -56,17 +60,21 @@
       "name": "Account delegation check",
       "description": "Refuses an action on an account the agent is not allowed to act on."
     },
-    "packages/trading/src/lonora_trading/execution_quality.py": {
-      "name": "Execution quality gate",
-      "description": "The final set rule for how an order will be filled."
-    },
     "packages/trading/src/lonora_trading/execution.py": {
       "name": "Execution service",
       "description": "The one place a trade is actually sent, after every authority, risk and run-integrity check passes, recording a receipt."
     },
+    "packages/trading/src/lonora_trading/execution_quality.py": {
+      "name": "Execution quality gate",
+      "description": "The final set rule for how an order will be filled."
+    },
     "packages/trading/src/lonora_trading/exposure.py": {
       "name": "Account exposure",
       "description": "Works out the exact per-symbol exposure on an account, without inventing currency conversions."
+    },
+    "packages/trading/src/lonora_trading/hosted_token.py": {
+      "name": "Lonora Cloud token renewal",
+      "description": "Renews the Lonora Cloud access token every three days so trading never stops, and warns the owner when renewal keeps failing with under a week left."
     },
     "packages/trading/src/lonora_trading/idempotency.py": {
       "name": "Trade fingerprints",
@@ -163,10 +171,6 @@
     "packages/trading/src/lonora_trading/weekly_report.py": {
       "name": "Weekly report",
       "description": "Wakes every agent once per trading week to write its report of that week."
-    },
-    "packages/trading/src/lonora_trading/authority_verdict.py": {
-      "name": "Door verdict",
-      "description": "Says, without deciding anything, what the execution door does now with each kind of trade request: send it, wait for the owner's approval, or refuse it with the door's reason."
     }
   }
 }

@@ -1,6 +1,7 @@
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request
+from lonora_adapters.brokers.hosted_provisioning import hosted, hosted_for
 from lonora_adapters.storage.broker_secrets import BrokerSecrets
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.broker import BrokerConnection
@@ -50,13 +51,30 @@ async def connect(
 ) -> dict[str, Any]:
     rt = runtime(request)
     config = BrokerConnection.model_validate(body.model_dump(exclude={"api_key"}))
-    return await connect_account(
-        rt.db,
-        BrokerSecrets(rt.db, rt.settings.encryption_key.get_secret_value(), owner.id),
-        owner.id,
-        config,
-        body.api_key,
+    secrets = BrokerSecrets(rt.db, rt.settings.encryption_key.get_secret_value(), owner.id)
+    if config.provider == "metaapi" and await hosted(secrets):
+        # Lonora Cloud connects accounts from chat with the login, server and password; an
+        # account id and an API key have no place there (Amendment 3 item 10).
+        raise LonoraError("broker_token_hosted", 409)
+    return await connect_account(rt.db, secrets, owner.id, config, body.api_key)
+
+
+@router.get("/provisioning")
+async def provisioning(
+    request: Request, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    """Whether this installation connects accounts through Lonora Cloud's provisioning
+    service, and that service's record of every use for it (read only)."""
+    rt = runtime(request)
+    service = await hosted_for(
+        BrokerSecrets(rt.db, rt.settings.encryption_key.get_secret_value(), owner.id)
     )
+    if service is None:
+        return {"hosted": False, "audit": []}
+    try:
+        return {"hosted": True, "audit": await service.audit()}
+    finally:
+        await service.close()
 
 
 @router.delete("/connections/{connection_id}")

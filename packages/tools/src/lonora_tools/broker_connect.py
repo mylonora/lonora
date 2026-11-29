@@ -2,6 +2,7 @@
 
 from typing import Any, Literal, cast
 
+from lonora_adapters.brokers.hosted_provisioning import hosted_in_session
 from lonora_contracts.domain import Contract
 from lonora_core.user_error import LonoraError, ToolRefusal
 from lonora_db.broker_sessions import (
@@ -67,8 +68,13 @@ async def connect(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
                 SecretRow.name == METAAPI_TOKEN,
             )
         )
+        # On Lonora Cloud the provisioning service issues the token: the card asks the
+        # password only (Amendment 3 item 10).
+        token_needed = token_saved is None and not await hosted_in_session(
+            session, context.owner_id
+        )
         subject, payload = broker_card_payload(
-            login=login, server=server, platform=platform, token_needed=token_saved is None
+            login=login, server=server, platform=platform, token_needed=token_needed
         )
         if await other_card_active(session, context.owner_id, subject, ""):
             raise ToolRefusal(
@@ -208,6 +214,15 @@ async def manage(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
             )
         row = await BrokerSessionRepository().get(session, context.owner_id, params.account_id)
         identity = current_broker_identity(row) or {}
+        if params.action == "replace_token" and await hosted_in_session(session, context.owner_id):
+            raise ToolRefusal(
+                "broker_token_hosted",
+                409,
+                details={
+                    "hint": "On Lonora Cloud the connection needs no MetaApi token: Lonora "
+                    "Cloud provides and renews it. Tell the owner in one line; nothing to replace."
+                },
+            )
     if params.action in {"enable", "disable"}:
         return await set_enabled(
             context.db,

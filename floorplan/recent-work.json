@@ -1,6 +1,43 @@
 {
-  "updatedAt": "2026-11-28T23:59:00Z",
+  "updatedAt": "2026-11-29T03:00:00Z",
   "tasks": [
+    {
+      "title": "Connect a broker account on Lonora Cloud without a token",
+      "request": "Phase 1 of docs/plans/lonora-plan.md: on Lonora Cloud the customer connects with account number, server and password only; the company's MetaApi token is pasted in the admin panel",
+      "summary": "Staff paste the company's MetaApi token once in the admin panel, where it is stored encrypted and never shown again. A new service on the website creates and manages each customer's MetaApi accounts for that customer's installation only and hands back a token limited to them, renewed every three days. In the app the customer connects from chat with the password only, sees every use of the company account on the account page, and an installation whose owner already uses their own token keeps working exactly as before.",
+      "items": [
+        {
+          "ref": "cloud/site/functions/api/broker.js",
+          "change": "new",
+          "note": "New: the provisioning service each installation calls with its own key."
+        },
+        {
+          "ref": "cloud/site/functions/_lib/operator.js",
+          "change": "new",
+          "note": "New: the operator keys, encrypted with the site's own key."
+        },
+        {
+          "ref": "cloud/host/customer.sh",
+          "change": "changed",
+          "note": "Gives each installation its key for the service, and the site only its fingerprint."
+        },
+        {
+          "ref": "packages/adapters/src/lonora_adapters/brokers/hosted_provisioning.py",
+          "change": "new",
+          "note": "New: the installation's side of the service."
+        },
+        {
+          "ref": "packages/trading/src/lonora_trading/hosted_token.py",
+          "change": "new",
+          "note": "New: renews the limited token and warns before it runs out."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/integrations/broker_pages.dart",
+          "change": "changed",
+          "note": "Shows the Lonora Cloud record on the trading account page."
+        }
+      ]
+    },
     {
       "title": "Tools every session has",
       "request": "Phase 0 of docs/plans/lonora-plan.md: keep the plan in the repository, map the code with floorplan, write DESIGN.md, and prepare every session automatically",

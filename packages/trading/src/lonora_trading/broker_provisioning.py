@@ -28,6 +28,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Any
 
+from lonora_adapters.brokers.hosted_provisioning import hosted, hosted_for
 from lonora_adapters.brokers.metaapi_provisioning import MetaApiProvisioning, ProvisionedAccount
 from lonora_adapters.storage.broker_secrets import BrokerSecrets
 from lonora_contracts.broker import BrokerConnection
@@ -88,9 +89,27 @@ def provisioning_client(token: str) -> MetaApiProvisioning:
     return MetaApiProvisioning(token)
 
 
+async def provisioning_for(secrets: BrokerSecrets, token_id: str | None) -> Any:
+    """Lonora Cloud's provisioning service when this installation uses it (Amendment 3
+    item 10), else a client on the owner's own MetaApi token."""
+    service = await hosted_for(secrets)
+    if service is not None:
+        return service
+    if token_id is None:
+        raise LonoraError("broker_secret_required", 409)
+    return provisioning_client(await secrets.read(token_id))
+
+
 async def maintain_broker_provisioning(
     db: Database, brokers: Any, secrets: BrokerSecrets, owner_id: str
 ) -> None:
+    from .hosted_token import renew_hosted_token
+
+    try:
+        await renew_hosted_token(db, secrets, owner_id)
+    except Exception as error:
+        # A renewal's trouble never stops provisioning; trading goes on with the current token.
+        log.warning("broker_token_renewal_pass_failed type=%s", type(error).__name__)
     async with db.sessions() as session:
         cards = [
             row.id
@@ -168,12 +187,14 @@ async def advance(
     password_id = await secrets.named(metaapi_password_name(card_id))
     token_id = await secrets.named(METAAPI_TOKEN)
     failing = Failing(db, secrets, owner_id, card_id, str(phase), result)
-    if phase in {"pending", "deploying"} and (password_id is None or token_id is None):
+    # On Lonora Cloud the service issues the token: none is needed before the first account.
+    token_missing = token_id is None and not (phase == "pending" and await hosted(secrets))
+    if phase in {"pending", "deploying"} and (password_id is None or token_missing):
         await failing("broker_secret_required")
         return
     try:
         if phase == "pending":
-            assert password_id is not None and token_id is not None
+            assert password_id is not None
             await _provision(
                 db, secrets, failing, payload["account"], subject, password_id, token_id, started
             )
@@ -295,9 +316,9 @@ async def retry_cleanup(db: Database, secrets: BrokerSecrets, owner_id: str, car
     still connecting with waits for that card's outcome. (The old link-by-id route,
     ``connect_account``, does not take this lock; step 6 removes it for MetaApi.)"""
     token_id = await secrets.named(METAAPI_TOKEN)
-    if token_id is None:
+    if token_id is None and not await hosted(secrets):
         return  # MetaApi cannot be reached without a token; retried once one is saved.
-    provisioning = provisioning_client(await secrets.read(token_id))
+    provisioning = await provisioning_for(secrets, token_id)
     try:
         async with provisioning_locked(db, owner_id):
             async with db.sessions() as session, session.begin():
@@ -385,12 +406,12 @@ async def _provision(
     account: dict[str, str],
     subject: str,
     password_id: str,
-    token_id: str,
+    token_id: str | None,
     started: str,
 ) -> None:
     repository = BrokerSessionRepository()
     owner_id, card_id = failing.owner_id, failing.card_id
-    provisioning = provisioning_client(await secrets.read(token_id))
+    provisioning = await provisioning_for(secrets, token_id)
     failed: str | None = None
     try:
         # Serialized per owner by an advisory lock (Q4): it keeps a second account from
@@ -513,7 +534,7 @@ async def _deploy(
 ) -> None:
     token = await secrets.read(token_id)
     account_id = str(result["metaapi_account_id"])
-    provisioning = provisioning_client(token)
+    provisioning = await provisioning_for(secrets, token_id)
     try:
         try:
             state = await provisioning.state(account_id)

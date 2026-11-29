@@ -12,13 +12,13 @@
       "name": "Channel interface",
       "description": "The shared shape every outbound message channel must follow."
     },
-    "packages/adapter-kit/src/lonora_adapter_kit/context_sections.py": {
-      "name": "Context data sections",
-      "description": "Builds the labelled, escaped blocks of outside content kept out of the system's own instructions, each with one of a fixed set of trust labels."
-    },
     "packages/adapter-kit/src/lonora_adapter_kit/context.py": {
       "name": "Request budgeting",
       "description": "Keeps each model request within its size limits, dropping whole exchanges and saying in place what was left out."
+    },
+    "packages/adapter-kit/src/lonora_adapter_kit/context_sections.py": {
+      "name": "Context data sections",
+      "description": "Builds the labelled, escaped blocks of outside content kept out of the system's own instructions, each with one of a fixed set of trust labels."
     },
     "packages/adapter-kit/src/lonora_adapter_kit/interfaces.py": {
       "name": "Adapter interfaces",
@@ -28,13 +28,13 @@
       "name": "Market interface",
       "description": "The shared shape every market-data source must follow."
     },
-    "packages/adapter-kit/src/lonora_adapter_kit/model_errors.py": {
-      "name": "Model error classifying",
-      "description": "Works out why a model request failed and turns it into a stable reason the router can act on."
-    },
     "packages/adapter-kit/src/lonora_adapter_kit/model.py": {
       "name": "Model interface",
       "description": "The shared shape every AI model connection must follow."
+    },
+    "packages/adapter-kit/src/lonora_adapter_kit/model_errors.py": {
+      "name": "Model error classifying",
+      "description": "Works out why a model request failed and turns it into a stable reason the router can act on."
     },
     "packages/adapter-kit/src/lonora_adapter_kit/registry.py": {
       "name": "Adapter registry",
@@ -68,6 +68,14 @@
       "name": "Broker manager",
       "description": "Keeps the owner's broker connections and hands out the right one."
     },
+    "packages/adapters/src/lonora_adapters/brokers/hosted_provisioning.py": {
+      "name": "Lonora Cloud broker service client",
+      "description": "On Lonora Cloud, asks the operator's service to create, start, stop and remove the owner's MetaApi accounts, and keeps the access token it hands back for those accounts only."
+    },
+    "packages/adapters/src/lonora_adapters/brokers/metaapi.py": {
+      "name": "MetaApi broker",
+      "description": "The full connection to the MetaApi broker: reading accounts, quotes and candles and sending orders."
+    },
     "packages/adapters/src/lonora_adapters/brokers/metaapi_discovery.py": {
       "name": "MetaApi discovery",
       "description": "Shared setup for reaching MetaApi over both its history and live connections."
@@ -79,10 +87,6 @@
     "packages/adapters/src/lonora_adapters/brokers/metaapi_provisioning.py": {
       "name": "MetaApi account setup",
       "description": "Creates, starts, stops, updates and removes trading accounts at MetaApi."
-    },
-    "packages/adapters/src/lonora_adapters/brokers/metaapi.py": {
-      "name": "MetaApi broker",
-      "description": "The full connection to the MetaApi broker: reading accounts, quotes and candles and sending orders."
     },
     "packages/adapters/src/lonora_adapters/brokers/normalize.py": {
       "name": "Broker data normalizing",

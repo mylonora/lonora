@@ -70,3 +70,21 @@ CREATE TABLE IF NOT EXISTS payments (
   tx TEXT NOT NULL UNIQUE,
   submitted_at TEXT NOT NULL
 );
+-- Broker connections through the company's MetaApi account (VISION Amendment 3 item 10, api/broker.js):
+-- which installation each MetaApi account belongs to (nothing else of the account is kept), and one audit
+-- row per call (no password, no token, ever). The company token itself is a sealed setting.
+CREATE TABLE IF NOT EXISTS broker_accounts (
+  account_id TEXT PRIMARY KEY,
+  handle TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS broker_accounts_handle ON broker_accounts (handle, created_at);
+CREATE TABLE IF NOT EXISTS broker_audit (
+  id TEXT PRIMARY KEY,
+  at TEXT NOT NULL,
+  handle TEXT NOT NULL,
+  op TEXT NOT NULL,
+  account_id TEXT,
+  result TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS broker_audit_handle ON broker_audit (handle, at);

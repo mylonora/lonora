@@ -32,12 +32,26 @@ PROBLEMS = {
     "broker_connection_lost": "the connection has been lost for more than two minutes",
     "broker_rate_limited": "MetaApi has been throttling the account's requests for more than "
     "two minutes (the account itself is fine); the adapter retries at the time MetaApi gives",
+    "broker_token_expiring": "Lonora Cloud's provisioning service did not renew the narrowed "
+    "MetaApi token the account trades with, which has under 7 days left; the account trades on "
+    "with it and the server keeps renewing",
 }
 
 
 def alert_prompt(item: AttentionRow) -> str | None:
     """The fixed wake text for an item, or None when the item is no system alert."""
     values: dict[str, Any] = item.parameters
+    if item.code == "broker_token_expiring":
+        return (
+            "System alert from the server: broker account account_id="
+            + str(values["account_id"])
+            + " has a health problem: "
+            + PROBLEMS[item.code]
+            + " (it expires at "
+            + str(values["since"])
+            + "). The owner already has it as a needs-your-attention item. Only the "
+            "operator of Lonora Cloud can fix it; tell the owner in one line if it matters."
+        )
     if item.code in PROBLEMS:
         # A reason that names what MetaApi observed about the broker login says it, and
         # only that: the account may have been trading until the drop.

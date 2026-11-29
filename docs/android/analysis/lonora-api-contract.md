@@ -1096,7 +1096,8 @@ logout/revocation. VERIFIED `D/push_devices.py:96-123`, `docs/operations.md:638-
 Triggers: `attention.ready` events whose code is in `PUSH_CODES`: `approval_required`,
 `operation_uncertain`, `secret_requested` (agent-raised), `mandate_proposed` (agent-raised),
 `broker_token_rejected`, `broker_account_undeployed`, `broker_connection_lost`,
-`broker_rate_limited` (one per account outage), `gateway_stopped`, `model_access_failed`.
+`broker_rate_limited` (one per account outage), `broker_token_expiring` (Lonora Cloud's token,
+one per connection and expiry), `gateway_stopped`, `model_access_failed`.
 VERIFIED `packages/gateway/src/lonora_gateway/push.py:1-28,67-77,125-155`. Messages, replies, Execution
 Receipts and incoming calls do **not** push. VERIFIED `docs/operations.md:628`, `docs/GPT_LIVE.md:21`.
 

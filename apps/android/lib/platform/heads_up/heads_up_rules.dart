@@ -103,6 +103,7 @@ const brokerHealthCodes = {
   'broker_account_undeployed',
   'broker_connection_lost',
   'broker_rate_limited',
+  'broker_token_expiring',
 };
 
 /// The owner's delivery rules: quiet hours and the agents whose in-app rule is off

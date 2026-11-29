@@ -305,6 +305,9 @@ class _BrokerAccountPageState extends State<BrokerAccountPage> {
   Object? _accountError;
   List<String>? _symbols;
   Object? _symbolsError;
+
+  /// Lonora Cloud's record for this account (null: not Lonora Cloud, or not read).
+  List<Json>? _cloud;
   bool _busy = false;
 
   @override
@@ -323,7 +326,9 @@ class _BrokerAccountPageState extends State<BrokerAccountPage> {
         _missing = row == null;
         _error = null;
       });
-      if (row != null) await Future.wait([_loadAccount(), _loadSymbols()]);
+      if (row != null) {
+        await Future.wait([_loadAccount(), _loadSymbols(), _loadCloud(row)]);
+      }
     } on SessionRequestCancelled {
       return;
     } catch (e) {
@@ -350,6 +355,27 @@ class _BrokerAccountPageState extends State<BrokerAccountPage> {
       return;
     } catch (e) {
       if (mounted) setState(() => _accountError = e);
+    }
+  }
+
+  Future<void> _loadCloud(BrokerConnection row) async {
+    try {
+      final p = await fetchProvisioning();
+      if (!mounted) return;
+      setState(
+        () => _cloud = p.hosted
+            ? [
+                for (final r in p.audit)
+                  if (r['account_id'] == null ||
+                      r['account_id'] == row.accountId)
+                    r,
+              ]
+            : null,
+      );
+    } on SessionRequestCancelled {
+      return;
+    } catch (_) {
+      // The record is extra: the page stands without it.
     }
   }
 
@@ -611,6 +637,18 @@ class _BrokerAccountPageState extends State<BrokerAccountPage> {
             ),
           ],
         ),
+        if (_cloud case final cloud?) ...[
+          const SectionGap(),
+          LnSection(
+            title: context.t('ix_cloudRecord'),
+            children: [
+              if (cloud.isEmpty)
+                LnListTile(title: context.t('ix_cloudRecordEmpty')),
+              for (final r in cloud.take(20)) _cloudTile(context, r),
+            ],
+          ),
+          SettingsNote(context.t('ix_cloudRecordNote')),
+        ],
         const SectionGap(),
         if (agents.isEmpty)
           SettingsNote(
@@ -658,6 +696,20 @@ class _BrokerAccountPageState extends State<BrokerAccountPage> {
       ],
     );
   }
+}
+
+/// One use of Lonora Cloud's MetaApi account: what was done, when, and its result.
+LnListTile _cloudTile(BuildContext context, Json r) {
+  final op = 'ix_cloudOp_${asStr(r['op'])}';
+  final result = asStr(r['result']);
+  return LnListTile(
+    icon: result == 'ok' ? FIcons.check : FIcons.circleAlert,
+    title: context.l10n.has(op) ? context.t(op) : asStr(r['op']),
+    subtitle: context.l10n.timeSeparator(asStr(r['at'])),
+    value: result == 'ok'
+        ? context.t('ix_cloudOk')
+        : context.l10n.errorText(result),
+  );
 }
 
 /// The execution state of a connection that is down, else none.
