@@ -3,7 +3,6 @@
 library;
 
 import 'core_tables.g.dart';
-import 'text.dart';
 import 'values.dart';
 
 /// Why the financial boundary did not send (or could not confirm) a request; null if unknown
