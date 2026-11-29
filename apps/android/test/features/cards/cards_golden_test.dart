@@ -292,4 +292,24 @@ void main() {
       expect(tester.takeException(), isNull, reason: '${row['kind']}');
     }
   });
+  // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
+  for (final lang in ['he', 'ja', 'de']) {
+    testWidgets('pending light_$lang', (tester) async {
+      await tester.runAsync(() => l10n.useLanguage(lang));
+      final store = storeWith({
+        SideKeys.approvals: [approval()],
+        SideKeys.ownerActions: [mandateCard()],
+        SideKeys.accounts: {accountId: 'simulation'},
+      });
+      await shoot(
+        tester,
+        store,
+        'cards_pending_light_$lang',
+        Brightness.light,
+        lang,
+      );
+      expect(find.text(ownerActionText(lang).modeFull), findsOneWidget);
+      expect(find.text(l10n.t('approve')), findsOneWidget);
+    });
+  }
 }

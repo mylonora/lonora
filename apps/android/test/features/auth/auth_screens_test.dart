@@ -22,6 +22,7 @@ import 'package:lonora/features/auth/server_screen.dart';
 import 'package:lonora/features/auth/sign_in_screen.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';
+import 'package:lonora/l10n/l10n.dart' show L10n;
 
 import '../../design/harness.dart';
 import '../settings_core/feature_harness.dart';
@@ -1047,6 +1048,19 @@ void main() {
         await expectLater(
           find.byType(WidgetsApp),
           matchesGoldenFile('goldens/sign_in_error_${v.name}.png'),
+        );
+      });
+    });
+  }
+  // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
+  for (final lang in ['he', 'ja', 'de']) {
+    testWidgets('golden sign-in light_$lang', (tester) async {
+      await tester.runAsync(() => L10n.instance.useLanguage(lang));
+      await withRealShadows(() async {
+        await pumpSignIn(tester, locale: lang);
+        await expectLater(
+          find.byType(WidgetsApp),
+          matchesGoldenFile('goldens/sign_in_light_$lang.png'),
         );
       });
     });

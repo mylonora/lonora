@@ -14,7 +14,8 @@ import 'package:lonora/app/routes.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/design/design.dart';
-import 'package:lonora/l10n/l10n.dart' show appLanguages, languageNames, ltr;
+import 'package:lonora/l10n/l10n.dart'
+    show L10n, appLanguages, languageNames, ltr;
 import 'package:lonora/features/settings/about_screen.dart';
 import 'package:lonora/features/settings/account_screen.dart';
 import 'package:lonora/features/settings/appearance_screen.dart';
@@ -444,6 +445,19 @@ void main() {
         await expectLater(
           find.byType(WidgetsApp),
           matchesGoldenFile('goldens/settings_picker_${v.name}.png'),
+        );
+      });
+    });
+  }
+  // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
+  for (final lang in ['he', 'ja', 'de']) {
+    testWidgets('golden light_$lang', (tester) async {
+      await tester.runAsync(() => L10n.instance.useLanguage(lang));
+      await withRealShadows(() async {
+        await pumpSettings(tester, locale: lang);
+        await expectLater(
+          find.byType(WidgetsApp),
+          matchesGoldenFile('goldens/settings_light_$lang.png'),
         );
       });
     });

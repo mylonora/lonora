@@ -1400,6 +1400,25 @@ void main() {
       );
     });
   });
+  // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
+  for (final lang in ['he', 'ja', 'de']) {
+    final name = 'conversation_mixed_light_$lang';
+    testWidgets(name, (tester) async {
+      await tester.runAsync(() => L10n.instance.useLanguage(lang));
+      await withRealShadows(() async {
+        await pumpScreen(
+          tester,
+          Store<AppState>(initialState: mixedState(lang)),
+          brightness: Brightness.light,
+          locale: lang,
+        );
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/$name.png'),
+        );
+      });
+    });
+  }
 }
 
 class _Patch extends ReduxAction<AppState> {

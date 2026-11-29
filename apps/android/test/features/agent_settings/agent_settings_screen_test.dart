@@ -8,6 +8,7 @@ import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/features/agents/agent_settings_screen.dart';
 import 'package:lonora/features/agents/settings/market_section.dart';
 import 'package:lonora/core/models/models.dart';
+import 'package:lonora/l10n/l10n.dart' show L10n, mandateLine;
 
 import '../agent_profile/wpe_harness.dart';
 
@@ -590,6 +591,28 @@ void main() {
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/settings_trading_${v.name}.png'),
+        );
+      });
+    });
+  }
+  // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
+  for (final lang in ['he', 'ja', 'de']) {
+    testWidgets('golden mandate sheet light_$lang', (tester) async {
+      await tester.runAsync(() => L10n.instance.useLanguage(lang));
+      await withRealShadows(() async {
+        scriptSettings();
+        await pumpScreen(
+          tester,
+          const AgentSettingsScreen(agentId: 'a-gold'),
+          brightness: Brightness.light,
+          locale: lang,
+        );
+        final row = find.text(mandateLine('ask', lang)!);
+        await reveal(tester, row);
+        await tapAndSettle(tester, row);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/mandate_sheet_light_$lang.png'),
         );
       });
     });

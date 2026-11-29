@@ -1106,4 +1106,27 @@ void main() {
       });
     }
   });
+  // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
+  for (final lang in ['he', 'ja', 'de']) {
+    for (final open in [false, true]) {
+      final name = '${open ? 'sheet' : 'pill'}_light_$lang';
+      testWidgets('golden $name', (tester) async {
+        await tester.runAsync(() => l10n.useLanguage(lang));
+        await withRealShadows(() async {
+          _serve(
+            connections: [
+              _connection(_accountA, 'Demo Broker', '1001'),
+              _connection(_accountB, 'Demo Broker', '2002'),
+            ],
+          );
+          await _pump(tester, locale: lang);
+          if (open) await _openSheet(tester);
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile('goldens/safety_$name.png'),
+          );
+        });
+      });
+    }
+  }
 }
