@@ -20,7 +20,7 @@ PLACEHOLDER = re.compile(r"\{[^{}]*\}")
 
 
 def placeholders(text: str) -> list[str]:
-    found = []
+    found: list[str] = []
     for match in PLACEHOLDER.findall(text):
         name, _, spec = match[1:-1].partition(":")
         found.append(name + (":" + str(spec.count("|")) if spec else ""))
