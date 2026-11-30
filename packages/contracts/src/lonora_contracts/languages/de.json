@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Konto",
-  "Account on server ( ) {account}": "Konto auf Server ( ) {account}",
-  "Account: {account}": "Konto: {account}",
   "Approval request": "Freigabeanfrage",
   "Approvals waiting for you": "Freigaben, die auf Sie warten",
   "Approve": "Freigeben",
   "Ask": "Ask",
-  "Asked by {name}": "Angefordert von {name}",
   "Balance": "Kontostand",
   "Connect trading account": "Handelskonto verbinden",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Alarm erstellen: {symbol:name} {dir:über|unter} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Seine früheren signierten Freigaben ({grants}) sind beendet; diese Karte ersetzt sie.",
   "Latest report: ": "Letzter Bericht:",
   "Morning brief": "Morgenbriefing",
-  "Name: {name}": "Name: {name}",
   "New Mandate card": "Neue Mandatskarte",
   "New MetaApi API token": "Neues MetaApi-API-Token",
   "New trading password": "Neues Handelspasswort",
@@ -77,8 +73,6 @@
   "Pending orders": "Pending Orders",
   "Position": "Position",
   "Reject": "Ablehnen",
-  "Replaces what was saved before: {names}": "Ersetzt bisher Gespeichertes: {names}",
-  "Saves: {names}": "Speichert: {names}",
   "Secret": "Geheimnis",
   "Steps not completed yet: {steps}.": "Noch nicht erledigte Schritte: {steps}.",
   "Stop the alert {watch_id:name}": "Alarm {watch_id:name} beenden",
@@ -103,7 +97,6 @@
   "What each agent did": "Was jeder Agent getan hat",
   "above": "über",
   "alerts you have not seen yet": "Hinweise, die Sie noch nicht gesehen haben",
-  "an agent": "ein Agent",
   "available funds are insufficient.": "die verfügbaren Mittel reichen nicht aus.",
   "awaiting broker confirmation": "wartet auf Bestätigung des Brokers",
   "balance": "Kontostand",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "die Stop-Loss- oder Take-Profit-Niveaus sind ungültig.",
   "the trading volume is invalid for the broker.": "das Handelsvolumen ist für den Broker ungültig.",
   "volume": "Volumen",
-  "you": "Sie",
-  "{name} · Now: Ask": "{name} · Jetzt: Ask",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · am 20. Nov., 12:05 · von {name}"
+  "you": "Sie"
  }
 }

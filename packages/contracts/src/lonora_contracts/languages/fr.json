@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Compte",
-  "Account on server ( ) {account}": "Compte sur le serveur ( ) {account}",
-  "Account: {account}": "Compte : {account}",
   "Approval request": "Demande d'approbation",
   "Approvals waiting for you": "Approbations qui vous attendent",
   "Approve": "Approuver",
   "Ask": "Ask",
-  "Asked by {name}": "Demandé par {name}",
   "Balance": "Solde",
   "Connect trading account": "Connecter le compte de trading",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Créer une alerte : {symbol:name} {dir:au-dessus|en dessous} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Ses autorisations signées précédentes ({grants}) ont pris fin ; cette carte les remplace.",
   "Latest report: ": "Dernier rapport : ",
   "Morning brief": "Briefing du matin",
-  "Name: {name}": "Nom : {name}",
   "New Mandate card": "Nouvelle carte de mandat",
   "New MetaApi API token": "Nouveau jeton API MetaApi",
   "New trading password": "Nouveau mot de passe de trading",
@@ -77,8 +73,6 @@
   "Pending orders": "Ordres en attente",
   "Position": "Position",
   "Reject": "Refuser",
-  "Replaces what was saved before: {names}": "Remplace ce qui était enregistré : {names}",
-  "Saves: {names}": "Enregistre : {names}",
   "Secret": "Secret",
   "Steps not completed yet: {steps}.": "Étapes pas encore terminées : {steps}.",
   "Stop the alert {watch_id:name}": "Désactiver l'alerte {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "Ce que chaque agent a fait",
   "above": "au-dessus",
   "alerts you have not seen yet": "alertes que vous n'avez pas encore vues",
-  "an agent": "un agent",
   "available funds are insufficient.": "les fonds disponibles sont insuffisants.",
   "awaiting broker confirmation": "en attente de confirmation du courtier",
   "balance": "solde",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "les niveaux de stop loss ou de take profit sont invalides.",
   "the trading volume is invalid for the broker.": "le volume de trading est invalide pour le courtier.",
   "volume": "volume",
-  "you": "vous",
-  "{name} · Now: Ask": "{name} · Maintenant : Ask",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · le 20 nov., 12:05 · par {name}"
+  "you": "vous"
  }
 }

@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "계좌",
-  "Account on server ( ) {account}": "서버의 계좌 ( ) {account}",
-  "Account: {account}": "계좌: {account}",
   "Approval request": "승인 요청",
   "Approvals waiting for you": "당신을 기다리는 승인",
   "Approve": "승인",
   "Ask": "감독하에",
-  "Asked by {name}": "{name}의 요청",
   "Balance": "잔고",
   "Connect trading account": "거래 계좌 연결",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "알림 만들기: {symbol:name} {price} {dir:위|아래}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "이전에 서명된 권한 부여({grants})가 끝났어요. 이 카드가 이를 대체해요.",
   "Latest report: ": "최근 보고: ",
   "Morning brief": "아침 브리핑",
-  "Name: {name}": "이름: {name}",
   "New Mandate card": "새 위임 카드",
   "New MetaApi API token": "새 MetaApi API 토큰",
   "New trading password": "새 거래 비밀번호",
@@ -77,8 +73,6 @@
   "Pending orders": "대기 주문",
   "Position": "포지션",
   "Reject": "거절",
-  "Replaces what was saved before: {names}": "이전에 저장된 항목을 대체해요: {names}",
-  "Saves: {names}": "저장 항목: {names}",
   "Secret": "비밀 값",
   "Steps not completed yet: {steps}.": "아직 끝나지 않은 단계: {steps}.",
   "Stop the alert {watch_id:name}": "알림 {watch_id:name} 중지",
@@ -103,7 +97,6 @@
   "What each agent did": "에이전트별 활동",
   "above": "위",
   "alerts you have not seen yet": "아직 보지 않은 알림",
-  "an agent": "에이전트",
   "available funds are insufficient.": "사용 가능한 자금이 부족해요.",
   "awaiting broker confirmation": "브로커 확인 대기 중",
   "balance": "잔고",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "손절 또는 익절 수준이 올바르지 않아요.",
   "the trading volume is invalid for the broker.": "거래 수량이 브로커 기준에 맞지 않아요.",
   "volume": "수량",
-  "you": "당신",
-  "{name} · Now: Ask": "{name} · 지금: 감독하에",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · 11월 20일 12:05 · 담당 {name}"
+  "you": "당신"
  }
 }

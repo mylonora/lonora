@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Conto",
-  "Account on server ( ) {account}": "Conto sul server ( ) {account}",
-  "Account: {account}": "Conto: {account}",
   "Approval request": "Richiesta di approvazione",
   "Approvals waiting for you": "Approvazioni che ti attendono",
   "Approve": "Approva",
   "Ask": "Ask",
-  "Asked by {name}": "Richiesto da {name}",
   "Balance": "Saldo",
   "Connect trading account": "Collega il conto di trading",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Crea un avviso: {symbol:name} {dir:sopra|sotto} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Le sue precedenti concessioni firmate ({grants}) sono terminate; questa scheda le sostituisce.",
   "Latest report: ": "Ultimo report: ",
   "Morning brief": "Riepilogo del mattino",
-  "Name: {name}": "Nome: {name}",
   "New Mandate card": "Nuova scheda di mandato",
   "New MetaApi API token": "Nuovo token API MetaApi",
   "New trading password": "Nuova password di trading",
@@ -77,8 +73,6 @@
   "Pending orders": "Ordini pendenti",
   "Position": "Posizione",
   "Reject": "Rifiuta",
-  "Replaces what was saved before: {names}": "Sostituisce quanto salvato prima: {names}",
-  "Saves: {names}": "Salva: {names}",
   "Secret": "Segreto",
   "Steps not completed yet: {steps}.": "Passaggi non ancora completati: {steps}.",
   "Stop the alert {watch_id:name}": "Disattiva l'avviso {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "Cosa ha fatto ogni agente",
   "above": "sopra",
   "alerts you have not seen yet": "avvisi che non hai ancora visto",
-  "an agent": "un agente",
   "available funds are insufficient.": "i fondi disponibili sono insufficienti.",
   "awaiting broker confirmation": "in attesa di conferma del broker",
   "balance": "saldo",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "i livelli di stop loss o take profit non sono validi.",
   "the trading volume is invalid for the broker.": "il volume di trading non è valido per il broker.",
   "volume": "volume",
-  "you": "tu",
-  "{name} · Now: Ask": "{name} · Adesso: Ask",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · il 20 nov, 12:05 · da {name}"
+  "you": "tu"
  }
 }

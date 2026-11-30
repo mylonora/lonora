@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Rekening",
-  "Account on server ( ) {account}": "Rekening op server ( ) {account}",
-  "Account: {account}": "Rekening: {account}",
   "Approval request": "Goedkeuringsverzoek",
   "Approvals waiting for you": "Goedkeuringen die op je wachten",
   "Approve": "Goedkeuren",
   "Ask": "Vraagt eerst",
-  "Asked by {name}": "Gevraagd door {name}",
   "Balance": "Saldo",
   "Connect trading account": "Handelsrekening koppelen",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Een melding maken: {symbol:name} {dir:boven|onder} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Zijn eerdere ondertekende machtigingen ({grants}) zijn beëindigd; deze kaart vervangt ze.",
   "Latest report: ": "Laatste rapport: ",
   "Morning brief": "Ochtendoverzicht",
-  "Name: {name}": "Naam: {name}",
   "New Mandate card": "Nieuwe mandaatkaart",
   "New MetaApi API token": "Nieuw MetaApi-API-token",
   "New trading password": "Nieuw handelswachtwoord",
@@ -77,8 +73,6 @@
   "Pending orders": "Pending orders",
   "Position": "Positie",
   "Reject": "Afwijzen",
-  "Replaces what was saved before: {names}": "Vervangt wat eerder was opgeslagen: {names}",
-  "Saves: {names}": "Slaat op: {names}",
   "Secret": "Geheim",
   "Steps not completed yet: {steps}.": "Stappen die nog niet zijn voltooid: {steps}.",
   "Stop the alert {watch_id:name}": "De melding {watch_id:name} beëindigen",
@@ -103,7 +97,6 @@
   "What each agent did": "Wat elke agent deed",
   "above": "boven",
   "alerts you have not seen yet": "meldingen die je nog niet hebt gezien",
-  "an agent": "een agent",
   "available funds are insufficient.": "het beschikbare saldo is onvoldoende.",
   "awaiting broker confirmation": "wacht op bevestiging van de broker",
   "balance": "saldo",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "de stop-loss- of take-profitniveaus zijn ongeldig.",
   "the trading volume is invalid for the broker.": "het handelsvolume is ongeldig voor de broker.",
   "volume": "volume",
-  "you": "jij",
-  "{name} · Now: Ask": "{name} · Nu: Vraagt eerst",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · op 20 nov, 12:05 · door {name}"
+  "you": "jij"
  }
 }

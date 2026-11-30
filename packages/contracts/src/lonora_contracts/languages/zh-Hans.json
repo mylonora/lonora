@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "账户",
-  "Account on server ( ) {account}": "服务器上的账户 ( ) {account}",
-  "Account: {account}": "账户：{account}",
   "Approval request": "审批请求",
   "Approvals waiting for you": "等待你审批的请求",
   "Approve": "批准",
   "Ask": "由你监督",
-  "Asked by {name}": "由 {name} 请求",
   "Balance": "余额",
   "Connect trading account": "连接交易账户",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "创建提醒：{symbol:name} {dir:高于|低于} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "它之前已签名的授权（{grants}）已结束；此卡片将取代它们。",
   "Latest report: ": "最新报告： ",
   "Morning brief": "晨间简报",
-  "Name: {name}": "名称：{name}",
   "New Mandate card": "新的授权卡片",
   "New MetaApi API token": "新的 MetaApi API 令牌",
   "New trading password": "新的交易密码",
@@ -77,8 +73,6 @@
   "Pending orders": "挂单",
   "Position": "持仓",
   "Reject": "拒绝",
-  "Replaces what was saved before: {names}": "替换之前保存的：{names}",
-  "Saves: {names}": "保存：{names}",
   "Secret": "机密",
   "Steps not completed yet: {steps}.": "尚未完成的步骤：{steps}。",
   "Stop the alert {watch_id:name}": "停止提醒 {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "每个智能体做了什么",
   "above": "高于",
   "alerts you have not seen yet": "你还没看过的提醒",
-  "an agent": "一个智能体",
   "available funds are insufficient.": "可用资金不足。",
   "awaiting broker confirmation": "等待经纪商确认",
   "balance": "余额",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "止损或止盈价位无效。",
   "the trading volume is invalid for the broker.": "交易手数对经纪商无效。",
   "volume": "手数",
-  "you": "你",
-  "{name} · Now: Ask": "{name} · 现在：由你监督",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · 于 11月20日 12:05 · 由 {name}"
+  "you": "你"
  }
 }

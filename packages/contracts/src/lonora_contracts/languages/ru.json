@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Счёт",
-  "Account on server ( ) {account}": "Счёт на сервере ( ) {account}",
-  "Account: {account}": "Счёт: {account}",
   "Approval request": "Запрос на одобрение",
   "Approvals waiting for you": "Ждут вашего одобрения",
   "Approve": "Одобрить",
   "Ask": "Под вашим контролем",
-  "Asked by {name}": "Запросил: {name}",
   "Balance": "Баланс",
   "Connect trading account": "Подключить торговый счёт",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Создать оповещение: {symbol:name} {dir:выше|ниже} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Его прежние подписанные разрешения ({grants}) завершились; эта карточка заменяет их.",
   "Latest report: ": "Последний отчёт: ",
   "Morning brief": "Утренняя сводка",
-  "Name: {name}": "Имя: {name}",
   "New Mandate card": "Новая карточка полномочий",
   "New MetaApi API token": "Новый токен API MetaApi",
   "New trading password": "Новый торговый пароль",
@@ -77,8 +73,6 @@
   "Pending orders": "Отложенные ордера",
   "Position": "Позиция",
   "Reject": "Отклонить",
-  "Replaces what was saved before: {names}": "Заменяет ранее сохранённое: {names}",
-  "Saves: {names}": "Сохраняет: {names}",
   "Secret": "Секрет",
   "Steps not completed yet: {steps}.": "Ещё не выполненные шаги: {steps}.",
   "Stop the alert {watch_id:name}": "Остановить оповещение {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "Что сделал каждый агент",
   "above": "выше",
   "alerts you have not seen yet": "оповещения, которые вы ещё не видели",
-  "an agent": "агент",
   "available funds are insufficient.": "недостаточно доступных средств.",
   "awaiting broker confirmation": "ждёт подтверждения брокера",
   "balance": "баланс",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "уровни стоп-лосса или тейк-профита недопустимы.",
   "the trading volume is invalid for the broker.": "торговый объём недопустим для брокера.",
   "volume": "объём",
-  "you": "вы",
-  "{name} · Now: Ask": "{name} · Сейчас: под вашим контролем",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · 20 нояб., 12:05 · автор: {name}"
+  "you": "вы"
  }
 }

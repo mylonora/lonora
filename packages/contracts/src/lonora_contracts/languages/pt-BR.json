@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Conta",
-  "Account on server ( ) {account}": "Conta no servidor ( ) {account}",
-  "Account: {account}": "Conta: {account}",
   "Approval request": "Pedido de aprovação",
   "Approvals waiting for you": "Aprovações aguardando você",
   "Approve": "Aprovar",
   "Ask": "Ask",
-  "Asked by {name}": "Pedido por {name}",
   "Balance": "Saldo",
   "Connect trading account": "Conectar conta de negociação",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Criar um alerta: {symbol:name} {dir:acima|abaixo} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "As concessões assinadas anteriores dele ({grants}) terminaram; este cartão as substitui.",
   "Latest report: ": "Último relatório: ",
   "Morning brief": "Resumo da manhã",
-  "Name: {name}": "Nome: {name}",
   "New Mandate card": "Novo cartão de mandato",
   "New MetaApi API token": "Novo token de API da MetaApi",
   "New trading password": "Nova senha de negociação",
@@ -77,8 +73,6 @@
   "Pending orders": "Ordens pendentes",
   "Position": "Posição",
   "Reject": "Recusar",
-  "Replaces what was saved before: {names}": "Substitui o que foi salvo antes: {names}",
-  "Saves: {names}": "Salva: {names}",
   "Secret": "Segredo",
   "Steps not completed yet: {steps}.": "Etapas ainda não concluídas: {steps}.",
   "Stop the alert {watch_id:name}": "Encerrar o alerta {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "O que cada agente fez",
   "above": "acima",
   "alerts you have not seen yet": "alertas que você ainda não viu",
-  "an agent": "um agente",
   "available funds are insufficient.": "os fundos disponíveis são insuficientes.",
   "awaiting broker confirmation": "aguardando confirmação da corretora",
   "balance": "saldo",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "os níveis de stop loss ou take profit são inválidos.",
   "the trading volume is invalid for the broker.": "o volume de negociação é inválido para a corretora.",
   "volume": "volume",
-  "you": "você",
-  "{name} · Now: Ask": "{name} · Agora: Ask",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · em 20 de nov., 12:05 · por {name}"
+  "you": "você"
  }
 }

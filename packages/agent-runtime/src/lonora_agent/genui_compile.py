@@ -213,11 +213,6 @@ def _previous_grants_line(grants: tuple[PreviousGrant, ...], lang: str) -> str:
     )
 
 
-def _every(en: str, ar: str, **values: str) -> tuple[str, ...]:
-    """A card text in each of the fifteen languages, so the tallest sets the height."""
-    return tuple(say(tag, en, ar, **values) for tag in LANGUAGES)
-
-
 def _translated(words: tuple[str, ...]) -> tuple[str, ...]:
     """Fixed-card words with their translation in every added language's file (the clients'
     own words, so an agent's card cannot pass for a fixed one in any language)."""
@@ -246,40 +241,26 @@ def slot_height(card: str, record: SlotRecord) -> tuple[int, int]:
             SETTLE
             + _extra(
                 SUB_LINE,
-                *(
-                    say(
-                        tag,
-                        "{operation} · at 20 Nov, 12:05 · by {name}",
-                        "{operation} · في 20 نوفمبر، 12:05 · من {name}",
-                        operation=operation,
-                        name=record.name or say(tag, "an agent", "وكيل"),
-                    )
-                    for tag in LANGUAGES
-                ),
+                f"{operation} · at 20 Nov, 12:05 · by {record.name or 'an agent'}",
+                f"{operation} · في 20 نوفمبر، 12:05 · من {record.name or 'وكيل'}",
             )
-            + _extra(
-                SUB_LINE,
-                *_every("Account: {account}", "الحساب: {account}", account=record.account),
-                base=2,
-            )
+            + _extra(SUB_LINE, f"Account: {record.account}", f"الحساب: {record.account}", base=2)
         )
         return height, height
     if card == "mandate":
         height = MANDATE + _extra(
-            TITLE_LINE, *_every("{name} · Now: Ask", "{name} · الآن: يستأذن", name=record.name)
+            TITLE_LINE, f"{record.name} · Now: Ask", f"{record.name} · الآن: يستأذن"
         )
         if record.previous_grants:
             # A further sub-paragraph, as the replaces line: 6 px, then 21 px a wrapped line.
             height += 6 + SUB_LINE[2] * max(
-                wrapped_lines(_previous_grants_line(record.previous_grants, tag), SUB_LINE)
-                for tag in LANGUAGES
+                wrapped_lines(_previous_grants_line(record.previous_grants, "en"), SUB_LINE),
+                wrapped_lines(_previous_grants_line(record.previous_grants, "ar"), SUB_LINE),
             )
         return height, height
     labels = record.labels or ("",)
     asked = (
-        _extra(SUB_LINE, *_every("Asked by {name}", "يطلبها {name}", name=record.name))
-        if record.name
-        else 0
+        _extra(SUB_LINE, f"Asked by {record.name}", f"يطلبها {record.name}") if record.name else 0
     )
     if record.broker:
         height = (
@@ -287,11 +268,8 @@ def slot_height(card: str, record: SlotRecord) -> tuple[int, int]:
             + asked
             + _extra(
                 SUB_LINE,
-                *_every(
-                    "Account on server ( ) {account}",
-                    "الحساب على الخادم ( ) {account}",
-                    account=record.account,
-                ),
+                f"Account on server ( ) {record.account}",
+                f"الحساب على الخادم ( ) {record.account}",
             )
         )
         return height, height
@@ -300,17 +278,15 @@ def slot_height(card: str, record: SlotRecord) -> tuple[int, int]:
         SECRET
         + SECRET_FIELD * max(len(labels) - 1, 0)
         + _extra(TITLE_LINE, record.label)
-        + _extra(SUB_LINE, *_every("Name: {name}", "الاسم: {name}", name=record.detail), base=0)
+        + _extra(SUB_LINE, f"Name: {record.detail}", f"الاسم: {record.detail}", base=0)
         * bool(record.detail)
         + asked
-        + _extra(SUB_LINE, *_every("Saves: {names}", "تُحفظ: {names}", names=names))
+        + _extra(SUB_LINE, f"Saves: {names}", f"تُحفظ: {names}")
         + sum(_extra(SUB_LINE, label) for label in labels)
     )
     replaces = 6 + SUB_LINE[2] * max(
-        wrapped_lines(text, SUB_LINE)
-        for text in _every(
-            "Replaces what was saved before: {names}", "تحلّ محل ما حُفظ سابقًا: {names}", names=names
-        )
+        wrapped_lines(f"Replaces what was saved before: {names}", SUB_LINE),
+        wrapped_lines(f"تحلّ محل ما حُفظ سابقًا: {names}", SUB_LINE),
     )
     return height, height + (replaces if record.waiting else 0)
 

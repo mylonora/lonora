@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Konto",
-  "Account on server ( ) {account}": "Konto na serwerze ( ) {account}",
-  "Account: {account}": "Konto: {account}",
   "Approval request": "Prośba o zatwierdzenie",
   "Approvals waiting for you": "Zatwierdzenia czekające na ciebie",
   "Approve": "Zatwierdź",
   "Ask": "Ask",
-  "Asked by {name}": "Prośba od {name}",
   "Balance": "Saldo",
   "Connect trading account": "Połącz konto handlowe",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Utwórz alert: {symbol:name} {dir:powyżej|poniżej} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Jego wcześniejsze podpisane upoważnienia ({grants}) wygasły; ta karta je zastępuje.",
   "Latest report: ": "Ostatni raport: ",
   "Morning brief": "Poranny przegląd",
-  "Name: {name}": "Nazwa: {name}",
   "New Mandate card": "Nowa karta upoważnienia",
   "New MetaApi API token": "Nowy token API MetaApi",
   "New trading password": "Nowe hasło handlowe",
@@ -77,8 +73,6 @@
   "Pending orders": "Zlecenia oczekujące",
   "Position": "Pozycja",
   "Reject": "Odrzuć",
-  "Replaces what was saved before: {names}": "Zastępuje wcześniej zapisane: {names}",
-  "Saves: {names}": "Zapisuje: {names}",
   "Secret": "Klucz",
   "Steps not completed yet: {steps}.": "Kroki jeszcze nieukończone: {steps}.",
   "Stop the alert {watch_id:name}": "Wyłącz alert {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "Co zrobił każdy agent",
   "above": "powyżej",
   "alerts you have not seen yet": "nieprzejrzane alerty",
-  "an agent": "agent",
   "available funds are insufficient.": "dostępne środki są niewystarczające.",
   "awaiting broker confirmation": "czeka na potwierdzenie brokera",
   "balance": "saldo",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "poziomy stop loss lub take profit są nieprawidłowe.",
   "the trading volume is invalid for the broker.": "wolumen transakcji jest nieprawidłowy dla brokera.",
   "volume": "wolumen",
-  "you": "ty",
-  "{name} · Now: Ask": "{name} · Teraz: Ask",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · 20 lis, 12:05 · przez {name}"
+  "you": "ty"
  }
 }

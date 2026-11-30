@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "口座",
-  "Account on server ( ) {account}": "サーバー上の口座 ( ) {account}",
-  "Account: {account}": "口座：{account}",
   "Approval request": "承認リクエスト",
   "Approvals waiting for you": "あなたを待っている承認",
   "Approve": "承認",
   "Ask": "あなたの監督下",
-  "Asked by {name}": "{name}からの依頼",
   "Balance": "残高",
   "Connect trading account": "取引口座を接続",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "アラートを作成：{symbol:name}が{price}より{dir:上|下}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "以前の署名済みの許可（{grants}）は終了しました。このカードがそれらに代わります。",
   "Latest report: ": "最新のレポート： ",
   "Morning brief": "朝のブリーフ",
-  "Name: {name}": "名前：{name}",
   "New Mandate card": "新しい委任カード",
   "New MetaApi API token": "新しいMetaApiのAPIトークン",
   "New trading password": "新しい取引パスワード",
@@ -77,8 +73,6 @@
   "Pending orders": "指値・逆指値注文",
   "Position": "ポジション",
   "Reject": "却下",
-  "Replaces what was saved before: {names}": "以前に保存した内容を置き換えます：{names}",
-  "Saves: {names}": "保存する項目：{names}",
   "Secret": "秘密情報",
   "Steps not completed yet: {steps}.": "まだ完了していない手順：{steps}。",
   "Stop the alert {watch_id:name}": "アラート{watch_id:name}を停止",
@@ -103,7 +97,6 @@
   "What each agent did": "各エージェントの実行内容",
   "above": "上",
   "alerts you have not seen yet": "まだ見ていないお知らせ",
-  "an agent": "エージェント",
   "available funds are insufficient.": "利用可能な資金が不足しています。",
   "awaiting broker confirmation": "ブローカーの確認待ち",
   "balance": "残高",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "損切りまたは利確の水準が無効です。",
   "the trading volume is invalid for the broker.": "取引数量がブローカーにとって無効です。",
   "volume": "数量",
-  "you": "あなた",
-  "{name} · Now: Ask": "{name} · 現在：あなたの監督下",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · 時刻 11月20日 12:05 · 実行者 {name}"
+  "you": "あなた"
  }
 }

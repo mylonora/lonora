@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "חשבון",
-  "Account on server ( ) {account}": "חשבון בשרת ( ) {account}",
-  "Account: {account}": "חשבון: {account}",
   "Approval request": "בקשת אישור",
   "Approvals waiting for you": "אישורים ממתינים לך",
   "Approve": "אישור",
   "Ask": "בפיקוחך",
-  "Asked by {name}": "התבקש על ידי {name}",
   "Balance": "יתרה",
   "Connect trading account": "חיבור חשבון מסחר",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "יצירת התראה: {symbol:name} {dir:מעל|מתחת} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "ההרשאות החתומות הקודמות שלו ({grants}) הסתיימו; הכרטיס הזה מחליף אותן.",
   "Latest report: ": "הדוח האחרון: ",
   "Morning brief": "תקציר הבוקר",
-  "Name: {name}": "שם: {name}",
   "New Mandate card": "כרטיס הרשאה חדש",
   "New MetaApi API token": "אסימון API חדש של MetaApi",
   "New trading password": "סיסמת מסחר חדשה",
@@ -77,8 +73,6 @@
   "Pending orders": "פקודות ממתינות",
   "Position": "פוזיציה",
   "Reject": "דחייה",
-  "Replaces what was saved before: {names}": "מחליף את מה שנשמר קודם: {names}",
-  "Saves: {names}": "שומר: {names}",
   "Secret": "סוד",
   "Steps not completed yet: {steps}.": "שלבים שלא הושלמו עדיין: {steps}.",
   "Stop the alert {watch_id:name}": "עצירת ההתראה {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "מה עשה כל סוכן",
   "above": "מעל",
   "alerts you have not seen yet": "התראות שלא ראית עדיין",
-  "an agent": "סוכן",
   "available funds are insufficient.": "היתרה הפנויה אינה מספיקה.",
   "awaiting broker confirmation": "ממתינה לאישור הברוקר",
   "balance": "יתרה",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "רמות הסטופ לוס או הטייק פרופיט אינן תקינות.",
   "the trading volume is invalid for the broker.": "נפח המסחר אינו תקין עבור הברוקר.",
   "volume": "נפח",
-  "you": "אתה",
-  "{name} · Now: Ask": "{name} · עכשיו: בפיקוחך",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · ב-20 בנובמבר, 12:05 · על ידי {name}"
+  "you": "אתה"
  }
 }

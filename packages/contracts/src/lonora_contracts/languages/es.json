@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Cuenta",
-  "Account on server ( ) {account}": "Cuenta en el servidor ( ) {account}",
-  "Account: {account}": "Cuenta: {account}",
   "Approval request": "Solicitud de aprobación",
   "Approvals waiting for you": "Aprobaciones que te esperan",
   "Approve": "Aprobar",
   "Ask": "Ask",
-  "Asked by {name}": "Pedido por {name}",
   "Balance": "Saldo",
   "Connect trading account": "Conectar cuenta de trading",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Crear una alerta: {symbol:name} {dir:por encima de|por debajo de} {price}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Sus concesiones firmadas anteriores ({grants}) terminaron; esta tarjeta las reemplaza.",
   "Latest report: ": "Último informe: ",
   "Morning brief": "Resumen de la mañana",
-  "Name: {name}": "Nombre: {name}",
   "New Mandate card": "Nueva tarjeta de mandato",
   "New MetaApi API token": "Nuevo token de API de MetaApi",
   "New trading password": "Nueva contraseña de trading",
@@ -77,8 +73,6 @@
   "Pending orders": "Órdenes pendientes",
   "Position": "Posición",
   "Reject": "Rechazar",
-  "Replaces what was saved before: {names}": "Reemplaza lo guardado antes: {names}",
-  "Saves: {names}": "Guarda: {names}",
   "Secret": "Secreto",
   "Steps not completed yet: {steps}.": "Pasos aún sin completar: {steps}.",
   "Stop the alert {watch_id:name}": "Detener la alerta {watch_id:name}",
@@ -103,7 +97,6 @@
   "What each agent did": "Lo que hizo cada agente",
   "above": "por encima de",
   "alerts you have not seen yet": "alertas que aún no has visto",
-  "an agent": "un agente",
   "available funds are insufficient.": "los fondos disponibles son insuficientes.",
   "awaiting broker confirmation": "esperando confirmación del bróker",
   "balance": "saldo",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "los niveles de stop loss o take profit no son válidos.",
   "the trading volume is invalid for the broker.": "el volumen de trading no es válido para el bróker.",
   "volume": "volumen",
-  "you": "tú",
-  "{name} · Now: Ask": "{name} · Ahora: Ask",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · el 20 nov, 12:05 · por {name}"
+  "you": "tú"
  }
 }

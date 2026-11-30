@@ -43,13 +43,10 @@
  },
  "text": {
   "Account": "Hesap",
-  "Account on server ( ) {account}": "Sunucudaki hesap ( ) {account}",
-  "Account: {account}": "Hesap: {account}",
   "Approval request": "Onay isteği",
   "Approvals waiting for you": "Sizi bekleyen onaylar",
   "Approve": "Onayla",
   "Ask": "Onayınızla",
-  "Asked by {name}": "İsteyen: {name}",
   "Balance": "Bakiye",
   "Connect trading account": "İşlem hesabı bağla",
   "Create an alert: {symbol:name} {dir:above|below} {price}": "Uyarı oluştur: {symbol:name} {price} {dir:üstünde|altında}",
@@ -65,7 +62,6 @@
   "Its earlier signed grants ({grants}) have ended; this card replaces them.": "Önceki imzalı yetkileri ({grants}) sona erdi; bu kart onların yerini alır.",
   "Latest report: ": "Son rapor: ",
   "Morning brief": "Sabah özeti",
-  "Name: {name}": "Ad: {name}",
   "New Mandate card": "Yeni Yetki kartı",
   "New MetaApi API token": "Yeni MetaApi API jetonu",
   "New trading password": "Yeni işlem parolası",
@@ -77,8 +73,6 @@
   "Pending orders": "Bekleyen emirler",
   "Position": "Pozisyon",
   "Reject": "Reddet",
-  "Replaces what was saved before: {names}": "Daha önce kaydedilenlerin yerini alır: {names}",
-  "Saves: {names}": "Kaydedilecekler: {names}",
   "Secret": "Sır",
   "Steps not completed yet: {steps}.": "Henüz tamamlanmayan adımlar: {steps}.",
   "Stop the alert {watch_id:name}": "{watch_id:name} uyarısını durdur",
@@ -103,7 +97,6 @@
   "What each agent did": "Her ajanın yaptıkları",
   "above": "üstünde",
   "alerts you have not seen yet": "henüz görmediğiniz uyarılar",
-  "an agent": "bir ajan",
   "available funds are insufficient.": "kullanılabilir fon yetersiz.",
   "awaiting broker confirmation": "aracı kurum doğrulaması bekleniyor",
   "balance": "bakiye",
@@ -156,8 +149,6 @@
   "the stop-loss or take-profit levels are invalid.": "zarar durdur veya kâr al seviyeleri geçersiz.",
   "the trading volume is invalid for the broker.": "işlem hacmi aracı kurum için geçersiz.",
   "volume": "hacim",
-  "you": "siz",
-  "{name} · Now: Ask": "{name} · Şimdi: Onayınızla",
-  "{operation} · at 20 Nov, 12:05 · by {name}": "{operation} · saat 20 Kas, 12:05 · gönderen {name}"
+  "you": "siz"
  }
 }
