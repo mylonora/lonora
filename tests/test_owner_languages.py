@@ -76,6 +76,6 @@ def test_a_form_bubble_and_its_words_follow_the_language() -> None:
     japanese = compose_bubble(intent, data, "ja")
     template = translations("ja")["text"][intent.templates["en"]]
     word = template.split("{dir:")[1].split("}")[0].split("|")[0]
-    assert word in japanese and "2650" in japanese
+    assert word in japanese and "2,650.50" in japanese
     assert compose_bubble(intent, data, "ar").startswith("أنشئ تنبيهًا")
     assert compose_bubble(intent, data, "en").startswith("Create an alert")

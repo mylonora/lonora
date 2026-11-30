@@ -35,6 +35,12 @@ export 'format.dart';
 export 'languages.dart';
 export 'plurals.dart';
 
+/// [key]'s text, decoded on the current isolate: [AssetBundle.loadString] moves a payload over
+/// 10 KB to a worker isolate, which every language file (bigger than that) would trigger. One
+/// decode of a few hundred KB, once per language, costs it here instead.
+Future<String> _readAsset(AssetBundle bundle, String key) async =>
+    utf8.decode((await bundle.load(key)).buffer.asUint8List());
+
 /// The app's labels in its fifteen languages, the current locale, and the Expo app's helpers
 /// bound to it.
 class L10n {
@@ -91,8 +97,8 @@ class L10n {
   }) async {
     final assets = bundle ?? rootBundle;
     final texts = await Future.wait([
-      assets.loadString(arAsset),
-      assets.loadString(enAsset),
+      _readAsset(assets, arAsset),
+      _readAsset(assets, enAsset),
     ]);
     await ensureDateFormatting();
     Map<String, String> read(String text) =>
@@ -133,7 +139,7 @@ class L10n {
   /// Loads [tag]'s file once, when it is an added language (Arabic and English are always here).
   Future<void> useLanguage(String tag, {AssetBundle? bundle}) async {
     if (_catalogs.containsKey(tag) || !appLanguages.contains(tag)) return;
-    final text = await (bundle ?? rootBundle).loadString(assetOf(tag));
+    final text = await _readAsset(bundle ?? rootBundle, assetOf(tag));
     addLanguage(tag, jsonDecode(text) as Map<String, dynamic>);
   }
 
