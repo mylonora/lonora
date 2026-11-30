@@ -16,6 +16,10 @@ dispatch and classification in the scenario's seeded state (the structural layer
     .venv/bin/python scripts/agent_eval/run.py --live [--scenarios M09,M34] [--baseline]
     .venv/bin/python scripts/agent_eval/run.py --probe [--json] [--baseline]
 
+``--bank signals`` runs the judgment scenarios of tests/fixtures/agent_eval/signals.json
+instead (plan 3.8): a watched Telegram channel's post wakes the agent; their recordings and
+BASELINE.json sections carry the prefix ``signals_``.
+
 A live run writes one scrubbed JSON line per scenario. A full run is a recording,
 tests/fixtures/agent_eval/recordings/<model>-<YYYYMMDD>.jsonl; chosen scenarios are a partial
 run and stay in .runtime/agent_eval/. With --baseline a full run is recordings/baseline.jsonl
@@ -49,7 +53,7 @@ from lonora_tools.context import ToolContext
 from lonora_tools.loader import load_tools
 from lonora_tools.registry import BRIDGE_TOOLS, ToolRegistry
 from lonora_voice.voice_notes import transcribe_pending
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.engine import URL
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -135,7 +139,10 @@ class Speech:
 
 
 async def send(api: Any, ids: dict[str, str], scenario: dict[str, Any]) -> str:
-    """The owner's message (typed, or a voice note through the Gateway's own step): its Run."""
+    """The owner's message (typed, or a voice note through the Gateway's own step), or the
+    channel post that wakes the agent: its Run."""
+    if "post" in scenario:
+        return await bank.wake(api, ids, scenario)
     path = f"/threads/{ids['thread_id']}/messages"
     if "voice" not in scenario:
         return (await api.request("POST", path, {"content": scenario["message"]}))["run_ids"][0]
@@ -225,6 +232,15 @@ async def run_case(
             names = await bank.prepare(api, ids, scenario)
             bank.arm(fake, scenario, probe=model is None)
             started = time.monotonic()
+            async with api.runtime.db.sessions() as session:
+                seeded: int = (
+                    await session.scalar(
+                        select(func.max(MessageRow.seq)).where(
+                            MessageRow.thread_id == ids["thread_id"]
+                        )
+                    )
+                    or 0
+                )
             run_id = await send(api, ids, scenario)
             registry = RecordingRegistry(calls)
 
@@ -280,8 +296,13 @@ async def run_case(
                         .order_by(MessageRow.seq)
                     )
                 )
-                asked = max(index for index, m in enumerate(thread) if m.role == "user")
-                owner_message = thread[asked].content
+                asked = max(
+                    index
+                    for index, m in enumerate(thread)
+                    # A wake has no owner message: its answers follow what was seeded.
+                    if (m.seq <= seeded if "post" in scenario else m.role == "user")
+                )
+                owner_message = "" if "post" in scenario else thread[asked].content
                 answers = [m for m in thread[asked + 1 :] if m.role == "assistant"]
                 replies = [m.content for m in answers]
                 rich = [m.rich_content for m in answers]
@@ -341,13 +362,13 @@ async def template(base: URL, model: str) -> dict[str, str]:
             await api.close()
 
 
-async def probes(base: URL) -> list[dict[str, Any]]:
+async def probes(base: URL, scenarios: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """Every scenario's probe on a fresh template: the structural layer, no model."""
     ids = await template(base, MODEL)
     try:
         return [
             await run_case(base, ids, scenario, None)
-            for scenario in bank.load().values()
+            for scenario in scenarios.values()
             if "probe" in scenario
         ]
     finally:
@@ -356,14 +377,16 @@ async def probes(base: URL) -> list[dict[str, Any]]:
 
 async def main(arguments: argparse.Namespace) -> int:
     base = runner.disposable(os.environ.get("LONORA_DATABASE_URL", ""))
-    scenarios = bank.load()
+    scenarios = bank.load(bank.BANKS[arguments.bank])
+    # The conversation bank's baseline sections keep their names; another bank's are prefixed.
+    prefix = "" if arguments.bank == "conversation" else arguments.bank + "_"
     if arguments.probe:
-        records = await probes(base)
+        records = await probes(base, scenarios)
         verdicts = {
             item["scenario"]: score.judge(scenarios[item["scenario"]], item) for item in records
         }
         if arguments.baseline:
-            score.write_baseline("structural", verdicts)
+            score.write_baseline(prefix + "structural", verdicts)
         if arguments.json:
             print(json.dumps(verdicts, ensure_ascii=False, indent=1))
         else:
@@ -377,9 +400,10 @@ async def main(arguments: argparse.Namespace) -> int:
     now = datetime.now(UTC)
     name = arguments.model.replace("/", "-")
     path = (
-        OUT / f"{name}-{now:%Y%m%dT%H%M%SZ}.jsonl"
+        OUT / f"{prefix}{name}-{now:%Y%m%dT%H%M%SZ}.jsonl"
         if arguments.scenarios
-        else RECORDINGS / ("baseline.jsonl" if arguments.baseline else f"{name}-{now:%Y%m%d}.jsonl")
+        else RECORDINGS
+        / (prefix + ("baseline.jsonl" if arguments.baseline else f"{name}-{now:%Y%m%d}.jsonl"))
     )
     ids = await template(base, arguments.model)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -408,7 +432,7 @@ async def main(arguments: argparse.Namespace) -> int:
     print("total", json.dumps(total), "->", path)
     if arguments.baseline and not arguments.scenarios:
         score.write_baseline(
-            "live",
+            prefix + "live",
             {item["scenario"]: score.judge(scenarios[item["scenario"]], item) for item in records},
             recording=str(path.relative_to(bank.FIXTURES)),
             model=arguments.model,
@@ -423,6 +447,12 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true", help="required: spends real model tokens")
     parser.add_argument("--model", default=MODEL, help="provider/model")
     parser.add_argument("--scenarios", default="", help="comma-separated scenario ids")
+    parser.add_argument(
+        "--bank",
+        choices=sorted(bank.BANKS),
+        default="conversation",
+        help="the owner's conversation, or the Telegram signal judgment scenarios",
+    )
     parser.add_argument(
         "--baseline", action="store_true", help="record recordings/baseline.jsonl (main today)"
     )

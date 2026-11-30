@@ -803,8 +803,9 @@ async def direct_execution(
 
 ORDER_SIZE_HINT = (
     "This contract takes sizes from {minimum} to {maximum} in steps of {step}. Nothing "
-    "was sent. Do not choose another size for the owner: say the smallest size in one "
-    "plain line and ask, unless the owner or the signed mandate already gave a size that fits."
+    "was sent. A size the owner gave is his: if it does not fit, tell him these limits in "
+    "one plain line. A size you chose is yours to choose again within them, or to pass; "
+    "say it when the new size carries more risk than you planned."
 )
 
 

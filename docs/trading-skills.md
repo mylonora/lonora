@@ -1,9 +1,9 @@
 # Built-in trading skills
 
-Lonora ships twenty-five built-in skills under `packages/agent-runtime/resources/skills/`.
+Lonora ships twenty-six built-in skills under `packages/agent-runtime/resources/skills/`.
 Seven are procedures (how to use the tools): `chart-analysis`, `market-analysis`,
 `market-watch`, `memory`, `position-management`, `research` and `trade-management`.
-Eighteen are trading knowledge: what a professional trader weighs, written as judgment
+Nineteen are trading knowledge: what a professional trader weighs, written as judgment
 the agent may apply, never as a rule it must follow (VISION 5.1, 5.2, P1).
 
 | Group | Skills |
@@ -12,12 +12,14 @@ the agent may apply, never as a rule it must follow (VISION 5.1, 5.2, P1).
 | Deciding and managing | `trade-planning`, `risk-and-sizing`, `pre-trade-check`, `exits-and-management`, `trader-psychology` |
 | Learning | `trade-review`, `method-intake` |
 | Instrument families | `family-forex`, `family-metals`, `family-indices`, `family-energy` |
+| Following others | `signal-channels` (Telegram channels' calls: follow, adjust, wait or skip, and keep each channel's record) |
 
 There is no crypto skill (owner decision TX-D2) and nothing about backtesting
 (TX-D1; `tests/test_backtesting_excluded.py`). The plan and the owner's decisions are in
 [the proposal](proposals/trading-expertise.md); this document covers its batches TX1 and
 TX2. The close and weekly wakes do not request `trade-review` yet (TX4, TX5), so the
-model reads it from the catalog like any other skill.
+model reads it from the catalog like any other skill. A watched Telegram channel's post
+requests `signal-channels` in its wake (plan 3.8).
 
 ## How the model reaches them
 

@@ -1,6 +1,6 @@
 """The trading knowledge library (docs/proposals/trading-expertise.md 1.1, 2.4).
 
-Eighteen built-in skills teach a professional trader's judgment, never conditions (VISION
+Nineteen built-in skills teach a professional trader's judgment, never conditions (VISION
 5.1, 5.2, P1). Each parses, fits its size target, carries an English trigger and its topic
 in Arabic, names only what Lonora's tool registry defines, and holds no rule language. A
 number appears only in a passage marked "Illustration". Writers can check one skill with
@@ -43,6 +43,7 @@ TRADING_SKILLS = (
     "family-energy",
     "pre-trade-check",
     "trader-psychology",
+    "signal-channels",
 )
 FAMILY_SKILLS = ("family-forex", "family-metals", "family-indices", "family-energy")
 BODY_CHARS = 5000
@@ -164,10 +165,11 @@ def rule_language(text: str) -> list[str]:
     return [match.group(0) for match in RULE.finditer(" ".join(text.split()))]
 
 
-def test_the_library_is_the_owner_approved_eighteen() -> None:
+def test_the_library_is_the_owner_approved_nineteen() -> None:
     # 17 of section 1.2 without family-crypto-cfd (TX-D2), plus pre-trade-check and
-    # trader-psychology (the owner's gold-agent specification).
-    assert len(set(TRADING_SKILLS)) == 18
+    # trader-psychology (the owner's gold-agent specification), and signal-channels
+    # (plan 3.8: following Telegram signal channels).
+    assert len(set(TRADING_SKILLS)) == 19
     assert set(TRADING_SKILLS) <= skills().keys()
     assert not any("crypto" in identity for identity in skills())
 

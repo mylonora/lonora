@@ -82,13 +82,14 @@ def classify_attention(kind: str, payload: dict[str, Any]) -> AttentionClassific
     elif kind == "watch.confirmed" and payload.get("wakes_agent") is not True:
         # A confirmation that woke nobody (its cooldown) stays the owner's item.
         result.importance, result.code = "opportunity", "setup_confirmed"
-    elif kind in {"watch.invalidated", "watch.expired"}:
-        result.importance, result.code = "important_change", "thesis_invalidated"
-    elif kind == "opportunity.transition" and payload.get("wakes_agent") is not True:
-        if payload.get("status") == "confirmed":
-            result.importance, result.code = "opportunity", "setup_confirmed"
-        elif payload.get("status") in {"invalidated", "degraded", "expired"}:
-            result.importance, result.code = "important_change", "thesis_invalidated"
+    elif (
+        kind == "opportunity.transition"
+        and payload.get("wakes_agent") is not True
+        and payload.get("status") == "confirmed"
+    ):
+        # The agent's own confirmed thesis; whether a watch's stop or a thesis's decline
+        # matters is the agent's call (plan section 5), so the server says nothing of it.
+        result.importance, result.code = "opportunity", "setup_confirmed"
     elif kind == "collaboration.completed" and payload.get("result_empty") is not True:
         result.importance, result.code = "important_change", "collaboration_completed"
     elif kind == "task.failed":

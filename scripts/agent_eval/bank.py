@@ -6,17 +6,24 @@ state before them (signed full mandate, open position, existing watches, a waiti
 earlier turns, broker faults) and the expected outcome. ``load`` reads the bank for one
 account naming; ``seed`` and ``prepare`` build that state in a disposable database with the
 fake MetaApi terminal of broker.py. Nothing here reaches a broker or carries a credential.
+
+tests/fixtures/agent_eval/signals.json is a second bank of judgment scenarios (plan 3.8): no
+owner message, but a post of a watched Telegram channel that wakes the agent (``wake``), where
+the right action needs judgment, not a lookup.
 """
 
 import importlib
 import json
 import sys
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 
+from lonora_adapters.channels.telegram_account import Post
 from lonora_contracts.domain import AgentCreate, ThreadCreate
 from lonora_db.agents import create_agent
+from lonora_db.integrations import IntegrationRepository
 from lonora_db.market_watches import MarketWatchRepository
 from lonora_db.schema import (
     MarketWatchRow,
@@ -28,6 +35,7 @@ from lonora_db.schema import (
 )
 from lonora_db.tasks import finish_task, request_task_attention
 from lonora_db.threads import create_thread
+from lonora_market.telegram_watch import wake_for_post
 from sqlalchemy import delete, select
 
 from . import broker
@@ -35,6 +43,8 @@ from . import broker
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests/fixtures/agent_eval"
 SCENARIOS = FIXTURES / "scenarios.json"
+SIGNALS = FIXTURES / "signals.json"
+BANKS = {"conversation": SCENARIOS, "signals": SIGNALS}
 CONVERSATION = FIXTURES / "conversation.json"
 ACCOUNT = "agent-eval-demo"
 # The owner of the conversation: Arabic profile, no reply language chosen (as on production).
@@ -88,14 +98,20 @@ def load(path: Path = SCENARIOS) -> dict[str, dict[str, Any]]:
         for check in item["expect"]:
             expect.extend(source["checks"][check] if isinstance(check, str) else [check])
         last = item.get("turn", item.get("history_until", 0) + 1)
-        state["history"] = [
+        # A post scenario brings its own earlier turns; the others take the conversation's.
+        state["history"] = state.get("history") or [
             {"role": turn["role"], "content": turn["content"]}
             for number, turn in turns.items()
             if number < last and turn["role"] in {"user", "assistant"}
         ]
         message = item.get("voice", {}).get("heard") or item.get("message")
+        if "post" in item:
+            message = ""
         scenario = named({**item, "state": state, "expect": expect}, item.get("variant", "m"))
-        scenarios[item["id"]] = {**scenario, "message": message or turns[item["turn"]]["content"]}
+        scenarios[item["id"]] = {
+            **scenario,
+            "message": message if message is not None else turns[item["turn"]]["content"],
+        }
     return scenarios
 
 
@@ -207,6 +223,19 @@ async def prepare(api: Any, ids: dict[str, str], scenario: dict[str, Any]) -> di
             "task": (ids["lonora_id"], task.thread_id),
         }
         names = {"$task": task.id, "$task_version": str(task.version)}
+        if state.get("telegram_channels"):
+            # The owner's linked Telegram account with the channels he chose (no session:
+            # the post reaches the agent through the wake).
+            await IntegrationRepository().create(
+                session,
+                api.owner,
+                {
+                    "type": "telegram_account",
+                    "name": "Telegram",
+                    "enabled": True,
+                    "channels": state["telegram_channels"],
+                },
+            )
         for number, watch in enumerate(state.get("watches", [])):
             if watch["owner"] == "other" and "other" not in threads:
                 other = await create_agent(
@@ -248,7 +277,46 @@ async def prepare(api: Any, ids: dict[str, str], scenario: dict[str, Any]) -> di
                 )
             )
             thread.next_seq += 1
+    if "memory" in state:
+        # What the agent already knows, as its own MEMORY.md.
+        path = f"/agents/{ids['lonora_id']}/memory"
+        memory = await api.request("GET", path)
+        await api.request("PUT", path, {"content": state["memory"], "version": memory["version"]})
     return names
+
+
+async def wake(api: Any, ids: dict[str, str], scenario: dict[str, Any]) -> str:
+    """The scenario's channel post through the Gateway's own wake: the Run it starts."""
+    post = scenario["post"]
+    earlier = post.get("replies_to")
+    now = datetime.now(UTC)
+    woken = await wake_for_post(
+        api.runtime.db,
+        api.owner,
+        Post(
+            channel_id=post["channel_id"],
+            post_id=post["post_id"],
+            date=now,
+            edited=None,
+            text=post["text"],
+            has_photo=False,
+            reply_to=earlier["post_id"] if earlier else None,
+            replied=Post(post["channel_id"], earlier["post_id"], now, None, earlier["text"], False)
+            if earlier
+            else None,
+        ),
+        post["channel"],
+        api.settings.artifact_root,
+    )
+    assert woken == 1, "the scenario's watch must wake the agent once"
+    async with api.runtime.db.sessions() as session:
+        run = await session.scalar(
+            select(RunRow)
+            .where(RunRow.thread_id == ids["thread_id"], RunRow.trigger == "watch")
+            .order_by(RunRow.created_at.desc())
+        )
+        assert run is not None
+        return run.id
 
 
 async def state_after(api: Any, ids: dict[str, str], fake: broker.FakeTerminal) -> dict[str, Any]:

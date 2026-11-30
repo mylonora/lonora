@@ -211,5 +211,14 @@
    ],
    "X_task": []
   }
+ },
+ "signals_structural": {
+  "expected": {
+   "T_follow": [],
+   "T_skip": [],
+   "T_update": [],
+   "T_record": [],
+   "T_command": []
+  }
  }
 }

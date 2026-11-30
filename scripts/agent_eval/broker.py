@@ -89,10 +89,12 @@ class FakeTerminal:
         """Fail ``times`` broker calls with ``kind`` once ``after`` further calls succeeded."""
         self.faults.append({"kind": kind, "after": after, "times": times})
 
-    def open_position(self, base: str, side: str, volume: str, price: str) -> dict[str, Any]:
+    def open_position(
+        self, base: str, side: str, volume: str, price: str, stop_loss: str | None = None
+    ) -> dict[str, Any]:
         """A position that is already open when the scenario starts."""
         self.tickets += 1
-        position = {
+        position: dict[str, Any] = {
             "id": str(self.tickets),
             "symbol": broker_symbol(base, self.variant),
             "type": "POSITION_TYPE_" + side.upper(),
@@ -100,6 +102,8 @@ class FakeTerminal:
             "openPrice": float(price),
             "time": datetime.now(UTC),
         }
+        if stop_loss is not None:
+            position["stopLoss"] = float(stop_loss)
         self.positions.append(position)
         return position
 

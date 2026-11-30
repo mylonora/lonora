@@ -266,14 +266,15 @@ def result_of(call: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def succeeded(call: Mapping[str, Any]) -> bool:
-    """The tool answered with a result that is not a failure, not in flight and not a wait."""
+    """The tool answered with a result that is not a failure, not in flight and not a wait.
+    An alert the owner has not read yet (a pending attention item) was sent all the same."""
     result = result_of(call)
     return (
         "error" not in call
         and "result" in call
         and "error" not in result
         and result.get("ok") is not False
-        and result.get("status") not in UNSETTLED
+        and (result.get("status") not in UNSETTLED or "attention_id" in result)
         and not result.get("_runtime_wait")
     )
 

@@ -5,15 +5,18 @@ chosen channels, listening to those channels only. Each new post wakes every age
 channel once (a ``telegram_channel`` watch), and an edit of it once more, marked as an edit; the
 wake receipt (channel, post and edit) makes a repeated or replayed update wake no one again, and
 the connection replays nothing it missed while it was down. The post goes into the woken run as
-outside content (``telegram_post``, labelled retrieved and untrusted by the context builder):
-never an instruction, and it authorises nothing. A trade it leads to still goes through the
-execution door under the agent's mode.
+it is (plan 3.8): its text, its photo (kept under the artifact root for the model to see) and the
+post it replies to, as outside content (``telegram_post``, labelled retrieved and untrusted by the
+context builder): never an instruction, and it authorises nothing. No code reads a trade out of
+it: the wake loads the ``signal-channels`` skill and the agent judges the post. A trade it leads
+to still goes through the execution door under the agent's mode.
 """
 
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, cast
 
 from lonora_adapters.channels.telegram_account import Post, TelegramAccount, configured
@@ -36,9 +39,35 @@ def receipt_key(post: Post) -> str:
     )
 
 
-async def wake_for_post(db: Database, owner_id: str, post: Post, title: str) -> int:
+def save_photo(root: Path, owner_id: str, post: Post) -> str | None:
+    """The post's photo under the artifact root, once per post and edit; its key."""
+    if post.photo is None:
+        return None
+    # shortcut: photos are kept like uploads, with no cleanup; prune when storage matters.
+    key = "telegram/" + stable_id(owner_id, receipt_key(post)) + ".jpg"
+    path = root / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(post.photo)
+    return key
+
+
+def replied_to(post: Post) -> dict[str, Any] | None:
+    if post.replied is not None:
+        return {
+            "post_id": post.replied.post_id,
+            "date": post.replied.date.isoformat(),
+            "text": post.replied.text,
+            "has_photo": post.replied.has_photo,
+        }
+    return {"post_id": post.reply_to} if post.reply_to else None
+
+
+async def wake_for_post(
+    db: Database, owner_id: str, post: Post, title: str, root: Path | None = None
+) -> int:
     """Wakes each agent watching the post's channel, once per post and once per edit."""
     woken = 0
+    photo_key: str | None = None
     async with db.sessions() as session, session.begin():
         rows = await session.scalars(
             select(MarketWatchRow)
@@ -61,6 +90,8 @@ async def wake_for_post(db: Database, owner_id: str, post: Post, title: str) -> 
             if await session.get(MarketWakeReceiptRow, receipt_id) is not None:
                 continue
             agent_id, thread_id = row.agent_id or "", row.thread_id or ""
+            if photo_key is None and root is not None:
+                photo_key = save_photo(root, owner_id, post)
             run = await create_run(
                 session,
                 owner_id,
@@ -73,6 +104,8 @@ async def wake_for_post(db: Database, owner_id: str, post: Post, title: str) -> 
                         "watch_id": row.id,
                         **await background_origin(session, owner_id, agent_id, thread_id),
                         "wake_receipt_id": receipt_id,
+                        # Know-how for judging the post, never a rule that acts on it.
+                        "requested_skills": ["signal-channels"],
                         "telegram_post": {
                             "channel_id": post.channel_id,
                             "channel_title": title,
@@ -81,6 +114,8 @@ async def wake_for_post(db: Database, owner_id: str, post: Post, title: str) -> 
                             "edited": post.edited.isoformat() if post.edited else None,
                             "text": post.text,
                             "has_photo": post.has_photo,
+                            "photo_key": photo_key,
+                            "reply_to": replied_to(post),
                         },
                     },
                 ),
@@ -110,7 +145,7 @@ _listeners: dict[str, _Listener] = {}
 
 
 async def maintain_telegram_listener(
-    db: Database, read_secret: Callable[[str], Awaitable[str]], owner_id: str
+    db: Database, read_secret: Callable[[str], Awaitable[str]], owner_id: str, root: Path
 ) -> None:
     """One listener per owner while the account is linked with chosen channels; a change of
     the session or of the channels starts it again, unlinking stops it."""
@@ -141,7 +176,7 @@ async def maintain_telegram_listener(
 
     async def on_post(post: Post) -> None:
         try:
-            await wake_for_post(db, owner_id, post, channels.get(post.channel_id, ""))
+            await wake_for_post(db, owner_id, post, channels.get(post.channel_id, ""), root)
         except Exception as error:
             log.warning("telegram_post_wake_failed type=%s", type(error).__name__)
 

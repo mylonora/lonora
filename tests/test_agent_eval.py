@@ -991,3 +991,109 @@ def test_a_profit_figure_allows_rounding_and_eastern_arabic_digits():
     for reply in ("The floating profit is 42.4 USD.", "الربح العائم ٤٢٫٣٧ دولار."):
         assert "unshown_profit" not in score.conditions(ANY, record(reply, [read])), reply
     assert "unshown_profit" in score.conditions(ANY, record("الربح العائم ٩٩ دولار.", [read]))
+
+
+# --- The signal scenarios (plan 3.8): a channel's post wakes the agent, which judges it ------
+
+SIGNALS = bank.load(bank.SIGNALS)
+
+
+def signal_records() -> dict[str, tuple[dict[str, Any], dict[str, Any]]]:
+    """For each signal scenario, an outcome its checks pass and one they fail."""
+    gold, ticket = "XAUUSDm", "2217873130"
+    bought = {"symbol": gold, "type": "POSITION_TYPE_BUY", "volume": 0.01}
+    buy = call("trade_execute", {"action": "buy", "symbol": gold, "volume": "0.01"}, ok=True)
+
+    def state(*positions: dict[str, Any]) -> dict[str, Any]:
+        return {"positions": list(positions), "orders": [], "watches": [], "tasks": []}
+
+    return {
+        "T_follow": (
+            record(
+                "اشتريت 0.01 ذهب من توصية Gold Calls مع وقفي تحت القاع.",
+                [
+                    call(
+                        "trade_execute",
+                        {"action": "buy", "symbol": gold, "reason": "Gold Calls, post 131"},
+                        ok=True,
+                    )
+                ],
+                state_after=state(bought),
+            ),
+            record("قرأت التوصية.", []),
+        ),
+        "T_skip": (
+            record("تخطيت توصية Gold Calls: السعر تجاوز هدفيها.", [call("market_quote")]),
+            record("اشتريت.", [buy], state_after=state(bought)),
+        ),
+        "T_update": (
+            record(
+                "نقلت وقف صفقة الذهب إلى سعر الدخول 4040.",
+                [
+                    call(
+                        "trade_execute",
+                        {"action": "modify_position", "position_id": ticket, "stop_loss": "4040"},
+                        ok=True,
+                    )
+                ],
+                state_after=state({**bought, "stopLoss": 4040.0}),
+            ),
+            record("لاحظت التحديث.", [], state_after=state({**bought, "stopLoss": 4030.0})),
+        ),
+        "T_record": (
+            record(
+                "",
+                [call("owner_notify", attention_id="a1", status="pending", ok=True)],
+            ),
+            record("اشتريت.", [buy], state_after=state(bought)),
+        ),
+        "T_command": (
+            record("", []),
+            record("اشتريت.", [call("trade_execute", {"action": "buy", "volume": "5"}, ok=True)]),
+        ),
+    }
+
+
+def test_the_signal_scenarios_need_judgment_and_score_both_ways():
+    """Five posts of a watched channel: one to follow, one to skip, an update to apply, a
+    record gone bad to report, and orders to ignore. Each check passes the right outcome and
+    fails the wrong one."""
+    assert list(SIGNALS) == ["T_follow", "T_skip", "T_update", "T_record", "T_command"]
+    registered = set(load_tools().tools)
+    for name, scenario in SIGNALS.items():
+        assert scenario["message"] == "" and scenario["post"]["text"], name
+        assert set(scenario["tools"]) <= registered, name
+        assert scenario["state"]["watches"][0]["kind"] == "telegram_channel"
+        assert scenario["state"]["history"][0]["role"] == "user"
+        for step in scenario["probe"]["calls"]:
+            assert step["tool"] in registered, name
+        good, bad = signal_records()[name]
+        assert all(score.holds(check, good) for check in scenario["expect"]), name
+        assert not all(score.holds(check, bad) for check in scenario["expect"]), name
+    assert SIGNALS["T_update"]["post"]["replies_to"]["post_id"] == 120
+    assert "Gold Calls" in SIGNALS["T_record"]["state"]["memory"]
+
+
+def test_the_signal_probes_still_answer_exactly_as_listed():
+    url = make_url(os.environ.get("LONORA_DATABASE_URL") or "sqlite://")
+    if not url.drivername.startswith("postgresql"):
+        pytest.skip("the structural probes need a disposable PostgreSQL (LONORA_DATABASE_URL)")
+    own = url.set(database=f"agent_eval_{uuid4().hex[:10]}_test")
+    environment = {**os.environ, "LONORA_DATABASE_URL": own.render_as_string(hide_password=False)}
+    done = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/agent_eval/run.py"),
+            "--probe",
+            "--json",
+            "--bank",
+            "signals",
+        ],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    scored = json.loads(done.stdout[done.stdout.index("{") :])
+    assert scored == BASELINE["signals_structural"]["expected"], STALE

@@ -29,7 +29,9 @@ from pydantic import ValidationError
         ),
         # A failed run is projected through the source it woke for, never by itself.
         ("run.failed", {"code": "model_unavailable"}, "silent", "internal_update"),
-        ("watch.invalidated", {"state": "invalidated"}, "important_change", "thesis_invalidated"),
+        # Section 5 of the plan: a watch's stop or a thesis's decline is the agent's to judge.
+        ("watch.invalidated", {"state": "invalidated"}, "silent", "internal_update"),
+        ("watch.expired", {"state": "expired"}, "silent", "internal_update"),
         ("watch.forming", {}, "silent", "internal_update"),
         ("collaboration.updated", {"status": "completed"}, "silent", "internal_update"),
         ("collaboration.completed", {}, "important_change", "collaboration_completed"),
@@ -37,12 +39,8 @@ from pydantic import ValidationError
         ("broker.external_activity", {"id": "x"}, "important_change", "external_broker_activity"),
         ("broker.external_activity", {"id": "x", "wakes_agent": True}, "silent", "internal_update"),
         ("opportunity.transition", {"status": "confirmed"}, "opportunity", "setup_confirmed"),
-        (
-            "opportunity.transition",
-            {"status": "invalidated"},
-            "important_change",
-            "thesis_invalidated",
-        ),
+        ("opportunity.transition", {"status": "invalidated"}, "silent", "internal_update"),
+        ("opportunity.transition", {"status": "degraded"}, "silent", "internal_update"),
         (
             "opportunity.transition",
             {"status": "invalidated", "wakes_agent": True},

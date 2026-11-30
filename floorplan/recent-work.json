@@ -1,6 +1,43 @@
 {
-  "updatedAt": "2026-11-29T06:00:00Z",
+  "updatedAt": "2026-11-30T20:00:00Z",
   "tasks": [
+    {
+      "title": "The Telegram agent thinks: the signal-channels skill and its judgment scenarios",
+      "request": "Step 3.8 of docs/plans/lonora-plan.md (the owner's Part B): no parser or rule turns a post into an order; the agent receives the post as it is and reasons with a built-in skill; five judgment scenarios in scripts/agent_eval",
+      "summary": "A post from a channel the owner follows now reaches the agent as it is: its text, its photo, whether it is an edit, and the earlier post it replies to. The wake loads a new built-in skill, signal-channels, that teaches the agent to check each call against its own analysis, follow, adjust, wait or skip, manage the trade, apply updates such as moving the stop to entry, keep each channel's record in its memory and tell the owner when a channel's results turn bad. Nothing in the code turns a post into an order. A second scenario bank in the evaluation harness holds five posts that need judgment.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/resources/skills/signal-channels/SKILL.md",
+          "change": "new",
+          "note": "New: how to judge and follow a channel's calls."
+        },
+        {
+          "ref": "packages/market/src/lonora_market/telegram_watch.py",
+          "change": "modified",
+          "note": "The wake carries the post's photo and the post it answers, and loads the skill."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/context/builder.py",
+          "change": "modified",
+          "note": "Shows the post's photo and the post it answers."
+        },
+        {
+          "ref": "packages/adapters/src/lonora_adapters/channels/telegram_account.py",
+          "change": "modified",
+          "note": "Reads a new post's photo and the post it replies to."
+        },
+        {
+          "ref": "tests/fixtures/agent_eval/signals.json",
+          "change": "new",
+          "note": "New: five channel posts that need judgment."
+        },
+        {
+          "ref": "scripts/agent_eval/run.py",
+          "change": "modified",
+          "note": "Runs either scenario bank."
+        }
+      ]
+    },
     {
       "title": "The owner's own Telegram account, its channels and channel watches",
       "request": "Phase 3 of docs/plans/lonora-plan.md: link the owner's Telegram account, choose channels, let agents read them and wake on new posts",

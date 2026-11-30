@@ -264,7 +264,7 @@ class Gateway:
 
         await self.for_each_owner(
             lambda service: maintain_telegram_listener(
-                self.db, service.secrets.read, service.owner_id
+                self.db, service.secrets.read, service.owner_id, self.root
             )
         )
 

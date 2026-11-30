@@ -71,6 +71,7 @@ async def read(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
                 "edited": post.edited.isoformat() if post.edited else None,
                 "text": post.text,
                 "has_photo": post.has_photo,
+                "reply_to": post.reply_to,
             }
             for post in posts
         ],

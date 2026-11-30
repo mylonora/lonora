@@ -284,11 +284,15 @@ async def candidate(
         elif event.kind.startswith("watch."):
             resource = await session.get(MarketWatchRow, identifier)
             if resource and resource.owner_id == event.owner_id:
-                if resource.payload.get("kind", "price") not in {
-                    "price",
-                    "indicator",
-                    "dynamic",
-                } and classification.code in {"setup_confirmed", "thesis_invalidated"}:
+                if (
+                    resource.payload.get("kind", "price")
+                    not in {
+                        "price",
+                        "indicator",
+                        "dynamic",
+                    }
+                    and classification.code == "setup_confirmed"
+                ):
                     classification.importance, classification.code = (
                         "important_change",
                         "watch_condition_met",

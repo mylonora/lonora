@@ -47,7 +47,12 @@ if fresh .venv/.session-setup.sha256; then
 fi
 [ -x .venv/bin/python ] && step "model tokenizers" .venv/bin/python scripts/cache_model_tokenizers.py
 
-# Node: the workspace packages.
+# Node: the workspace packages. Where corepack cannot keep pnpm in its default directory (one
+# that is not writable), it keeps it in ~/.cache.
+if command -v pnpm >/dev/null && [ -z "${COREPACK_HOME:-}" ] && ! pnpm --version >/dev/null 2>&1; then
+  export COREPACK_HOME=$HOME/.cache/corepack
+  env_lines+=("export COREPACK_HOME=$COREPACK_HOME")
+fi
 if command -v pnpm >/dev/null; then
   if fresh node_modules/.session-setup.sha256; then
     rm -f node_modules/.session-setup.sha256
@@ -58,13 +63,16 @@ else
   missing+=("pnpm (Node 22 with pnpm)")
 fi
 
-# PostgreSQL 16 on 127.0.0.1:5432 with a role that may create databases (never a production one).
+# PostgreSQL on 127.0.0.1:5432 with a role that may create databases (never a production one):
+# 16 like CI where the distribution has it, else the distribution's own (Debian 13 has 17).
 postgres() {
   if ! pg_isready -q -h 127.0.0.1 -p 5432 2>/dev/null; then
     if ! command -v pg_ctlcluster >/dev/null; then
-      as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql-16 || return 1
+      as_root apt-get update -q || return 1
+      as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql-16 ||
+        as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -q postgresql || return 1
     fi
-    as_root pg_ctlcluster 16 main start || return 1
+    as_root pg_ctlcluster "$(pg_lsclusters -h | awk '{print $1; exit}')" main start || return 1
     for _ in 1 2 3 4 5 6 7 8 9 10; do pg_isready -q -h 127.0.0.1 -p 5432 && break; sleep 1; done
   fi
   as_root runuser -u postgres -- psql -q -v ON_ERROR_STOP=1 <<'SQL' || return 1
@@ -74,7 +82,7 @@ SELECT 'CREATE DATABASE lonora_test OWNER lonora'
 WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'lonora_test')\gexec
 SQL
 }
-step "postgresql 16 with role lonora" postgres && env_lines+=("export LONORA_DATABASE_URL=$DB_URL")
+step "postgresql with role lonora" postgres && env_lines+=("export LONORA_DATABASE_URL=$DB_URL")
 
 # Chromium for the chart renderer's captures, through the virtualenv's Playwright. A machine whose
 # preinstalled browsers belong to another Playwright version gets this version's in ~/.cache.

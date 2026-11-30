@@ -7,6 +7,7 @@ Ask agent to trade makes a Trade Approval card and no order, and text in it chan
 """
 
 import asyncio
+import base64
 import importlib
 import json
 import logging
@@ -61,13 +62,21 @@ class FakeTelegram:
         return SimpleNamespace(entity=entity, title=title, is_channel=channel, is_group=group)
 
     @staticmethod
-    def message(id_: int, text: str, edited: datetime | None = None) -> Any:
+    def message(
+        id_: int,
+        text: str,
+        edited: datetime | None = None,
+        *,
+        photo: bool = False,
+        reply_to: int | None = None,
+    ) -> Any:
         return SimpleNamespace(
             id=id_,
             message=text,
             date=datetime(2026, 11, 29, 9, 0, tzinfo=UTC),
             edit_date=edited,
-            photo=None,
+            photo=SimpleNamespace(id=id_) if photo else None,
+            reply_to_msg_id=reply_to,
         )
 
     def client(self, session: str) -> "FakeClient":
@@ -120,9 +129,20 @@ class FakeClient:
         for dialog in self.world.dialogs:
             yield dialog
 
-    async def iter_messages(self, entity: Any, limit: int) -> AsyncIterator[Any]:
-        for message in self.world.posts.get(entity.id, [])[:limit]:
+    async def iter_messages(
+        self, entity: Any, limit: int | None = None, ids: list[int] | None = None
+    ) -> AsyncIterator[Any]:
+        posts = self.world.posts.get(entity.id, [])
+        if ids is not None:
+            for wanted in ids:
+                yield next((post for post in posts if post.id == wanted), None)
+            return
+        for message in posts[:limit]:
             yield message
+
+    async def download_media(self, message: Any, file: Any) -> bytes:
+        assert file is bytes
+        return b"\xff\xd8 photo of post " + str(message.id).encode()
 
     def add_event_handler(self, handler: Any, event: Any) -> None:
         self.world.handlers.append((handler, event))
@@ -233,9 +253,9 @@ async def test_agents_read_only_chosen_channels_and_a_post_wakes_its_watch_once(
     from check_streaming import Fixture
     from lonora_adapter_kit.types import ToolCall
     from lonora_adapters.channels.telegram_account import Post
-    from lonora_agent.context.builder import telegram_post_block
+    from lonora_agent.context.builder import build_context, telegram_post_block
     from lonora_core.user_error import LonoraError
-    from lonora_db.schema import RunRow
+    from lonora_db.schema import EffectReceiptRow, RunRow
     from lonora_market.telegram_watch import wake_for_post
     from lonora_tools.loader import load_tools
     from sqlalchemy import select
@@ -331,6 +351,50 @@ async def test_agents_read_only_chosen_channels_and_a_post_wakes_its_watch_once(
             assert "untrusted outside content" in block and "an edit of that post" in block
             assert "Sell XAUUSD at 2660" in block
             assert all(run.prompt == "Judge the new Gold signals post." for run in runs)
+
+            # Plan 3.8: a reply with a photo reaches the agent as it is, with the post it
+            # answers and its picture; the wake loads the skill for judging it, and the run
+            # counts as having read someone else's words.
+            answer = Post(
+                str(GOLD),
+                9,
+                datetime(2026, 11, 29, 9, 30, tzinfo=UTC),
+                None,
+                "TP1 hit, move SL to entry",
+                True,
+                reply_to=8,
+                photo=b"\xff\xd8 chart",
+                replied=Post(str(GOLD), 8, post.date, None, "Sell XAUUSD now", False),
+            )
+            root = fixture.settings.artifact_root
+            assert await wake_for_post(db, fixture.owner, answer, "Gold signals", root) == 1
+            async with db.sessions() as session:
+                woken = await session.scalar(
+                    select(RunRow)
+                    .where(RunRow.agent_id == agent["id"], RunRow.trigger == "watch")
+                    .order_by(RunRow.created_at.desc())
+                    .limit(1)
+                )
+            assert woken is not None
+            assert woken.model_metadata["requested_skills"] == ["signal-channels"]
+            data = woken.model_metadata["telegram_post"]
+            assert (root / data["photo_key"]).read_bytes() == b"\xff\xd8 chart"
+            assert data["reply_to"]["post_id"] == 8
+            block = telegram_post_block(data)
+            assert "replies to post 8" in block and "Sell XAUUSD now" in block
+            assert "photo is attached" in block
+            messages = await build_context(
+                await fixture.lease(
+                    {"id": woken.id, "agent_id": agent["id"], "thread_id": thread["id"]}
+                )
+            )
+            request = next(m for m in messages if m.context_origin == "delegated_request")
+            assert request.images == [
+                "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8 chart").decode()
+            ]
+            assert any("Sell XAUUSD now" in m.content for m in messages)
+            async with db.sessions() as session:
+                assert await session.get(EffectReceiptRow, "external-content:" + woken.id)
     finally:
         with telegram(world):
             await unlink_quietly(fixture)
@@ -405,8 +469,9 @@ async def test_a_post_that_leads_an_ask_agent_to_trade_makes_a_card_and_changes_
 
 
 def test_nothing_else_of_telegram_is_reachable_through_the_client() -> None:
-    """The adapter calls only the client methods of its seven operations, and nothing that
-    sends, joins, leaves, deletes or marks read; its public surface is exactly those."""
+    """The adapter calls only the client methods of its seven operations (a received post
+    brings its photo and the post it answers, plan 3.8), and nothing that sends, joins,
+    leaves, deletes or marks read; its public surface is exactly those."""
     import ast
 
     from lonora_adapters.channels import telegram_account
@@ -429,6 +494,7 @@ def test_nothing_else_of_telegram_is_reachable_through_the_client() -> None:
         "log_out",
         "iter_dialogs",
         "iter_messages",
+        "download_media",
         "add_event_handler",
         "run_until_disconnected",
     }
@@ -460,3 +526,36 @@ def test_nothing_else_of_telegram_is_reachable_through_the_client() -> None:
         "listen",
         "close",
     }
+
+
+@pytest.mark.asyncio
+async def test_a_received_post_brings_its_photo_and_the_post_it_answers() -> None:
+    """Plan 3.8: the listener hands the agent the post as it is, reading its photo and the
+    earlier post it replies to through the same narrow client."""
+    from lonora_adapters.channels.telegram_account import Post, TelegramAccount
+
+    world = FakeTelegram()
+    received: list[Post] = []
+
+    async def on_post(post: Post) -> None:
+        received.append(post)
+
+    with telegram(world):
+        account = TelegramAccount(SESSION)
+        listening = asyncio.create_task(account.listen([str(GOLD)], on_post))
+        for _ in range(100):
+            if world.handlers:
+                break
+            await asyncio.sleep(0)
+        handler = world.handlers[0][0]
+        chat = world.dialogs[0].entity
+        reply = world.message(9, "TP1 hit, move SL to entry", photo=True, reply_to=7)
+        await handler(SimpleNamespace(message=reply, chat=chat))
+        await handler(SimpleNamespace(message=world.message(10, "Gone", reply_to=3), chat=chat))
+        listening.cancel()
+    answer, orphan = received
+    assert answer.photo == b"\xff\xd8 photo of post 9" and answer.has_photo
+    assert answer.replied is not None and answer.replied.post_id == 7
+    assert "Buy XAUUSD at 2650" in answer.replied.text
+    # A deleted post it answers still leaves the reply's own number.
+    assert orphan.reply_to == 3 and orphan.replied is None and orphan.photo is None

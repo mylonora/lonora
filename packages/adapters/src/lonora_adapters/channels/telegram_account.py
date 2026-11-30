@@ -2,9 +2,9 @@
 
 A narrow client on Telethon (pinned in pyproject.toml). It offers exactly: start the sign-in,
 submit the login code, submit the two-step password, sign out, list the owner's channels, read
-the recent posts of one channel, and receive the new and edited posts of chosen channels. It
-never sends, joins, leaves, deletes or marks anything read, and reads no private chat or group:
-only broadcast channels are listed or read. tests/test_telegram_account.py holds it to that.
+the recent posts of one channel, and receive the new and edited posts of chosen channels, each
+with its photo and the post it replies to. It never sends, joins, leaves, deletes or marks
+anything read, and reads no private chat or group: only broadcast channels are listed or read. tests/test_telegram_account.py holds it to that.
 The session string is the owner's credential: the caller keeps it in the encrypted store, and
 nothing here logs it, the phone number, the code or the password.
 
@@ -15,7 +15,7 @@ On when the operator's Telegram API id and hash are set (``LONORA_TELEGRAM_API_I
 import importlib
 import os
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -23,6 +23,8 @@ from lonora_core.user_error import LonoraError
 
 ID_ENV, HASH_ENV = "LONORA_TELEGRAM_API_ID", "LONORA_TELEGRAM_API_HASH"
 POSTS_LIMIT = 50
+# The largest image a model provider takes; Telegram's own photos are far smaller.
+PHOTO_BYTES = 5 * 1024 * 1024
 
 
 def configured() -> tuple[int, str] | None:
@@ -45,6 +47,10 @@ class Post:
     edited: datetime | None
     text: str
     has_photo: bool
+    reply_to: int | None = None
+    # A received post only: its photo, and the post of the channel it replies to.
+    photo: bytes | None = None
+    replied: "Post | None" = None
 
 
 def _client(session: str) -> Any:
@@ -69,6 +75,7 @@ def _post(message: Any, channel_id: str) -> Post:
         edited=message.edit_date,
         text=str(message.message or ""),
         has_photo=message.photo is not None,
+        reply_to=message.reply_to_msg_id,
     )
 
 
@@ -167,11 +174,32 @@ class TelegramAccount:
         chats = [await self._broadcast(channel_id) for channel_id in channel_ids]
 
         async def handler(event: Any) -> None:
-            await on_post(_post(event.message, _channel_id(event.chat)))
+            post = _post(event.message, _channel_id(event.chat))
+            photo = await self._photo(event.message) if post.has_photo else None
+            replied = await self._replied(event.chat, post) if post.reply_to else None
+            await on_post(replace(post, photo=photo, replied=replied))
 
         self._telegram.add_event_handler(handler, events.NewMessage(chats=chats))
         self._telegram.add_event_handler(handler, events.MessageEdited(chats=chats))
         await self._telegram.run_until_disconnected()
+
+    async def _photo(self, message: Any) -> bytes | None:
+        """The post's photo, for the agent to see; None when it cannot be read, so the post
+        still wakes the agent with its text."""
+        try:
+            data = await self._telegram.download_media(message, file=bytes)
+        except Exception:
+            return None
+        return data if isinstance(data, bytes) and len(data) <= PHOTO_BYTES else None
+
+    async def _replied(self, chat: Any, post: Post) -> Post | None:
+        """The earlier post of the same channel that this one replies to, if it still exists."""
+        try:
+            async for message in self._telegram.iter_messages(chat, ids=[post.reply_to]):
+                return _post(message, post.channel_id) if message is not None else None
+        except Exception:
+            return None
+        return None
 
     async def _broadcast(self, channel_id: str) -> Any:
         """The channel among the owner's own dialogs; anything else is refused."""
