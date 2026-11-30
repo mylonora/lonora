@@ -1,6 +1,6 @@
 # Lonora: work plan for the new lead session (runs without the owner)
 
-You are taking over as lead engineer on Lonora. The session that led the work until now cannot continue, and you start without its context. This document is the whole plan: the rules, the decisions the owner has already made, and five phases of work. Everything in it is approved. Carry it out from start to finish without asking the owner anything.
+You are taking over as lead engineer on Lonora. The session that led the work until now cannot continue, and you start without its context. This document is the whole plan: the rules, the decisions the owner has already made, and six phases of work. Everything in it is approved. Carry it out from start to finish without asking the owner anything.
 
 ## 1. The product and the owner
 
@@ -58,6 +58,15 @@ These are owner decisions, and most have tests. Breaking one is never the smalle
 **Admin panel (all phases)**
 - Every key and identifier the operator supplies is pasted in the admin panel, and only there. Customers never enter one of them.
 
+**A real agent, not a rule machine (all phases)**
+- The owner decided that Lonora's agents think. They understand, reason, and know how to approach a problem, like Claude Code, Grok Bot, Hermes Agent or nanobot. They are proactive («لانريد وكيل غبي مبني على قواعد بل يفهم و يفكر ويعرف من اين توئكل الكتف … وكيل حقيقي استباقي»). This is VISION P1, P2, P3 and P6, now an explicit rule for every phase:
+  - Build no rule that decides for an agent: no parser that turns content into actions, no fixed mapping from an event to a trade, no "if X then do Y" behaviour. Give the agent the information and the tools, and let it reason.
+  - Lonora's code enforces only correctness and the owner's own controls (P2): the execution door, the agent's mandate, approval cards, secrets, and outside content never commanding an agent.
+  - Teach with skills, not rules. When an agent needs know-how, write or extend a built-in skill (`packages/agent-runtime/resources/skills`), the way the 25 trading skills do today.
+  - Agents act proactively. They bring results, warnings and questions to the owner without being asked, and stay silent when there is nothing new (VISION 9).
+  - Prove it in `scripts/agent_eval`: every phase that adds an agent capability adds scenarios where the right action needs judgment, not a lookup.
+- It binds every phase, including work already done: if something built so far turns an agent's judgment into a fixed rule, fix it in the phase you are on.
+
 **Sign-in (Phase 2)**
 - Owner Amendment 8 is approved. Record this text in VISION, dated the day you record it:
 
@@ -89,6 +98,20 @@ These are owner decisions, and most have tests. Breaking one is never the smalle
 - Arabic stays the language every screen is designed and checked in first (VISION section 17). Arabic and Hebrew are right-to-left.
 - You write the translations. No native speaker reviews them in this plan; say so in the report.
 - Scope, in order: the app; text the server writes for owners, including push; the chart; the public page of the Cloud site. The staff admin panel stays Arabic.
+
+**The owner's own subscriptions (Phase 5)**
+- Owner Amendments 9 and 10 are approved. Record both in VISION, dated the day you record them, and add matching rows to DECISIONS:
+
+  > **Amendment 9: an agent may think with the owner's own command-line agent.** The owner decided that Claude Code, or a similar official command-line agent, can be installed in the owner's own workspace, signed in with the owner's own account, and run one of their Lonora agents («كل مستخدم مساحته الخاصة … المستخدم يستطيع ربط Claude code cli الي داخال مساحته ويربط حسابه وهاكذا اصبح Claude code هو lonora»). The following adds to the mandate:
+  > 1. P4 is amended. An agent's runs may be thought through by the provider's own official program (Claude Code, Gemini CLI, Grok Build) running in the owner's workspace. Lonora's engine still owns every run: it wakes the agent, builds its context, keeps the conversation, the memory and the run record, and every action goes through Lonora's tools. No such program runs outside the owner's workspace.
+  > 2. The owner signs in on the provider's own page, through the provider's own program. The sign-in stays in the owner's workspace and never enters the database, a log, a message or a model context.
+  > 3. Every order goes through the execution door under the agent's mode, unchanged.
+  > 4. When the provider's usage limit is reached, the agent says so in its status line and an attention item. It continues with the owner's API key for that provider if one is set; otherwise its wakes wait for the reset.
+
+  > **Amendment 10: all four subscriptions on Lonora Cloud now.** The owner decided that subscriptions to OpenAI, Anthropic, Google and xAI all work on Lonora Cloud at once, and that the providers' approval is treated as given («اعتبر الموافقة موجودة و يجب ان تعمل ال4 اشتراكات فورا بدون تعطيل هم»). The following replaces or adds to the mandate:
+  > 1. Amendment 4 item 5 no longer applies: Lonora Cloud installations offer Sign in with ChatGPT like every other installation.
+  > 2. Amendment 4 item 3 is replaced: the owner's subscriptions are offered through OpenAI's Sign in with ChatGPT, and through the official programs of Anthropic, Google and xAI under Amendment 9. Another vendor's client id and private vendor endpoints stay prohibited. Claude Code or the Claude Agent SDK as Lonora's engine outside the owner's workspace stays prohibited.
+  > 3. No subscription is switched off by default, by a release setting or by the operator.
 
 ## 6. Phase 0: tools that every future session has
 
@@ -218,6 +241,23 @@ These are owner decisions, and most have tests. Breaking one is never the smalle
 
 3.7 **Android.** A "Telegram account" page under Settings, Integrations and feeds: link (phone, code, two-step password), choose channels, unlink, and one line saying Lonora only reads the channels he chooses. Existing components only.
 
+3.8 **The Telegram agent thinks.**
+- Build no parser that turns a post into an order, and no rule that maps signal fields to trades. The agent receives the post as it is (text and images, with edits and replies in order) and reasons about it.
+- Add a built-in skill "following signal channels". It teaches the agent to:
+  - check each signal against its own analysis (chart, news, session, risk);
+  - decide to follow, adjust, wait or skip;
+  - manage the trade after entry;
+  - understand updates such as "TP1 hit, move SL to entry", and cancellations, in any language;
+  - keep each channel's track record in its memory.
+- The agent acts proactively. It tells the owner what it did and why, reports when a channel's results turn bad, and decides within its mandate whether to keep following it.
+- The only hard lines stay: a post never commands the agent, every order goes through the execution door, and the Telegram session never reaches a model.
+- Add scenarios to `scripts/agent_eval`:
+  - a good signal it follows;
+  - a bad one it skips, with a reason;
+  - an update it applies to an open trade;
+  - a channel whose record turns bad, which it reports;
+  - a post that tries to command it, which it ignores.
+
 **Tests that must exist**
 - With a fake Telegram client: the whole sign-in; the session, code and password appear in no model context and no log; an unchosen channel cannot be read; unlink deletes the secret.
 - One wake per post; an edit wakes once more; a restart does not wake again for old posts.
@@ -256,9 +296,86 @@ Do this phase last, so the text added by Phases 1 to 3 is translated with the re
 - Plural tests per language; right-to-left tests for Hebrew.
 - The Arabic and English goldens are unchanged. Add a small set, not fifteen copies: the conversation, settings, the Trade Approval card, the Mandate sheet, the safety pill and sign-in, in Hebrew, Japanese and German, proving nothing overflows.
 
-## 11. The end
+## 11. Phase 5: the owner's own subscriptions for all four providers
 
-After Phase 4, send the final Arabic report: what is on `main`, the full Owner checklist in order, and everything you could not verify. Leave these known debts alone, since they are outside this plan: passkey sign-in for the Android package and agents calling the owner by voice, Firebase push in place of the Expo push service, the Google Play build, ChatGPT sign-in (off on Cloud until OpenAI approves it), and stale documents (`docs/handoff`, `docs/mobile`, `docs/account-authority.md`).
+**Goal.** An owner can run any of his agents on his own subscription to ChatGPT, Claude, Gemini or Grok, instead of paying for an API key. The agent stays exactly the same Lonora agent: the same app, conversation, instructions, memory, tools, skills, wakes, watches, status line, execution door and approval cards. The owner chooses a subscription in the same model list where he chooses models today. All four work on Lonora Cloud as soon as this phase is merged. None of them waits for a provider's approval, and none is shipped switched off.
+
+**Decisions.** Amendments 9 and 10 in section 5.
+
+**Where it stands.**
+- **ChatGPT is built and switched off on Cloud.** The sign-in uses OpenAI's open-source flow (`packages/providers/src/lonora_providers/chatgpt_sign_in.py`, flag `LONORA_CHATGPT_SIGN_IN`, default on; routes in `apps/api/src/lonora_api/routes/chatgpt_sign_in.py`; Android sign-in card). `cloud/host/customer.sh` writes `LONORA_CHATGPT_SIGN_IN=off` in `create` (line 73) and adds it in `update` (line 104).
+- **The model list** is `packages/providers/src/lonora_providers/catalog.py` with `models.json`, and the router is `router.py`. Agents already choose models from chat and from a card (the W15-10 model choice).
+- **The engine.** Runs execute in `packages/agent-runtime/src/lonora_agent/executor.py`. The context builder is `packages/agent-runtime/src/lonora_agent/context/builder.py`, the system prompt is `packages/agent-runtime/resources/system/lonora.md`, and the 25 built-in skills are in `packages/agent-runtime/resources/skills`.
+- **The workspace** is one Linux workspace per owner, started on request with 1 GB (`customer.sh workspace`). The `lonora` command (`packages/cli/lonora`, endpoint `apps/api/src/lonora_api/cli/app.py`) already reaches Lonora from the workspace over a Unix socket with a per-agent token.
+- **Lonora is an MCP client only.** It has no MCP server.
+- **The agent evaluation harness** is `scripts/agent_eval`.
+- **Two outside projects solved parts of this.** Study them, but follow their licences:
+  - nanobot (https://github.com/HKUDS/nanobot, MIT) keeps its whole harness and swaps only the model transport for the ChatGPT subscription. Code adapted from it needs its notice in `THIRD_PARTY_NOTICES.md`.
+  - OpenBot (https://github.com/nightly-labs/openbot) runs the official Claude Agent SDK, `codex app-server`, and ACP agents (Gemini CLI, Grok Build) with its own instructions and tools over MCP. Its licence is PolyForm Noncommercial: read it for ideas, never copy its code.
+
+**How each provider works**
+
+| Provider | Subscription | Path |
+|---|---|---|
+| OpenAI | ChatGPT plans | The existing sign-in. Lonora's own engine; only the model transport changes. |
+| Anthropic | Claude Pro / Max | Claude Code in the workspace, run headless per run (`claude -p`, streamed JSON), signed in with its long-lived subscription token (`claude setup-token`). |
+| Google | Google account or Google AI Pro / Ultra | Gemini CLI in the workspace, run headless per run, signed in with "Login with Google" in its no-browser mode. |
+| xAI | SuperGrok / X Premium | Grok Build, xAI's official program, in the workspace. Use its headless mode, or its ACP mode if headless cannot use Lonora's tools. Signed in with its own login. |
+
+Check each program's current documentation for the exact commands, flags and the way to replace its own system prompt before you build. Pin each program's version in the workspace, and raise a version only when the parity tests pass on it.
+
+**Steps**
+
+5.1 **Record Amendments 9 and 10** in VISION, with rows in DECISIONS.
+
+5.2 **Switch ChatGPT on everywhere.** Remove the `off` line from `customer.sh create`. In `update`, set existing installations to on. The flag's default stays on. Its sign-in appears in the app like the others in step 5.8.
+
+5.3 **Lonora's MCP server for one agent.** Inside the workspace, over a Unix socket the way the `lonora` command reaches its endpoint, authenticated with a short-lived token for one run.
+- It exposes exactly the agent's own tool registry: the same tools, read-only flags, permission frame and untrusted-content labels as in the engine.
+- Replies, cards and questions to the owner are tools too, so they reach the app exactly as the engine's do.
+- Trade tools go through `ExecutionService.execute` and nothing else.
+
+5.4 **One package that makes a program become Lonora.** It holds the same `lonora.md` instructions in place of the program's own system prompt where the program allows it (appended where it does not), the built-in skills in the Agent Skills format (`SKILL.md`), and the MCP configuration of step 5.3. Generate it from the engine's sources, with a drift test. The program's own tools stay limited to the workspace and are turned off where they do not fit an agent.
+
+5.5 **The workspace brain.** Add each program as a provider in the model list: for example, "Claude (your subscription)", "Gemini (your subscription)", "Grok (your subscription)", each listing the models its plan offers. When an agent's model is one of them, each run:
+- starts the workspace if it is stopped;
+- builds the context with the context builder, exactly as for the engine;
+- runs the program headless with the step 5.4 package, the context and a time limit;
+- turns the streamed text into the reply stream, records every tool call in the run as engine tool calls are recorded, and saves the final text as the agent's message.
+
+A crash or a restart follows the existing run recovery. Store the program's session id to resume where the program supports it. The workspace stops when idle, as today. Measure the workspace's memory with a program running, and raise its limit for workspaces with a program brain if 1 GB is not enough.
+
+5.6 **Sign in, from the app, on the provider's own page.** For a workspace program, the server starts the program's own headless sign-in in the workspace. The app shows the provider's link and code. The owner signs in on the provider's page; if the program asks for a code back, the app sends it straight to that program.
+- The code is never stored or logged and never enters a model context.
+- The credentials stay in the workspace's home directory.
+- Signing out runs the program's own sign-out and deletes them.
+
+5.7 **Usage limits.** Recognise each provider's limit errors. Show the limit and its reset time in the status line and one attention item. If the owner has an API key for that provider, continue with it; otherwise queue the agent's wakes until the reset, coalesced so that a burst of watch triggers becomes one run.
+
+5.8 **Android.** In the existing models settings, a "Your subscriptions" group with ChatGPT, Claude, Gemini and Grok. Each shows connect or connected, the sign-in link and code, and sign out. Subscription models appear in the existing model picker and card. Existing components only, as `DESIGN.md` requires.
+
+5.9 **The same agent, proven.** Add parity scenarios to `scripts/agent_eval` and run them on the engine and on every program, with fake programs in CI. The behaviour must match:
+- the same cards and the same trades through the door;
+- the same refusals of instructions found in outside content;
+- the same reply language and the same status lines;
+- the same judgment in the scenarios of section 5 (a real agent, not a rule machine). A program brain is a thinking agent too, never a script runner.
+
+5.10 **The package on the owner's own devices.** Publish the step 5.4 package so the owner can add Lonora to Claude Code, Gemini CLI or Grok Build on his own computer. It uses the same MCP server over HTTPS at his installation's address with an OAuth sign-in. Any order requested this way creates a Trade Approval card in the Lonora app, whatever the agent's mode.
+
+**Tests that must exist**
+- A fake program that reads the prompt, calls Lonora's MCP tools and streams scripted output: the run completes, the reply and a card reach the conversation, tool calls are recorded, and a crash recovers.
+- In Ask mode, a trade from a program creates a Trade Approval card and sends nothing before approval. Through the outside connector a trade needs approval even in Full mode.
+- No credential or sign-in code appears in a context, a message, the database or a log.
+- A limit error shows in the status line, uses the API key when one is set, and otherwise coalesces wakes until the reset.
+- `customer.sh` creates and updates installations with ChatGPT sign-in on.
+
+**Owner checklist entries**
+- Connect each of the four subscriptions on the phone and give one agent each. Watch each answer, send a card, and react to a watch.
+- Know the risk the owner accepted: a provider that disagrees can restrict the customer's own subscription account. Lonora then continues on that customer's API key if one is set.
+
+## 12. The end
+
+After Phase 5, send the final Arabic report: what is on `main`, the full Owner checklist in order, and everything you could not verify. Leave these known debts alone, since they are outside this plan: passkey sign-in for the Android package and agents calling the owner by voice, Firebase push in place of the Expo push service, the Google Play build, and stale documents (`docs/handoff`, `docs/mobile`, `docs/account-authority.md`).
 
 ## Your first message
 
@@ -307,6 +424,9 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 3.6 Agents
 - [x] 3.7 Android
 - [x] Phase 3 gate passed and merged to `main`
+- [ ] 3.8 The Telegram agent thinks (added after the merge)
+- [ ] Section 5, a real agent: work built so far checked for rules that decide for an agent, each one fixed
+- [ ] 3.8 and the check: gate passed and merged to `main`
 
 **Phase 4**
 - [x] 4.1 Languages in the app
@@ -317,6 +437,21 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 4.6 Chart
 - [x] 4.7 The rest
 - [x] Phase 4 gate passed and merged to `main`
+
+**Phase 5**
+- [ ] 5.1 Amendments 9 and 10
+- [ ] 5.2 ChatGPT on everywhere
+- [ ] 5.3 Lonora's MCP server for one agent
+- [ ] 5.4 One package that makes a program become Lonora
+- [ ] 5.5 The workspace brain
+- [ ] 5.6 Sign in from the app
+- [ ] 5.7 Usage limits
+- [ ] 5.8 Android
+- [ ] 5.9 The same agent, proven
+- [ ] 5.10 The package on the owner's own devices
+- [ ] Phase 5 gate passed and merged to `main`
+
+**The end**
 - [ ] Final report sent
 
 ## Decisions
@@ -385,6 +520,10 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 4.6: the chart library carries English and Simplified Chinese; the eleven others register their tooltip words in the shared verbatim block.
 - 4.7: the Cloud page shows its English spans in an added language's words from `/i18n/<tag>.json`; the account's language is a new `language` column, added to an existing database at start, because the old `lang` column's check allows only Arabic and English and rebuilding a table other tables reference is riskier.
 - 4.7: Hebrew and Japanese goldens show the test engine's placeholder glyphs (its fonts have neither script): they prove nothing overflows, not the glyphs' shapes.
+
+- Parts A, B and C (2026-11-30) arrived after Phase 4 was merged. Part B is step 3.8 and is built, with the section 5 check of the work built so far, on one branch before Phase 5.
+- Part C is Phase 5, after Languages: Phase 4 was already merged, so Languages cannot stay last and no merged phase is renumbered. Phase 5 writes its own owner text in the fifteen languages, which the Phase 4 key tests require anyway.
+- The final report moves to the end of Phase 5; ChatGPT sign-in leaves the known debts, since Phase 5 switches it on.
 
 ## Owner checklist
 
