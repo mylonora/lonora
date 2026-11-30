@@ -289,10 +289,10 @@ Start this phase as soon as step 3.8 and the section 5 audit are merged.
 | Provider | Subscription | Path |
 |---|---|---|
 | OpenAI | ChatGPT plans | The existing sign-in. Lonora's own engine; only the model transport changes. |
-| Anthropic | Claude Pro / Max | Claude Code in the workspace, run headless per run (`claude -p`, streamed JSON), signed in with its long-lived subscription token (`claude setup-token`). |
+| Anthropic | Claude Pro / Max | Claude Code in the workspace. Its documented interfaces include `claude setup-token`, `claude -p --output-format stream-json`, and `--system-prompt-file` for prompt replacement. [Sign-in](https://code.claude.com/docs/en/authentication) [CLI reference](https://code.claude.com/docs/en/cli-reference) |
 | Google | Google account or Google AI Pro / Ultra | Antigravity CLI, Google's official successor to Gemini CLI for individual accounts, in the workspace. Use its remote Google sign-in and `agy -p` with `--output-format stream-json`. [Google migration notice](https://github.com/google-gemini/gemini-cli/discussions/28017) [Headless documentation](https://antigravity.google/docs/cli/headless/) |
-| xAI | SuperGrok / X Premium | Grok Build, xAI's official program, in the workspace. Use its headless mode, or its ACP mode if headless cannot use Lonora's tools. Signed in with its own login. |
-| OpenCode | Free models with no account, or OpenCode's own plans | OpenCode ([source, MIT](https://github.com/sst/opencode)) in the workspace. Use `opencode run` with JSON output or its ACP mode, with a Lonora agent definition as its system prompt. Free models work without sign-in. A plan uses OpenCode's own login. |
+| xAI | SuperGrok / eligible X Premium plans | Grok Build in the workspace. Use `grok login --device-auth` and `grok -p --output-format streaming-json` with `--system-prompt-override`, or ACP if needed for Lonora's tools. [CLI reference](https://docs.grok.com/build/cli/reference) [Headless overview](https://docs.grok.com/build/overview) |
+| OpenCode | Free models with no account, or OpenCode's own plans | Use `opencode run --format json` or ACP, with a Lonora agent definition as its system prompt. Free models work without sign-in. Paid plans use OpenCode's own sign-in. [Source, MIT](https://github.com/sst/opencode) [Commands](https://opencode.ai/docs/cli/commands/) [Agent definitions](https://opencode.ai/docs/agents/) |
 
 Check each program's current documentation for the exact commands, flags and the way to replace its own system prompt before you build. Pin each program's version in the workspace, and raise a version only when the parity tests pass on it.
 

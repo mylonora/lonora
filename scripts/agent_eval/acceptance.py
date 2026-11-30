@@ -1,6 +1,6 @@
-"""The mandate's acceptance scenario (VISION.md section 16), step by step.
+"""Acceptance scenarios for VISION.md section 16 and Telegram signal judgment.
 
-Each step of tests/fixtures/agent_eval/acceptance.json names the feature it needs, the
+Each step in the acceptance.json and telegram.json fixtures names the feature it needs, the
 worker who owns that feature and the code that proves the feature is on this commit
 (``needs``). A step whose feature is missing is *pending*: it is reported, never run and
 never approximated. A step whose feature is present runs from its own seeded state, so it
