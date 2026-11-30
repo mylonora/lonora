@@ -309,14 +309,14 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] Phase 3 gate passed and merged to `main`
 
 **Phase 4**
-- [ ] 4.1 Languages in the app
-- [ ] 4.2 One source of truth
-- [ ] 4.3 Plurals
-- [ ] 4.4 Translate
-- [ ] 4.5 Server text
-- [ ] 4.6 Chart
-- [ ] 4.7 The rest
-- [ ] Phase 4 gate passed and merged to `main`
+- [x] 4.1 Languages in the app
+- [x] 4.2 One source of truth
+- [x] 4.3 Plurals
+- [x] 4.4 Translate
+- [x] 4.5 Server text
+- [x] 4.6 Chart
+- [x] 4.7 The rest
+- [x] Phase 4 gate passed and merged to `main`
 - [ ] Final report sent
 
 ## Decisions
