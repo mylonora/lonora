@@ -282,7 +282,7 @@ Start this phase as soon as step 3.8 and the section 5 audit are merged.
 - **The agent evaluation harness** is `scripts/agent_eval`.
 - **Two outside projects solved parts of this.** Study them, but follow their licences:
   - nanobot (https://github.com/HKUDS/nanobot, MIT) keeps its whole harness and swaps only the model transport for the ChatGPT subscription. Code adapted from it needs its notice in `THIRD_PARTY_NOTICES.md`.
-  - OpenBot (https://github.com/nightly-labs/openbot) runs the official Claude Agent SDK, `codex app-server`, and ACP agents (Gemini CLI, Grok Build, OpenCode) with its own instructions and tools over MCP. Its PolyForm Noncommercial licence limits this plan to studying the design.
+  - OpenBot runs Claude through the Claude Agent SDK, ChatGPT through `codex app-server`, and Google Antigravity, Grok Build and OpenCode through ACP. Its PolyForm Noncommercial licence limits this plan to studying the design. [OpenBot provider architecture](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/providers.md)
 
 **How each provider works**
 
@@ -295,6 +295,11 @@ Start this phase as soon as step 3.8 and the section 5 audit are merged.
 | OpenCode | Free models with no account, or OpenCode's own plans | Use `opencode run --format json` or ACP, with a Lonora agent definition as its system prompt. Free models work without sign-in. Paid plans use OpenCode's own sign-in. [Source, MIT](https://github.com/sst/opencode) [Commands](https://opencode.ai/docs/cli/commands/) [Agent definitions](https://opencode.ai/docs/agents/) |
 
 Check each program's current documentation for the exact commands, flags and the way to replace its own system prompt before you build. Pin each program's version in the workspace, and raise a version only when the parity tests pass on it.
+
+**Decisions from the OpenBot review**
+
+- Share process start, streaming, session restore and MCP tool dispatch across the programs, with small provider adapters for the command, sign-in and output format. Use Lonora's existing ChatGPT transport and invoke Claude Code itself inside the owner's workspace. Grok Build, Antigravity and OpenCode can use the same ACP integration where it meets the parity checks. Keep context, tool receipts and approval cards in Lonora when a program session closes. [Session and ACP design](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/providers.md#opencode-and-acp)
+- Start sign-in in a separate workspace process. Send the app only the provider's link, code or status and pass the owner's response to that process. OpenBot's Antigravity adapter uses a paste-code flow and its Grok adapter uses device sign-in. Keep OpenCode's anonymous models separate from paid sign-in, so signing in for one plan leaves the free models available. [Sign-in design](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/integrations.md#add-a-provider) [OpenCode and Google details](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/providers.md#opencode-and-acp)
 
 **Steps**
 
@@ -332,6 +337,7 @@ A crash or a restart follows the existing run recovery. Store the program's sess
 - the same refusals of instructions found in outside content;
 - the same reply language and the same status lines;
 - the same judgment in the scenarios of section 5 (a real agent, not a rule machine). A program brain is a thinking agent too, never a script runner.
+- the same tools on the first turn and after a program restarts, with completed tool calls kept in the run record.
 
 4.10 **The package on the owner's own devices.** Provide the step 4.4 package as an authenticated download at the owner's installation so he can add Lonora to Claude Code, Gemini CLI, Antigravity CLI, Grok Build or OpenCode on his own computer. It uses the same MCP server over HTTPS at his installation's address with an OAuth sign-in. Any order requested this way creates a Trade Approval card in the Lonora app, whatever the agent's mode.
 
