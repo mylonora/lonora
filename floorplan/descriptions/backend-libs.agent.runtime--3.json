@@ -51,6 +51,14 @@
     "packages/agent-runtime/src/lonora_agent/workspace_move.py": {
       "name": "Workspace file move",
       "description": "Copies each agent's older analysis files into its home in the owner's workspace, once, before the old store is removed."
+    },
+    "packages/agent-runtime/resources/skills/following-signal-channels/SKILL.md": {
+      "name": "Following signal channels",
+      "description": "Teaches the agent to assess Telegram signals against market and broker evidence, manage positions and track each channel's results."
+    },
+    "packages/agent-runtime/resources/skills/following-signal-channels/skill.json": {
+      "name": "Signal channel skill manifest",
+      "description": "Declares the bundled signal channel skill and the capabilities it uses."
     }
   }
 }

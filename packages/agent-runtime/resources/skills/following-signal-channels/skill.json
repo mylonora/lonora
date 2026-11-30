@@ -1,0 +1,16 @@
+{
+  "id": "following-signal-channels",
+  "version": "1.0.0",
+  "title": "Following Signal Channels",
+  "description": "Assess Telegram trading signals, interpret replies and edits, manage related trades, and learn each channel's track record.",
+  "source": "builtin",
+  "stability": "stable",
+  "activation": {"mode": "explicit", "triggers": []},
+  "risk_class": "financial",
+  "required_capabilities": ["account.read", "trade.propose", "memory.read", "memory.write"],
+  "required_tools": ["telegram_channel_read"],
+  "dependencies": [],
+  "conflicts": [],
+  "priority": 70,
+  "context_budget": 6000
+}

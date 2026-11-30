@@ -893,6 +893,8 @@ Recorded after Amendments 7 and 8, which were recorded first; its number is the 
 3. Every order goes through the execution door under the agent's mode, unchanged.
 4. When the provider's usage limit is reached, the agent says so in its status line and an attention item. It continues with the owner's API key for that provider if one is set; otherwise its wakes wait for the reset.
 
+For individual Google accounts, the official program in this amendment is Antigravity CLI, Gemini CLI's successor. [Google migration notice](https://github.com/google-gemini/gemini-cli/discussions/28017)
+
 The owner's own devices may connect to Lonora through OAuth and the MCP package in plan step 4.10. Those requests require a Trade Approval card for every order. Lonora runs provider programs on the server only inside the owner's workspace.
 
 ### Amendment 10 (2026-11-30): all five on Lonora Cloud now

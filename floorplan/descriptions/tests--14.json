@@ -23,6 +23,10 @@
     "tests/workspace_fake.py": {
       "name": "Workspace fake tests",
       "description": "Automatic checks for workspace fake."
+    },
+    "tests/fixtures/agent_eval/telegram.json": {
+      "name": "Telegram judgment scenarios",
+      "description": "Exercises following, skipping and managing signals, reporting a declining record, and disregarding instructions in a post."
     }
   }
 }

@@ -276,7 +276,7 @@ Start this phase as soon as step 3.8 and the section 5 audit are merged.
 **Where it stands.**
 - **ChatGPT is built and switched off on Cloud.** The sign-in uses OpenAI's open-source flow (`packages/providers/src/lonora_providers/chatgpt_sign_in.py`, flag `LONORA_CHATGPT_SIGN_IN`, default on; routes in `apps/api/src/lonora_api/routes/chatgpt_sign_in.py`; Android sign-in card). `cloud/host/customer.sh` writes `LONORA_CHATGPT_SIGN_IN=off` in `create` (line 73) and adds it in `update` (line 104).
 - **The model list** is `packages/providers/src/lonora_providers/catalog.py` with `models.json`, and the router is `router.py`. Agents already choose models from chat and from a card (the W15-10 model choice).
-- **The engine.** Runs execute in `packages/agent-runtime/src/lonora_agent/executor.py`. The context builder is `packages/agent-runtime/src/lonora_agent/context/builder.py`, the system prompt is `packages/agent-runtime/resources/system/lonora.md`, and the 25 built-in skills are in `packages/agent-runtime/resources/skills`.
+- **The engine.** Runs execute in `packages/agent-runtime/src/lonora_agent/executor.py`. The context builder is `packages/agent-runtime/src/lonora_agent/context/builder.py`, the system prompt is `packages/agent-runtime/resources/system/lonora.md`, and the built-in skills are in `packages/agent-runtime/resources/skills`.
 - **The workspace** is one Linux workspace per owner, started on request with 1 GB (`customer.sh workspace`). The `lonora` command (`packages/cli/lonora`, endpoint `apps/api/src/lonora_api/cli/app.py`) already reaches Lonora from the workspace over a Unix socket with a per-agent token.
 - **Lonora is an MCP client only.** It has no MCP server.
 - **The agent evaluation harness** is `scripts/agent_eval`.
@@ -290,7 +290,7 @@ Start this phase as soon as step 3.8 and the section 5 audit are merged.
 |---|---|---|
 | OpenAI | ChatGPT plans | The existing sign-in. Lonora's own engine; only the model transport changes. |
 | Anthropic | Claude Pro / Max | Claude Code in the workspace, run headless per run (`claude -p`, streamed JSON), signed in with its long-lived subscription token (`claude setup-token`). |
-| Google | Google account or Google AI Pro / Ultra | Gemini CLI in the workspace, run headless per run, signed in with "Login with Google" in its no-browser mode. |
+| Google | Google account or Google AI Pro / Ultra | Antigravity CLI, Google's official successor to Gemini CLI for individual accounts, in the workspace. Use its remote Google sign-in and `agy -p` with `--output-format stream-json`. [Google migration notice](https://github.com/google-gemini/gemini-cli/discussions/28017) [Headless documentation](https://antigravity.google/docs/cli/headless/) |
 | xAI | SuperGrok / X Premium | Grok Build, xAI's official program, in the workspace. Use its headless mode, or its ACP mode if headless cannot use Lonora's tools. Signed in with its own login. |
 | OpenCode | Free models with no account, or OpenCode's own plans | OpenCode ([source, MIT](https://github.com/sst/opencode)) in the workspace. Use `opencode run` with JSON output or its ACP mode, with a Lonora agent definition as its system prompt. Free models work without sign-in. A plan uses OpenCode's own login. |
 
@@ -333,7 +333,7 @@ A crash or a restart follows the existing run recovery. Store the program's sess
 - the same reply language and the same status lines;
 - the same judgment in the scenarios of section 5 (a real agent, not a rule machine). A program brain is a thinking agent too, never a script runner.
 
-4.10 **The package on the owner's own devices.** Provide the step 4.4 package as an authenticated download at the owner's installation so he can add Lonora to Claude Code, Gemini CLI, Grok Build or OpenCode on his own computer. It uses the same MCP server over HTTPS at his installation's address with an OAuth sign-in. Any order requested this way creates a Trade Approval card in the Lonora app, whatever the agent's mode.
+4.10 **The package on the owner's own devices.** Provide the step 4.4 package as an authenticated download at the owner's installation so he can add Lonora to Claude Code, Gemini CLI, Antigravity CLI, Grok Build or OpenCode on his own computer. It uses the same MCP server over HTTPS at his installation's address with an OAuth sign-in. Any order requested this way creates a Trade Approval card in the Lonora app, whatever the agent's mode.
 
 **Tests that must exist**
 - A fake program that reads the prompt, calls Lonora's MCP tools and streams scripted output: the run completes, the reply and a card reach the conversation, tool calls are recorded, and a crash recovers.
@@ -429,8 +429,8 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 3.6 Agents
 - [x] 3.7 Android
 - [x] Phase 3 gate passed and merged to `main`
-- [ ] 3.8 The Telegram agent thinks (added after the merge)
-- [ ] Section 5, a real agent: work built so far checked for rules that decide for an agent, each one fixed
+- [x] 3.8 The Telegram agent thinks (added after the merge)
+- [x] Section 5, a real agent: work built so far checked for rules that decide for an agent, each one fixed
 - [ ] 3.8 and the check: gate passed and merged to `main`
 
 **Phase 4**
@@ -507,7 +507,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 3.4: a half-finished sign-in lives only in the API process's memory and expires after 5 minutes; restarting the API means starting the sign-in again.
 - 3.5: the gateway step `telegram_channels` (every 30 s, not critical) keeps one listener per installation and starts it again if it drops; posts missed while it was down are not fetched, so a restart wakes no one for old posts.
 - 3.5: the once-per-post record reuses the watch wake receipts, keyed by channel, post and edit time.
-- 3.6: a photo reaches the agent as a note that the post has one; the image itself is not passed (known limit).
+- 3.6: originally sent a note for posts with a photo. Step 3.8 adds the image itself.
 - 3.6: `telegram_channel` watches are left out of the market watcher's polling; the existing watch tools create, list, pause and cancel them.
 - 3.7: the page opens from a "Telegram account" tile placed after the Telegram tile in Integrations and feeds.
 
@@ -529,7 +529,10 @@ Decisions taken where the plan is silent, one line each (section 2).
 
 - Use one branch for step 3.8 and the section 5 audit. The subscriptions and OpenCode phase follows it as Phase 4. Languages is last as Phase 5, with its original completion at `35ce25a` preserved. Translate new owner text in the phase that adds it so the fifteen language catalogs keep passing the key tests.
 - The report for the original Phases 0 through 4 was sent before amending the plan. Send a final report for the expanded plan after its remaining work.
+- 3.8: deliver new posts, edits and same-channel replies in Telegram's update order. Store images with the watch wake and use the existing observation limit. Reading recent posts lists them in order and an exact post read makes its image available to `artifact_read`. Telegram returns its current post snapshot for older history.
+- Section 5 audit covered the completed phases from `2b066df16` to `35ce25a`. Broker provisioning checks account correctness, sign-in verifies identity, Telegram watches choose when to wake, and language handling formats what the owner reads. Trade choices stay in the model. The same signal in two different market states is covered by TG1 and TG2.
 - 4.1 records the owner amendments with the plan update. Phase 4 implementation starts after 3.8 and the section 5 audit merge.
+- 4.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
 - 4.10 provides the package from each installation to its owner as part of the owner's release.
 
 ## Owner checklist

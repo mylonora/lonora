@@ -1,14 +1,13 @@
 import asyncio
 import hashlib
-import os
-import tempfile
 from io import BytesIO
-from pathlib import Path
 from typing import Any, cast
 
 from lonora_contracts.attachments import ArtifactCreate
 from lonora_contracts.domain import Contract
 from lonora_core.attachments import MAX_ATTACHMENT_BYTES, check_size, safe_filename
+from lonora_core.attachments import MAX_OBSERVATION_BYTES as MAX_OBSERVATION_BYTES
+from lonora_core.attachments import write_artifact_file as write_artifact_file
 from lonora_core.user_error import LonoraError
 from lonora_db.artifacts import ArtifactRepository
 from lonora_db.runs import require_lease
@@ -27,19 +26,6 @@ class ArtifactRead(Contract):
     view_image: bool = False
     offset: int = Field(default=0, ge=0)
     limit: int = Field(default=24000, ge=1, le=24000)
-
-
-def write_artifact_file(path: Path, content: bytes, digest: str) -> None:
-    if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == digest:
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".partial", delete=False) as temporary:
-        temporary.write(content)
-        temporary_path = Path(temporary.name)
-    try:
-        os.replace(temporary_path, path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
 
 
 async def store_artifact(
@@ -102,7 +88,6 @@ async def create(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     return await store_artifact(context, args["name"], args["content"].encode(), args["media_type"])
 
 
-MAX_OBSERVATION_BYTES = 5 * 1024 * 1024
 RASTER_FORMATS = {
     "PNG": "image/png",
     "JPEG": "image/jpeg",
