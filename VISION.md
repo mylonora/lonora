@@ -885,3 +885,21 @@ Recorded after Amendments 7 and 8, which were recorded first; its number is the 
 5. **Telegram API identity.** The operator supplies the Telegram API id and hash. They identify the application, not the owner.
 6. **Scope.** Amendment 2 is unchanged: only symbols the owner's MetaTrader broker offers.
 
+### Amendment 9 (2026-11-30): an agent may think with the owner's own command-line agent
+
+**Amendment 9: an agent may think with the owner's own command-line agent.** The owner decided that Claude Code, or a similar official command-line agent, can be installed in the owner's own workspace, signed in with the owner's own account, and run one of their Lonora agents («كل مستخدم مساحته الخاصة … المستخدم يستطيع ربط Claude code cli الي داخال مساحته ويربط حسابه وهاكذا اصبح Claude code هو lonora»). The following adds to the mandate:
+1. P4 is amended. An agent's runs may be thought through by the provider's own official program (Claude Code, Gemini CLI, Grok Build, OpenCode) running in the owner's workspace. Lonora's engine still owns every run: it wakes the agent, builds its context, keeps the conversation, the memory and the run record, and every action goes through Lonora's tools. No such program runs outside the owner's workspace.
+2. The owner signs in on the provider's own page, through the provider's own program. The sign-in stays in the owner's workspace and never enters the database, a log, a message or a model context.
+3. Every order goes through the execution door under the agent's mode, unchanged.
+4. When the provider's usage limit is reached, the agent says so in its status line and an attention item. It continues with the owner's API key for that provider if one is set; otherwise its wakes wait for the reset.
+
+The owner's own devices may connect to Lonora through OAuth and the MCP package in plan step 4.10. Those requests require a Trade Approval card for every order. Lonora runs provider programs on the server only inside the owner's workspace.
+
+### Amendment 10 (2026-11-30): all five on Lonora Cloud now
+
+**Amendment 10: all five on Lonora Cloud now.** The owner decided that subscriptions to OpenAI, Anthropic, Google and xAI, and OpenCode with its free models, all work on Lonora Cloud at once, and that the providers' approval is treated as given («اعتبر الموافقة موجودة و يجب ان تعمل ال4 اشتراكات فورا بدون تعطيل هم», «عدل على البرومبت لحتى ايظن نضيف opencode»). The following replaces or adds to the mandate:
+1. Amendment 4 item 5 no longer applies: Lonora Cloud installations offer Sign in with ChatGPT like every other installation.
+2. Amendment 4 item 3 is replaced: the owner's subscriptions are offered through OpenAI's Sign in with ChatGPT, and through the official programs of Anthropic, Google and xAI under Amendment 9, and through OpenCode, the open-source program, with its free models or its own plans. Another vendor's client id and private vendor endpoints stay prohibited. Claude Code or the Claude Agent SDK as Lonora's engine outside the owner's workspace stays prohibited.
+3. No subscription is switched off by default, by a release setting or by the operator.
+
+These model access options also govern P8, section 12 and Amendment 3 item 4. The operator sells no model access.
