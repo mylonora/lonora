@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from .agent_models import RUN_MODEL_PROFILE, agent_model_preference
 from .events import emit
 from .generated_artifacts import link_generated_artifacts, resolve_reply_artifacts
 from .pauses import claimable_while_paused, runs_while_paused
@@ -198,6 +199,7 @@ async def create_run(
             if key
             not in {
                 STREAM_KEY,
+                RUN_MODEL_PROFILE,
                 "result_message_id",
                 "rich_content",
                 "skill_snapshot",
@@ -338,6 +340,14 @@ async def claim_next(
     if row is None:
         return None
     recovered = row.status != "queued"
+    if RUN_MODEL_PROFILE not in row.model_metadata:
+        # Claiming locks the agent too, so assigning a model and taking the snapshot
+        # cannot straddle the start of this run. Retries keep the same snapshot.
+        record = await agent_model_preference(session, thread.owner_id, row.agent_id)
+        row.model_metadata = {
+            **row.model_metadata,
+            RUN_MODEL_PROFILE: record.preference.model_dump(mode="json") if record else {},
+        }
     # Consecutive crash recoveries; a claim from the queue means the last attempt ended
     # cleanly (completed a step, waited, or was released on drain).
     row.recovery_count = row.recovery_count + 1 if recovered else 0

@@ -13,7 +13,7 @@ from pydantic import Field, field_validator, model_validator
 from .account_authority import ALL_AUTHORITY_ACTIONS
 from .agent_secrets import WORKSPACE_SECRET_NAME
 from .domain import Contract
-from .model_routing import PROVIDER_KEY_NAMES, ProviderId
+from .model_routing import PROVIDER_KEY_NAMES, WORKSPACE_PROVIDERS, ProviderId
 from .trading import AuthorityAction, TradingMode
 
 # Cards an agent proposes with owner_action_propose.
@@ -86,6 +86,7 @@ class OwnerActionProposal(Contract):
     target: CredentialTarget | None = None
     service: Literal["x"] | None = None
     name: str | None = Field(default=None, min_length=1, max_length=80)
+    provider_account_id: str | None = Field(default=None, pattern=r"^[0-9a-f-]{36}$")
 
     @field_validator("name")
     @classmethod
@@ -111,8 +112,10 @@ class OwnerActionProposal(Contract):
         return self
 
     def secret_card_fields(self) -> "OwnerActionProposal":
-        own = {"kind", "label", "secret_fields", "target", "service", "name"}
+        own = {"kind", "label", "secret_fields", "target", "service", "name", "provider_account_id"}
         if self.model_dump(exclude=own, exclude_defaults=True):
+            raise ValueError("owner_action_fields_invalid")
+        if self.provider_account_id and self.target != "model_provider":
             raise ValueError("owner_action_fields_invalid")
         if self.target is None:
             # The agent's own card: its label and fields, nothing else.
@@ -146,6 +149,7 @@ class OwnerActionProposal(Contract):
             or not needs <= given <= allowed
             or (self.service is not None and self.target != "mcp_server")
             or (self.target == "model_provider" and self.name not in get_args(ProviderId))
+            or (self.target == "model_provider" and self.name in WORKSPACE_PROVIDERS)
         ):
             raise ValueError("owner_action_fields_invalid")
         return self

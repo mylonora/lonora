@@ -27,6 +27,7 @@ from lonora_contracts.model_context import UNKNOWN_OUTPUT_TOKENS, ModelContextPo
 from lonora_contracts.model_routing import (
     TEXT_CAPABILITIES,
     WORKSPACE_PROVIDERS,
+    AgentModelPreference,
     AgentModelRecord,
     Capability,
     ModelSelection,
@@ -36,7 +37,7 @@ from lonora_db.agent_models import MAXIMUM_CANDIDATES, model_candidates
 from lonora_db.client import Database
 from lonora_db.transactions import SettingsRepository
 
-from .catalog import provider_catalog
+from .catalog import catalog_key, provider_catalog
 from .context import (
     ContextLimits,
     PreparedContext,
@@ -80,7 +81,9 @@ class Route:
         return next(
             (
                 item
-                for item in self.catalogs.get(selection.provider, [])
+                for item in self.catalogs.get(
+                    catalog_key(selection.provider, selection.account_id), []
+                )
                 if item.id == selection.model and item.provider == selection.provider
             ),
             None,
@@ -159,6 +162,7 @@ class GlobalModelRouter:
         agent_id: str | None = None,
         choices: Sequence[ModelSelection] | None = None,
         run_choice: ModelSelection | None = None,
+        run_preference: AgentModelPreference | None = None,
     ) -> Route:
         """The ordered, de-duplicated candidates for one request.
 
@@ -178,21 +182,31 @@ class GlobalModelRouter:
                     owner_id=owner_id,
                     agent_id=agent_id,
                     run_choice=run_choice,
+                    run_preference=run_preference,
                 )
             catalogs: dict[str, list[ModelDescriptor]] = {}
-            for provider in dict.fromkeys(item.provider for item in ordered):
-                catalogs[provider] = await provider_catalog(session, provider)
+            for provider, account in dict.fromkeys(
+                (item.provider, item.account_id) for item in ordered
+            ):
+                catalogs[catalog_key(provider, account)] = await provider_catalog(
+                    session, provider, account
+                )
         route = Route([], policy, catalogs)
-        owned: set[tuple[str, str]] = set()
-        if record:
-            chosen = [record.preference.primary, *record.preference.fallbacks]
-            owned = {(item.provider, item.model) for item in chosen if item}
+        owned: set[tuple[str, str, str | None]] = set()
+        preference = (
+            run_preference
+            if run_preference is not None
+            else (record.preference if record else None)
+        )
+        if preference:
+            chosen = [preference.primary, *preference.fallbacks]
+            owned = {item.identity() for item in chosen if item}
         if run_choice:
-            owned.add((run_choice.provider, run_choice.model))
-        seen: set[tuple[str, str]] = set()
+            owned.add(run_choice.identity())
+        seen: set[tuple[str, str, str | None]] = set()
         text_only = False
         for selection in ordered:
-            identity = (selection.provider, selection.model)
+            identity = selection.identity()
             if identity in seen:
                 continue
             if identity in owned and not agent_route_applies(
@@ -217,6 +231,7 @@ class GlobalModelRouter:
         agent_id: str | None = None,
         choices: Sequence[ModelSelection] | None = None,
         run_choice: ModelSelection | None = None,
+        run_preference: AgentModelPreference | None = None,
     ) -> Route:
         """``route`` for a request that is about to be made. When text work has no model
         at all and a provider key exists, the default is chosen and recorded once
@@ -228,6 +243,7 @@ class GlobalModelRouter:
                 agent_id=agent_id,
                 choices=choices,
                 run_choice=run_choice,
+                run_preference=run_preference,
             )
         except LonoraError as error:
             if (
@@ -240,7 +256,11 @@ class GlobalModelRouter:
             try:
                 # Another request chose while this one waited.
                 return await self.route(
-                    capability, owner_id=owner_id, agent_id=agent_id, run_choice=run_choice
+                    capability,
+                    owner_id=owner_id,
+                    agent_id=agent_id,
+                    run_choice=run_choice,
+                    run_preference=run_preference,
                 )
             except LonoraError as error:
                 if error.code != "model_not_configured" or self.clock() < self.unchoosable_until:
@@ -249,7 +269,11 @@ class GlobalModelRouter:
                 # Nothing to choose: do not ask the providers again on every request.
                 self.unchoosable_until = self.clock() + UNCHOOSABLE_SECONDS
         return await self.route(
-            capability, owner_id=owner_id, agent_id=agent_id, run_choice=run_choice
+            capability,
+            owner_id=owner_id,
+            agent_id=agent_id,
+            run_choice=run_choice,
+            run_preference=run_preference,
         )
 
     async def context_limits(
@@ -260,6 +284,7 @@ class GlobalModelRouter:
         agent_id: str | None = None,
         input_scale: float = 1.0,
         run_choice: ModelSelection | None = None,
+        run_preference: AgentModelPreference | None = None,
     ) -> ContextLimits:
         """Admission limits of the model ``complete`` tries first for ``capability``.
 
@@ -267,7 +292,11 @@ class GlobalModelRouter:
         is still admitted separately against its own window.
         """
         route = await self.usable_route(
-            capability, owner_id=owner_id, agent_id=agent_id, run_choice=run_choice
+            capability,
+            owner_id=owner_id,
+            agent_id=agent_id,
+            run_choice=run_choice,
+            run_preference=run_preference,
         )
         choice = route.choices[0]
         return context_limits(
@@ -291,6 +320,7 @@ class GlobalModelRouter:
         input_scale: float = 1.0,
         choices: Sequence[ModelSelection] | None = None,
         run_choice: ModelSelection | None = None,
+        run_preference: AgentModelPreference | None = None,
         allow_empty: bool = False,
         workspace_adapter: Callable[[ModelSelection], ModelAdapter] | None = None,
     ) -> tuple[ModelReply, ModelSelection]:
@@ -309,6 +339,7 @@ class GlobalModelRouter:
             agent_id=agent_id,
             choices=choices,
             run_choice=run_choice,
+            run_preference=run_preference,
         )
         routing_ms = round((monotonic() - started) * 1000, 2)
         failures: list[tuple[ModelSelection, ModelProviderError]] = []
@@ -321,7 +352,11 @@ class GlobalModelRouter:
                 if workspace_program:
                     if workspace_adapter is None:
                         raise LonoraError("model_not_configured", 409)
-                    secret, endpoint = selection.provider, None
+                    secret, endpoint = catalog_key(selection.provider, selection.account_id), None
+                elif selection.account_id is not None:
+                    secret, endpoint = await self.credentials.connection_for_account(
+                        selection.provider, selection.account_id
+                    )
                 else:
                     secret, endpoint = await self.credentials.connection(selection.provider)
             except LonoraError as error:
@@ -392,7 +427,9 @@ class GlobalModelRouter:
                 )
                 if plan_refused(selection, error):
                     try:
-                        await self.credentials.model_refused(selection.provider, selection.model)
+                        await self.credentials.model_refused(
+                            selection.provider, selection.model, selection.account_id
+                        )
                     except LonoraError:
                         log.warning("plan_refusal_unrecorded provider=%s", selection.provider)
                 failures.append((selection, error))

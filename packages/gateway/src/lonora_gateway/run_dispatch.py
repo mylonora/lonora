@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -6,8 +7,9 @@ from typing import Any
 from lonora_agent.runtime import AgentRuntime
 from lonora_charts.visual import ChartVisualRuntime
 from lonora_contracts.mcp import McpToolDeclaration
-from lonora_contracts.model_routing import ModelSelection
+from lonora_contracts.model_routing import AgentModelPreference, ModelSelection
 from lonora_contracts.runs import Lease
+from lonora_db.agent_models import RUN_MODEL_PROFILE
 from lonora_db.client import Database
 from lonora_db.runs import aware, claim_next
 from lonora_db.schema import ThreadRow
@@ -62,6 +64,7 @@ async def dispatch_one(
             int(run.model_metadata.get("depth", 0)),
         )
         run_model = run_model_choice(run.model_metadata.get("model"))
+        profile = AgentModelPreference.model_validate(run.model_metadata[RUN_MODEL_PROFILE])
         age_ms = round((aware(run.updated_at) - aware(run.created_at)).total_seconds() * 1000, 2)
         # A resumed Task can be days old; its lifetime is not queue delay.
         queue_ms = age_ms if run.lease_fence == 1 else None
@@ -78,8 +81,11 @@ async def dispatch_one(
             mcp_owner_trust=mcp_owner_trust,
         )
         services[owner_id] = owner_services
-    context = owner_services.tool_context(
-        agent_id, thread_id, lease, root, depth, maximum_subagents, run_model, drain
+    context = replace(
+        owner_services.tool_context(
+            agent_id, thread_id, lease, root, depth, maximum_subagents, run_model, drain
+        ),
+        run_model_preference=profile,
     )
     with correlate_run(lease.run_id):
         log.info(

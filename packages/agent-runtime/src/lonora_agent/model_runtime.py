@@ -182,6 +182,8 @@ async def model_turn(
 
     try:
         complete = context.router.complete
+        if profile := getattr(context, "run_model_preference", None):
+            complete = partial(complete, run_preference=profile)
         programs = getattr(context, "workspace_programs", None)
         if programs is not None:
             programs.settle(messages)

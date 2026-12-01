@@ -788,6 +788,7 @@ async def propose(
     agent_id: str,
     thread_id: str | None,
     run_id: str | None,
+    source: Literal["agent", "owner"] = "agent",
 ) -> tuple[OwnerActionRow, bool]:
     """An agent's card: validated against current state, deduplicated, capped.
 
@@ -811,6 +812,7 @@ async def propose(
         agent_id=agent_id,
         thread_id=thread_id,
         run_id=run_id,
+        source=source,
     )
 
 

@@ -163,6 +163,10 @@
     "packages/db/src/lonora_db/owner_words.py": {
       "name": "Owner's own words",
       "description": "Works out which run is acting on the owner's own typed words rather than something a card composed."
+    },
+    "packages/db/src/lonora_db/provider_accounts.py": {
+      "name": "Provider accounts",
+      "description": "Stores the owner’s named provider accounts and connection status separately from secrets."
     }
   }
 }

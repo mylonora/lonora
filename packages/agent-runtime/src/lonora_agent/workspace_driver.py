@@ -13,16 +13,20 @@ from typing import Any
 
 from .workspace_acp import drive_acp
 from .workspace_acp import record as fields
+from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from .workspace_package import MCP_COMMAND, mcp_config, workspace_package
+
+PROGRAM_ENV = frozenset(
+    {"HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", SOCKET_ENV, TOKEN_ENV}
+)
 
 
 def command(
     provider: str, model: str, directory: Path, prompt: str, environment: dict[str, str]
 ) -> tuple[list[str], dict[str, str], bytes | None]:
-    env = dict(environment)
+    # These are the only values a provider program needs from the supervisor.
+    env = {name: value for name, value in environment.items() if name in PROGRAM_ENV}
     if provider == "claude_subscription":
-        for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"):
-            env.pop(key, None)
         message = {"type": "user", "message": {"role": "user", "content": prompt}}
         current = directory / ".claude" / "skills"
         current.parent.mkdir()
@@ -98,8 +102,6 @@ def command(
             None,
         )
     if provider == "gemini_subscription":
-        for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"):
-            env.pop(key, None)
         agent = directory / ".agents" / "agents" / "lonora" / "agent.md"
         agent.parent.mkdir(parents=True)
         policy = (directory / "lonora.md").read_text()
@@ -140,8 +142,6 @@ def command(
             (json.dumps(event, ensure_ascii=False) + "\n").encode(),
         )
     if provider == "grok_subscription":
-        for key in ("XAI_API_KEY", "XAI_BASE_URL"):
-            env.pop(key, None)
         skills = directory / ".agents" / "skills"
         skills.parent.mkdir()
         (directory / "skills").rename(skills)

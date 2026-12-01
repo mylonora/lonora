@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T06:46:11Z",
+  "updatedAt": "2026-12-01T07:11:55Z",
   "tasks": [
     {
       "title": "Provider program transport for Lonora agents",
@@ -30,6 +30,16 @@
           "ref": "tests/test_workspace_program.py",
           "change": "new",
           "note": "Checks the program reply, owner card and brokerage approval with fakes."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/provider_accounts.py",
+          "change": "new",
+          "note": "Holds the named accounts and their connection state."
+        },
+        {
+          "ref": "tests/test_provider_accounts.py",
+          "change": "new",
+          "note": "Exercises separate keys and model profiles through the settings API."
         }
       ]
     },

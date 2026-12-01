@@ -1,8 +1,8 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from .domain import Contract
 
@@ -53,6 +53,21 @@ class Capability(StrEnum):
 class ModelSelection(Contract):
     provider: ProviderId
     model: str = Field(min_length=1, max_length=200)
+    account_id: str | None = Field(default=None, pattern=r"^[0-9a-f-]{36}$")
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=40)
+    provider_options: dict[str, bool | str | int] = Field(default_factory=dict)
+
+    def identity(self) -> tuple[str, str, str | None]:
+        return self.provider, self.model, self.account_id
+
+    @model_serializer(mode="wrap")
+    def wire(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        value: dict[str, Any] = handler(self)
+        # Old profiles and tools retain the same two-field representation.
+        for key in ("account_id", "reasoning_effort", "provider_options"):
+            if not value.get(key):
+                value.pop(key, None)
+        return value
 
 
 class RoutingPolicy(Contract):
@@ -85,7 +100,7 @@ class AgentModelPreference(Contract):
     @model_validator(mode="after")
     def distinct_models(self) -> "AgentModelPreference":
         chosen = ([self.primary] if self.primary else []) + self.fallbacks
-        if len({(item.provider, item.model) for item in chosen}) != len(chosen):
+        if len({item.identity() for item in chosen}) != len(chosen):
             raise ValueError("agent_model_duplicate")
         return self
 

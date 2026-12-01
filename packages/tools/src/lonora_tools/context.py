@@ -7,7 +7,7 @@ from lonora_adapter_kit.secrets import SecretStore
 from lonora_adapters.brokers.base import BrokerManager
 from lonora_charts.visual import ChartVisualRuntime
 from lonora_contracts.mcp import McpToolDeclaration
-from lonora_contracts.model_routing import ModelSelection
+from lonora_contracts.model_routing import AgentModelPreference, ModelSelection
 from lonora_contracts.runs import Lease
 from lonora_db.client import Database
 from lonora_db.workspace_given import GivenValues
@@ -78,6 +78,7 @@ class ToolContext:
     # The model this Run was started on (a subagent's chosen model); it leads the
     # Agent's own model chain, which stays behind it as the fallback.
     run_model: ModelSelection | None = None
+    run_model_preference: AgentModelPreference | None = None
     workspace_programs: "WorkspacePrograms | None" = None
     # The Gateway's drain signal; None outside a Gateway worker.
     drain: RunDrain | None = None

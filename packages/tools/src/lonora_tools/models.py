@@ -32,10 +32,16 @@ from lonora_db.agent_models import (
     same_choice,
     stored_agent_model,
 )
+from lonora_db.provider_accounts import provider_account, provider_accounts
 from lonora_db.runs import require_lease
 from lonora_db.schema import EffectReceiptRow, MessageRow, RunRow, SteeringRow
 from lonora_db.transactions import owned_agent
-from lonora_providers.catalog import catalog_has, catalog_models, model_label
+from lonora_providers.catalog import (
+    catalog_has,
+    catalog_models,
+    model_label,
+    validate_model_options,
+)
 from pydantic import Field
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -89,9 +95,14 @@ async def _connected(context: ToolContext) -> list[str]:
 async def model_available(context: ToolContext, selection: ModelSelection) -> bool:
     """Whether a connected provider's catalog lists this model: any such model is
     available to an agent, with no list of the owner's to be on (VISION 12.3, 12.4)."""
-    if selection.provider not in await _connected(context):
-        return False
     async with context.db.sessions() as session:
+        if selection.account_id is None:
+            if selection.provider not in await _connected(context):
+                return False
+        else:
+            account = await provider_account(session, context.owner_id, selection.account_id)
+            if account.provider != selection.provider or account.status != "connected":
+                return False
         return await catalog_has(session, selection)
 
 
@@ -127,6 +138,7 @@ async def _answering(context: ToolContext, agent_id: str) -> ModelSelection | No
             owner_id=context.owner_id,
             agent_id=agent_id,
             run_choice=context.run_model if agent_id == context.agent_id else None,
+            run_preference=context.run_model_preference if agent_id == context.agent_id else None,
         )
     except LonoraError as error:
         if error.code != "model_not_configured":
@@ -144,16 +156,28 @@ async def list_models(context: ToolContext, args: dict[str, Any]) -> dict[str, A
     connected = await _connected(context)
     async with context.db.sessions() as session:
         record = await stored_agent_model(session, context.owner_id, target)
+        accounts = await provider_accounts(session, context.owner_id)
         result: dict[str, Any] = {
             "chosen_by": record.chosen_by,
             "answering": await _named(session, answering) if answering else None,
-            "connected_providers": connected,
+            "connected_providers": list(
+                dict.fromkeys(
+                    [
+                        *connected,
+                        *(
+                            account.provider
+                            for account in accounts
+                            if account.status == "connected"
+                        ),
+                    ]
+                )
+            ),
             # Reading changes nothing; the change itself is model_request (G0 baseline D05).
             "next": "Only the owner assigns a model: when his message names one, call "
             "model_request with its exact id. query finds exact ids in the catalogs.",
         }
         if params.query:
-            entries = await catalog_models(session, connected)
+            entries = await catalog_models(session, connected, accounts)
             result["matches"] = closest_models(params.query, entries, MAXIMUM_MATCHES)
     return result
 
@@ -162,10 +186,13 @@ async def _not_in_catalog(context: ToolContext, selection: ModelSelection) -> di
     """The refusal for a model no catalog lists, with the closest real ids to retry with."""
     async with context.db.sessions() as session:
         if await catalog_has(session, selection):
+            await validate_model_options(session, selection)
             return None
     connected = await _connected(context)
     async with context.db.sessions() as session:
-        entries = await catalog_models(session, connected)
+        entries = await catalog_models(
+            session, connected, await provider_accounts(session, context.owner_id)
+        )
     return {
         "ok": False,
         "code": "model_not_in_catalog",
@@ -182,7 +209,14 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
     params = ModelRequestInput.model_validate(args)
     target = params.agent_id or context.agent_id
     credentials: Any = getattr(context.router, "credentials", None)
-    if credentials is not None and not await credentials.configured(params.model.provider):
+    connected = True
+    if params.model.account_id is not None:
+        async with context.db.sessions() as session:
+            account = await provider_account(session, context.owner_id, params.model.account_id)
+            connected = account.provider == params.model.provider and account.status == "connected"
+    elif credentials is not None:
+        connected = await credentials.configured(params.model.provider)
+    if not connected:
         return {
             "ok": False,
             "code": "model_provider_not_connected",
@@ -214,7 +248,11 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
         # The agent's own fallbacks stay behind the model the owner named.
         preference = AgentModelPreference(
             primary=params.model,
-            fallbacks=[item for item in record.preference.fallbacks if item != params.model],
+            fallbacks=[
+                item
+                for item in record.preference.fallbacks
+                if item.identity() != params.model.identity()
+            ],
         )
         message_id = await owner_message_id(session, run)
         if message_id is None or not await owner_named(session, run, message_id, params.model):
@@ -246,7 +284,7 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
                 "ok": True,
                 "changed": True,
                 "model": params.model.model_dump(mode="json"),
-                "applies_from": "the next model turn",
+                "applies_from": "the next run",
                 "unchanged": UNCHANGED,
             }
         session.add(EffectReceiptRow(key=receipt_key, result=result))
@@ -261,7 +299,7 @@ def tools() -> list[Tool]:
             NAME,
             "Assign the model the owner names in his message to you (or, for Lonora, to an "
             "agent he names), by exact provider and model id from model_list. It applies "
-            "at once only when his typed message this turn names the model; otherwise "
+            "to the agent's next run when his typed message this turn names the model; otherwise "
             "nothing changes. Nothing is repeated: memory, tasks, grants and open trades "
             "stay as they are.",
             ModelRequestInput,

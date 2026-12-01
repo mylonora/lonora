@@ -31,9 +31,11 @@ MAX_FRAME = 2 * 1024 * 1024
 MAX_REPLY = 256 * 1024
 
 
-def provider_user(owner_id: str, provider: str) -> str:
+def provider_user(owner_id: str, provider: str, account_id: str | None = None) -> str:
     # Agent terminal commands run as a different Unix user from the program's sign-in.
-    return stable_id(owner_id, "provider-program:" + provider)
+    return stable_id(
+        owner_id, "provider-program:" + provider + (":" + account_id if account_id else "")
+    )
 
 
 async def frames(stream: AsyncIterator[bytes]) -> AsyncGenerator[dict[str, Any], None]:
@@ -104,7 +106,9 @@ class WorkspaceAdapter:
         self.token_scan: SecretScan | None = None
 
     async def discover(self) -> list[ModelDescriptor]:
-        return await read_catalog(self.context.db, self.selection.provider)
+        return await read_catalog(
+            self.context.db, self.selection.provider, self.selection.account_id
+        )
 
     async def close(self) -> None:
         # The router closes each request. The executor owns the program across tool rounds.
@@ -131,7 +135,9 @@ class WorkspaceAdapter:
         self.token_scan = SecretScan({TOKEN_ENV: bridge.token})
         path = ".lonora/context-" + new_id() + ".txt"
         data = self.scan.text(context_text(messages).decode()).encode()
-        account_user = provider_user(self.context.owner_id, self.selection.provider)
+        account_user = provider_user(
+            self.context.owner_id, self.selection.provider, self.selection.account_id
+        )
         saved = await workspace.write(self.scan, account_user, path, data)
         if not saved.get("ok"):
             raise ModelProviderError(FailureReason.NOT_CONFIGURED)
@@ -260,10 +266,10 @@ class WorkspacePrograms:
     def __init__(self, context: ToolContext, registry: ToolRegistry, scope: ToolScope):
         self.context, self.registry = context, registry
         self.scope: ToolScope = scope
-        self.active: dict[tuple[str, str], WorkspaceAdapter] = {}
+        self.active: dict[tuple[str, str, str | None], WorkspaceAdapter] = {}
 
     def adapter(self, selection: ModelSelection) -> WorkspaceAdapter:
-        identity = selection.provider, selection.model
+        identity = selection.identity()
         if identity not in self.active:
             self.active[identity] = WorkspaceAdapter(
                 self.context, self.registry, self.scope, selection

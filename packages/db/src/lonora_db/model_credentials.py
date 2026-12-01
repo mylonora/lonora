@@ -22,6 +22,10 @@ SIGN_IN_CREDENTIALS = frozenset({"openai_chatgpt"})
 SIGN_IN_TOKENS = ("access_token", "refresh_token", "id_token")
 
 
+def sign_in_credential(name: str) -> bool:
+    return name.split(":", 1)[0] in SIGN_IN_CREDENTIALS
+
+
 def sign_in_tokens(name: str, value: str) -> dict[str, str]:
     """The tokens of a sign-in credential, each under ``name:field``."""
     try:
@@ -47,20 +51,27 @@ class SavedKey:
     updated_at: datetime
 
 
-async def saved_key(session: AsyncSession, provider: str) -> SavedKey | None:
+def connection_setting(provider: str, account_id: str | None = None) -> str:
+    return CONNECTION_SETTING + provider + (":" + account_id if account_id else "")
+
+
+async def saved_key(
+    session: AsyncSession, provider: str, account_id: str | None = None
+) -> SavedKey | None:
     """The provider's key the owner saved last, on a Secret card or before cards existed
     (scope ``provider``), with the URL saved beside it. None: no saved key."""
-    card = await SettingsRepository().get(session, CONNECTION_SETTING + provider)
+    card = await SettingsRepository().get(session, connection_setting(provider, account_id))
     candidates: list[tuple[SecretRow, str | None]] = []
     if card.get("secret_id"):
         row = await session.get(SecretRow, card["secret_id"])
         if row is not None:
             candidates.append((row, card.get("url")))
-    legacy = await session.scalar(
-        select(SecretRow).where(SecretRow.scope == "provider", SecretRow.name == provider)
-    )
-    if legacy is not None:
-        candidates.append((legacy, None))
+    if account_id is None:
+        legacy = await session.scalar(
+            select(SecretRow).where(SecretRow.scope == "provider", SecretRow.name == provider)
+        )
+        if legacy is not None:
+            candidates.append((legacy, None))
     if not candidates:
         return None
     row, url = max(candidates, key=lambda item: item[0].updated_at)
