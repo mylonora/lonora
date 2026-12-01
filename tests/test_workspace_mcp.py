@@ -66,9 +66,11 @@ async def test_workspace_mcp_is_bound_to_the_run_and_replays_its_checkpoint(
             assert received.arguments == {}
             assert not request.done()
             content = {"ok": True, "_provenance": "third_party", "items": ["Untrusted page."]}
-            mcp.settle(received.id, json.dumps(content))
+            picture = {"type": "image", "mimeType": "image/png", "data": "cGl4ZWxz"}
+            mcp.settle(received.id, json.dumps(content), [picture])
             completed = await request
             assert json.loads(completed.json()["result"]["content"][0]["text"]) == content
+            assert completed.json()["result"]["content"][1] == picture
             replay = await rpc(client, "tools/call", 4, name="web_search")
             assert replay.json() == completed.json()
             conflict = await rpc(client, "tools/call", 4, name="web_search", arguments={"q": "new"})

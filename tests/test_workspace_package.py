@@ -8,13 +8,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from lonora_adapter_kit.types import ModelMessage
 from lonora_agent.skills.document import skill_document
 from lonora_agent.skills.loader import resources_root
 from lonora_agent.workspace_catalog import claude_catalog, opencode_catalog
-from lonora_agent.workspace_driver import EFFORT_ENV, command
+from lonora_agent.workspace_driver import EFFORT_ENV, command, prompt_parts
 from lonora_agent.workspace_login import challenge
 from lonora_agent.workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from lonora_agent.workspace_package import MCP_COMMAND, workspace_package
+from lonora_agent.workspace_program import context_text
 from lonora_workspace.provider_programs import Archive, Program, install_program
 
 
@@ -105,6 +107,45 @@ def test_program_pin_checks_content_before_atomic_install(
     assert install_program(provider, tmp_path) == "1.0"
     assert pinned.path(tmp_path).read_bytes() == payload
     assert pinned.path(tmp_path).stat().st_mode & 0o777 == 0o555
+
+
+@pytest.mark.parametrize(
+    "provider", ["claude_subscription", "gemini_subscription", "opencode", "grok_subscription"]
+)
+def test_program_receives_real_attachments_with_their_untrusted_labels(
+    tmp_path: Path, provider: str
+) -> None:
+    for name, value in workspace_package().items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(value)
+    messages = [
+        ModelMessage(
+            role="user",
+            context_origin="tool_observation",
+            content="الشارت\u2028بيانات خارجية",
+            images=["data:image/png;base64,cGl4ZWxz"],
+        ),
+    ]
+    text, images = prompt_parts(context_text(messages).decode())
+    assert '"attachment_numbers": [1]' in text
+    assert '"context_origin": "tool_observation"' in text
+    assert "cGl4ZWxz" not in text
+    assert images == [{"type": "image", "mimeType": "image/png", "data": "cGl4ZWxz"}]
+    argv, _, stdin = command(
+        provider, "fixture-model", tmp_path, text, {"HOME": str(tmp_path)}, images
+    )
+    if provider == "claude_subscription":
+        assert stdin is not None
+        assert json.loads(stdin)["message"]["content"][1] == {
+            "type": "image",
+            "source": {"type": "base64", "media_type": "image/png", "data": "cGl4ZWxz"},
+        }
+    elif provider == "opencode":
+        assert str(tmp_path / "attachment-1.png") in argv
+        assert (tmp_path / "attachment-1.png").read_bytes() == b"pixels"
+    else:
+        assert argv[-1] in {"stdio", "acp"} and stdin is None
 
 
 def test_program_catalogs_report_plan_models_and_supported_options() -> None:

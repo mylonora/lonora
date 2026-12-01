@@ -186,7 +186,7 @@ async def model_turn(
             complete = partial(complete, run_preference=profile)
         programs = getattr(context, "workspace_programs", None)
         if programs is not None:
-            programs.settle(messages)
+            programs.settle(messages, request_messages)
             complete = partial(complete, workspace_adapter=programs.adapter)
         reply, selection = await complete(
             capability,

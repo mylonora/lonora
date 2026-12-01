@@ -29,7 +29,7 @@ from lonora_tools.terminal import run_scan
 from pydantic import TypeAdapter, ValidationError
 
 from .progress import progress
-from .workspace_driver import EFFORT_ENV, FAST_ENV, RESUME_ENV
+from .workspace_driver import EFFORT_ENV, FAST_ENV, RESUME_ENV, image_block
 from .workspace_mcp import REPLY_TOOL, WorkspaceMcp, workspace_mcp
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 
@@ -154,9 +154,12 @@ class WorkspaceAdapter:
         account_user = provider_user(
             self.context.owner_id, self.selection.provider, self.selection.account_id
         )
-        saved = await workspace.write(self.scan, account_user, path, data)
-        if not saved.get("ok"):
-            raise ModelProviderError(FailureReason.NOT_CONFIGURED)
+        for offset in range(0, len(data), MAX_FRAME):
+            saved = await workspace.write(
+                self.scan, account_user, path, data[offset : offset + MAX_FRAME], append=offset > 0
+            )
+            if not saved.get("ok"):
+                raise ModelProviderError(FailureReason.NOT_CONFIGURED)
         argv = (
             "python3",
             "-m",
@@ -183,11 +186,25 @@ class WorkspaceAdapter:
         await self.resources.enter_async_context(aclosing(stream))
         self.reader = await self.resources.enter_async_context(aclosing(frames(stream)))
 
-    def settle(self, messages: list[ModelMessage]) -> None:
+    def settle(self, messages: list[ModelMessage], prepared: list[ModelMessage]) -> None:
         if self.bridge is not None:
+            observations = {
+                message.observation_call_id: [
+                    block for uri in message.images if (block := image_block(uri)) is not None
+                ]
+                for message in prepared
+                if message.role == "user"
+                and message.context_origin == "tool_observation"
+                and message.observation_call_id
+                and message.images
+            }
             for message in messages:
                 if message.role == "tool" and message.tool_call_id:
-                    self.bridge.settle(message.tool_call_id, message.content)
+                    self.bridge.settle(
+                        message.tool_call_id,
+                        message.content,
+                        observations.get(message.tool_call_id),
+                    )
 
     async def session_hint(self, saved: str | None = None) -> str | None:
         # A session becomes eligible to resume only once the previous program exited
@@ -348,9 +365,9 @@ class WorkspacePrograms:
             )
         return self.active[identity]
 
-    def settle(self, messages: list[ModelMessage]) -> None:
+    def settle(self, messages: list[ModelMessage], prepared: list[ModelMessage]) -> None:
         for adapter in self.active.values():
-            adapter.settle(messages)
+            adapter.settle(messages, prepared)
 
     async def stop(self) -> None:
         await asyncio.gather(*(adapter.stop() for adapter in self.active.values()))

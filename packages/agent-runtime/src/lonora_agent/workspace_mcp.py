@@ -33,7 +33,7 @@ REPLY_TOOL = "reply_to_owner"
 @dataclass
 class Invocation:
     call: ToolCall
-    result: asyncio.Future[str]
+    result: asyncio.Future[list[dict[str, str]]]
 
 
 def rpc_error(identity: object, code: int, message: str) -> JSONResponse:
@@ -52,7 +52,7 @@ class WorkspaceMcp:
         self._closed = False
         self._calls: asyncio.Queue[ToolCall] = asyncio.Queue()
         self._rpc: dict[int | str, Invocation] = {}
-        self._waiting: dict[str, asyncio.Future[str]] = {}
+        self._waiting: dict[str, asyncio.Future[list[dict[str, str]]]] = {}
         self._definitions: dict[str, ToolDefinition] = {}
 
     def expose(self, tools: list[ToolDefinition]) -> None:
@@ -62,10 +62,12 @@ class WorkspaceMcp:
     async def next_call(self) -> ToolCall:
         return await self._calls.get()
 
-    def settle(self, call_id: str, content: str) -> None:
+    def settle(
+        self, call_id: str, content: str, images: list[dict[str, str]] | None = None
+    ) -> None:
         result = self._waiting.pop(call_id, None)
         if result is not None and not result.done():
-            result.set_result(content)
+            result.set_result([{"type": "text", "text": content}, *(images or [])])
 
     def close(self) -> None:
         self._closed = True
@@ -122,13 +124,13 @@ class WorkspaceMcp:
             self._waiting[call.id] = invocation.result
             self._calls.put_nowait(call)
         content = await asyncio.shield(invocation.result)
-        result = cast(dict[str, Any], json.loads(content))
+        result = cast(dict[str, Any], json.loads(content[0]["text"]))
         return JSONResponse(
             {
                 "jsonrpc": "2.0",
                 "id": identity,
                 "result": {
-                    "content": [{"type": "text", "text": content}],
+                    "content": content,
                     "isError": result.get("ok") is False,
                 },
             }

@@ -6,7 +6,7 @@ from pathlib import Path
 from subprocess import Popen
 from typing import Any, cast
 
-from lonora_adapter_kit.model_errors import classify_failure
+from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError, classify_failure
 
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from .workspace_package import MCP_COMMAND
@@ -62,12 +62,18 @@ class WorkspaceAcp:
         return self.request("initialize", {"protocolVersion": 1, "clientCapabilities": {}})
 
 
-def drive_acp(process: Popen[bytes], directory: Path, prompt: str, env: dict[str, str]) -> None:
+def drive_acp(
+    process: Popen[bytes], directory: Path, prompt: list[dict[str, str]], env: dict[str, str]
+) -> None:
     def send_text(text: str) -> None:
         print(json.dumps({"text": text}, ensure_ascii=False), flush=True)
 
     acp = WorkspaceAcp(process, send_text)
-    acp.initialize()
+    capabilities = record(acp.initialize().get("agentCapabilities"))
+    if any(item["type"] == "image" for item in prompt) and not record(
+        capabilities.get("promptCapabilities")
+    ).get("image"):
+        raise ModelProviderError(FailureReason.FORMAT_ERROR, inferred=True)
     session = acp.request(
         "session/new",
         {
@@ -84,7 +90,5 @@ def drive_acp(process: Popen[bytes], directory: Path, prompt: str, env: dict[str
     ).get("sessionId")
     if not isinstance(session, str) or not session:
         raise ValueError("provider_session_missing")
-    acp.request(
-        "session/prompt", {"sessionId": session, "prompt": [{"type": "text", "text": prompt}]}
-    )
+    acp.request("session/prompt", {"sessionId": session, "prompt": prompt})
     print(json.dumps({"session_id": session}), flush=True)
