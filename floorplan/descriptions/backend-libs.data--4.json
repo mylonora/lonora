@@ -167,6 +167,10 @@
     "packages/db/src/lonora_db/provider_accounts.py": {
       "name": "Provider accounts",
       "description": "Stores the owner’s named provider accounts and connection status separately from secrets."
+    },
+    "packages/db/src/lonora_db/provider_holds.py": {
+      "name": "Provider holds",
+      "description": "Keeps the reset and account revision for a model at its provider limit."
     }
   }
 }

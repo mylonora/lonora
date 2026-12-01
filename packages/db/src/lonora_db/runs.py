@@ -18,7 +18,7 @@ from sqlalchemy import ColumnElement, and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from .agent_models import RUN_MODEL_PROFILE, agent_model_preference
+from .agent_models import RUN_MODEL_PROFILE, RUN_PROGRAM_SESSIONS, agent_model_preference
 from .events import emit
 from .generated_artifacts import link_generated_artifacts, resolve_reply_artifacts
 from .pauses import claimable_while_paused, runs_while_paused
@@ -184,6 +184,49 @@ async def create_run(
         and not runs_while_paused(request.trigger, request.metadata)
     ):
         raise LonoraError("agent_paused", 409)
+    watch_id = request.metadata.get("watch_id")
+    if request.trigger == "watch" and isinstance(watch_id, str):
+        retry = RunRow.execution_state["environment"]["retry"]
+        waiting = await session.scalar(
+            select(RunRow)
+            .where(
+                RunRow.thread_id == thread.id,
+                RunRow.agent_id == agent.id,
+                RunRow.trigger == "watch",
+                RunRow.status == "queued",
+                RunRow.prompt == request.prompt,
+                RunRow.model_metadata["watch_id"].as_string() == watch_id,
+                retry["provider_hold"]["account_id"].as_string().is_not(None),
+                retry["not_before"].as_string() > utcnow().isoformat(),
+            )
+            .order_by(RunRow.created_at)
+            .limit(1)
+            .with_for_update()
+        )
+        if waiting is not None:
+            facts = {
+                key: request.metadata[key]
+                for key in (
+                    "wake_receipt_id",
+                    "previous_value",
+                    "current_value",
+                    "symbol",
+                    "observation",
+                    "telegram_post",
+                )
+                if key in request.metadata
+            }
+            waiting.model_metadata = {
+                **waiting.model_metadata,
+                "coalesced_watch_count": int(waiting.model_metadata.get("coalesced_watch_count", 0))
+                + 1,
+                "coalesced_watch_observations": [
+                    *waiting.model_metadata.get("coalesced_watch_observations", []),
+                    facts,
+                ][-20:],
+            }
+            await session.flush()
+            return waiting
     row = RunRow(
         thread_id=thread.id,
         agent_id=agent.id,
@@ -200,6 +243,9 @@ async def create_run(
             not in {
                 STREAM_KEY,
                 RUN_MODEL_PROFILE,
+                RUN_PROGRAM_SESSIONS,
+                "coalesced_watch_count",
+                "coalesced_watch_observations",
                 "result_message_id",
                 "rich_content",
                 "skill_snapshot",

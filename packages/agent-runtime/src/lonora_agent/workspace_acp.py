@@ -6,6 +6,8 @@ from pathlib import Path
 from subprocess import Popen
 from typing import Any, cast
 
+from lonora_adapter_kit.model_errors import classify_failure
+
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from .workspace_package import MCP_COMMAND
 
@@ -31,7 +33,12 @@ class WorkspaceAcp:
             message = record(json.loads(line))
             if "method" not in message and message.get("id") == self.identity:
                 if message.get("error"):
-                    raise ValueError("provider_request_failed")
+                    error = record(message["error"])
+                    data = record(error.get("data"))
+                    status = data.get("status")
+                    raise classify_failure(
+                        status if type(status) is int else None, {**error, **data}
+                    )
                 return record(message.get("result"))
             if message.get("method") == "session/update" and self.on_text is not None:
                 update = record(record(message.get("params")).get("update"))

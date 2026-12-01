@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T14:41:23Z",
+  "updatedAt": "2026-12-01T15:03:57Z",
   "tasks": [
     {
       "title": "Provider program transport for Lonora agents",
@@ -55,6 +55,26 @@
           "ref": "packages/agent-runtime/src/lonora_agent/workspace_login.py",
           "change": "new",
           "note": "The provider accepts the owner’s sign-in input inside the workspace."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/provider_holds.py",
+          "change": "new",
+          "note": "Keeps the reset and account revision for a model at its provider limit."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/provider_usage.py",
+          "change": "new",
+          "note": "Keeps reported usage windows, shares reads and backs off per connection."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_usage.py",
+          "change": "new",
+          "note": "Reads and normalizes allowance reports in the owner’s workspace."
+        },
+        {
+          "ref": "tests/test_provider_allowance.py",
+          "change": "new",
+          "note": "Verifies pacing, reconnects, and totals by provider account and agent."
         }
       ]
     },

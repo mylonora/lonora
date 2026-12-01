@@ -5,31 +5,38 @@ import json
 import shlex
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, aclosing
+from math import isfinite
 from typing import Any
 
 from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolDefinition
 from lonora_contracts.domain import new_id
-from lonora_contracts.model_catalog import ModelDescriptor
+from lonora_contracts.model_catalog import ModelDescriptor, PlanUsageWindow
 from lonora_contracts.model_routing import ModelSelection
 from lonora_contracts.usage import TokenUsage
 from lonora_core.user_error import LonoraError
-from lonora_providers.catalog import read_catalog
+from lonora_db.agent_models import RUN_PROGRAM_SESSIONS
+from lonora_db.provider_accounts import provider_account
+from lonora_db.provider_usage import record_usage_window
+from lonora_db.runs import require_lease
+from lonora_providers.catalog import catalog_key, read_catalog
 from lonora_security.secrets import SecretScan, Squeezed
 from lonora_session.idempotency import stable_id
 from lonora_tools.base import ToolScope
 from lonora_tools.context import ToolContext
 from lonora_tools.registry import ToolRegistry
 from lonora_tools.terminal import run_scan
+from pydantic import TypeAdapter, ValidationError
 
 from .progress import progress
-from .workspace_driver import EFFORT_ENV, FAST_ENV
+from .workspace_driver import EFFORT_ENV, FAST_ENV, RESUME_ENV
 from .workspace_mcp import REPLY_TOOL, WorkspaceMcp, workspace_mcp
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 
 RUN_SECONDS = 480
 MAX_FRAME = 2 * 1024 * 1024
 MAX_REPLY = 256 * 1024
+USAGE_WINDOWS = TypeAdapter(list[PlanUsageWindow])
 
 
 def provider_user(owner_id: str, provider: str, account_id: str | None = None) -> str:
@@ -105,6 +112,7 @@ class WorkspaceAdapter:
         self.next_output: asyncio.Task[dict[str, Any]] | None = None
         self.scan: SecretScan | None = None
         self.token_scan: SecretScan | None = None
+        self.account_revision: int | None = None
 
     async def discover(self) -> list[ModelDescriptor]:
         return await read_catalog(
@@ -129,6 +137,11 @@ class WorkspaceAdapter:
             raise ModelProviderError(FailureReason.NOT_CONFIGURED)
         if self.selection.account_id is not None:
             await workspace.install_provider_program(self.selection.provider)
+            async with self.context.db.sessions() as session:
+                account = await provider_account(
+                    session, self.context.owner_id, self.selection.account_id
+                )
+                self.account_revision = account.connection_revision
         bridge = await self.resources.enter_async_context(
             workspace_mcp(self.registry, self.scope, RUN_SECONDS)
         )
@@ -158,6 +171,9 @@ class WorkspaceAdapter:
             environment[EFFORT_ENV] = self.selection.reasoning_effort
         if self.selection.provider_options.get("fast") is True:
             environment[FAST_ENV] = "on"
+        if self.selection.account_id is not None and self.selection.provider != "grok_subscription":
+            if resume := await self.session_hint():
+                environment[RESUME_ENV] = resume
         stream = workspace.stream_program(
             account_user,
             shlex.join(argv),
@@ -172,6 +188,35 @@ class WorkspaceAdapter:
             for message in messages:
                 if message.role == "tool" and message.tool_call_id:
                     self.bridge.settle(message.tool_call_id, message.content)
+
+    async def session_hint(self, saved: str | None = None) -> str | None:
+        # A session becomes eligible to resume only once the previous program exited
+        # successfully. An interrupted tool round restarts from Lonora's receipt and
+        # checkpoint. Consume a hint once, so a failed provider resume can start fresh.
+        key = catalog_key(self.selection.provider, self.selection.account_id)
+        async with self.context.db.sessions() as session, session.begin():
+            run = await require_lease(session, self.context.lease, lock=True)
+            known: dict[str, str] = dict(run.model_metadata.get(RUN_PROGRAM_SESSIONS, {}))
+            previous = known.pop(key, None)
+            if saved is not None:
+                known[key] = saved
+            if saved is not None or previous is not None:
+                run.model_metadata = {**run.model_metadata, RUN_PROGRAM_SESSIONS: known}
+            return previous
+
+    async def usage_report(self, raw: object) -> None:
+        account_id, revision = self.selection.account_id, self.account_revision
+        if account_id is None or revision is None or not raw:
+            return
+        try:
+            windows = USAGE_WINDOWS.validate_python(raw)
+        except ValidationError:
+            return
+        async with self.context.db.sessions() as session, session.begin():
+            for window in windows:
+                await record_usage_window(
+                    session, self.context.owner_id, account_id, revision, window
+                )
 
     async def _read(self) -> dict[str, Any]:
         assert self.reader is not None
@@ -230,10 +275,29 @@ class WorkspaceAdapter:
                 try:
                     frame = reading.result()
                 except StopAsyncIteration:
+                    session = reply.provider_metadata.get("workspace_session_id")
+                    if self.selection.account_id is not None and isinstance(session, str):
+                        await self.session_hint(session)
                     await self.stop()
                     break
+                await self.usage_report(frame.get("usage_windows"))
                 if frame.get("error"):
-                    raise ModelProviderError(FailureReason.SERVER_ERROR)
+                    try:
+                        reason = FailureReason(frame["error"])
+                    except (ValueError, TypeError):
+                        reason = FailureReason.SERVER_ERROR
+                    wait = frame.get("retry_after")
+                    retry = (
+                        float(wait)
+                        if isinstance(wait, int | float)
+                        and not isinstance(wait, bool)
+                        and isfinite(wait)
+                        and 0 < wait <= 366 * 86400
+                        else None
+                    )
+                    raise ModelProviderError(
+                        reason, retry_after=retry, inferred=frame.get("inferred") is True
+                    )
                 if isinstance(frame.get("text"), str):
                     text += frame["text"]
                 elif not text and isinstance(frame.get("fallback_text"), str):

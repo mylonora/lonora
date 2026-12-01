@@ -248,6 +248,7 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
         # The agent's own fallbacks stay behind the model the owner named.
         preference = AgentModelPreference(
             primary=params.model,
+            backup_mode=record.preference.backup_mode,
             fallbacks=[
                 item
                 for item in record.preference.fallbacks

@@ -27,13 +27,15 @@ from lonora_contracts.model_routing import (
 from lonora_core.model_routing import model_match_score, select_model
 from lonora_core.user_error import LonoraError
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .events import emit
-from .schema import SettingRow
+from .schema import RunRow, SettingRow
 from .transactions import SettingsRepository, owned_agent
 
 RUN_MODEL_PROFILE = "agent_model_profile"
+RUN_PROGRAM_SESSIONS = "workspace_program_sessions"
 
 
 def agent_model_key(owner_id: str, agent_id: str) -> str:
@@ -98,6 +100,12 @@ async def model_candidates(
     preference = (
         run_preference if run_preference is not None else (record.preference if record else None)
     )
+    if preference and preference.backup_mode == "ordered":
+        return [
+            item
+            for item in [run_choice, preference.primary or primary, *preference.fallbacks]
+            if item
+        ], record
     ordered = [
         *([run_choice] if run_choice else []),
         *([preference.primary] if preference and preference.primary else []),
@@ -170,6 +178,26 @@ async def apply_agent_model(
     else:
         row.payload = payload
         row.updated_at = utcnow()
+    if chosen_by == "owner":
+        held = await session.scalars(
+            select(RunRow)
+            .where(
+                RunRow.agent_id == agent_id,
+                RunRow.status == "queued",
+                RunRow.execution_state["environment"]["retry"]["provider_hold"]["account_id"]
+                .as_string()
+                .is_not(None),
+            )
+            .with_for_update()
+        )
+        for run in held:
+            environment = dict(run.execution_state["environment"])
+            environment.pop("retry", None)
+            run.execution_state = {**run.execution_state, "environment": environment}
+            run.model_metadata = {
+                **run.model_metadata,
+                RUN_MODEL_PROFILE: preference.model_dump(mode="json"),
+            }
     await session.flush()
     primary = preference.primary
     emit(
@@ -197,16 +225,25 @@ async def change_agent_model(
     session: AsyncSession, owner_id: str, agent_id: str, change: AgentModelChange
 ) -> AgentModelRecord:
     """The owner's choice from an agent's settings."""
+    current = await stored_agent_model(session, owner_id, agent_id)
+    mode = (
+        change.backup_mode
+        if "backup_mode" in change.model_fields_set
+        else current.preference.backup_mode
+    )
     fallbacks = change.fallbacks
-    if "fallbacks" not in change.model_fields_set:
+    if "fallbacks" not in change.model_fields_set and mode != "automatic":
         # A choice that names no fallbacks keeps the agent's own, behind its new primary.
-        current = await stored_agent_model(session, owner_id, agent_id)
-        fallbacks = [item for item in current.preference.fallbacks if item != change.primary]
+        fallbacks = [
+            item
+            for item in current.preference.fallbacks
+            if change.primary is None or item.identity() != change.primary.identity()
+        ]
     record, _ = await apply_agent_model(
         session,
         owner_id,
         agent_id,
-        AgentModelPreference(primary=change.primary, fallbacks=fallbacks),
+        AgentModelPreference(primary=change.primary, fallbacks=fallbacks, backup_mode=mode),
         chosen_by="owner",
         expected_revision=change.expected_revision,
     )

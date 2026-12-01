@@ -5,16 +5,22 @@ from typing import Any
 
 import pytest
 from check_streaming import Fixture
+from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
+from lonora_adapter_kit.types import ModelMessage, ModelReply
+from lonora_agent.model_recovery import WORK, plan_failure
+from lonora_contracts.domain import utcnow
 from lonora_contracts.model_catalog import ModelDescriptor
-from lonora_contracts.model_routing import AgentModelPreference, Capability
+from lonora_contracts.model_routing import AgentModelPreference, Capability, ModelSelection
+from lonora_contracts.runs import RunRequest
 from lonora_db.agent_models import RUN_MODEL_PROFILE, inherit_creator_model
 from lonora_db.model_credentials import connection_setting
 from lonora_db.provider_accounts import account_key, provider_account, put_provider_account
-from lonora_db.runs import claim_next
-from lonora_db.schema import SecretRow, SettingRow, ThreadRow
+from lonora_db.provider_holds import hold_key
+from lonora_db.runs import claim_next, create_run
+from lonora_db.schema import AttentionRow, SecretRow, SettingRow, ThreadRow
 from lonora_providers.catalog import catalog_key, store_catalog
 from lonora_providers.credentials import ProviderCredentials
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 
 @pytest.mark.asyncio
@@ -325,6 +331,154 @@ async def test_native_sign_in_passes_the_code_once_to_the_program_and_keeps_it_o
                 await session.execute(
                     delete(SettingRow).where(
                         SettingRow.key == account_key(fixture.owner, account_id)
+                    )
+                )
+        await fixture.close()
+
+
+@pytest.mark.asyncio
+async def test_ordered_backups_hold_one_account_coalesce_watch_and_return_at_its_reset() -> None:
+    fixture = await Fixture().open()
+    db = fixture.runtime.db
+    selections: list[ModelSelection] = []
+    attempted: list[str] = []
+    now = utcnow()
+    fail_primary = True
+
+    class Program:
+        def __init__(self, selection: ModelSelection):
+            self.selection = selection
+
+        async def close(self) -> None:
+            pass
+
+        async def discover(self) -> list[ModelDescriptor]:
+            return []
+
+        async def complete(self, model: str, *args: object, **kwargs: object) -> ModelReply:
+            attempted.append(model)
+            if fail_primary and model == "primary-fixture":
+                raise ModelProviderError(FailureReason.RATE_LIMIT, retry_after=64000)
+            return ModelReply(text="Answer from " + model)
+
+    try:
+        agent = await fixture.agent("Ordered backups")
+        thread = await fixture.conversation(agent)
+        provider = "claude_subscription"
+        for model in ("primary-fixture", "backup-fixture"):
+            account = await fixture.request(
+                "POST", f"/providers/{provider}/accounts", {"name": model, "access": "subscription"}
+            )
+            selection = ModelSelection(provider=provider, account_id=account["id"], model=model)
+            selections.append(selection)
+            await store_catalog(
+                db,
+                provider,
+                [ModelDescriptor(id=model, provider=provider, name=model, source="fake-program")],
+                account["id"],
+            )
+            async with db.sessions() as session, session.begin():
+                row = await provider_account(session, fixture.owner, account["id"])
+                await put_provider_account(
+                    session, fixture.owner, row.model_copy(update={"status": "connected"})
+                )
+        primary, backup = selections
+        path = f"/agents/{agent['id']}/model"
+        await fixture.request(
+            "PUT",
+            path,
+            {
+                "primary": primary.model_dump(mode="json"),
+                "fallbacks": [backup.model_dump(mode="json")],
+                "backup_mode": "ordered",
+            },
+        )
+        message = ModelMessage(role="user", content="A scripted request")
+        router = fixture.runtime.services(fixture.owner).router
+
+        async def turn() -> tuple[ModelReply, ModelSelection]:
+            return await router.complete(
+                Capability.CONVERSATION,
+                [message],
+                [],
+                owner_id=fixture.owner,
+                agent_id=agent["id"],
+                workspace_adapter=Program,
+            )
+
+        reply, selection = await turn()
+        assert selection == backup and attempted == [primary.model, backup.model]
+        fault = reply.provider_metadata["route_failures"][0]
+        assert fault["account_id"] == primary.account_id and fault["reset_at"]
+        summary = await fixture.request("GET", path + "/summary")
+        assert summary["current"]["model"] == backup.model
+        assert summary["provider_limit"]["reset_at"] == fault["reset_at"]
+        attempted.clear()
+        assert (await turn())[1] == backup and attempted == [backup.model]
+        await fixture.request(
+            "PUT",
+            path,
+            {"primary": primary.model_dump(mode="json"), "fallbacks": [], "backup_mode": "ordered"},
+        )
+        with pytest.raises(ModelProviderError) as caught:
+            await turn()
+        assert caught.value.availability and caught.value.availability.reset_at
+        decision = plan_failure({}, caught.value, WORK, now=now)
+        assert decision.not_before == caught.value.availability.reset_at
+
+        def watch(number: int) -> RunRequest:
+            return RunRequest(
+                agent_id=agent["id"],
+                thread_id=thread["id"],
+                trigger="watch",
+                prompt="Observe market facts",
+                metadata={"watch_id": "same-fixture-watch", "current_value": str(number)},
+            )
+
+        async with db.sessions() as session, session.begin():
+            waiting = await create_run(session, fixture.owner, watch(1))
+            waiting.execution_state = {
+                "environment": {
+                    "retry": {
+                        "not_before": caught.value.availability.until.isoformat(),
+                        "provider_hold": {"account_id": primary.account_id},
+                    }
+                }
+            }
+            await session.flush()
+            for value in (2, 3):
+                assert (await create_run(session, fixture.owner, watch(value))).id == waiting.id
+            assert waiting.model_metadata["coalesced_watch_count"] == 2
+            assert waiting.model_metadata["coalesced_watch_observations"] == [
+                {"current_value": "2"},
+                {"current_value": "3"},
+            ]
+            alert = await session.scalars(
+                select(AttentionRow).where(
+                    AttentionRow.code == "provider_usage_limited",
+                    AttentionRow.agent_id == agent["id"],
+                )
+            )
+            assert len(list(alert)) == 1
+            hold = await session.get(SettingRow, hold_key(fixture.owner, primary))
+            assert hold is not None
+            hold.payload = {**hold.payload, "until": now.isoformat()}
+        fail_primary = False
+        router.health.benches.clear()  # A restarted Gateway reads the durable state too.
+        assert (await turn())[1] == primary
+    finally:
+        async with db.sessions() as session, session.begin():
+            for selection in selections:
+                assert selection.account_id is not None
+                await session.execute(
+                    delete(SettingRow).where(
+                        SettingRow.key.in_(
+                            [
+                                account_key(fixture.owner, selection.account_id),
+                                "catalog:" + catalog_key(selection.provider, selection.account_id),
+                                hold_key(fixture.owner, selection),
+                            ]
+                        )
                     )
                 )
         await fixture.close()

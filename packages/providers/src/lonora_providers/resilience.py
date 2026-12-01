@@ -168,7 +168,12 @@ class ProviderHealth:
 
     @staticmethod
     def model_key(selection: ModelSelection) -> str:
-        return selection.provider + ":" + selection.model
+        return (
+            selection.provider
+            + ":"
+            + selection.model
+            + (":" + selection.account_id if selection.account_id else "")
+        )
 
     @staticmethod
     def credential_key(selection: ModelSelection, fingerprint: str) -> str:

@@ -27,6 +27,10 @@
     "tests/test_provider_accounts.py": {
       "name": "Provider account and model profile tests",
       "description": "Checks separate provider credentials, account-specific catalogs and an active run’s stored model profile."
+    },
+    "tests/test_provider_allowance.py": {
+      "name": "Provider allowance tests",
+      "description": "Verifies pacing, reconnects, and totals by provider account and agent."
     }
   }
 }

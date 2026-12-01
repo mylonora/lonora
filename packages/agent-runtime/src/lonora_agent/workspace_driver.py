@@ -9,20 +9,24 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from time import time
 from typing import Any
 
+from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError, classify_failure
 from lonora_workspace.provider_programs import PROGRAMS
 
 from .workspace_acp import drive_acp
 from .workspace_acp import record as fields
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from .workspace_package import MCP_COMMAND, mcp_config, workspace_package
+from .workspace_usage import claude_window, reported_windows
 
 PROGRAM_ENV = frozenset(
     {"HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", SOCKET_ENV, TOKEN_ENV}
 )
 EFFORT_ENV = "LONORA_PROVIDER_REASONING"
 FAST_ENV = "LONORA_PROVIDER_FAST"
+RESUME_ENV = "LONORA_PROVIDER_RESUME"
 
 
 def command(
@@ -31,6 +35,7 @@ def command(
     # These are the only values a provider program needs from the supervisor.
     env = {name: value for name, value in environment.items() if name in PROGRAM_ENV}
     effort = environment.get(EFFORT_ENV)
+    resume = environment.get(RESUME_ENV)
     if provider == "claude_subscription":
         message = {"type": "user", "message": {"role": "user", "content": prompt}}
         current = directory / ".claude" / "skills"
@@ -60,6 +65,7 @@ def command(
                 "mcp__lonora__*",
                 "--setting-sources",
                 "project",
+                *(["--resume", resume] if resume else []),
                 *(["--effort", effort] if effort else []),
                 *(["--settings", '{"fastMode":true}'] if environment.get(FAST_ENV) == "on" else []),
             ],
@@ -100,6 +106,7 @@ def command(
                 "lonora",
                 "--format",
                 "json",
+                *(["--session", resume] if resume else []),
                 *(["--variant", effort] if effort else []),
                 "--file",
                 str(directory / "context.txt"),
@@ -139,6 +146,7 @@ def command(
                 model,
                 "--agent",
                 "lonora",
+                *(["--conversation", resume] if resume else []),
                 *(["--effort", effort] if effort else []),
                 "--input-format",
                 "stream-json",
@@ -180,16 +188,41 @@ def tokens(value: Any) -> int:
     return value if type(value) is int and value >= 0 else 0
 
 
+def failure_frame(error: ModelProviderError) -> dict[str, Any]:
+    return {
+        "error": error.reason.value,
+        "retry_after": error.retry_after,
+        "inferred": error.inferred,
+    }
+
+
 def inspect_event(provider: str, event: dict[str, Any]) -> dict[str, Any] | None:
     """Only these public protocol fields leave the provider's raw output."""
     kind = event.get("type")
     if provider == "claude_subscription":
+        if kind == "rate_limit_event":
+            limit = fields(event.get("rate_limit_info"))
+            window = claude_window(limit)
+            facts = {"usage_windows": [window.model_dump(mode="json")]} if window else {}
+            if limit.get("status") == "rejected":
+                reset = limit.get("resetsAt")
+                return facts | failure_frame(
+                    ModelProviderError(
+                        FailureReason.RATE_LIMIT,
+                        retry_after=max(0.0, reset - time())
+                        if isinstance(reset, int | float) and not isinstance(reset, bool)
+                        else None,
+                    )
+                )
+            return facts or None
         if kind == "stream_event":
             raw = fields(event.get("event"))
             delta = fields(raw.get("delta"))
             if raw.get("type") == "content_block_delta" and delta.get("type") == "text_delta":
                 return {"text": delta.get("text")}
         if kind == "result":
+            if event.get("is_error"):
+                return failure_frame(classify_failure(None, {"message": event.get("result")}))
             usage = fields(event.get("usage"))
             return {
                 "done": True,
@@ -199,7 +232,6 @@ def inspect_event(provider: str, event: dict[str, Any]) -> dict[str, Any] | None
                 + tokens(usage.get("cache_creation_input_tokens")),
                 "output_tokens": usage.get("output_tokens"),
                 "cached_tokens": usage.get("cache_read_input_tokens"),
-                "error": event.get("subtype") if event.get("is_error") else None,
                 "session_id": event.get("session_id"),
             }
     elif provider == "opencode":
@@ -214,10 +246,20 @@ def inspect_event(provider: str, event: dict[str, Any]) -> dict[str, Any] | None
                 "output_tokens": usage.get("output"),
                 "cached_tokens": cache.get("read"),
                 "session_id": event.get("sessionID"),
+                "usage_windows": [
+                    window.model_dump(mode="json") for window in reported_windows(part)
+                ],
             }
         if kind == "error":
             failure = fields(event.get("error"))
-            return {"error": failure.get("name") or "program_failed"}
+            data = fields(failure.get("data"))
+            status = data.get("statusCode")
+            headers = {
+                str(name): str(value) for name, value in fields(data.get("responseHeaders")).items()
+            }
+            return failure_frame(
+                classify_failure(status if type(status) is int else None, data, headers)
+            )
     elif provider == "gemini_subscription":
         if event.get("event") == "step_update":
             update = fields(event.get("step_update"))
@@ -225,6 +267,11 @@ def inspect_event(provider: str, event: dict[str, Any]) -> dict[str, Any] | None
                 return {"text": update.get("text_delta")}
         if event.get("event") == "result":
             result = fields(event.get("result"))
+            if result.get("status") != "SUCCESS":
+                error = result.get("error") or result.get("response")
+                return failure_frame(
+                    classify_failure(None, error if isinstance(error, dict) else {"message": error})
+                )
             usage = fields(result.get("usage"))
             return {
                 "fallback_text": result.get("response"),
@@ -233,7 +280,9 @@ def inspect_event(provider: str, event: dict[str, Any]) -> dict[str, Any] | None
                 "output_tokens": usage.get("output_tokens"),
                 "cached_tokens": usage.get("cache_read_tokens"),
                 "session_id": result.get("conversation_id"),
-                "error": None if result.get("status") == "SUCCESS" else "program_failed",
+                "usage_windows": [
+                    window.model_dump(mode="json") for window in reported_windows(result)
+                ],
             }
     return None
 
@@ -265,6 +314,8 @@ def main() -> None:
             if provider == "grok_subscription":
                 try:
                     drive_acp(process, directory, prompt, env)
+                except ModelProviderError as error:
+                    print(json.dumps(failure_frame(error)), flush=True)
                 finally:
                     process.stdin.close()
                     try:

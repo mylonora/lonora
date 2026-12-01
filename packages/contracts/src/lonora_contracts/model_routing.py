@@ -96,12 +96,22 @@ class AgentModelPreference(Contract):
 
     primary: ModelSelection | None = None
     fallbacks: list[ModelSelection] = Field(default_factory=list[ModelSelection], max_length=3)
+    backup_mode: Literal["automatic", "ordered"] | None = None
+
+    @model_serializer(mode="wrap")
+    def wire(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        value: dict[str, Any] = handler(self)
+        if self.backup_mode is None:
+            value.pop("backup_mode", None)
+        return value
 
     @model_validator(mode="after")
     def distinct_models(self) -> "AgentModelPreference":
         chosen = ([self.primary] if self.primary else []) + self.fallbacks
         if len({item.identity() for item in chosen}) != len(chosen):
             raise ValueError("agent_model_duplicate")
+        if self.backup_mode == "automatic" and self.fallbacks:
+            raise ValueError("automatic_backups_have_no_list")
         return self
 
 
@@ -133,3 +143,10 @@ class AgentModelRecord(Contract):
     chosen_by_agent_id: str | None = None
     previous: AgentModelPreference | None = None
     changed_at: datetime | None = None
+
+
+class ModelAvailabilityHold(Contract):
+    reason: Literal["rate_limit", "billing"]
+    until: datetime
+    reset_at: datetime | None = None
+    account_revision: int = Field(ge=0)

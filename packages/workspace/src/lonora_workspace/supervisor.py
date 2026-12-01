@@ -374,6 +374,16 @@ class Supervisor:
         # its processes runs (its /run/secrets files stay until then).
         self.job_secrets: dict[str, dict[str, str]] = {}
         self.lock = asyncio.Lock()
+        self.active_requests = 0
+        self.last_work = time.monotonic()
+
+    def idle(self, seconds: int) -> bool:
+        return (
+            not self.active_requests
+            and time.monotonic() - self.last_work >= seconds
+            and not any(job.ended_at is None for job in self.jobs.values())
+            and not live_processes(self.users)
+        )
 
     def environment(self, uid: int, extra: dict[str, str]) -> dict[str, str]:
         home = str(self.users.home(uid))
@@ -515,6 +525,7 @@ class Supervisor:
         if job.id in self.job_secrets:
             asyncio.get_running_loop().create_task(self.release_when_gone(job.id))
         job.ended_at = time.time()
+        self.last_work = time.monotonic()
         job.exit_code = code
         job.process = None
         finished = [j for j in self.jobs.values() if j.ended_at is not None]
@@ -744,6 +755,17 @@ def create_app(supervisor: Supervisor) -> FastAPI:
     provider_install_lock = asyncio.Lock()
     login_lock = asyncio.Lock()
     logins: dict[str, ProviderAttempt] = {}
+
+    @app.middleware("http")
+    async def workspace_activity(request: HttpRequest, call_next: Any) -> Any:
+        if request.url.path in {"/v1/health", "/v1/processes"}:
+            return await call_next(request)
+        supervisor.active_requests += 1
+        try:
+            return await call_next(request)
+        finally:
+            supervisor.active_requests -= 1
+            supervisor.last_work = time.monotonic()
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Any, error: RequestValidationError) -> JSONResponse:
@@ -1002,10 +1024,23 @@ def serve() -> None:
 
         async def run() -> None:
             watcher = asyncio.create_task(watch_network())
+            server = uvicorn.Server(config)
+            idle_seconds = int(os.environ.get("LONORA_WORKSPACE_IDLE_SECONDS", "0"))
+
+            async def stop_when_idle() -> None:
+                while idle_seconds > 0:
+                    await asyncio.sleep(min(30, idle_seconds))
+                    if supervisor.idle(idle_seconds):
+                        server.should_exit = True
+                        return
+
+            idle_watcher = asyncio.create_task(stop_when_idle())
             try:
-                await uvicorn.Server(config).serve(sockets=[listener])
+                await server.serve(sockets=[listener])
             finally:
                 watcher.cancel()
+                idle_watcher.cancel()
+                await asyncio.gather(watcher, idle_watcher, return_exceptions=True)
 
         asyncio.run(run())
 

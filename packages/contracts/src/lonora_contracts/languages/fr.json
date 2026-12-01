@@ -35,6 +35,7 @@
   "mandate_proposed": "Une carte de mandat attend votre appui dans la conversation : elle définit si votre agent trade seul ou vous demande d'abord.",
   "gateway_stopped": "Le service d'arrière-plan de Lonora s'est arrêté : les agents, routines, surveillances et vérifications de trades ne tournent plus jusqu'à son redémarrage.",
   "model_access_failed": "Un fournisseur de modèles a refusé le travail en arrière-plan, et les routines attendent que ce soit corrigé. Vérifiez la clé du modèle dans les réglages.",
+  "provider_usage_limited": "Limite d’utilisation du fournisseur atteinte",
   "model_access_failed_auth": "{provider} a rejeté la clé du modèle : le travail en arrière-plan s'est arrêté. Les routines attendent que vous enregistriez une nouvelle clé, et Lonora réessaie de temps en temps.",
   "model_access_failed_billing": "{provider} indique que le crédit est épuisé ou que l'abonnement a pris fin : le travail en arrière-plan s'est arrêté. Les routines attendent et Lonora réessaie de temps en temps, elles reprendront donc une fois le compte rechargé.",
   "model_access_failed_permission": "La clé {provider} n'a peut-être pas accès à ce modèle : le travail en arrière-plan sur ce modèle s'est arrêté. Ses routines attendent que vous choisissiez un autre modèle ou que le fournisseur autorise celui-ci, et Lonora réessaie de temps en temps.",

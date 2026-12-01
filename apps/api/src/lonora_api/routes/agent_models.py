@@ -10,14 +10,21 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import utcnow
-from lonora_contracts.model_routing import AgentModelChange, AgentModelRecord, Capability
+from lonora_contracts.model_routing import (
+    AgentModelChange,
+    AgentModelPreference,
+    AgentModelRecord,
+    Capability,
+)
 from lonora_core.user_error import LonoraError, ToolRefusal
-from lonora_db.agent_models import agent_model_record, change_agent_model
+from lonora_db.agent_models import RUN_MODEL_PROFILE, agent_model_record, change_agent_model
 from lonora_db.provider_accounts import provider_account, provider_accounts
+from lonora_db.schema import RunRow
 from lonora_db.usage import agent_usage
 from lonora_providers.catalog import catalog_models, model_label, validate_model_options
 from lonora_providers.credentials import ProviderCredentials
 from lonora_providers.registry import PROVIDERS
+from sqlalchemy import select
 
 from ..middleware.auth import require_owner, runtime
 
@@ -55,27 +62,66 @@ async def update(
         return await change_agent_model(session, owner.id, agent_id, body)
 
 
-@router.get("/{agent_id}/model/summary")
-async def summary(
-    request: Request, agent_id: str, owner: OwnerIdentity = Depends(require_owner)
-) -> dict[str, Any]:
-    """Everything the model card shows: the choice, the model answering now, the models
-    the owner can pick, and this agent's usage."""
+async def model_activity(request: Request, agent_id: str, owner: OwnerIdentity) -> dict[str, Any]:
     rt = runtime(request)
     services = rt.services(owner.id)
+    running = None
     async with rt.db.sessions() as session:
-        await agent_model_record(session, owner.id, agent_id)  # 404 for another owner's
-    credentials = ProviderCredentials(rt.db, services.secrets)
-    connected = [provider for provider in PROVIDERS if await credentials.configured(provider)]
+        record = await agent_model_record(session, owner.id, agent_id)
+        active = await session.scalar(
+            select(RunRow)
+            .where(
+                RunRow.agent_id == agent_id,
+                RunRow.status.in_(["leased", "running"]),
+                RunRow.lease_expires_at > utcnow(),
+            )
+            .order_by(RunRow.updated_at.desc())
+            .limit(1)
+        )
+        if active is not None and RUN_MODEL_PROFILE in active.model_metadata:
+            running = AgentModelPreference.model_validate(active.model_metadata[RUN_MODEL_PROFILE])
+    limit = None
     try:
         route = await services.router.route(
-            Capability.CONVERSATION, owner_id=owner.id, agent_id=agent_id
+            Capability.CONVERSATION,
+            owner_id=owner.id,
+            agent_id=agent_id,
+            run_preference=running,
         )
-        current = route.choices[0]
+        primary = route.choices[0]
+        current = next(
+            (choice for choice in route.choices if choice.identity() not in route.holds), None
+        )
+        if hold := route.holds.get(primary.identity()):
+            limit = {
+                "provider": primary.provider,
+                "account_id": primary.account_id,
+                "model": primary.model,
+                "reason": hold.reason,
+                "reset_at": hold.reset_at.isoformat() if hold.reset_at else None,
+                "using": current.model_dump(mode="json") if current else None,
+            }
     except LonoraError as error:
         if error.code != "model_not_configured":
             raise
         current = None
+    async with rt.db.sessions() as session:
+        return {
+            "current": await model_label(session, current),
+            "provider_limit": limit,
+            "applies_after_run": running is not None and running != record.preference,
+        }
+
+
+@router.get("/{agent_id}/model/summary")
+async def summary(
+    request: Request, agent_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    """The active and selected models, choices, and usage."""
+    rt = runtime(request)
+    activity = await model_activity(request, agent_id, owner)
+    credentials = ProviderCredentials(rt.db, rt.services(owner.id).secrets)
+    connected = [provider for provider in PROVIDERS if await credentials.configured(provider)]
     since = utcnow() - timedelta(days=USAGE_DAYS)
     async with rt.db.sessions() as session:
         record = await agent_model_record(session, owner.id, agent_id)
@@ -84,7 +130,7 @@ async def summary(
         usage = await agent_usage(session, owner.id, since, agent_id)
         return {
             "record": record.model_dump(mode="json"),
-            "current": await model_label(session, current),
+            **activity,
             "available": available,
             "connected_providers": list(
                 dict.fromkeys(

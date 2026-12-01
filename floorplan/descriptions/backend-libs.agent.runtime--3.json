@@ -83,6 +83,10 @@
     "packages/agent-runtime/src/lonora_agent/workspace_login.py": {
       "name": "Native workspace sign-in",
       "description": "Runs provider sign-in inside the named account home and forwards only the owner’s verification challenge."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_usage.py": {
+      "name": "Native usage windows",
+      "description": "Reads and normalizes allowance reports in the owner’s workspace."
     }
   }
 }

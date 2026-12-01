@@ -34,7 +34,8 @@ export type AttentionCode =
   | "secret_requested"
   | "mandate_proposed"
   | "gateway_stopped"
-  | "model_access_failed";
+  | "model_access_failed"
+  | "provider_usage_limited";
 /**
  * The events of mandate 11.4 (six kinds since Amendment 5) that need the owner, by code:
  * each is one item, ready at once and withdrawn when its card ends or its problem clears.
@@ -62,6 +63,7 @@ export const ATTENTION_EVENTS: Partial<Record<AttentionCode, AttentionEvent>> = 
   // provider refused access to background work (one item per route and cause).
   gateway_stopped: "background_health",
   model_access_failed: "background_health",
+  provider_usage_limited: "background_health",
 };
 /** A broker health problem (mandate 9.4): one item per account and problem. */
 export function isBrokerHealth(code: AttentionCode): boolean {

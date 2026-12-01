@@ -231,6 +231,7 @@ async def model_turn(
             selection.model,
             reply.usage,
             context_budget=reply.provider_metadata.get("context_budget", {}),
+            account_id=selection.account_id,
         ),
     )
     public_ids = public_broker_ids(messages)

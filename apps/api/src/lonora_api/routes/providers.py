@@ -5,9 +5,10 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, Request, Response
 from lonora_agent.workspace_program import frames, provider_user
 from lonora_auth.identity import OwnerIdentity
-from lonora_contracts.domain import Contract, new_id
+from lonora_contracts.domain import Contract, new_id, utcnow
 from lonora_contracts.model_catalog import (
     ModelDescriptor,
+    PlanUsageWindow,
     ProviderAccount,
     ProviderAccountCreate,
     ProviderCredential,
@@ -19,8 +20,11 @@ from lonora_db.lead import personal_agent_id
 from lonora_db.model_credentials import connection_setting
 from lonora_db.owner_actions import owner_action_data, propose
 from lonora_db.provider_accounts import provider_account, provider_accounts, put_provider_account
+from lonora_db.provider_usage import subscription_allowance
 from lonora_db.schema import SecretRow, SettingRow
 from lonora_db.threads import conversation_thread
+from lonora_db.transactions import owned_agent
+from lonora_db.usage import account_totals
 from lonora_providers.catalog import catalog_key, put_catalog, read_catalog
 from lonora_providers.chatgpt_sign_in import sign_in_enabled
 from lonora_providers.credentials import ProviderCredentials
@@ -35,6 +39,7 @@ from .model_router import answer_unconfigured
 router = APIRouter(prefix="/providers")
 WORKSPACE = WorkspaceClient()
 CATALOG = TypeAdapter(list[ModelDescriptor])
+WINDOWS = TypeAdapter(list[PlanUsageWindow])
 
 
 class ProgramLogin(Contract):
@@ -64,13 +69,13 @@ async def providers(
         if provider in OWNER_ENDPOINT:
             continue
         named = [account for account in accounts if account.provider == provider]
+        legacy = await credentials.configured(provider)
         item: dict[str, object] = {
             "id": provider,
-            "configured": any(account.status == "connected" for account in named)
-            or await credentials.configured(provider),
+            "configured": any(account.status == "connected" for account in named) or legacy,
+            "legacy_configured": legacy,
+            "accounts": [account.model_dump(mode="json") for account in named],
         }
-        if named or provider in WORKSPACE_PROVIDERS:
-            item["accounts"] = [account.model_dump(mode="json") for account in named]
         if provider in PROGRAMS:
             item["approved_version"] = PROGRAMS[provider].version
         if provider in SIGN_IN:
@@ -295,6 +300,51 @@ async def disconnect_key(
         )
         await put_provider_account(session, owner.id, updated)
     return updated
+
+
+@router.get("/{provider}/accounts/{account_id}/usage")
+async def account_usage(
+    request: Request,
+    provider: ProviderId,
+    account_id: str,
+    agent_id: str | None = None,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    db = runtime(request).db
+    async with db.sessions() as session:
+        account = await provider_account(session, owner.id, account_id)
+        if account.provider != provider:
+            raise LonoraError("provider_account_not_found", 404)
+        if agent_id is not None:
+            await owned_agent(session, owner.id, agent_id)
+        if account.access == "api_key":
+            return {
+                "kind": "api_key",
+                **await account_totals(session, owner.id, provider, account_id, utcnow(), agent_id),
+            }
+
+    async def read_plan() -> list[PlanUsageWindow] | None:
+        if not await WORKSPACE.ensure_running():
+            raise LonoraError("workspace_unavailable", 503)
+        command = shlex.join(("python3", "-m", "lonora_agent.workspace_usage", provider))
+        program = WORKSPACE.stream_program(
+            provider_user(owner.id, provider, account_id), command, seconds=45, environment={}
+        )
+        windows: list[PlanUsageWindow] = []
+        async with aclosing(program), aclosing(frames(program)) as stream:
+            async for message in stream:
+                if message.get("usage_error"):
+                    raise LonoraError("provider_usage_unavailable", 502)
+                try:
+                    windows = WINDOWS.validate_python(message.get("windows"))
+                except ValidationError:
+                    raise LonoraError("provider_usage_unavailable", 502) from None
+        return windows or None
+
+    reading = await subscription_allowance(
+        db, owner.id, account, read_plan if provider == "gemini_subscription" else None
+    )
+    return {"kind": "subscription", **reading.public()}
 
 
 @router.put("/{provider}/credential")

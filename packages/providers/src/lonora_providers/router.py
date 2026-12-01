@@ -16,13 +16,15 @@ import asyncio
 import logging
 import random
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import timedelta
 from time import monotonic
 
 from lonora_adapter_kit.model import ModelAdapter
 from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolDefinition
-from lonora_contracts.model_catalog import ModelDescriptor
+from lonora_contracts.domain import utcnow
+from lonora_contracts.model_catalog import ModelDescriptor, ProviderAccount
 from lonora_contracts.model_context import UNKNOWN_OUTPUT_TOKENS, ModelContextPolicy
 from lonora_contracts.model_routing import (
     TEXT_CAPABILITIES,
@@ -30,12 +32,19 @@ from lonora_contracts.model_routing import (
     AgentModelPreference,
     AgentModelRecord,
     Capability,
+    ModelAvailabilityHold,
     ModelSelection,
+    ProviderId,
 )
 from lonora_core.user_error import LonoraError
 from lonora_db.agent_models import MAXIMUM_CANDIDATES, model_candidates
 from lonora_db.client import Database
+from lonora_db.model_credentials import has_key
+from lonora_db.provider_accounts import provider_accounts
+from lonora_db.provider_holds import model_hold, record_model_hold
+from lonora_db.provider_usage import current_reading
 from lonora_db.transactions import SettingsRepository
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .catalog import catalog_key, provider_catalog
 from .context import (
@@ -76,6 +85,10 @@ class Route:
     choices: list[ModelSelection]
     policy: ModelContextPolicy
     catalogs: dict[str, list[ModelDescriptor]]
+    accounts: dict[str, ProviderAccount] = field(default_factory=dict[str, ProviderAccount])
+    holds: dict[tuple[str, str, str | None], ModelAvailabilityHold] = field(
+        default_factory=dict[tuple[str, str, str | None], ModelAvailabilityHold]
+    )
 
     def descriptor(self, selection: ModelSelection) -> ModelDescriptor | None:
         return next(
@@ -110,6 +123,50 @@ def plan_refused(selection: ModelSelection, error: ModelProviderError) -> bool:
         error.reason is FailureReason.MODEL_NOT_FOUND
         or (error.reason is FailureReason.FORMAT_ERROR and error.param == "model")
     )
+
+
+KEY_PROVIDER: dict[str, ProviderId] = {
+    "openai_chatgpt": "openai",
+    "claude_subscription": "anthropic",
+}
+
+
+async def automatic_backups(
+    session: AsyncSession,
+    capability: Capability,
+    primary: ModelSelection,
+    accounts: dict[str, ProviderAccount],
+) -> tuple[list[ModelSelection], list[ModelSelection]]:
+    """An alternate account for the same provider first, then other connected accounts."""
+    equivalent = KEY_PROVIDER.get(primary.provider, primary.provider)
+    same: list[ModelSelection] = []
+    other: list[ModelSelection] = []
+    for candidate in accounts.values():
+        if candidate.id == primary.account_id or candidate.status != "connected":
+            continue
+        models = [
+            model
+            for model in await provider_catalog(session, candidate.provider, candidate.id)
+            if agent_route_applies(capability, model)
+        ]
+        if not models:
+            continue
+        model = next((model for model in models if model.id == primary.model), models[0])
+        selection = ModelSelection(
+            provider=candidate.provider, account_id=candidate.id, model=model.id
+        )
+        (
+            same
+            if equivalent == KEY_PROVIDER.get(candidate.provider, candidate.provider)
+            else other
+        ).append(selection)
+    if equivalent != primary.provider and await has_key(session, equivalent):
+        models = await provider_catalog(session, equivalent)
+        eligible = [model for model in models if agent_route_applies(capability, model)]
+        if eligible:
+            model = next((model for model in eligible if model.id == primary.model), eligible[0])
+            same.append(ModelSelection(provider=equivalent, model=model.id))
+    return same, other
 
 
 def boosted_output(
@@ -184,6 +241,24 @@ class GlobalModelRouter:
                     run_choice=run_choice,
                     run_preference=run_preference,
                 )
+            preference = (
+                run_preference
+                if run_preference is not None
+                else (record.preference if record else None)
+            )
+            named = (
+                await provider_accounts(session, owner_id)
+                if owner_id
+                and (
+                    any(item.account_id for item in ordered)
+                    or (preference and preference.backup_mode == "automatic")
+                )
+                else []
+            )
+            accounts = {account.id: account for account in named}
+            if choices is None and ordered and preference and preference.backup_mode == "automatic":
+                same, other = await automatic_backups(session, capability, ordered[0], accounts)
+                ordered = [ordered[0], *same, *ordered[1:], *other]
             catalogs: dict[str, list[ModelDescriptor]] = {}
             for provider, account in dict.fromkeys(
                 (item.provider, item.account_id) for item in ordered
@@ -191,13 +266,36 @@ class GlobalModelRouter:
                 catalogs[catalog_key(provider, account)] = await provider_catalog(
                     session, provider, account
                 )
-        route = Route([], policy, catalogs)
+            holds: dict[tuple[str, str, str | None], ModelAvailabilityHold] = {}
+            if owner_id:
+                for selection in ordered:
+                    account = accounts.get(selection.account_id or "")
+                    if account is not None and (
+                        hold := await model_hold(session, owner_id, selection, account)
+                    ):
+                        holds[selection.identity()] = hold
+                    if account is not None and account.access != "api_key":
+                        cached = await current_reading(session, owner_id, account)
+                        reset = max(
+                            (
+                                window.resets_at
+                                for window in cached.windows
+                                if window.remaining == 0
+                                and window.resets_at > utcnow()
+                                and (window.model is None or window.model == selection.model)
+                            ),
+                            default=None,
+                        )
+                        existing = holds.get(selection.identity())
+                        if reset is not None and (existing is None or reset > existing.until):
+                            holds[selection.identity()] = ModelAvailabilityHold(
+                                reason="rate_limit",
+                                until=reset,
+                                reset_at=reset,
+                                account_revision=account.connection_revision,
+                            )
+        route = Route([], policy, catalogs, accounts, holds)
         owned: set[tuple[str, str, str | None]] = set()
-        preference = (
-            run_preference
-            if run_preference is not None
-            else (record.preference if record else None)
-        )
         if preference:
             chosen = [preference.primary, *preference.fallbacks]
             owned = {item.identity() for item in chosen if item}
@@ -209,6 +307,14 @@ class GlobalModelRouter:
             identity = selection.identity()
             if identity in seen:
                 continue
+            if owner_id and selection.account_id is not None:
+                account = route.accounts.get(selection.account_id)
+                if (
+                    account is None
+                    or account.provider != selection.provider
+                    or account.status != "connected"
+                ):
+                    continue
             if identity in owned and not agent_route_applies(
                 capability, route.descriptor(selection)
             ):
@@ -345,6 +451,20 @@ class GlobalModelRouter:
         failures: list[tuple[ModelSelection, ModelProviderError]] = []
         waits: list[float] = []
         for index, selection in enumerate(route.choices):
+            hold = route.holds.get(selection.identity())
+            if hold is not None:
+                remaining = max(0.0, (hold.until - utcnow()).total_seconds())
+                if remaining > 0:
+                    if owner_id and selection.account_id:
+                        async with self.db.sessions() as session, session.begin():
+                            await record_model_hold(
+                                session, owner_id, selection, hold, agent_id=agent_id
+                            )
+                    failure = ModelProviderError(FailureReason(hold.reason), retry_after=remaining)
+                    failure.provider = selection.provider
+                    failures.append((selection, failure))
+                    waits.append(remaining)
+                    continue
             alone = index == len(route.choices) - 1
             credentials_started = monotonic()
             workspace_program = selection.provider in WORKSPACE_PROVIDERS
@@ -416,6 +536,32 @@ class GlobalModelRouter:
                 recovery = RECOVERY[error.reason]
                 error.provider = selection.provider
                 seconds = self.health.record_failure(selection, fingerprint, error)
+                account = route.accounts.get(selection.account_id or "")
+                if (
+                    owner_id
+                    and account is not None
+                    and error.reason in (FailureReason.RATE_LIMIT, FailureReason.BILLING)
+                    and not error.inferred
+                ):
+                    now = utcnow()
+                    reset = (
+                        now + timedelta(seconds=error.retry_after)
+                        if error.retry_after is not None
+                        else None
+                    )
+                    hold = ModelAvailabilityHold(
+                        reason="rate_limit"
+                        if error.reason is FailureReason.RATE_LIMIT
+                        else "billing",
+                        until=reset or now + timedelta(seconds=max(seconds, 30.0)),
+                        reset_at=reset,
+                        account_revision=account.connection_revision,
+                    )
+                    async with self.db.sessions() as session, session.begin():
+                        await record_model_hold(
+                            session, owner_id, selection, hold, agent_id=agent_id
+                        )
+                    route.holds[selection.identity()] = hold
                 log.warning(
                     "model_candidate_failed provider=%s reason=%s status=%s benched_seconds=%s "
                     "param=%s",
@@ -447,11 +593,32 @@ class GlobalModelRouter:
                         "provider": failed.provider,
                         "model": failed.model,
                         "reason": error.reason.value,
+                        **({"account_id": failed.account_id} if failed.account_id else {}),
+                        **(
+                            {"reset_at": saved.reset_at.isoformat()}
+                            if (saved := route.holds.get(failed.identity())) and saved.reset_at
+                            else {}
+                        ),
                     }
                     for failed, error in failures
                 ]
             return reply, selection
-        raise self._exhausted(failures, waits)
+        exhausted = self._exhausted(failures, waits)
+        if route.holds and all(
+            failed.identity() in route.holds or error.reason is FailureReason.NOT_CONFIGURED
+            for failed, error in failures
+        ):
+            selection, hold = min(
+                [
+                    (item, route.holds[item.identity()])
+                    for item in route.choices
+                    if item.identity() in route.holds
+                ],
+                key=lambda pair: pair[1].until,
+            )
+            exhausted.availability = hold
+            exhausted.provider, exhausted.model, exhausted.account_id = selection.identity()
+        raise exhausted
 
     def _exhausted(
         self, failures: list[tuple[ModelSelection, ModelProviderError]], waits: list[float]

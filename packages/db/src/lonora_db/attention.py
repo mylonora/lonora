@@ -61,6 +61,7 @@ SYSTEM_ATTENTION = {
     "gateway_stopped": "action_required",
     # A model provider refused background work; only the owner can fix it (Amendment 5).
     "model_access_failed": "action_required",
+    "provider_usage_limited": "important_change",
 }
 
 

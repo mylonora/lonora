@@ -11,3 +11,4 @@ class UsageRecord:
     model: str
     tokens: TokenUsage
     context_budget: dict[str, Any] = field(default_factory=dict[str, Any])
+    account_id: str | None = None

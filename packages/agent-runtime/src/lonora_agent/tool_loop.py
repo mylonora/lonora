@@ -40,6 +40,7 @@ from dataclasses import replace
 from functools import partial
 from typing import Any, cast
 
+from lonora_adapter_kit.model_errors import ModelProviderError
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall, ToolDefinition
 from lonora_contracts.domain import utcnow
 from lonora_contracts.model_routing import Capability, ModelSelection
@@ -213,6 +214,12 @@ def selection_metadata(
     return {
         "provider": selection.provider,
         "model": selection.model,
+        **({"account_id": selection.account_id} if selection.account_id else {}),
+        **(
+            {"provider_fallbacks": reply.provider_metadata["route_failures"]}
+            if reply.provider_metadata.get("route_failures")
+            else {}
+        ),
         "capability": reply.provider_metadata.get("runtime_capability", capability.value),
         "stream_timings": reply.provider_metadata.get("stream_timings", {}),
         "visual_errors": reply.provider_metadata.get("visual_errors", []),
@@ -448,6 +455,14 @@ async def _execute_loop(
     async def save() -> None:
         await persist(context, state, messages, pending)
 
+    folded = run.model_metadata.get("coalesced_watch_count", 0)
+    if folded != state.get("coalesced_watch_count", 0):
+        if stale_head:
+            await refresh_context_head(context, registry, state, messages)
+            stale_head = False
+        state["coalesced_watch_count"] = folded
+        await save()
+
     async def refresh_after_steering() -> None:
         updated_skills = await refresh_skill_context(
             context, registry, messages, retained_ids=state.get("viewed_skill_ids", [])
@@ -668,6 +683,18 @@ async def _execute_loop(
                     "reason_code": RETRY_REASON,
                     "code": error.code,
                     "attempt": decision.failures,
+                    **(
+                        {
+                            "provider_hold": {
+                                "provider": error.provider,
+                                "account_id": error.account_id,
+                                "model": error.model,
+                                **error.availability.model_dump(mode="json"),
+                            }
+                        }
+                        if isinstance(error, ModelProviderError) and error.availability
+                        else {}
+                    ),
                 }
                 await save()
                 if decision.notify:

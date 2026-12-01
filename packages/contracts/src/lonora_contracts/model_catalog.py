@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AwareDatetime, Field, field_validator
 
 from .domain import Contract
 from .model_routing import ProviderId
@@ -45,3 +45,11 @@ class ProviderAccountCreate(Contract):
         if not value:
             raise ValueError("provider_account_name_required")
         return value
+
+
+class PlanUsageWindow(Contract):
+    kind: Literal["short", "weekly", "monthly", "included"]
+    remaining: float = Field(ge=0, le=1, allow_inf_nan=False)
+    resets_at: AwareDatetime
+    model: str | None = Field(default=None, max_length=200)
+    duration_minutes: int | None = Field(default=None, gt=0)
