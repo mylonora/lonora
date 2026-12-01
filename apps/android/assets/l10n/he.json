@@ -2499,5 +2499,10 @@
   "providerLimitReached": "{0} הגיע למגבלת השימוש",
   "providerBalanceSpent": "היתרה ב־{0} נגמרה",
   "providerBackupInUse": "משתמש כעת ב־{0}",
-  "attention.provider_usage_limited": "הושגה מגבלת השימוש של הספק"
+  "attention.provider_usage_limited": "הושגה מגבלת השימוש של הספק",
+  "deviceConnectorTitle": "חיבור מכשיר",
+  "deviceConnectorDownload": "שיתוף חבילת Lonora",
+  "deviceConnectorRevoke": "ניתוק מכשירים",
+  "deviceConnectorRevokeQuestion": "לנתק את כל המכשירים המשויכים לסוכן הזה?",
+  "deviceConnectorRevoked": "המכשירים נותקו."
 }

@@ -44,7 +44,7 @@ from lonora_adapter_kit.model_errors import ModelProviderError
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall, ToolDefinition
 from lonora_contracts.domain import utcnow
 from lonora_contracts.model_routing import Capability, ModelSelection
-from lonora_contracts.runs import WORK_TRIGGERS
+from lonora_contracts.runs import DEVICE_CONNECTOR, DEVICE_TOOL_CALL, WORK_TRIGGERS
 from lonora_core.run_state import is_background, may_end_silent
 from lonora_core.runtime_failure import DRAIN_REASON
 from lonora_core.user_error import LonoraError
@@ -55,6 +55,7 @@ from lonora_session.idempotency import stable_id
 from lonora_tools.base import run_scope
 from lonora_tools.context import ToolContext
 from lonora_tools.registry import ToolRegistry
+from lonora_tools.terminal import run_scan
 
 from .cancellation import cancellation_checkpoint
 from .context.financial_result import unverified_financial_result
@@ -98,6 +99,8 @@ from .model_recovery import (
     record_success,
 )
 from .model_runtime import model_turn
+from .progress import progress
+from .recovery import restore_execution
 from .runtime_notices import (
     NO_ANSWER,
     append_notice,
@@ -119,6 +122,7 @@ from .tool_block import (
 from .tool_exposure import inventory, native_definitions
 from .tool_guardrails import halt_reason
 from .tool_intent import start_budget_epoch
+from .workspace_mcp import REPLY_TOOL
 from .workspace_program import WorkspacePrograms
 
 log = logging.getLogger("lonora.tool_loop")
@@ -423,6 +427,8 @@ async def execute_tool_loop(
 ) -> LoopOutcome:
     async with context.db.sessions() as session:
         run = await require_lease(session, context.lease)
+    if run.trigger == DEVICE_CONNECTOR:
+        return await execute_device_call(context, registry, run)
     if context.workspace is None or not (
         context.workspace.present() or context.workspace.cloud_start_enabled()
     ):
@@ -435,6 +441,45 @@ async def execute_tool_loop(
         )
     finally:
         await programs.stop()
+
+
+async def execute_device_call(
+    context: ToolContext, registry: ToolRegistry, run: RunRow
+) -> LoopOutcome:
+    """One submitted tool call, with the same checkpoint and approval lifecycle."""
+    call = ToolCall.model_validate(run.model_metadata[DEVICE_TOOL_CALL])
+    state: dict[str, Any] = dict(run.execution_state)
+    messages, pending = restore_execution(state)
+
+    async def save() -> None:
+        await persist(context, state, messages, pending)
+
+    await cancellation_checkpoint(context)
+    await hand_back_if_draining(context, state, save)
+    if call.name == REPLY_TOOL:
+        answer = (await run_scan(context)).text(call.arguments["text"])
+        payload = {"name": call.name, "call_id": call.id}
+        await progress(context, "tool.started", payload)
+        await progress(context, "tool.completed", {**payload, "ok": True})
+        return LoopOutcome(answer, {"reply_outcome": "answered"})
+    if not messages:
+        messages.append(ModelMessage(role="assistant", content="", tool_calls=[call]))
+        pending.append(call)
+        state["instruction_skill_ids"] = []
+        await save()
+    if pending:
+        if retry_pending(state, pending[0]):
+            raise ToolRetryScheduled()
+        try:
+            outcome = await run_and_record_segment(
+                context, registry, state, messages, pending, {}, "device", save
+            )
+        finally:
+            if context.drain is not None:
+                context.drain.leave_effect()
+        if outcome is not None:
+            return outcome
+    return LoopOutcome("", {"reply_outcome": "silent"})
 
 
 async def _execute_loop(

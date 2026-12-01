@@ -90,25 +90,58 @@ class _ModelSectionState extends State<ModelSection> {
   );
 
   Json get _preference => asJson(asJson(_summary?['record'])['preference']);
+  bool get _hasAccounts => _summary?.containsKey('accounts') == true;
 
   String _identity(Json model) =>
       '${model['provider']}/${model['account_id']}/${model['model']}';
 
-  Future<Json?> _pickModel({Set<String> exclude = const {}}) async {
+  Future<Json?> _chooseFrom(List<Json> models, {bool free = false}) {
     final text = agentModelText(context.l10n.lang);
+    final primary = asJson(_preference['primary']);
+    return showLnSheet<Json>(
+      context,
+      title: text.chooseModel,
+      builder: (sheet) => SingleChildScrollView(
+        child: LnSection(
+          padding: EdgeInsets.zero,
+          footer: free ? sheet.t('providerFreeDetails') : text.ownerOnly,
+          children: [
+            for (final m in models)
+              ChoiceTile(
+                title: ltr(asStr(m['name'], asStr(m['model']))),
+                subtitle: _hasAccounts
+                    ? asString(m['account_name'])
+                    : ltr(asStr(m['provider'])),
+                selected: _identity(primary) == _identity(m),
+                onSelect: () => Navigator.of(sheet).pop(m),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<Json?> _pickModel({Set<String> exclude = const {}}) async {
     final all = asJsonList(_summary?['available'])
         .where((model) => !exclude.contains(_identity(model)))
         .toList();
     if (all.isEmpty) return null;
+    if (!_hasAccounts) {
+      final item = await _chooseFrom(all);
+      if (item == null) return null;
+      return {'provider': item['provider'], 'model': item['model']};
+    }
     final providers = {
       for (final model in all)
         asStr(model['provider']): providerName(asStr(model['provider'])),
     };
-    final provider = await _pickOption(
-      context.t('providerSelectProvider'),
-      providers,
-      selected: asString(asJson(_preference['primary'])['provider']),
-    );
+    final provider = providers.length == 1
+        ? providers.keys.first
+        : await _pickOption(
+            context.t('providerSelectProvider'),
+            providers,
+            selected: asString(asJson(_preference['primary'])['provider']),
+          );
     if (!mounted || provider == null) return null;
     final matching = all
         .where((model) => model['provider'] == provider)
@@ -127,28 +160,7 @@ class _ModelSectionState extends State<ModelSection> {
     final models = matching
         .where((model) => asStr(model['account_id']) == account)
         .toList();
-    final primary = asJson(_preference['primary']);
-    final chosen = await showLnSheet<Json>(
-      context,
-      title: text.chooseModel,
-      builder: (sheet) => SingleChildScrollView(
-        child: LnSection(
-          padding: EdgeInsets.zero,
-          footer: provider == 'opencode'
-              ? sheet.t('providerFreeDetails')
-              : text.ownerOnly,
-          children: [
-            for (final m in models)
-              ChoiceTile(
-                title: ltr(asStr(m['name'], asStr(m['model']))),
-                subtitle: asString(m['account_name']),
-                selected: _identity(primary) == _identity(m),
-                onSelect: () => Navigator.of(sheet).pop(m),
-              ),
-          ],
-        ),
-      ),
-    );
+    final chosen = await _chooseFrom(models, free: provider == 'opencode');
     if (chosen == null || !mounted) return null;
     final levels = chosen['reasoning_levels'];
     String? effort;
@@ -355,17 +367,18 @@ class _ModelSectionState extends State<ModelSection> {
               ),
             if (summary['applies_after_run'] == true)
               WrapTile(title: context.t('providerAppliesNextRun')),
-            WrapTile(
-              icon: FIcons.layers,
-              title: context.t('providerBackups'),
-              subtitle: context.t(
-                _preference['backup_mode'] == 'ordered'
-                    ? 'providerOrdered'
-                    : 'providerAutomatic',
+            if (_hasAccounts)
+              WrapTile(
+                icon: FIcons.layers,
+                title: context.t('providerBackups'),
+                subtitle: context.t(
+                  _preference['backup_mode'] == 'ordered'
+                      ? 'providerOrdered'
+                      : 'providerAutomatic',
+                ),
+                enabled: !_busy,
+                onTap: _backups,
               ),
-              enabled: !_busy,
-              onTap: _backups,
-            ),
             if (usesChatGptPlan(summary))
               WrapTile(
                 icon: FIcons.externalLink,

@@ -867,5 +867,10 @@
   "providerLimitReached": "انتهت حصة {0}",
   "providerBalanceSpent": "نفد رصيد {0}",
   "providerBackupInUse": "يعمل الآن على {0}",
-  "attention.provider_usage_limited": "بلغ المزوّد حدّ الاستخدام"
+  "attention.provider_usage_limited": "بلغ المزوّد حدّ الاستخدام",
+  "deviceConnectorTitle": "ربط جهاز",
+  "deviceConnectorDownload": "مشاركة حزمة لونورا",
+  "deviceConnectorRevoke": "فصل الأجهزة",
+  "deviceConnectorRevokeQuestion": "هل تفصل كل الأجهزة المرتبطة بهذا الوكيل؟",
+  "deviceConnectorRevoked": "تم فصل الأجهزة."
 }

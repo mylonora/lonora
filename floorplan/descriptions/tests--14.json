@@ -31,6 +31,10 @@
     "tests/test_provider_allowance.py": {
       "name": "Provider allowance tests",
       "description": "Verifies pacing, reconnects, and totals by provider account and agent."
+    },
+    "tests/test_device_connector.py": {
+      "name": "Device connector tests",
+      "description": "Tests owner authorization, one-agent scope and exact approval for orders opened or closed in Full mode."
     }
   }
 }

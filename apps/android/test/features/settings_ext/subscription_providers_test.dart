@@ -144,6 +144,7 @@ void main() {
                 'preference': {'primary': selected, 'backup_mode': 'automatic'},
               },
               'current': {...selected, 'name': 'Sonnet'},
+              'accounts': [],
               'available': [
                 {
                   ...selected,

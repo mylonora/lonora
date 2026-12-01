@@ -867,5 +867,10 @@
   "providerLimitReached": "{0} reached its usage limit",
   "providerBalanceSpent": "{0} is out of credit",
   "providerBackupInUse": "Now using {0}",
-  "attention.provider_usage_limited": "Provider usage limit reached"
+  "attention.provider_usage_limited": "Provider usage limit reached",
+  "deviceConnectorTitle": "Connect a device",
+  "deviceConnectorDownload": "Share the Lonora package",
+  "deviceConnectorRevoke": "Disconnect devices",
+  "deviceConnectorRevokeQuestion": "Disconnect every device linked to this agent?",
+  "deviceConnectorRevoked": "Devices disconnected."
 }

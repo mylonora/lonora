@@ -18,6 +18,7 @@ do not pass through it.
 """
 
 from lonora_contracts.account import Order, Position
+from lonora_contracts.runs import DEVICE_CONNECTOR
 from lonora_contracts.trading import TradeRequest
 from lonora_core.user_error import LonoraError
 from lonora_db.agent_permissions import effective_permission
@@ -75,11 +76,12 @@ async def require_operation_permission(
     agent = await acting_agent(session, owner_id, run.agent_id)
     reduces = bool(reducing) or (reducing is None and may_reduce_risk(request))
     require_pause_allows(agent, reduces=reduces)
+    outside = run.trigger == DEVICE_CONNECTOR
     if account_authority_id:
         # A signed grant's old path, unchanged until grants are deleted.
         if level != "autonomous":
             raise LonoraError("trade_approval_required", 403)
-        if not await provisional_voice(session, run):
+        if not outside and not await provisional_voice(session, run):
             return
         await require_exact_approval(session, owner_id, run, request)
         return
@@ -98,6 +100,9 @@ async def require_operation_permission(
                 agent.manages_all_positions or await owner_asked(session, run, owner_message_id)
             ):
                 raise LonoraError("ticket_not_owned", 403)
+    if outside:
+        await require_exact_approval(session, owner_id, run, request)
+        return
     if reduces:
         return  # Risk-reducing needs no approval in either mode (4.1).
     if agent.trading_mode == "full" and not on_ask_agents_ticket:

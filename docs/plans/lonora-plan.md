@@ -486,7 +486,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [ ] 5.7 Backup models, limits and return
 - [ ] 5.8 Android provider and agent model settings
 - [ ] 5.9 The same agent, proven
-- [ ] 5.10 The package on the owner's own devices
+- [x] 5.10 The package on the owner's own devices
 - [ ] 5.11 Show subscription allowance and API-key usage
 - [ ] Phase 5 gate passed and merged to `main`
 
@@ -596,6 +596,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 5.7 applies the ordered list exactly and automatic backups consider another connected account for the same provider first. A named account's hold uses its connection revision. A newly connected account starts fresh. A waiting watch folds further observations from the same watch into its queued run, with outside-content labels. Its watch receipts are retained. The model summary exposes the held choice, any provider reset and the backup in use.
 - 5.8 adds named accounts, the native program sign-in and the agent's model and backup settings on Android. Accounts already connected before this phase can still manage their legacy key or ChatGPT sign-in.
 - 5.10 provides the package from each installation to its owner as part of the owner's release.
+- 5.10 uses OAuth authorization-code sign-in with PKCE on the installation HTTPS address. The owner shares the ZIP from the agent's settings. A portable stdio bridge makes the same connection available to the four programs and keeps the one-hour token in that computer's private state directory. The owner can revoke the agent's device connections from the app. A device can read through the agent's tools, reply, and propose cards and trades. It cannot change standing instructions, delegate work or run terminal commands in the installation. Every broker mutation waits for its own approval, including a risk-reducing request. The regression test exercises a Full agent and a simulation account through approval, execution, replay and revocation.
 - 5.11 uses one reading per account every five minutes and backs off up to an hour, following the OpenBot usage pacing design. An account connection change creates a fresh reading and old in-flight responses cannot repopulate it.
 - 5.11 has the account usage endpoint and tests for a shared read, backoff, reconnects and named API key totals. The workspace records structured allowance windows from provider output and calls Antigravity's own usage command. A provider with no recognized report returns the unreported state. The ChatGPT transport remains direct and its dedicated rate-limit reader remains open.
 - 5.11 uses one allowance view in provider settings and in the agent's model settings and conversation header. Test plenty of allowance, near exhaustion, a backup in use, and unavailable reporting in Arabic and English with both themes. The Android settings and status-line suite passed 210 checks with seven existing skips.
@@ -626,6 +627,7 @@ What only the owner can do, in order, with what he should see.
 - Phase 5, on the phone after the owner releases the update: connect the four subscriptions and assign one each to four agents. Choose OpenCode's free models for a fifth. See each answer, send a card and react to a watch.
 - Phase 5, in the model picker: check the note that OpenCode's free models change over time, have their own usage limits, and their providers may use conversations to improve their models.
 - Phase 5, in AI providers: name two accounts for one provider. From an agent's settings and its chat model card, choose an account and supported reasoning level and arrange its backups.
+- Phase 5, from an agent's settings share the device package and follow the included sign-in steps on the owner's computer. On a demo account, request an order from that device using a Full agent. The app should show a Trade Approval card and nothing should reach the broker before approval.
 - Phase 5, on the phone: check the subscription windows or API-key totals under the provider account and in the agent's model settings. Tap the ring in a subscription agent's conversation header to see the reset times and backup.
 - Phase 5: a provider that disagrees may restrict the customer's subscription account. Lonora follows the agent's backup settings, which can include the customer's API key for that provider.
 - Phase 6, on the server: after the pull and restart above, `sudo customer.sh release <the commit on main>` and `sudo customer.sh app-release <the commit on main>`. The website's language menu (top of the page) lists the fifteen languages.

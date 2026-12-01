@@ -2489,5 +2489,10 @@
   "providerLimitReached": "{0} alcanzó su límite de uso",
   "providerBalanceSpent": "{0} se quedó sin saldo",
   "providerBackupInUse": "Ahora usa {0}",
-  "attention.provider_usage_limited": "Se alcanzó el límite de uso del proveedor"
+  "attention.provider_usage_limited": "Se alcanzó el límite de uso del proveedor",
+  "deviceConnectorTitle": "Conectar un dispositivo",
+  "deviceConnectorDownload": "Compartir el paquete de Lonora",
+  "deviceConnectorRevoke": "Desconectar dispositivos",
+  "deviceConnectorRevokeQuestion": "¿Desconectar todos los dispositivos vinculados a este agente?",
+  "deviceConnectorRevoked": "Dispositivos desconectados."
 }

@@ -17,5 +17,9 @@ async def state(
         value = await agent_live_state(session, owner.id, agent_id, readiness=True)
     activity = await model_activity(request, agent_id, owner)
     return value.model_copy(
-        update={"current_model": activity["current"], "provider_limit": activity["provider_limit"]}
+        update={
+            "current_model": activity["current"],
+            "provider_limit": activity["provider_limit"],
+            "device_connector": runtime(request).settings.allowed_origin.startswith("https://"),
+        }
     )

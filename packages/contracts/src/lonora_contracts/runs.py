@@ -4,6 +4,9 @@ from pydantic import Field
 
 from .domain import Contract
 
+DEVICE_CONNECTOR = "device_connector"
+DEVICE_TOOL_CALL = "device_tool_call"
+
 WORK_TRIGGERS = frozenset(
     {
         "tickets",

@@ -2479,5 +2479,10 @@
   "providerLimitReached": "{0} 已达到用量上限",
   "providerBalanceSpent": "{0} 的余额已用完",
   "providerBackupInUse": "当前使用 {0}",
-  "attention.provider_usage_limited": "已达到服务商用量上限"
+  "attention.provider_usage_limited": "已达到服务商用量上限",
+  "deviceConnectorTitle": "连接设备",
+  "deviceConnectorDownload": "分享 Lonora 安装包",
+  "deviceConnectorRevoke": "断开设备连接",
+  "deviceConnectorRevokeQuestion": "断开与此代理关联的所有设备吗？",
+  "deviceConnectorRevoked": "设备已断开连接。"
 }

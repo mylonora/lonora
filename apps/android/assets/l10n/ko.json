@@ -2479,5 +2479,10 @@
   "providerLimitReached": "{0} 사용 한도에 도달했습니다",
   "providerBalanceSpent": "{0} 잔액이 소진되었습니다",
   "providerBackupInUse": "현재 {0} 사용 중",
-  "attention.provider_usage_limited": "제공자의 사용 한도에 도달했습니다"
+  "attention.provider_usage_limited": "제공자의 사용 한도에 도달했습니다",
+  "deviceConnectorTitle": "기기 연결",
+  "deviceConnectorDownload": "Lonora 패키지 공유",
+  "deviceConnectorRevoke": "기기 연결 해제",
+  "deviceConnectorRevokeQuestion": "이 에이전트에 연결된 모든 기기를 해제할까요?",
+  "deviceConnectorRevoked": "기기 연결이 해제되었습니다."
 }

@@ -87,6 +87,14 @@
     "packages/agent-runtime/src/lonora_agent/workspace_usage.py": {
       "name": "Native usage windows",
       "description": "Reads and normalizes allowance reports in the owner’s workspace."
+    },
+    "packages/agent-runtime/resources/device-connector/lonora-device.py": {
+      "name": "Desktop MCP bridge",
+      "description": "Runs device OAuth and forwards stdio requests to the owner’s installation."
+    },
+    "packages/agent-runtime/resources/device-connector/README.md": {
+      "name": "Desktop connector instructions",
+      "description": "Installs the canonical Lonora prompt and skills in the owner’s program and explains device sign-in."
     }
   }
 }

@@ -2489,5 +2489,10 @@
   "providerLimitReached": "{0} kullanım sınırına ulaştı",
   "providerBalanceSpent": "{0} bakiyesi tükendi",
   "providerBackupInUse": "Şimdi {0} kullanılıyor",
-  "attention.provider_usage_limited": "Sağlayıcının kullanım sınırına ulaşıldı"
+  "attention.provider_usage_limited": "Sağlayıcının kullanım sınırına ulaşıldı",
+  "deviceConnectorTitle": "Cihaz bağla",
+  "deviceConnectorDownload": "Lonora paketini paylaş",
+  "deviceConnectorRevoke": "Cihazların bağlantısını kes",
+  "deviceConnectorRevokeQuestion": "Bu ajana bağlı tüm cihazların bağlantısı kesilsin mi?",
+  "deviceConnectorRevoked": "Cihazların bağlantısı kesildi."
 }

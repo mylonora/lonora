@@ -2479,5 +2479,10 @@
   "providerLimitReached": "{0}が利用上限に達しました",
   "providerBalanceSpent": "{0}の残高が不足しています",
   "providerBackupInUse": "現在は{0}を使用中",
-  "attention.provider_usage_limited": "プロバイダーの利用上限に達しました"
+  "attention.provider_usage_limited": "プロバイダーの利用上限に達しました",
+  "deviceConnectorTitle": "端末を接続",
+  "deviceConnectorDownload": "Lonora パッケージを共有",
+  "deviceConnectorRevoke": "端末の接続を解除",
+  "deviceConnectorRevokeQuestion": "このエージェントに接続されているすべての端末を解除しますか？",
+  "deviceConnectorRevoked": "端末の接続を解除しました。"
 }

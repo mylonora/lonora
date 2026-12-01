@@ -2489,5 +2489,10 @@
   "providerLimitReached": "{0} heeft de gebruikslimiet bereikt",
   "providerBalanceSpent": "Het tegoed bij {0} is op",
   "providerBackupInUse": "Gebruikt nu {0}",
-  "attention.provider_usage_limited": "Gebruikslimiet van de aanbieder bereikt"
+  "attention.provider_usage_limited": "Gebruikslimiet van de aanbieder bereikt",
+  "deviceConnectorTitle": "Een apparaat verbinden",
+  "deviceConnectorDownload": "Het Lonora-pakket delen",
+  "deviceConnectorRevoke": "Apparaten ontkoppelen",
+  "deviceConnectorRevokeQuestion": "Alle apparaten van deze agent ontkoppelen?",
+  "deviceConnectorRevoked": "Apparaten ontkoppeld."
 }

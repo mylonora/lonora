@@ -2489,5 +2489,10 @@
   "providerLimitReached": "{0} hat das Nutzungslimit erreicht",
   "providerBalanceSpent": "Das Guthaben bei {0} ist aufgebraucht",
   "providerBackupInUse": "Verwendet jetzt {0}",
-  "attention.provider_usage_limited": "Nutzungslimit des Anbieters erreicht"
+  "attention.provider_usage_limited": "Nutzungslimit des Anbieters erreicht",
+  "deviceConnectorTitle": "Gerät verbinden",
+  "deviceConnectorDownload": "Lonora-Paket teilen",
+  "deviceConnectorRevoke": "Geräte trennen",
+  "deviceConnectorRevokeQuestion": "Alle mit diesem Agenten verbundenen Geräte trennen?",
+  "deviceConnectorRevoked": "Geräte getrennt."
 }

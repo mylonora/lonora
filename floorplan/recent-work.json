@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T15:25:23Z",
+  "updatedAt": "2026-12-01T16:27:32Z",
   "tasks": [
     {
       "title": "Provider program transport for Lonora agents",
@@ -90,6 +90,26 @@
           "ref": "apps/android/test/features/settings_ext/subscription_providers_test.dart",
           "change": "new",
           "note": "Checks the named settings screens and subscription allowance in both themes and reading directions."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/device_connector.py",
+          "change": "new",
+          "note": "Exports the owner’s agent package and binds HTTPS MCP to one agent through browser OAuth."
+        },
+        {
+          "ref": "packages/agent-runtime/resources/device-connector/lonora-device.py",
+          "change": "new",
+          "note": "Runs the device authorization flow and forwards stdio requests to the owner’s installation."
+        },
+        {
+          "ref": "packages/agent-runtime/resources/device-connector/README.md",
+          "change": "new",
+          "note": "Installs the canonical Lonora prompt and skills in the owner’s program and explains device sign-in."
+        },
+        {
+          "ref": "tests/test_device_connector.py",
+          "change": "new",
+          "note": "Tests owner authorization, one-agent scope and exact approval for orders opened or closed in Full mode."
         }
       ]
     },

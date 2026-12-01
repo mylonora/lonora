@@ -8,7 +8,7 @@ import asyncio
 import json
 import secrets
 import socket
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from hmac import compare_digest
@@ -40,6 +40,95 @@ def rpc_error(identity: object, code: int, message: str) -> JSONResponse:
     return JSONResponse(
         {"jsonrpc": "2.0", "id": identity, "error": {"code": code, "message": message}}
     )
+
+
+def rpc_result(identity: int | str, content: list[dict[str, str]], *, failed: bool) -> JSONResponse:
+    return JSONResponse(
+        {
+            "jsonrpc": "2.0",
+            "id": identity,
+            "result": {"content": content, "isError": failed},
+        }
+    )
+
+
+def describe_tools(
+    registry: ToolRegistry, definitions: list[ToolDefinition]
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "name": item.name,
+            "description": item.description,
+            "inputSchema": item.parameters,
+            "annotations": {"readOnlyHint": registry.tools[item.name].read_only},
+            "_meta": {"lonora/returnsUntrustedContent": returns_external_content(item.name)},
+        }
+        for item in definitions
+    ] + [
+        {
+            "name": REPLY_TOOL,
+            "description": "Finish this turn with your reply in Lonora's conversation.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"text": {"type": "string", "minLength": 1}},
+                "required": ["text"],
+                "additionalProperties": False,
+            },
+            "annotations": {"readOnlyHint": False},
+        }
+    ]
+
+
+async def dispatch_rpc(
+    request: Request,
+    describe: Callable[[], list[dict[str, Any]]],
+    invoke: Callable[[int | str, dict[str, Any]], Awaitable[Response]],
+) -> Response:
+    payload = bytearray()
+    async for part in request.stream():
+        if len(payload) + len(part) > MAX_REQUEST:
+            return Response(status_code=413)
+        payload.extend(part)
+    try:
+        message = json.loads(payload)
+    except (ValueError, RecursionError):
+        return rpc_error(None, -32700, "Invalid JSON")
+    if not isinstance(message, dict):
+        return rpc_error(None, -32600, "Invalid request")
+    message = cast(dict[str, Any], message)
+    if message.get("jsonrpc") != "2.0":
+        return rpc_error(None, -32600, "Invalid request")
+    identity, method = message.get("id"), message.get("method")
+    if "id" not in message and isinstance(method, str) and method.startswith("notifications/"):
+        return Response(status_code=202)
+    if (
+        not isinstance(identity, int | str)
+        or isinstance(identity, bool)
+        or not isinstance(method, str)
+    ):
+        return rpc_error(None, -32600, "Invalid request")
+    params = message.get("params", {})
+    if not isinstance(params, dict):
+        return rpc_error(identity, -32602, "Invalid params")
+    params = cast(dict[str, Any], params)
+    if method == "tools/call":
+        return await invoke(identity, params)
+    if method == "initialize":
+        version = params.get("protocolVersion")
+        result: dict[str, Any] = {
+            "protocolVersion": version
+            if isinstance(version, str) and version in PROTOCOLS
+            else "2025-06-18",
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "Lonora", "version": "0.2.0"},
+        }
+    elif method == "tools/list":
+        result = {"tools": describe()}
+    elif method == "ping":
+        result = {}
+    else:
+        return rpc_error(identity, -32601, "Method not found")
+    return JSONResponse({"jsonrpc": "2.0", "id": identity, "result": result})
 
 
 class WorkspaceMcp:
@@ -75,28 +164,7 @@ class WorkspaceMcp:
             self.settle(call_id, '{"ok":false,"code":"run_ended"}')
 
     def describe(self) -> list[dict[str, Any]]:
-        return [
-            {
-                "name": item.name,
-                "description": item.description,
-                "inputSchema": item.parameters,
-                "annotations": {"readOnlyHint": self.registry.tools[item.name].read_only},
-                "_meta": {"lonora/returnsUntrustedContent": returns_external_content(item.name)},
-            }
-            for item in self._definitions.values()
-        ] + [
-            {
-                "name": REPLY_TOOL,
-                "description": "Finish this turn with your reply in Lonora's conversation.",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {"text": {"type": "string", "minLength": 1}},
-                    "required": ["text"],
-                    "additionalProperties": False,
-                },
-                "annotations": {"readOnlyHint": False},
-            }
-        ]
+        return describe_tools(self.registry, list(self._definitions.values()))
 
     async def _invoke(self, identity: int | str, params: dict[str, Any]) -> Response:
         if self._closed or monotonic() >= self.expires:
@@ -125,16 +193,7 @@ class WorkspaceMcp:
             self._calls.put_nowait(call)
         content = await asyncio.shield(invocation.result)
         result = cast(dict[str, Any], json.loads(content[0]["text"]))
-        return JSONResponse(
-            {
-                "jsonrpc": "2.0",
-                "id": identity,
-                "result": {
-                    "content": content,
-                    "isError": result.get("ok") is False,
-                },
-            }
-        )
+        return rpc_result(identity, content, failed=result.get("ok") is False)
 
     async def handle(self, request: Request) -> Response:
         if request.headers.get("origin") is not None:
@@ -148,51 +207,7 @@ class WorkspaceMcp:
             )
         ):
             return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
-        payload = bytearray()
-        async for part in request.stream():
-            if len(payload) + len(part) > MAX_REQUEST:
-                return Response(status_code=413)
-            payload.extend(part)
-        try:
-            message = json.loads(payload)
-        except (ValueError, RecursionError):
-            return rpc_error(None, -32700, "Invalid JSON")
-        if not isinstance(message, dict):
-            return rpc_error(None, -32600, "Invalid request")
-        message = cast(dict[str, Any], message)
-        if message.get("jsonrpc") != "2.0":
-            return rpc_error(None, -32600, "Invalid request")
-        identity, method = message.get("id"), message.get("method")
-        if "id" not in message and isinstance(method, str) and method.startswith("notifications/"):
-            return Response(status_code=202)
-        if (
-            not isinstance(identity, int | str)
-            or isinstance(identity, bool)
-            or not isinstance(method, str)
-        ):
-            return rpc_error(None, -32600, "Invalid request")
-        params = message.get("params", {})
-        if not isinstance(params, dict):
-            return rpc_error(identity, -32602, "Invalid params")
-        params = cast(dict[str, Any], params)
-        if method == "tools/call":
-            return await self._invoke(identity, params)
-        if method == "initialize":
-            version = params.get("protocolVersion")
-            result: dict[str, Any] = {
-                "protocolVersion": version
-                if isinstance(version, str) and version in PROTOCOLS
-                else "2025-06-18",
-                "capabilities": {"tools": {}},
-                "serverInfo": {"name": "Lonora", "version": "0.2.0"},
-            }
-        elif method == "tools/list":
-            result = {"tools": self.describe()}
-        elif method == "ping":
-            result = {}
-        else:
-            return rpc_error(identity, -32601, "Method not found")
-        return JSONResponse({"jsonrpc": "2.0", "id": identity, "result": result})
+        return await dispatch_rpc(request, self.describe, self._invoke)
 
 
 class _SocketServer(uvicorn.Server):

@@ -12,8 +12,11 @@ import 'package:async_redux/async_redux.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../app/routes.dart';
+import '../../app/services.dart';
 import '../../avatar/avatar.dart';
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
@@ -58,8 +61,53 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
   bool _savingIdentity = false;
   bool _savingInstructions = false;
   bool _busy = false;
+  bool _sharingDevicePackage = false;
 
   String get _id => widget.agentId;
+
+  String get _deviceConnectorPath =>
+      '/agents/${Uri.encodeComponent(_id)}/device-connector';
+
+  Future<void> _shareDevicePackage() async {
+    setState(() => _sharingDevicePackage = true);
+    try {
+      final directory = await getTemporaryDirectory();
+      final path =
+          '${directory.path}/lonora-device-${Uri.encodeComponent(_id)}.zip';
+      await api.downloadTo(_deviceConnectorPath, path);
+      if (mounted) {
+        await SharePlus.instance.share(
+          ShareParams(files: [XFile(path, mimeType: 'application/zip')]),
+        );
+      }
+    } catch (error) {
+      if (mounted) showErrorToast(context, error);
+    } finally {
+      if (mounted) setState(() => _sharingDevicePackage = false);
+    }
+  }
+
+  Future<void> _disconnectDevices() async {
+    final confirmed = await showLnConfirm(
+      context,
+      title: context.t('deviceConnectorRevokeQuestion'),
+      confirmLabel: context.t('deviceConnectorRevoke'),
+      cancelLabel: context.t('sh_cancel'),
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _sharingDevicePackage = true);
+    try {
+      await api.delete(_deviceConnectorPath);
+      if (mounted) {
+        LnToast.show(context, context.t('deviceConnectorRevoked'));
+      }
+    } catch (error) {
+      if (mounted) showErrorToast(context, error);
+    } finally {
+      if (mounted) setState(() => _sharingDevicePackage = false);
+    }
+  }
 
   @override
   void initState() {
@@ -382,6 +430,27 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
       ),
       const SectionGap(),
       ModelSection(agentId: agent.id),
+      if (_live?['device_connector'] == true) ...[
+        const SectionGap(),
+        LnSection(
+          title: l10n.t('deviceConnectorTitle'),
+          children: [
+            LnListTile(
+              icon: FIcons.download,
+              title: l10n.t('deviceConnectorDownload'),
+              enabled: !_sharingDevicePackage,
+              onTap: _shareDevicePackage,
+            ),
+            LnListTile(
+              icon: LnIcons.logOut,
+              title: l10n.t('deviceConnectorRevoke'),
+              destructive: true,
+              enabled: !_sharingDevicePackage,
+              onTap: _disconnectDevices,
+            ),
+          ],
+        ),
+      ],
       if (hasMode) ...[
         const SectionGap(),
         MandateSection(

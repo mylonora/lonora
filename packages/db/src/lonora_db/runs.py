@@ -2,7 +2,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from lonora_contracts.domain import utcnow
-from lonora_contracts.runs import WORK_TRIGGERS, Lease, RunFailure, RunRequest
+from lonora_contracts.runs import (
+    DEVICE_CONNECTOR,
+    DEVICE_TOOL_CALL,
+    WORK_TRIGGERS,
+    Lease,
+    RunFailure,
+    RunRequest,
+)
 from lonora_core.run_state import (
     BACKGROUND_KEY,
     HELD_OUTCOMES,
@@ -160,10 +167,13 @@ async def create_run(
     run_id: str | None = None,
     *,
     held_while_paused: bool = False,
+    device_call: dict[str, Any] | None = None,
 ) -> RunRow:
     """``held_while_paused``: a server notice that must reach the agent (a card it raised
     ended) is queued for a paused agent and held until it is resumed, instead of
     refused (4.7.1)."""
+    if (request.trigger == DEVICE_CONNECTOR) != (device_call is not None):
+        raise LonoraError("device_tool_call_forbidden", 403)
     thread = await owned_thread(session, owner_id, request.thread_id, lock=True)
     agent = await owned_agent(session, owner_id, request.agent_id)
     if thread.agent_id and thread.agent_id != agent.id:
@@ -244,6 +254,7 @@ async def create_run(
                 STREAM_KEY,
                 RUN_MODEL_PROFILE,
                 RUN_PROGRAM_SESSIONS,
+                DEVICE_TOOL_CALL,
                 "coalesced_watch_count",
                 "coalesced_watch_observations",
                 "result_message_id",
@@ -267,6 +278,8 @@ async def create_run(
             }
         },
     )
+    if device_call is not None:
+        row.model_metadata[DEVICE_TOOL_CALL] = device_call
     if (
         request.trigger == "follow_up"
         and parent is not None

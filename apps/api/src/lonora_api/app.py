@@ -22,6 +22,7 @@ ROUTES = (
     "version",
     "auth",
     "device_authority",
+    "device_connector",
     "push_devices",
     "app_opens",
     "account_authority",

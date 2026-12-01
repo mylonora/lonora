@@ -2509,5 +2509,10 @@
   "providerLimitReached": "Достигнут лимит {0}",
   "providerBalanceSpent": "Баланс {0} исчерпан",
   "providerBackupInUse": "Сейчас используется {0}",
-  "attention.provider_usage_limited": "Достигнут лимит использования поставщика"
+  "attention.provider_usage_limited": "Достигнут лимит использования поставщика",
+  "deviceConnectorTitle": "Подключить устройство",
+  "deviceConnectorDownload": "Поделиться пакетом Lonora",
+  "deviceConnectorRevoke": "Отключить устройства",
+  "deviceConnectorRevokeQuestion": "Отключить все устройства, связанные с этим агентом?",
+  "deviceConnectorRevoked": "Устройства отключены."
 }
