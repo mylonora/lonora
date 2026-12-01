@@ -16,6 +16,10 @@ const Map<String, String> providerNames = {
   'deepseek': 'DeepSeek',
   'zai': 'Z.ai',
   'openrouter': 'OpenRouter',
+  'claude_subscription': 'Claude',
+  'gemini_subscription': 'Gemini',
+  'grok_subscription': 'Grok',
+  'opencode': 'OpenCode',
 };
 
 String providerName(String id) => providerNames[id] ?? id;
@@ -28,21 +32,135 @@ class ProviderStatus {
     required this.id,
     required this.configured,
     this.signIn,
+    this.accounts = const [],
+    this.approvedVersion,
+    this.supportsAccounts = false,
+    this.legacyConfigured,
   });
 
   factory ProviderStatus.fromJson(Json j) => ProviderStatus(
     id: asStr(j['id']),
     configured: asBool(j['configured']),
     signIn: j['sign_in'] is Map ? asJson(j['sign_in']) : null,
+    accounts: asJsonList(j['accounts'])
+        .map(ProviderAccountInfo.fromJson)
+        .toList(),
+    approvedVersion: asString(j['approved_version']),
+    supportsAccounts: j.containsKey('accounts'),
+    legacyConfigured: j.containsKey('legacy_configured')
+        ? asBool(j['legacy_configured'])
+        : null,
   );
 
   final String id;
   final bool configured;
   final Json? signIn;
+  final List<ProviderAccountInfo> accounts;
+  final String? approvedVersion;
+  final bool supportsAccounts;
+  final bool? legacyConfigured;
 
   /// The ChatGPT plan signs in from its Secret card in chat: it takes no key here.
-  bool get takesKey => id != chatgptProvider;
+  bool get takesKey => id != chatgptProvider && approvedVersion == null;
 }
+
+@immutable
+class ProviderAccountInfo {
+  const ProviderAccountInfo({
+    required this.id,
+    required this.name,
+    required this.access,
+    required this.status,
+    this.programVersion,
+  });
+
+  factory ProviderAccountInfo.fromJson(Json json) => ProviderAccountInfo(
+    id: asStr(json['id']),
+    name: asStr(json['name']),
+    access: asStr(json['access']),
+    status: asStr(json['status']),
+    programVersion: asString(json['program_version']),
+  );
+
+  final String id;
+  final String name;
+  final String access;
+  final String status;
+  final String? programVersion;
+
+  bool get connected => status == 'connected';
+}
+
+String providerAccountPath(String provider, String account) =>
+    '/providers/${Uri.encodeComponent(provider)}/accounts/${Uri.encodeComponent(account)}';
+
+Future<ProviderAccountInfo> createProviderAccount(
+  String provider,
+  String name,
+  String access,
+) async => ProviderAccountInfo.fromJson(
+  asJson(
+    await api.post('/providers/${Uri.encodeComponent(provider)}/accounts', {
+      'name': name,
+      'access': access,
+    }),
+  ),
+);
+
+Future<Json> providerLogin(
+  String provider,
+  String account,
+  String action, {
+  String? attempt,
+  String? code,
+}) async {
+  final path = '${providerAccountPath(provider, account)}/login';
+  final body = {'action': action, 'attempt_id': ?attempt, 'code': ?code};
+  return asJson(
+    action == 'start'
+        ? await api.postWithin(path, body, const Duration(minutes: 4))
+        : await api.post(path, body),
+  );
+}
+
+Future<Json> providerSecretCard(String provider, String account) async =>
+    asJson(
+      await api.post('${providerAccountPath(provider, account)}/key-card'),
+    );
+
+Future<void> refreshProviderAccount(String provider, String account) async {
+  await api.postWithin(
+    '${providerAccountPath(provider, account)}/refresh',
+    const <String, Object?>{},
+    const Duration(minutes: 4),
+  );
+}
+
+Future<void> disconnectProviderAccount(
+  String provider,
+  ProviderAccountInfo account,
+) async {
+  if (account.access == 'api_key') {
+    await api.delete('${providerAccountPath(provider, account.id)}/credential');
+  } else if (provider == chatgptProvider) {
+    await api.post(
+      '/providers/$chatgptProvider/sign-out?account_id=${Uri.encodeQueryComponent(account.id)}',
+    );
+  } else {
+    await providerLogin(provider, account.id, 'sign-out');
+  }
+}
+
+Future<Json> fetchProviderUsage(
+  String provider,
+  String account, {
+  String? agentId,
+}) async => asJson(
+  await api.get(
+    '${providerAccountPath(provider, account)}/usage',
+    query: {'agent_id': ?agentId},
+  ),
+);
 
 Future<List<ProviderStatus>> fetchProviders() async =>
     asJsonList(await api.get('/providers'))

@@ -14,6 +14,7 @@ import '../../../l10n/l10n.dart';
 import '../settings_common.dart';
 import 'ext_common.dart';
 import 'integrations_data.dart';
+import 'provider_accounts_page.dart';
 
 /// The providers that take a key, with whether one is stored, and the ChatGPT plan's sign-in.
 class ProvidersPage extends StatefulWidget {
@@ -57,6 +58,22 @@ class _ProvidersPageState extends State<ProvidersPage> {
   }
 
   Future<void> _open(ProviderStatus provider) async {
+    if (provider.supportsAccounts) {
+      await pushSettingsPage<void>(
+        context,
+        ProviderAccountsPage(
+          initial: provider,
+          openLegacyKey: provider.takesKey && provider.legacyConfigured == true
+              ? (context) => pushSettingsPage<bool>(
+                  context,
+                  ProviderKeyPage(provider: provider.id, configured: true),
+                )
+              : null,
+        ),
+      );
+      if (mounted) await _load();
+      return;
+    }
     final saved = await pushSettingsPage<bool>(
       context,
       ProviderKeyPage(provider: provider.id, configured: provider.configured),
@@ -108,6 +125,40 @@ class _ProvidersPageState extends State<ProvidersPage> {
         body: _error == null
             ? const PageLoading(groups: [5])
             : LoadFailure(error: _error!, onRetry: _load),
+      );
+    }
+    if (providers.any((provider) => provider.supportsAccounts)) {
+      List<WrapTile> rows(bool keys) => [
+        for (final provider in providers.where(
+          (provider) => provider.takesKey == keys,
+        ))
+          WrapTile(
+            icon: FIcons.cpu,
+            title: providerName(provider.id),
+            subtitle: provider.id == 'opencode'
+                ? context.t('providerFree')
+                : null,
+            trailing: _StatusTrailing(
+              configured: provider.configured,
+              namedAccounts: true,
+              needsSignIn: provider.accounts.any(
+                (account) => account.status == 'needs_sign_in',
+              ),
+            ),
+            onTap: () => _open(provider),
+          ),
+      ];
+      return SettingsPageScaffold(
+        title: context.t('ix_modelProviders'),
+        onRefresh: _load,
+        children: [
+          LnSection(
+            title: context.t('providerYourSubscriptions'),
+            children: rows(false),
+          ),
+          const SectionGap(),
+          LnSection(title: context.t('providerApiKeys'), children: rows(true)),
+        ],
       );
     }
     final plan = providers.where((p) => !p.takesKey).firstOrNull;
@@ -170,16 +221,31 @@ class _ProvidersPageState extends State<ProvidersPage> {
 }
 
 class _StatusTrailing extends StatelessWidget {
-  const _StatusTrailing({required this.configured});
+  const _StatusTrailing({
+    required this.configured,
+    this.namedAccounts = false,
+    this.needsSignIn = false,
+  });
 
   final bool configured;
+  final bool namedAccounts;
+  final bool needsSignIn;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       StatusChip(
-        label: context.t(configured ? 'configured' : 'notConfigured'),
+        label: namedAccounts
+            ? providerAccountState(
+                context,
+                configured
+                    ? 'connected'
+                    : needsSignIn
+                    ? 'needs_sign_in'
+                    : 'not_connected',
+              )
+            : context.t(configured ? 'configured' : 'notConfigured'),
         kind: configured ? StatusChipKind.success : StatusChipKind.neutral,
         icon: configured ? FIcons.check : null,
       ),

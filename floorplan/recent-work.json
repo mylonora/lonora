@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T15:03:57Z",
+  "updatedAt": "2026-12-01T15:25:23Z",
   "tasks": [
     {
       "title": "Provider program transport for Lonora agents",
@@ -75,6 +75,21 @@
           "ref": "tests/test_provider_allowance.py",
           "change": "new",
           "note": "Verifies pacing, reconnects, and totals by provider account and agent."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/integrations/provider_accounts_page.dart",
+          "change": "new",
+          "note": "Connect named model accounts, show the provider’s official sign-in prompt, check the installed program and disconnect."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/integrations/provider_usage_view.dart",
+          "change": "new",
+          "note": "Show an account’s reported windows and API-key totals. The conversation ring draws from the window with the least allowance."
+        },
+        {
+          "ref": "apps/android/test/features/settings_ext/subscription_providers_test.dart",
+          "change": "new",
+          "note": "Checks the named settings screens and subscription allowance in both themes and reading directions."
         }
       ]
     },
