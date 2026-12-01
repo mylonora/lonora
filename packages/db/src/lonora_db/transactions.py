@@ -59,6 +59,7 @@ class ResourceRepository:
     row_type: type[ResourceRow]
     payload_model: type[BaseModel] | None = None
     kind: str
+    list_limit: int | None = 200
     # The scopes of the secret a resource's ``secret_id`` may name; empty: no secret.
     secret_scopes: tuple[str, ...] = ()
     secret_scope_refusal = "secret_scope_forbidden"
@@ -78,7 +79,9 @@ class ResourceRepository:
             query = query.where(self.row_type.thread_id == thread_id)
         return list(
             (
-                await session.scalars(query.order_by(self.row_type.created_at.desc()).limit(200))
+                await session.scalars(
+                    query.order_by(self.row_type.created_at.desc()).limit(self.list_limit)
+                )
             ).all()
         )
 

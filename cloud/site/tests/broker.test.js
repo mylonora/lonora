@@ -145,6 +145,23 @@ describe("operator settings", () => {
 });
 
 describe("broker provisioning service", () => {
+  test("one installation can connect six accounts and renew a token for all six", async () => {
+    const other = await ok(await connect("bob"));
+    const aliceIds = [];
+    for (let i = 1; i <= 6; i += 1) {
+      const created = await ok(await connect("alice", { login: String(5550101 + i), request_key: `card-${i}` }));
+      assert.equal(created.created, true);
+      const deployed = await ok(await broker("alice", { op: "deploy", account_id: created.account_id }));
+      assert.equal(deployed.account.state, "DEPLOYED");
+      aliceIds.push(created.account_id);
+    }
+    const { accounts } = await ok(await broker("alice", { op: "accounts" }));
+    assert.deepEqual(new Set(accounts.map((account) => account.account_id)), new Set(aliceIds));
+    await ok(await broker("alice", { op: "renew" }));
+    assert.deepEqual(new Set(metaapi.narrowed.at(-1).ids), new Set(aliceIds));
+    assert.ok(!metaapi.narrowed.at(-1).ids.includes(other.account_id));
+  });
+
   test("an installation creates its account and gets a token narrowed to its own accounts", async () => {
     const out = await ok(await connect("alice"));
     assert.equal(out.created, true);

@@ -157,6 +157,50 @@ async def connected(world: World, fixture: Any, agent: dict[str, Any], account: 
 
 
 @pytest.mark.asyncio
+async def test_hosted_accounts_connect_and_list_past_the_old_directory_limit() -> None:
+    database()
+    from check_streaming import Fixture
+    from lonora_db.schema import BrokerSessionRow
+    from sqlalchemy import delete
+
+    fixture = await Fixture().open()
+    existing_ids = [str(uuid4()) for _ in range(200)]
+    logins = [str(87654300 + index) for index in range(6)]
+    api = FakeProvisioningApi(servers={SERVER: dict.fromkeys(logins, PASSWORD)})
+    world = World(fixture, api)
+    try:
+        await clean(fixture)
+        # Emulate an installation with enough older connections to fill the former list.
+        async with fixture.runtime.db.sessions() as session, session.begin():
+            session.add_all(
+                BrokerSessionRow(
+                    id=identifier,
+                    owner_id=fixture.owner,
+                    payload={"provider": "simulation", "account_id": identifier, "enabled": True},
+                )
+                for identifier in existing_ids
+            )
+        hosted_ids: set[str] = set()
+        agent = await fixture.agent("Cloud")
+        with installed(), hosted_mode(FakeService(api)):
+            for account in logins:
+                _, card = await connected(world, fixture, agent, account)
+                hosted_ids.add(card.result["connection_id"])
+            assert len(hosted_ids) == 6
+            listed = await fixture.client.get("/api/trading/connections")
+            assert listed.is_success
+            assert set(existing_ids) | hosted_ids <= {row["id"] for row in listed.json()}
+    finally:
+        FakeMetaApiBroker.terminals.clear()
+        async with fixture.runtime.db.sessions() as session, session.begin():
+            await session.execute(
+                delete(BrokerSessionRow).where(BrokerSessionRow.id.in_(existing_ids))
+            )
+        await clean(fixture)
+        await fixture.close()
+
+
+@pytest.mark.asyncio
 async def test_on_lonora_cloud_the_card_asks_the_password_only_and_the_service_connects(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

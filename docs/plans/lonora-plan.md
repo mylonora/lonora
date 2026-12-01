@@ -473,7 +473,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] Section 5, a real agent: work built so far checked for rules that decide for an agent, each one fixed
 
 **Phase 4**
-- [ ] 4.1 Unlimited trading accounts
+- [x] 4.1 Unlimited trading accounts
 - [ ] Phase 4 gate passed and merged to `main` (includes step 3.8 and the section 5 audit)
 
 **Phase 5**
@@ -578,6 +578,8 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 3.8: deliver new posts, edits and same-channel replies in Telegram's update order. Store images with the watch wake and use the existing observation limit. Reading recent posts lists them in order and an exact post read makes its image available to `artifact_read`. Telegram returns its current post snapshot for older history.
 - Section 5 audit covered the completed phases from `2b066df16` to `35ce25a`. Broker provisioning checks account correctness, sign-in verifies identity, Telegram watches choose when to wake, and language handling formats what the owner reads. Trade choices stay in the model. The same signal in two different market states is covered by TG1 and TG2.
 - The full gate passed locally for 3.8, including the five Telegram scenarios and the isolated integration checks. GitHub returned HTTP 403 on a push check for `codex/telegram-agent-judgment` because the connected account can only read `mylonora/lonora`. The merge remains open.
+- 4.1: the provisioner, host script and admin panel impose no trading-account quota. The app reads the installation's account directory, which inherited a 200-row limit. Exempted broker connections from that limit. Removed the old connection allowances and monthly charges from the public site's copy in all fifteen languages.
+- 4.1: fake tests provision and deploy six accounts for one installation, narrow its renewal to those six, and connect six hosted accounts in an installation that already has 200 older directory entries. The API returns all the entries.
 - 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12. Phase 5 implementation starts after the Phase 4 merge.
 - 5.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
 - 5.10 provides the package from each installation to its owner as part of the owner's release.
