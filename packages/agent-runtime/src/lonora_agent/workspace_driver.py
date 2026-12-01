@@ -223,6 +223,14 @@ def command(
         skills = directory / ".agents" / "skills"
         skills.parent.mkdir()
         (directory / "skills").rename(skills)
+        # Grok's ACP server reads project permissions when it creates a session.
+        config = directory / ".grok" / "config.toml"
+        config.parent.mkdir()
+        config.write_text(
+            "[permission]\n"
+            'allow = ["MCPTool(lonora__*)"]\n'
+            'deny = ["Bash", "Read", "Edit", "Grep", "WebFetch", "WebSearch"]\n'
+        )
         return (
             [
                 "grok",
