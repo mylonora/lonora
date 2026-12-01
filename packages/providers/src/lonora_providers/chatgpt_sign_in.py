@@ -95,9 +95,10 @@ TERMINAL_REFRESH = frozenset(
 
 
 def sign_in_enabled() -> bool:
-    """``LONORA_CHATGPT_SIGN_IN`` (default on). Lonora Cloud sets it off until OpenAI
-    approves it for remotely hosted apps (M8); off, nothing offers or uses the sign-in, and
-    only sign-out still works on a sign-in made before."""
+    """``LONORA_CHATGPT_SIGN_IN`` defaults to on, including on Lonora Cloud.
+
+    If disabled in a standalone installation, sign-out still works for an existing login.
+    """
     value = os.environ.get(FLAG) or dotenv_values(".env").get(FLAG) or "on"
     return value.strip().lower() not in {"off", "0", "false", "no"}
 

@@ -284,12 +284,12 @@ Finish and merge step 3.8 and the section 5 judgment audit with the Amendment 11
 
 **Goal.** An owner can run any of his agents on his own subscription to ChatGPT, Claude, Gemini or Grok, or on OpenCode's free models, instead of paying for an API key. The agent keeps the same app, conversation, instructions, memory, tools, skills, wakes, watches, status line, execution door and approval cards. The owner selects the provider account, model and reasoning level in the agent settings or from chat using the model tools and card. All five work on Lonora Cloud as soon as this phase is merged, with each option enabled and provider approval treated as given by the owner.
 
-Start this phase as soon as Phase 4 is merged.
+Merge this phase after Phase 4. If the Phase 4 merge is blocked, follow section 2 and work on this phase on a separate branch from `main`.
 
 **Decisions.** Amendments 9, 10 and 12 in section 5.
 
 **Where it stands.**
-- **ChatGPT is built and switched off on Cloud.** The sign-in uses OpenAI's open-source flow (`packages/providers/src/lonora_providers/chatgpt_sign_in.py`, flag `LONORA_CHATGPT_SIGN_IN`, default on; routes in `apps/api/src/lonora_api/routes/chatgpt_sign_in.py`; Android sign-in card). `cloud/host/customer.sh` writes `LONORA_CHATGPT_SIGN_IN=off` in `create` (line 73) and adds it in `update` (line 104).
+- **ChatGPT uses OpenAI's existing sign-in flow.** The transport is in `packages/providers/src/lonora_providers/chatgpt_sign_in.py` with routes in `apps/api/src/lonora_api/routes/chatgpt_sign_in.py` and a sign-in card on Android. Step 5.2 removes the Cloud override on create and migrates older installations to on on update.
 - **The model list** is `packages/providers/src/lonora_providers/catalog.py` with `models.json`, and the router is `router.py`. Agents already choose models from chat and from a card (the W15-10 model choice).
 - **The engine.** Runs execute in `packages/agent-runtime/src/lonora_agent/executor.py`. The context builder is `packages/agent-runtime/src/lonora_agent/context/builder.py`, the system prompt is `packages/agent-runtime/resources/system/lonora.md`, and the built-in skills are in `packages/agent-runtime/resources/skills`.
 - **The workspace** is one Linux workspace per owner, started on request with 1 GB (`customer.sh workspace`). The `lonora` command (`packages/cli/lonora`, endpoint `apps/api/src/lonora_api/cli/app.py`) already reaches Lonora from the workspace over a Unix socket with a per-agent token.
@@ -473,12 +473,12 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] Section 5, a real agent: work built so far checked for rules that decide for an agent, each one fixed
 
 **Phase 4**
-- [ ] 4.1 Unlimited trading accounts
+- [x] 4.1 Unlimited trading accounts
 - [ ] Phase 4 gate passed and merged to `main` (includes step 3.8 and the section 5 audit)
 
 **Phase 5**
 - [x] 5.1 Amendments 9 and 10, with Amendments 11 and 12 recorded in the document update
-- [ ] 5.2 ChatGPT on everywhere
+- [x] 5.2 ChatGPT on everywhere
 - [ ] 5.3 Lonora's MCP server for one agent
 - [ ] 5.4 One package that makes a program become Lonora
 - [ ] 5.5 Providers, agent model profiles and workspace runs
@@ -578,7 +578,12 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 3.8: deliver new posts, edits and same-channel replies in Telegram's update order. Store images with the watch wake and use the existing observation limit. Reading recent posts lists them in order and an exact post read makes its image available to `artifact_read`. Telegram returns its current post snapshot for older history.
 - Section 5 audit covered the completed phases from `2b066df16` to `35ce25a`. Broker provisioning checks account correctness, sign-in verifies identity, Telegram watches choose when to wake, and language handling formats what the owner reads. Trade choices stay in the model. The same signal in two different market states is covered by TG1 and TG2.
 - The full gate passed locally for 3.8, including the five Telegram scenarios and the isolated integration checks. GitHub returned HTTP 403 on a push check for `codex/telegram-agent-judgment` because the connected account can only read `mylonora/lonora`. The merge remains open.
-- 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12. Phase 5 implementation starts after the Phase 4 merge.
+- 4.1: the provisioner, host script and admin panel impose no trading-account quota. The app reads the installation's account directory, which inherited a 200-row limit. Exempted broker connections from that limit. Removed the old connection allowances and monthly charges from the public site's copy in all fifteen languages.
+- 4.1: fake tests provision and deploy six accounts for one installation, narrow its renewal to those six, and connect six hosted accounts in an installation that already has 200 older directory entries. The API returns all the entries.
+- Phase 4: the full gate passed on `8a36ec1a` with 3,685 pytest passes and 15 skips, all isolated foundation checks, and 180 TypeScript tests. All 80 Cloud site tests passed. GitHub rejected the branch push with HTTP 403 because its connected account has read access only. `main` is at `3aef68fd`. The merge and the subsequent CI check are still open.
+- 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12.
+- After the owner said to continue, GitHub still refused writes. Under section 2, Phase 5 starts on `codex/provider-subscriptions` from `main` at `3aef68fd`. The Phase 4 branch and its gate result are preserved for the earlier merge.
+- 5.2 uses the default on new installations. Update removes all old flag entries and writes one `on` value under the host's existing lock. The dry-run host test covers creation, older installs and repeated updates.
 - 5.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
 - 5.10 provides the package from each installation to its owner as part of the owner's release.
 - 5.11 uses one reading per account every five minutes and backs off up to an hour, following the OpenBot usage pacing design. An account connection change creates a fresh reading and old in-flight responses cannot repopulate it.

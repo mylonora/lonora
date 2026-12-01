@@ -65,6 +65,20 @@ describe("one-click activation on the host", () => {
     assert.ok(!fs.existsSync(path.join(home, "etc")));
   });
 
+  test("Cloud creation uses the enabled ChatGPT default and update restores it on older installs", () => {
+    assert.equal(script("create", "bob").status, 0);
+    const file = path.join(home, "customers/bob/.env");
+    assert.doesNotMatch(envFile("bob"), /^LONORA_CHATGPT_SIGN_IN=/m);
+    assert.equal(script("update", "bob").status, 0);
+    assert.equal(setting("bob", "LONORA_CHATGPT_SIGN_IN"), "on");
+    fs.appendFileSync(file, "LONORA_CHATGPT_SIGN_IN=off\n");
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      assert.equal(script("update", "bob").status, 0);
+      assert.deepEqual(envFile("bob").match(/^LONORA_CHATGPT_SIGN_IN=.*$/gm), ["LONORA_CHATGPT_SIGN_IN=on"]);
+      assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    }
+  });
+
   test("the website account becomes the owner, and its password hash is never printed", () => {
     const hash = account().password_hash;
     const out = spawnSync("bash", [SCRIPT, "--dry-run", "create", "dan", "--owner-on-stdin"], {
