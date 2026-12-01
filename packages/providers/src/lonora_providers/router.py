@@ -26,6 +26,7 @@ from lonora_contracts.model_catalog import ModelDescriptor
 from lonora_contracts.model_context import UNKNOWN_OUTPUT_TOKENS, ModelContextPolicy
 from lonora_contracts.model_routing import (
     TEXT_CAPABILITIES,
+    WORKSPACE_PROVIDERS,
     AgentModelRecord,
     Capability,
     ModelSelection,
@@ -291,6 +292,7 @@ class GlobalModelRouter:
         choices: Sequence[ModelSelection] | None = None,
         run_choice: ModelSelection | None = None,
         allow_empty: bool = False,
+        workspace_adapter: Callable[[ModelSelection], ModelAdapter] | None = None,
     ) -> tuple[ModelReply, ModelSelection]:
         """One model reply from the first candidate that can give one.
 
@@ -314,8 +316,14 @@ class GlobalModelRouter:
         for index, selection in enumerate(route.choices):
             alone = index == len(route.choices) - 1
             credentials_started = monotonic()
+            workspace_program = selection.provider in WORKSPACE_PROVIDERS
             try:
-                secret, endpoint = await self.credentials.connection(selection.provider)
+                if workspace_program:
+                    if workspace_adapter is None:
+                        raise LonoraError("model_not_configured", 409)
+                    secret, endpoint = selection.provider, None
+                else:
+                    secret, endpoint = await self.credentials.connection(selection.provider)
             except LonoraError as error:
                 # A sign-in whose renewal was refused, or could not be made now, fails
                 # like a request would: the next candidate answers.
@@ -342,7 +350,11 @@ class GlobalModelRouter:
                 if RECOVERY[state.reason].transient:
                     waits.append(remaining)
                 continue
-            adapter = build_adapter(self.factory, selection.provider, secret, endpoint)
+            adapter = (
+                workspace_adapter(selection)
+                if workspace_program and workspace_adapter is not None
+                else build_adapter(self.factory, selection.provider, secret, endpoint)
+            )
             credentials_ms = round((monotonic() - credentials_started) * 1000, 2)
             try:
                 reply = await self._complete_with(

@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-11-29T06:00:00Z",
+  "updatedAt": "2026-12-01T06:46:11Z",
   "tasks": [
+    {
+      "title": "Provider program transport for Lonora agents",
+      "request": "Steps 5.2–5.4 of docs/plans/lonora-plan.md",
+      "summary": "Cloud enables the existing ChatGPT sign-in. Provider programs can present Lonora tool calls over a run-scoped Unix socket using the generated instructions and skills package.",
+      "items": [
+        {
+          "ref": "cloud/host/customer.sh",
+          "change": "changed",
+          "note": "New and updated installations enable Sign in with ChatGPT."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_mcp.py",
+          "change": "new",
+          "note": "Run-scoped MCP requests share the existing tool loop."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_package.py",
+          "change": "new",
+          "note": "Authoritative system policy and skills feed the program package."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_program.py",
+          "change": "new",
+          "note": "Splices program output and tool calls into the same durable run."
+        },
+        {
+          "ref": "tests/test_workspace_program.py",
+          "change": "new",
+          "note": "Checks the program reply, owner card and brokerage approval with fakes."
+        }
+      ]
+    },
     {
       "title": "The owner's own Telegram account, its channels and channel watches",
       "request": "Phase 3 of docs/plans/lonora-plan.md: link the owner's Telegram account, choose channels, let agents read them and wake on new posts",

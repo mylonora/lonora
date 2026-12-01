@@ -171,6 +171,18 @@
     "tests/test_release_manifest.py": {
       "name": "Release manifest tests",
       "description": "Automatic checks for release manifest."
+    },
+    "tests/test_workspace_mcp.py": {
+      "name": "Workspace MCP tests",
+      "description": "Exercises Unix socket authentication, tool scope, provenance labels and delivery of a checkpointed result."
+    },
+    "tests/test_workspace_package.py": {
+      "name": "Provider package tests",
+      "description": "Checks the generated provider instructions and Agent Skills against the runtime sources."
+    },
+    "tests/test_workspace_program.py": {
+      "name": "Workspace program run tests",
+      "description": "Proves a program can send a reply and card and can trade in Ask after the exact approval."
     }
   }
 }

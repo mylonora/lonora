@@ -51,6 +51,26 @@
     "packages/agent-runtime/src/lonora_agent/workspace_move.py": {
       "name": "Workspace file move",
       "description": "Copies each agent's older analysis files into its home in the owner's workspace, once, before the old store is removed."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_mcp.py": {
+      "name": "Workspace MCP socket",
+      "description": "Accepts calls on a run-scoped Unix socket and passes only permitted tool calls to the run loop."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_mcp_stdio.py": {
+      "name": "Workspace MCP stdio bridge",
+      "description": "Connects provider programs to their active run socket through the standard MCP stdio transport."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_package.py": {
+      "name": "Provider instructions package",
+      "description": "Builds provider instructions, skills and MCP settings from the runtime sources."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_driver.py": {
+      "name": "Provider launcher",
+      "description": "Launches a provider under its own workspace user with the Lonora prompt and MCP tool bridge."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_program.py": {
+      "name": "Workspace model turns",
+      "description": "Feeds provider output and tool calls through the usual run loop, keeping its checkpoints and owner cards."
     }
   }
 }

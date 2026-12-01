@@ -8,8 +8,9 @@ because bytes cannot be rewritten.
 
 import base64
 import codecs
+import json
 import os
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
 import httpx
@@ -204,6 +205,48 @@ class WorkspaceClient:
             if isinstance(result.get(stream), str):
                 result[stream] = trailing(scan, result[stream])
         return scan.data(result)
+
+    async def stream_program(
+        self,
+        agent_id: str,
+        command: str,
+        *,
+        seconds: float,
+        environment: dict[str, str],
+    ) -> AsyncGenerator[bytes, None]:
+        """Yield the program's stdout over the supervisor socket, then check its exit status.
+
+        Consumers decode provider frames and project owner text before publishing anything.
+        """
+        transport = self.fixed or httpx.AsyncHTTPTransport(uds=self.socket_path or SOCKET)
+        parameters = {
+            "agent_id": agent_id,
+            "command": command,
+            "timeout_seconds": seconds,
+            "env": environment,
+        }
+        try:
+            async with (
+                httpx.AsyncClient(
+                    transport=transport, base_url="http://workspace", timeout=seconds + 30
+                ) as client,
+                client.stream("POST", "/v1/run/stream", json=parameters) as response,
+            ):
+                if response.status_code != 200:
+                    raise LonoraError("workspace_start_failed", 503)
+                async for line in response.aiter_lines():
+                    frame: dict[str, Any] = json.loads(line)
+                    if "stdout" in frame:
+                        yield base64.b64decode(frame["stdout"], validate=True)
+                    elif frame.get("timed_out"):
+                        raise LonoraError("workspace_program_timed_out", 504)
+                    elif frame.get("exit_code") == 0:
+                        return
+                    else:
+                        raise LonoraError("workspace_program_failed", 502)
+        except (httpx.TransportError, ValueError, UnicodeError, RecursionError):
+            raise LonoraError("workspace_program_disconnected", 502) from None
+        raise LonoraError("workspace_program_disconnected", 502)
 
     async def processes(self, scan: SecretScan) -> dict[str, Any]:
         listing = await self._call("GET", "/v1/processes", None, 30)

@@ -20,6 +20,8 @@ from lonora_workspace.client import WorkspaceClient
 from .skill_access import SkillAccess
 
 if TYPE_CHECKING:
+    from lonora_agent.workspace_program import WorkspacePrograms
+
     from .cli_token import CommandTokens
 
 
@@ -76,6 +78,7 @@ class ToolContext:
     # The model this Run was started on (a subagent's chosen model); it leads the
     # Agent's own model chain, which stays behind it as the fallback.
     run_model: ModelSelection | None = None
+    workspace_programs: "WorkspacePrograms | None" = None
     # The Gateway's drain signal; None outside a Gateway worker.
     drain: RunDrain | None = None
     # The owner's secret scan of third-party results, read once for this Run and shared

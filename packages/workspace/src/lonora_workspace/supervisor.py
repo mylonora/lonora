@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import base64
 import contextlib
+import json
 import logging
 import os
 import re
@@ -18,6 +19,7 @@ import signal
 import socket
 import time
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any
@@ -25,7 +27,7 @@ from typing import Annotated, Any
 from fastapi import FastAPI
 from fastapi import Request as HttpRequest
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .users import AGENTS_GID, Users, is_agent_uid, user_name
@@ -548,6 +550,33 @@ class Supervisor:
         asyncio.get_running_loop().create_task(self.watch(job, process))
         return {"boot_id": self.boot_id, "process": job.view()}
 
+    async def stream(
+        self, job: Job, process: asyncio.subprocess.Process, seconds: float
+    ) -> AsyncIterator[str]:
+        """Stream a foreground provider program. A disconnected run ends the process family."""
+        assert process.stdout is not None and process.stderr is not None
+
+        async def drain_error(stream: asyncio.StreamReader) -> None:
+            while await stream.read(65536):
+                pass
+
+        errors = asyncio.create_task(drain_error(process.stderr))
+        timed_out = False
+        try:
+            try:
+                async with asyncio.timeout(seconds):
+                    while block := await process.stdout.read(65536):
+                        yield json.dumps({"stdout": base64.b64encode(block).decode()}) + "\n"
+                    await process.wait()
+            except TimeoutError:
+                timed_out = True
+        finally:
+            stop_family(process.pid, job.id)
+            errors.cancel()
+            await asyncio.gather(errors, return_exceptions=True)
+            self.ended(job, process.returncode)
+        yield json.dumps({"exit_code": process.returncode, "timed_out": timed_out}) + "\n"
+
     async def as_agent(
         self, agent_id: uuid.UUID, script: str, *args: str, data: bytes = b""
     ) -> tuple[int, bytes, bytes]:
@@ -724,6 +753,20 @@ def create_app(supervisor: Supervisor) -> FastAPI:
         except OSError:
             # Typically the process limit: nothing was started.
             return refused("workspace_start_failed", 503)
+
+    @app.post("/v1/run/stream", response_model=None)
+    async def run_stream(request: RunCommand) -> StreamingResponse | JSONResponse:
+        if request.background:
+            return refused("workspace_request_invalid")
+        try:
+            job, process = await supervisor.start(request)
+        except ValueError as error:
+            return refused(str(error))
+        except OSError:
+            return refused("workspace_start_failed", 503)
+        limit = supervisor.limits.foreground_seconds
+        frames = supervisor.stream(job, process, min(request.timeout_seconds or limit, limit))
+        return StreamingResponse(frames, media_type="application/x-ndjson")
 
     @app.post("/v1/files/read", response_model=None)
     async def read_file(request: ReadFile) -> dict[str, Any] | JSONResponse:

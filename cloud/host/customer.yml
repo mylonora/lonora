@@ -40,7 +40,7 @@ services:
       <<: *runtime
       LONORA_SEARXNG_URL: http://lonora-searxng:8080
       LONORA_BROWSER_URL: http://browser:8090
-    volumes: ["artifacts:/app/.runtime/artifacts", "workspace-control:/run/lonora-workspace"]
+    volumes: ["artifacts:/app/.runtime/artifacts", "workspace-control:/run/lonora-workspace", "cli-socket:/app/.runtime/cli"]
     networks: [default, research, lonora-db, lonora-search]
     mem_limit: ${LONORA_GATEWAY_MEMORY:-768m}
     cpus: ${LONORA_GATEWAY_CPUS:-0.75}

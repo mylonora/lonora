@@ -84,7 +84,7 @@ services:
     networks: [default, research]
     command: ["gateway"]
     # The workspace supervisor's socket (root:10001 0750 directory): the Gateway's road in.
-    volumes: ["artifacts:/app/.runtime/artifacts", "workspace-control:/run/lonora-workspace"]
+    volumes: ["artifacts:/app/.runtime/artifacts", "workspace-control:/run/lonora-workspace", "cli-socket:/app/.runtime/cli"]
     mem_limit: ${LONORA_GATEWAY_MEMORY:-768m}
     mem_reservation: ${LONORA_GATEWAY_MEMORY:-768m}
     cpus: ${LONORA_GATEWAY_CPUS:-0.75}

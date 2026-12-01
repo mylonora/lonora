@@ -36,6 +36,7 @@ SOFTWARE.
 import json
 import logging
 from collections.abc import Awaitable, Callable, Collection
+from dataclasses import replace
 from functools import partial
 from typing import Any, cast
 
@@ -117,6 +118,7 @@ from .tool_block import (
 from .tool_exposure import inventory, native_definitions
 from .tool_guardrails import halt_reason
 from .tool_intent import start_budget_epoch
+from .workspace_program import WorkspacePrograms
 
 log = logging.getLogger("lonora.tool_loop")
 
@@ -216,6 +218,11 @@ def selection_metadata(
         "visual_errors": reply.provider_metadata.get("visual_errors", []),
         "visual_diagnostics": reply.provider_metadata.get("visual_diagnostics", []),
         "suggested_reply": reply.provider_metadata.get("suggested_reply"),
+        **(
+            {"workspace_session_id": reply.provider_metadata["workspace_session_id"]}
+            if "workspace_session_id" in reply.provider_metadata
+            else {}
+        ),
     }
 
 
@@ -407,18 +414,31 @@ async def finish_turn(
 async def execute_tool_loop(
     context: ToolContext, registry: ToolRegistry, maximum_rounds: int
 ) -> LoopOutcome:
-    """Drive one pass of a Run: restore it, then alternate tool blocks and model turns."""
     async with context.db.sessions() as session:
         run = await require_lease(session, context.lease)
-        state: dict[str, Any] = dict(run.execution_state)
-        scope = run_scope(run.trigger, run.model_metadata)
-        capability = (
-            Capability.BACKGROUND if run.trigger in WORK_TRIGGERS else Capability.CONVERSATION
+    if context.workspace is None or not context.workspace.present():
+        return await _execute_loop(context, registry, maximum_rounds, run)
+    scope = run_scope(run.trigger, run.model_metadata)
+    programs = WorkspacePrograms(context, registry, scope)
+    try:
+        return await _execute_loop(
+            replace(context, workspace_programs=programs), registry, maximum_rounds, run
         )
-        task_run = bool(run.model_metadata.get("task_id"))
-        background = is_background(run.trigger, run.model_metadata)
-        # A checkpoint with a transcript keeps the context it was built with.
-        stale_head = bool(run.execution_state.get("messages"))
+    finally:
+        await programs.stop()
+
+
+async def _execute_loop(
+    context: ToolContext, registry: ToolRegistry, maximum_rounds: int, run: RunRow
+) -> LoopOutcome:
+    """Drive one pass of a Run: restore it, then alternate tool blocks and model turns."""
+    state: dict[str, Any] = dict(run.execution_state)
+    scope = run_scope(run.trigger, run.model_metadata)
+    capability = Capability.BACKGROUND if run.trigger in WORK_TRIGGERS else Capability.CONVERSATION
+    task_run = bool(run.model_metadata.get("task_id"))
+    background = is_background(run.trigger, run.model_metadata)
+    # A checkpoint with a transcript keeps the context it was built with.
+    stale_head = bool(run.execution_state.get("messages"))
     messages, pending, exposure = await restore_checkpoint(
         context, registry, run, state, scope=scope, task_run=task_run
     )

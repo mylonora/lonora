@@ -293,7 +293,7 @@ Merge this phase after Phase 4. If the Phase 4 merge is blocked, follow section 
 - **The model list** is `packages/providers/src/lonora_providers/catalog.py` with `models.json`, and the router is `router.py`. Agents already choose models from chat and from a card (the W15-10 model choice).
 - **The engine.** Runs execute in `packages/agent-runtime/src/lonora_agent/executor.py`. The context builder is `packages/agent-runtime/src/lonora_agent/context/builder.py`, the system prompt is `packages/agent-runtime/resources/system/lonora.md`, and the built-in skills are in `packages/agent-runtime/resources/skills`.
 - **The workspace** is one Linux workspace per owner, started on request with 1 GB (`customer.sh workspace`). The `lonora` command (`packages/cli/lonora`, endpoint `apps/api/src/lonora_api/cli/app.py`) already reaches Lonora from the workspace over a Unix socket with a per-agent token.
-- **Lonora is an MCP client only.** It has no MCP server.
+- **The workspace MCP server** now presents the live run’s tool registry through a private Unix socket on the Phase 5 branch. The device connector remains step 5.10.
 - **The agent evaluation harness** is `scripts/agent_eval`.
 - **Two outside projects solved parts of this.** Study them, but follow their licences:
   - nanobot (https://github.com/HKUDS/nanobot, MIT) keeps its whole harness and swaps only the model transport for the ChatGPT subscription. Code adapted from it needs its notice in `THIRD_PARTY_NOTICES.md`.
@@ -479,7 +479,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 **Phase 5**
 - [x] 5.1 Amendments 9 and 10, with Amendments 11 and 12 recorded in the document update
 - [x] 5.2 ChatGPT on everywhere
-- [ ] 5.3 Lonora's MCP server for one agent
+- [x] 5.3 Lonora's MCP server for one agent
 - [ ] 5.4 One package that makes a program become Lonora
 - [ ] 5.5 Providers, agent model profiles and workspace runs
 - [ ] 5.6 Sign in from the app
@@ -584,6 +584,9 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12.
 - After the owner said to continue, GitHub still refused writes. Under section 2, Phase 5 starts on `codex/provider-subscriptions` from `main` at `3aef68fd`. The Phase 4 branch and its gate result are preserved for the earlier merge.
 - 5.2 uses the default on new installations. Update removes all old flag entries and writes one `on` value under the host's existing lock. The dry-run host test covers creation, older installs and repeated updates.
+- 5.3 reuses the CLI socket volume. The short-lived token is held in the program environment. The Gateway turns each request into a normal tool-loop call and returns its checkpointed result. The reply tool uses the ordinary reply path. The fake program proves a reply, card and Ask-mode trade through the production run loop.
+- 5.4 generates the shared package from the shipped system prompt and built-in skills, with a drift test. Program launchers configure their native tool restrictions. Run programs under a separate workspace user for their provider sign-in so an agent's terminal user cannot read that home's credentials.
+- 5.5 currently has Claude Code and OpenCode launch paths and a workspace stdout stream. The remaining adapters, workspace lifecycle, provider installation and account settings are still open.
 - 5.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
 - 5.10 provides the package from each installation to its owner as part of the owner's release.
 - 5.11 uses one reading per account every five minutes and backs off up to an hour, following the OpenBot usage pacing design. An account connection change creates a fresh reading and old in-flight responses cannot repopulate it.
