@@ -608,6 +608,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - On 2026-12-01, GitHub refused the owner's requested push of the combined branch with HTTP 403. The connector also reported read access and no write access for `mylonora/lonora`. The branch and the verified Git bundle are local. Remote `main` remains at `3aef68fd`.
 - The owner then linked `mylonora`. GitHub reports that account as a repository administrator. The new connection lists no GitHub App installations and returns HTTP 403 “Resource not accessible by integration” for writing a blob and creating the exact branch ref. The Cloud terminal still authenticates as `loorksy` and GitHub also rejects that push. Both phase branches stay local.
 - The Phase 5 build and the full pytest suite passed on `9af92f3f` with 3,734 passes and 15 skips. The isolated model-choice check still expected the earlier catalog response. It now checks the advertised reasoning levels alongside the exact model and provider. That check passed against a fresh database.
+- The full isolated foundation suite passed after the model-choice check was updated. All 180 TypeScript tests passed. The results are from separate runs of the gate's components. The Phase 5 merge remains open, as does live verification of subscription allowance.
 
 ## Owner checklist
 
