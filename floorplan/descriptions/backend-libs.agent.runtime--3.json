@@ -75,6 +75,10 @@
     "packages/agent-runtime/src/lonora_agent/workspace_acp.py": {
       "name": "Agent Client Protocol driver",
       "description": "Sends the run prompt to Grok Build over stdin and registers the scoped Lonora MCP bridge."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_catalog.py": {
+      "name": "Workspace program model lists",
+      "description": "Reads account models and reasoning options from each provider program."
     }
   }
 }

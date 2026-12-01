@@ -295,6 +295,13 @@ class WorkspaceClient:
             raise LonoraError("workspace_program_disconnected", 502) from None
         raise LonoraError("workspace_program_disconnected", 502)
 
+    async def install_provider_program(self, provider: str) -> str:
+        response = await self._call("POST", f"/v1/provider-program/{provider}/install", None, 240)
+        version = response.get("version")
+        if not isinstance(version, str):
+            raise LonoraError("provider_program_download_failed", 503)
+        return version
+
     async def processes(self, scan: SecretScan) -> dict[str, Any]:
         listing = await self._call("GET", "/v1/processes", None, 30)
         # The supervisor cuts a command line (4096 bytes): a secret it cut is replaced too.

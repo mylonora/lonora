@@ -1,14 +1,20 @@
 """The program package reflects the runtime sources and ships no credentials."""
 
+import gzip
+import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 import pytest
 from lonora_agent.skills.document import skill_document
 from lonora_agent.skills.loader import resources_root
-from lonora_agent.workspace_driver import command
+from lonora_agent.workspace_catalog import claude_catalog, opencode_catalog
+from lonora_agent.workspace_driver import EFFORT_ENV, command
 from lonora_agent.workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from lonora_agent.workspace_package import MCP_COMMAND, workspace_package
+from lonora_workspace.provider_programs import Archive, Program, install_program
 
 
 def test_the_workspace_package_has_the_current_prompt_and_every_builtin_skill() -> None:
@@ -52,10 +58,93 @@ def test_program_launch_uses_a_private_context_and_keeps_run_credentials_out_of_
         "fixture-model",
         directory,
         context,
-        {"HOME": str(tmp_path / "program-user"), SOCKET_ENV: "/run/program.sock", TOKEN_ENV: token},
+        {
+            "HOME": str(tmp_path / "program-user"),
+            SOCKET_ENV: "/run/program.sock",
+            TOKEN_ENV: token,
+            EFFORT_ENV: "high",
+            "OWNER_PROVIDER_KEY": "an injected secret",
+        },
     )
     assert args[0] == binary
     assert "fixture-model" in args
+    assert ("--variant" if provider == "opencode" else "--effort") in args
+    assert "OWNER_PROVIDER_KEY" not in environment
+    assert EFFORT_ENV not in environment
     assert all(token not in arg and context not in arg for arg in args)
     assert environment[TOKEN_ENV] == token
     assert all(token not in file.read_text() for file in tmp_path.rglob("*") if file.is_file())
+
+
+def test_program_pin_checks_content_before_atomic_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = b"the provider's binary"
+    compressed = gzip.compress(payload)
+    monkeypatch.setattr("lonora_workspace.provider_programs.platform.machine", lambda: "x86_64")
+
+    def download(*_args: object, **_kwargs: object) -> BytesIO:
+        return BytesIO(compressed)
+
+    monkeypatch.setattr("lonora_workspace.provider_programs.urlopen", download)
+    from lonora_workspace.provider_programs import PROGRAMS
+
+    provider = "fixture-provider"
+    bad = Program("example", "1.0", {"x86_64": Archive("https://example.test/", "bad", None)})
+    monkeypatch.setitem(PROGRAMS, provider, bad)
+    with pytest.raises(ValueError, match="provider_program_checksum_invalid"):
+        install_program(provider, tmp_path)
+    assert not bad.path(tmp_path).exists()
+    pinned = Program(
+        "example",
+        "1.0",
+        {"x86_64": Archive("https://example.test/", hashlib.sha512(compressed).hexdigest(), None)},
+    )
+    monkeypatch.setitem(PROGRAMS, provider, pinned)
+    assert install_program(provider, tmp_path) == "1.0"
+    assert pinned.path(tmp_path).read_bytes() == payload
+    assert pinned.path(tmp_path).stat().st_mode & 0o777 == 0o555
+
+
+def test_program_catalogs_report_plan_models_and_supported_options() -> None:
+    claude = {
+        "type": "control_response",
+        "response": {
+            "subtype": "success",
+            "request_id": "catalog",
+            "response": {
+                "account": {"tokenSource": "oauth"},
+                "models": [
+                    {
+                        "resolvedModel": "sonnet-test",
+                        "displayName": "Sonnet Test",
+                        "supportedEffortLevels": ["low", "high"],
+                    },
+                    {
+                        "resolvedModel": "opus-test",
+                        "displayName": "Opus Test",
+                        "supportsFastMode": True,
+                    },
+                ],
+            },
+        },
+    }
+    sonnet, opus = list(claude_catalog(json.dumps(claude)))
+    assert sonnet.reasoning_levels == ["low", "high"] and not sonnet.options
+    assert opus.options == {"fast": [False, True]}
+    opencode: dict[str, Any] = {
+        "id": "fixture",
+        "providerID": "opencode",
+        "capabilities": {"toolcall": True, "input": {"text": True, "image": True}},
+        "cost": {"input": 0, "output": 0},
+        "variants": {"max": {}},
+    }
+    paid = {**opencode, "id": "paid", "cost": {"input": 0, "output": 1}}
+    output = "opencode/fixture\n" + json.dumps(opencode) + "\nopencode/paid\n" + json.dumps(paid)
+    free = list(opencode_catalog(output, free=True))
+    assert [row.id for row in free] == ["opencode/fixture"]
+    assert free[0].reasoning_levels == ["max"] and "vision" in free[0].capabilities
+    assert [row.id for row in opencode_catalog(output, free=False)] == [
+        "opencode/fixture",
+        "opencode/paid",
+    ]

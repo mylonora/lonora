@@ -1,6 +1,7 @@
 """The Agent Client Protocol exchange for a workspace provider."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from subprocess import Popen
 from typing import Any, cast
@@ -13,40 +14,54 @@ def record(value: Any) -> dict[str, Any]:
     return cast(dict[str, Any], value) if isinstance(value, dict) else {}
 
 
-def drive_acp(process: Popen[bytes], directory: Path, prompt: str, env: dict[str, str]) -> None:
-    assert process.stdin is not None and process.stdout is not None
-    writer, reader = process.stdin, process.stdout
+class WorkspaceAcp:
+    def __init__(self, process: Popen[bytes], on_text: Callable[[str], None] | None = None):
+        assert process.stdin is not None and process.stdout is not None
+        self.writer, self.reader, self.on_text = process.stdin, process.stdout, on_text
+        self.identity = 0
 
-    def send(message: dict[str, Any]) -> None:
-        writer.write((json.dumps({"jsonrpc": "2.0", **message}) + "\n").encode())
-        writer.flush()
+    def send(self, message: dict[str, Any]) -> None:
+        self.writer.write((json.dumps({"jsonrpc": "2.0", **message}) + "\n").encode())
+        self.writer.flush()
 
-    def request(identity: int, method: str, params: dict[str, Any]) -> dict[str, Any]:
-        send({"id": identity, "method": method, "params": params})
-        for line in reader:
+    def request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        self.identity += 1
+        self.send({"id": self.identity, "method": method, "params": params})
+        for line in self.reader:
             message = record(json.loads(line))
-            if "method" not in message and message.get("id") == identity:
+            if "method" not in message and message.get("id") == self.identity:
                 if message.get("error"):
                     raise ValueError("provider_request_failed")
                 return record(message.get("result"))
-            if message.get("method") == "session/update":
-                params = record(message.get("params"))
-                update = record(params.get("update"))
+            if message.get("method") == "session/update" and self.on_text is not None:
+                update = record(record(message.get("params")).get("update"))
                 if update.get("sessionUpdate") == "agent_message_chunk":
                     content = record(update.get("content"))
                     if content.get("type") == "text" and isinstance(content.get("text"), str):
-                        print(json.dumps({"text": content["text"]}, ensure_ascii=False), flush=True)
+                        self.on_text(content["text"])
             elif "method" in message and "id" in message:
                 # The only pre-authorized tools are on the run-scoped Lonora server.
                 if message["method"] == "session/request_permission":
-                    send({"id": message["id"], "result": {"outcome": {"outcome": "cancelled"}}})
+                    self.send(
+                        {"id": message["id"], "result": {"outcome": {"outcome": "cancelled"}}}
+                    )
                 else:
-                    send({"id": message["id"], "error": {"code": -32601, "message": "Unsupported"}})
+                    self.send(
+                        {"id": message["id"], "error": {"code": -32601, "message": "Unsupported"}}
+                    )
         raise ValueError("provider_program_disconnected")
 
-    request(1, "initialize", {"protocolVersion": 1, "clientCapabilities": {}})
-    session = request(
-        2,
+    def initialize(self) -> dict[str, Any]:
+        return self.request("initialize", {"protocolVersion": 1, "clientCapabilities": {}})
+
+
+def drive_acp(process: Popen[bytes], directory: Path, prompt: str, env: dict[str, str]) -> None:
+    def send_text(text: str) -> None:
+        print(json.dumps({"text": text}, ensure_ascii=False), flush=True)
+
+    acp = WorkspaceAcp(process, send_text)
+    acp.initialize()
+    session = acp.request(
         "session/new",
         {
             "cwd": str(directory),
@@ -62,7 +77,7 @@ def drive_acp(process: Popen[bytes], directory: Path, prompt: str, env: dict[str
     ).get("sessionId")
     if not isinstance(session, str) or not session:
         raise ValueError("provider_session_missing")
-    request(
-        3, "session/prompt", {"sessionId": session, "prompt": [{"type": "text", "text": prompt}]}
+    acp.request(
+        "session/prompt", {"sessionId": session, "prompt": [{"type": "text", "text": prompt}]}
     )
     print(json.dumps({"session_id": session}), flush=True)

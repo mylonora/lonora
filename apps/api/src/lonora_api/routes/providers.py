@@ -1,7 +1,12 @@
+import shlex
+from contextlib import aclosing
+
 from fastapi import APIRouter, Depends, Request
+from lonora_agent.workspace_program import frames, provider_user
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import new_id
 from lonora_contracts.model_catalog import (
+    ModelDescriptor,
     ProviderAccount,
     ProviderAccountCreate,
     ProviderCredential,
@@ -13,15 +18,20 @@ from lonora_db.lead import personal_agent_id
 from lonora_db.owner_actions import owner_action_data, propose
 from lonora_db.provider_accounts import provider_account, provider_accounts, put_provider_account
 from lonora_db.threads import conversation_thread
-from lonora_providers.catalog import read_catalog
+from lonora_providers.catalog import put_catalog, read_catalog
 from lonora_providers.chatgpt_sign_in import sign_in_enabled
 from lonora_providers.credentials import ProviderCredentials
 from lonora_providers.registry import OWNER_ENDPOINT, PROVIDERS, SIGN_IN
+from lonora_workspace.client import WorkspaceClient
+from lonora_workspace.provider_programs import PROGRAMS
+from pydantic import TypeAdapter, ValidationError
 
 from ..middleware.auth import require_owner, runtime
 from .model_router import answer_unconfigured
 
 router = APIRouter(prefix="/providers")
+WORKSPACE = WorkspaceClient()
+CATALOG = TypeAdapter(list[ModelDescriptor])
 
 
 def settings_provider(provider: ProviderId) -> ProviderId:
@@ -52,6 +62,8 @@ async def providers(
         }
         if named or provider in WORKSPACE_PROVIDERS:
             item["accounts"] = [account.model_dump(mode="json") for account in named]
+        if provider in PROGRAMS:
+            item["approved_version"] = PROGRAMS[provider].version
         if provider in SIGN_IN:
             # The signed-in ChatGPT account and whether its plan is in use (never a token).
             # With the sign-in turned off it is listed only while a sign-in holds tokens,
@@ -122,6 +134,46 @@ async def account_key_card(
             source="owner",
         )
         return await owner_action_data(session, row)
+
+
+@router.post("/{provider}/accounts/{account_id}/refresh")
+async def refresh_program(
+    request: Request,
+    provider: ProviderId,
+    account_id: str,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> ProviderAccount:
+    db = runtime(request).db
+    async with db.sessions() as session:
+        account = await provider_account(session, owner.id, account_id)
+    if account.provider != provider or provider not in PROGRAMS:
+        raise LonoraError("provider_account_not_found", 404)
+    if not await WORKSPACE.ensure_running():
+        raise LonoraError("workspace_unavailable", 503)
+    version = await WORKSPACE.install_provider_program(provider)
+    command = shlex.join(
+        ("python3", "-m", "lonora_agent.workspace_catalog", provider, account.access)
+    )
+    program = WORKSPACE.stream_program(
+        provider_user(owner.id, provider, account_id), command, seconds=90, environment={}
+    )
+    catalog: list[ModelDescriptor] = []
+    async with aclosing(program), aclosing(frames(program)) as stream:
+        async for message in stream:
+            if message.get("catalog_error"):
+                raise LonoraError("provider_catalog_unavailable", 502)
+            try:
+                catalog = CATALOG.validate_python(message.get("models"))
+            except ValidationError:
+                raise LonoraError("provider_catalog_unavailable", 502) from None
+    if not catalog or any(item.provider != provider for item in catalog):
+        raise LonoraError("provider_catalog_unavailable", 409)
+    async with db.sessions() as session, session.begin():
+        updated = account.model_copy(update={"status": "connected", "program_version": version})
+        await put_catalog(session, provider, catalog, account_id)
+        await put_provider_account(session, owner.id, updated)
+    await answer_unconfigured(request, owner)
+    return updated
 
 
 @router.put("/{provider}/credential")

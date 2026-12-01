@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T07:11:55Z",
+  "updatedAt": "2026-12-01T14:33:36Z",
   "tasks": [
     {
       "title": "Provider program transport for Lonora agents",
@@ -40,6 +40,16 @@
           "ref": "tests/test_provider_accounts.py",
           "change": "new",
           "note": "Exercises separate keys and model profiles through the settings API."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_catalog.py",
+          "change": "new",
+          "note": "Reads the signed-in account’s models and supported reasoning."
+        },
+        {
+          "ref": "packages/workspace/src/lonora_workspace/provider_programs.py",
+          "change": "new",
+          "note": "Installs only the binaries pinned in the release."
         }
       ]
     },

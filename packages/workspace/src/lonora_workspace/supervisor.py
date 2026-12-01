@@ -30,6 +30,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from .provider_programs import install_program
 from .users import AGENTS_GID, Users, is_agent_uid, user_name
 
 ROOT = Path("/workspace")
@@ -707,6 +708,7 @@ class Supervisor:
 
 def create_app(supervisor: Supervisor) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    provider_install_lock = asyncio.Lock()
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Any, error: RequestValidationError) -> JSONResponse:
@@ -767,6 +769,17 @@ def create_app(supervisor: Supervisor) -> FastAPI:
         limit = supervisor.limits.foreground_seconds
         frames = supervisor.stream(job, process, min(request.timeout_seconds or limit, limit))
         return StreamingResponse(frames, media_type="application/x-ndjson")
+
+    @app.post("/v1/provider-program/{provider}/install", response_model=None)
+    async def provider_program(provider: str) -> dict[str, Any] | JSONResponse:
+        try:
+            async with provider_install_lock:
+                version = await asyncio.to_thread(install_program, provider)
+        except ValueError as error:
+            return refused(str(error))
+        except OSError:
+            return refused("provider_program_download_failed", 503)
+        return {"version": version}
 
     @app.post("/v1/files/read", response_model=None)
     async def read_file(request: ReadFile) -> dict[str, Any] | JSONResponse:

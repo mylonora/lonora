@@ -23,6 +23,7 @@ from lonora_tools.registry import ToolRegistry
 from lonora_tools.terminal import run_scan
 
 from .progress import progress
+from .workspace_driver import EFFORT_ENV, FAST_ENV
 from .workspace_mcp import REPLY_TOOL, WorkspaceMcp, workspace_mcp
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 
@@ -126,6 +127,8 @@ class WorkspaceAdapter:
         workspace = self.context.workspace
         if workspace is None or not await workspace.ensure_running():
             raise ModelProviderError(FailureReason.NOT_CONFIGURED)
+        if self.selection.account_id is not None:
+            await workspace.install_provider_program(self.selection.provider)
         bridge = await self.resources.enter_async_context(
             workspace_mcp(self.registry, self.scope, RUN_SECONDS)
         )
@@ -150,11 +153,16 @@ class WorkspaceAdapter:
             path,
         )
         assert bridge.socket is not None
+        environment = {SOCKET_ENV: str(bridge.socket), TOKEN_ENV: bridge.token}
+        if self.selection.reasoning_effort:
+            environment[EFFORT_ENV] = self.selection.reasoning_effort
+        if self.selection.provider_options.get("fast") is True:
+            environment[FAST_ENV] = "on"
         stream = workspace.stream_program(
             account_user,
             shlex.join(argv),
             seconds=RUN_SECONDS,
-            environment={SOCKET_ENV: str(bridge.socket), TOKEN_ENV: bridge.token},
+            environment=environment,
         )
         await self.resources.enter_async_context(aclosing(stream))
         self.reader = await self.resources.enter_async_context(aclosing(frames(stream)))

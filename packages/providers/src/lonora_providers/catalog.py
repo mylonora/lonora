@@ -101,14 +101,20 @@ async def store_catalog(
     db: Database, provider: str, models: list[ModelDescriptor], account_id: str | None = None
 ) -> None:
     """Save the models the owner's endpoint or subscription program lists."""
+    async with db.sessions() as session, session.begin():
+        await put_catalog(session, provider, models, account_id)
+
+
+async def put_catalog(
+    session: AsyncSession, provider: str, models: list[ModelDescriptor], account_id: str | None
+) -> None:
     if provider not in OWNER_ENDPOINT and not (provider in WORKSPACE_PROVIDERS and account_id):
         raise LonoraError("provider_not_supported", 404)
-    async with db.sessions() as session, session.begin():
-        await SettingsRepository().put(
-            session,
-            "catalog:" + catalog_key(provider, account_id),
-            {"models": [item.model_dump(mode="json") for item in models]},
-        )
+    await SettingsRepository().put(
+        session,
+        "catalog:" + catalog_key(provider, account_id),
+        {"models": [item.model_dump(mode="json") for item in models]},
+    )
 
 
 async def catalog_models(

@@ -24,7 +24,7 @@ services:
     container_name: ${LONORA_PROJECT}-api
     command: ["api"]
     environment: *runtime
-    volumes: ["artifacts:/app/.runtime/artifacts", "cli-socket:/app/.runtime/cli"]
+    volumes: ["artifacts:/app/.runtime/artifacts", "cli-socket:/app/.runtime/cli", "workspace-control:/run/lonora-workspace:ro"]
     networks: [default, lonora-db, lonora-edge]
     mem_limit: ${LONORA_API_MEMORY:-896m}
     cpus: ${LONORA_API_CPUS:-0.75}

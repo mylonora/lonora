@@ -15,6 +15,10 @@
     "infra/compose/lonora-controls.sh": {
       "name": "Update controls",
       "description": "The owner-controlled `lonora update` command for a running server."
+    },
+    "packages/workspace/src/lonora_workspace/provider_programs.py": {
+      "name": "Approved program versions",
+      "description": "Verifies and installs native provider binaries for the workspace."
     }
   }
 }

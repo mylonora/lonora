@@ -11,6 +11,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from lonora_workspace.provider_programs import PROGRAMS
+
 from .workspace_acp import drive_acp
 from .workspace_acp import record as fields
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
@@ -19,6 +21,8 @@ from .workspace_package import MCP_COMMAND, mcp_config, workspace_package
 PROGRAM_ENV = frozenset(
     {"HOME", "USER", "LOGNAME", "SHELL", "PATH", "LANG", "TMPDIR", SOCKET_ENV, TOKEN_ENV}
 )
+EFFORT_ENV = "LONORA_PROVIDER_REASONING"
+FAST_ENV = "LONORA_PROVIDER_FAST"
 
 
 def command(
@@ -26,6 +30,7 @@ def command(
 ) -> tuple[list[str], dict[str, str], bytes | None]:
     # These are the only values a provider program needs from the supervisor.
     env = {name: value for name, value in environment.items() if name in PROGRAM_ENV}
+    effort = environment.get(EFFORT_ENV)
     if provider == "claude_subscription":
         message = {"type": "user", "message": {"role": "user", "content": prompt}}
         current = directory / ".claude" / "skills"
@@ -55,6 +60,8 @@ def command(
                 "mcp__lonora__*",
                 "--setting-sources",
                 "project",
+                *(["--effort", effort] if effort else []),
+                *(["--settings", '{"fastMode":true}'] if environment.get(FAST_ENV) == "on" else []),
             ],
             env,
             (json.dumps(message, ensure_ascii=False) + "\n").encode(),
@@ -93,6 +100,7 @@ def command(
                 "lonora",
                 "--format",
                 "json",
+                *(["--variant", effort] if effort else []),
                 "--file",
                 str(directory / "context.txt"),
                 "--",
@@ -131,8 +139,7 @@ def command(
                 model,
                 "--agent",
                 "lonora",
-                "--mode",
-                "default",
+                *(["--effort", effort] if effort else []),
                 "--input-format",
                 "stream-json",
                 "--output-format",
@@ -155,8 +162,11 @@ def command(
                 "",
                 "--allow",
                 "MCPTool(lonora__*)",
-                "--system-prompt-override",
-                (directory / "lonora.md").read_text(),
+                "--system-prompt-file",
+                str(directory / "lonora.md"),
+                "--no-subagents",
+                "--no-memory",
+                *(["--effort", effort] if effort else []),
                 "agent",
                 "stdio",
             ],
@@ -242,6 +252,7 @@ def main() -> None:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(value)
         args, env, stdin = command(provider, model, directory, prompt, dict(os.environ))
+        args[0] = str(PROGRAMS[provider].path())
         with subprocess.Popen(
             args,
             cwd=directory,
