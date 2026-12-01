@@ -606,6 +606,8 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 5.11 uses one allowance view in provider settings and in the agent's model settings and conversation header. Test plenty of allowance, near exhaustion, a backup in use, and unavailable reporting in Arabic and English with both themes. The Android settings and status-line suite passed 210 checks with seven existing skips.
 - The combined Telegram and provider branch passed 52 targeted integration tests and 83 Cloud site tests. The latest Android change passed 112 targeted checks. The combined branch is `codex/subscriptions-after-telegram`.
 - On 2026-12-01, GitHub refused the owner's requested push of the combined branch with HTTP 403. The connector also reported read access and no write access for `mylonora/lonora`. The branch and the verified Git bundle are local. Remote `main` remains at `3aef68fd`.
+- The owner then linked `mylonora`. GitHub reports that account as a repository administrator. The new connection lists no GitHub App installations and returns HTTP 403 “Resource not accessible by integration” for writing a blob and creating the exact branch ref. The Cloud terminal still authenticates as `loorksy` and GitHub also rejects that push. Both phase branches stay local.
+- The Phase 5 build and the full pytest suite passed on `9af92f3f` with 3,734 passes and 15 skips. The isolated model-choice check still expected the earlier catalog response. It now checks the advertised reasoning levels alongside the exact model and provider. That check passed against a fresh database.
 
 ## Owner checklist
 
