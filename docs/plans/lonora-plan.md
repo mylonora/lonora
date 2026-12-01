@@ -364,6 +364,15 @@ A crash or a restart follows the existing run recovery. Store the program's sess
 
 5.10 **The package on the owner's own devices.** Provide the step 5.4 package as an authenticated download at the owner's installation so he can add Lonora to Claude Code, Gemini CLI, Antigravity CLI, Grok Build or OpenCode on his own computer. It uses the same MCP server over HTTPS at his installation's address with an OAuth sign-in. Any order requested this way creates a Trade Approval card in the Lonora app, whatever the agent's mode.
 
+5.11 **Show subscription allowance and API-key usage.** Follow OpenBot's plan usage readers, pacing and limit holds in Lonora's own design. [OpenBot provider architecture](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/providers.md)
+
+- For a subscription, read the account's own rate-limit or usage reports. Use the supported Codex/ChatGPT rate-limit reader for ChatGPT, the Claude program's usage information for Claude, and the reports the pinned Google, Grok Build and OpenCode programs offer. An account with no supported report shows “This provider does not report usage.” Show each reported window's share left and reset time, including short, weekly, monthly and included windows when supplied. Apply the same rule to OpenCode's free access.
+- Share one cached reading per account across screens. Allow one in-flight read per account, at most once every five minutes. On a read failure, keep the last reading and back off exponentially to at most one hour. Clear the reading and backoff on sign-out, new sign-in or key replacement. Discard readings from an earlier connection if it changes while a read is in flight.
+- An exhausted window holds the affected account and model until the reported reset. Use the next backup and return under 5.7. The agent's status line names the limit, the reset when known and the backup in use, for example «حدّ كلود انتهى، يعود 14:30 — يعمل الآن على GPT».
+- For an API key, sum requests, tokens and estimated cost today and this month from Lonora's usage records, per agent and per provider account. Estimate cost from the catalog price where available. Rate limits and insufficient balance appear in the status line and use the backup under 5.7. There are no budgets or spend caps.
+- Show usage beneath each account on the AI providers screen and beside the chosen account in the agent's model settings. In the conversation header, a small ring around the provider mark shows the window with the least share left. Tap it for a sheet with all reported windows, their resets and the backup. Design in Arabic and right-to-left first with the existing `DESIGN.md` tokens and components.
+- Test fake readings for each provider, the ring's least remaining window, a shared read for concurrent screens, backoff and cache clearing, hold and return at reset, API-key totals per agent and account, and the message for a provider with no reporting. Add Android goldens for plenty left, almost out, exhausted with a backup working, and usage unreported.
+
 **Tests that must exist**
 - A fake program that reads the prompt, calls Lonora's MCP tools and streams scripted output: the run completes, the reply and a card reach the conversation, tool calls are recorded, and a crash recovers.
 - In Ask mode, a trade from a program creates a Trade Approval card and sends nothing before approval. Through the outside connector a trade needs approval even in Full mode.
@@ -478,6 +487,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [ ] 5.8 Android provider and agent model settings
 - [ ] 5.9 The same agent, proven
 - [ ] 5.10 The package on the owner's own devices
+- [ ] 5.11 Show subscription allowance and API-key usage
 - [ ] Phase 5 gate passed and merged to `main`
 
 **Phase 6 (Languages, merged as the original Phase 4)**
@@ -571,6 +581,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12. Phase 5 implementation starts after the Phase 4 merge.
 - 5.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
 - 5.10 provides the package from each installation to its owner as part of the owner's release.
+- 5.11 uses one reading per account every five minutes and backs off up to an hour, following the OpenBot usage pacing design. An account connection change creates a fresh reading and old in-flight responses cannot repopulate it.
 
 ## Owner checklist
 
@@ -597,6 +608,7 @@ What only the owner can do, in order, with what he should see.
 - Phase 5, on the phone after the owner releases the update: connect the four subscriptions and assign one each to four agents. Choose OpenCode's free models for a fifth. See each answer, send a card and react to a watch.
 - Phase 5, in the model picker: check the note that OpenCode's free models change over time, have their own usage limits, and their providers may use conversations to improve their models.
 - Phase 5, in AI providers: name two accounts for one provider. From an agent's settings and its chat model card, choose an account and supported reasoning level and arrange its backups.
+- Phase 5, on the phone: check the subscription windows or API-key totals under the provider account and in the agent's model settings. Tap the ring in a subscription agent's conversation header to see the reset times and backup.
 - Phase 5: a provider that disagrees may restrict the customer's subscription account. Lonora follows the agent's backup settings, which can include the customer's API key for that provider.
 - Phase 6, on the server: after the pull and restart above, `sudo customer.sh release <the commit on main>` and `sudo customer.sh app-release <the commit on main>`. The website's language menu (top of the page) lists the fifteen languages.
 - Phase 6, on the phone: install the new app; Settings, Language: choose Deutsch, then עברית (the screens turn right to left), then back. Pushes from then on come in the chosen language. The translations were written by Claude and checked by script and in samples, not by native speakers: ask a speaker of each language to read the app before you advertise it.
