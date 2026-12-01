@@ -68,6 +68,15 @@ def prompt_parts(source: str) -> tuple[str, list[dict[str, str]]]:
     return "\n".join(lines), attachments
 
 
+def set_permissions(path: Path, permissions: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    saved = fields(json.loads(path.read_text())) if path.is_file() else {}
+    saved["permissions"] = permissions
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as target:
+        json.dump(saved, target)
+    Path(target.name).replace(path)
+
+
 def command(
     provider: str,
     model: str,
@@ -188,19 +197,16 @@ def command(
         )
         (directory / "skills").rename(directory / ".agents" / "skills")
         (directory / ".agents" / "mcp_config.json").write_text(json.dumps(mcp_config()))
-        settings = Path(env["HOME"]) / ".gemini" / "antigravity-cli" / "settings.json"
-        settings.parent.mkdir(parents=True, exist_ok=True)
-        saved = fields(json.loads(settings.read_text())) if settings.is_file() else {}
-        saved["permissions"] = {
-            "allow": ["mcp(lonora)"],
-            "deny": [
-                f"{name}(*)"
-                for name in ("command", "read_file", "write_file", "read_url", "execute_url")
-            ],
-        }
-        with tempfile.NamedTemporaryFile(mode="w", dir=settings.parent, delete=False) as target:
-            json.dump(saved, target)
-        Path(target.name).replace(settings)
+        set_permissions(
+            Path(env["HOME"]) / ".gemini" / "antigravity-cli" / "settings.json",
+            {
+                "allow": ["mcp(lonora)"],
+                "deny": [
+                    f"{name}(*)"
+                    for name in ("command", "read_file", "write_file", "read_url", "execute_url")
+                ],
+            },
+        )
         base = ["agy", "--model", model, "--agent", "lonora"]
         if effort:
             base.extend(("--effort", effort))
@@ -223,13 +229,14 @@ def command(
         skills = directory / ".agents" / "skills"
         skills.parent.mkdir()
         (directory / "skills").rename(skills)
-        # Grok's ACP server reads project permissions when it creates a session.
-        config = directory / ".grok" / "config.toml"
-        config.parent.mkdir()
-        config.write_text(
-            "[permission]\n"
-            'allow = ["MCPTool(lonora__*)"]\n'
-            'deny = ["Bash", "Read", "Edit", "Grep", "WebFetch", "WebSearch"]\n'
+        # A fresh run directory has no project trust. Grok honors these rules from its own home.
+        set_permissions(
+            Path(env["HOME"]) / ".claude" / "settings.json",
+            {
+                "defaultMode": "dontAsk",
+                "allow": ["MCPTool(lonora__*)"],
+                "deny": ["Bash", "Read", "Edit", "Grep", "WebFetch", "WebSearch"],
+            },
         )
         return (
             [

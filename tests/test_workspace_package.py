@@ -3,7 +3,6 @@
 import gzip
 import hashlib
 import json
-import tomllib
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -80,8 +79,10 @@ def test_program_launch_uses_a_private_context_and_keeps_run_credentials_out_of_
     assert environment[TOKEN_ENV] == token
     assert all(token not in file.read_text() for file in tmp_path.rglob("*") if file.is_file())
     if provider == "grok_subscription":
-        permissions = tomllib.loads((directory / ".grok/config.toml").read_text())["permission"]
+        settings = tmp_path / "program-user/.claude/settings.json"
+        permissions = json.loads(settings.read_text())["permissions"]
         assert permissions == {
+            "defaultMode": "dontAsk",
             "allow": ["MCPTool(lonora__*)"],
             "deny": ["Bash", "Read", "Edit", "Grep", "WebFetch", "WebSearch"],
         }
