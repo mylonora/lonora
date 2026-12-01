@@ -48,7 +48,18 @@ async def update(
     owner: OwnerIdentity = Depends(require_owner),
 ) -> AgentModelRecord | JSONResponse:
     async with runtime(request).db.sessions() as session, session.begin():
-        await agent_model_record(session, owner.id, agent_id)
+        record = await agent_model_record(session, owner.id, agent_id)
+        if "backup_mode" not in body.model_fields_set and "fallbacks" not in body.model_fields_set:
+            body = body.model_copy(
+                update={
+                    "backup_mode": record.preference.backup_mode,
+                    "fallbacks": [
+                        choice
+                        for choice in record.preference.fallbacks
+                        if body.primary is None or choice.identity() != body.primary.identity()
+                    ],
+                }
+            )
         choices = ([body.primary] if body.primary else []) + body.fallbacks
         for choice in choices:
             if choice.account_id is not None:

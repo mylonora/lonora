@@ -25,6 +25,7 @@ OwnerActionKind = Literal[
     # The Secret card (mandate 10.3, 7.2): the owner's values go straight to the encrypted
     # store; the agent learns which keys were saved.
     "secret",
+    "model_settings",
 ]
 GrantDuration = Literal["until_stopped", "12h", "24h", "7d"]
 # A grant card's one choice: Custom (the markets, actions, duration and own positions the
@@ -98,8 +99,8 @@ class OwnerActionProposal(Contract):
 
     @model_validator(mode="after")
     def fields_for_kind(self) -> "OwnerActionProposal":
-        if self.kind == "trading_mode":
-            # Only the agent whose mode it switches (the proposer's own when omitted).
+        if self.kind in {"trading_mode", "model_settings"}:
+            # Only the agent this card refers to (the proposer's own when omitted).
             if self.model_dump(exclude={"kind", "agent_id"}, exclude_defaults=True):
                 raise ValueError("owner_action_fields_invalid")
             return self

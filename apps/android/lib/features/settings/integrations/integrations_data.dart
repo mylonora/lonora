@@ -117,9 +117,9 @@ Future<Json> providerLogin(
   final path = '${providerAccountPath(provider, account)}/login';
   final body = {'action': action, 'attempt_id': ?attempt, 'code': ?code};
   return asJson(
-    action == 'start'
-        ? await api.postWithin(path, body, const Duration(minutes: 4))
-        : await api.post(path, body),
+    action == 'sign-out'
+        ? await api.post(path, body)
+        : await api.postWithin(path, body, const Duration(minutes: 4)),
   );
 }
 

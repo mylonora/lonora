@@ -20,6 +20,59 @@ from .registry import OWNER_ENDPOINT, SIGN_IN
 # with the account's ``subject``; reset by each sign-in and by sign-out.
 PLAN_MODELS = "chatgpt_models"
 
+# The fixed catalog exposes only documented settings that these adapters can send.
+_STANDARD = ("low", "medium", "high")
+_EXTENDED = (*_STANDARD, "xhigh")
+_MAXIMUM = (*_EXTENDED, "max")
+_OPENAI_LEVELS = {
+    **dict.fromkeys(("gpt-5", "gpt-5-mini", "gpt-5-nano"), ("minimal", *_STANDARD)),
+    "gpt-5.1": ("none", *_STANDARD),
+    **dict.fromkeys(("gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano"), ("none", *_EXTENDED)),
+    **dict.fromkeys(("gpt-5.2-pro", "gpt-5.4-pro", "gpt-5.5-pro"), ("medium", "high", "xhigh")),
+    **dict.fromkeys(("gpt-5.3-codex", "gpt-5.5"), _EXTENDED),
+    **dict.fromkeys(("o1", "o3", "o3-mini", "o4-mini"), _STANDARD),
+    **dict.fromkeys(("gpt-5.6-luna", "gpt-6-luna", "gpt-6-astra"), _MAXIMUM),
+    **dict.fromkeys(
+        (
+            "gpt-5.6-sol",
+            "gpt-5.6-terra",
+            "gpt-6-sol",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol",
+        ),
+        (*_MAXIMUM, "ultra"),
+    ),
+}
+_ANTHROPIC_LEVELS = {
+    **dict.fromkeys(("claude-opus-4-5", "claude-opus-4-5-20251101"), _STANDARD),
+    **dict.fromkeys(("claude-opus-4-6", "claude-sonnet-4-6"), (*_STANDARD, "max")),
+    **dict.fromkeys(
+        (
+            "claude-fable-5",
+            "claude-fable-5-1",
+            "claude-fable-5-2",
+            "claude-opus-4-7",
+            "claude-opus-4-8",
+            "claude-opus-5",
+            "claude-opus-5-5",
+            "claude-sonnet-5",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5",
+        ),
+        _MAXIMUM,
+    ),
+}
+
+
+def _reasoning_levels(provider: str, model: str) -> list[str]:
+    if provider in {"openai", "openai_chatgpt"}:
+        return list(_OPENAI_LEVELS.get(model, ()))
+    if provider == "anthropic":
+        return list(_ANTHROPIC_LEVELS.get(model, ()))
+    return []
+
 
 def plan_models_key(account_id: str | None = None) -> str:
     return PLAN_MODELS + (":" + account_id if account_id else "")
@@ -54,6 +107,7 @@ def _listed(provider: str) -> tuple[ModelDescriptor, ...]:
             context_window=entry["context_window"],
             maximum_output_tokens=entry["maximum_output_tokens"],
             source=source,
+            reasoning_levels=_reasoning_levels(provider, entry["id"]),
         )
         for entry in listed_entries(provider)
     )

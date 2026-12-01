@@ -58,6 +58,7 @@ LIFETIME = {
     "supervision_paused": timedelta(days=31),
     # The Secret card: a credential, or a connection that needs one.
     "secret": timedelta(days=7),
+    "model_settings": timedelta(days=7),
     # The Mandate card has no time limit (10.3): it stays the agent's switch.
     "trading_mode": timedelta(days=3650),
 }
@@ -120,7 +121,7 @@ async def stale_reason(
 
     Raises when the record it names is not the owner's: such a card is never created.
     """
-    if kind == "trading_mode":
+    if kind in {"trading_mode", "model_settings"}:
         agent = await session.get(AgentRow, payload["agent_id"])
         if agent is not None and agent.owner_id != owner_id:
             raise LonoraError("agent_not_found", 404)
@@ -330,9 +331,9 @@ async def _live_pause(
 
 def proposal_payload(proposal: OwnerActionProposal) -> tuple[str, dict[str, Any]]:
     """The card's exact stored effect and the record it acts on."""
-    if proposal.kind == "trading_mode":
+    if proposal.kind in {"trading_mode", "model_settings"}:
         assert proposal.agent_id is not None
-        return "trading_mode:" + proposal.agent_id, {"agent_id": proposal.agent_id}
+        return proposal.kind + ":" + proposal.agent_id, {"agent_id": proposal.agent_id}
     if proposal.kind == "settle_operation":
         assert proposal.operation_id is not None
         return "operation:" + proposal.operation_id, {"operation_id": proposal.operation_id}
@@ -376,6 +377,11 @@ async def card_facts(
     owner's confirmation needs a passkey (a grant card)."""
     owner_id, payload = row.owner_id, row.payload
     facts: dict[str, Any] = {"several_accounts": await several_accounts(session, owner_id)}
+    if row.kind == "model_settings":
+        agent = await session.get(AgentRow, payload["agent_id"])
+        if agent is not None and agent.owner_id == owner_id:
+            facts["agent"] = {"id": agent.id, "name": agent.name}
+        return facts, False
     if row.kind == "trading_mode":
         agent = await session.get(AgentRow, payload["agent_id"], populate_existing=True)
         if agent is None:

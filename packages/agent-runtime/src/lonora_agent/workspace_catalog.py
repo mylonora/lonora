@@ -96,7 +96,9 @@ def claude_catalog(output: str) -> Iterator[ModelDescriptor]:
         return
 
 
-def opencode_catalog(output: str, free: bool) -> Iterator[ModelDescriptor]:
+def opencode_catalog(
+    output: str, free: bool, model_provider: str = "opencode"
+) -> Iterator[ModelDescriptor]:
     # The program prints a model ID followed by its JSON report with --verbose.
     start = re.compile(r"^\{", re.MULTILINE)
     decoder = json.JSONDecoder()
@@ -109,7 +111,7 @@ def opencode_catalog(output: str, free: bool) -> Iterator[ModelDescriptor]:
         capabilities, price = record(model.get("capabilities")), record(model.get("cost"))
         inputs = record(capabilities.get("input"))
         if (
-            model.get("providerID") != "opencode"
+            model.get("providerID") != model_provider
             or model.get("status") == "deprecated"
             or capabilities.get("toolcall") is not True
             or inputs.get("text") is not True
@@ -121,7 +123,7 @@ def opencode_catalog(output: str, free: bool) -> Iterator[ModelDescriptor]:
             continue
         row = model_row(
             "opencode",
-            "opencode/" + model_id,
+            model_provider + "/" + model_id,
             model.get("name"),
             vision=inputs.get("image") is True,
             levels=list(record(model.get("variants"))),
@@ -217,8 +219,13 @@ def read_program_catalog(provider: str, access: str) -> list[ModelDescriptor]:
                 finally:
                     process.terminate()
         elif provider == "opencode":
+            from .workspace_usage import opencode_go_key
+
+            model_provider = "opencode"
+            if access != "free" and opencode_go_key(Path.home()):
+                model_provider = "opencode-go"
             result = subprocess.run(
-                [binary, "models", "opencode", "--verbose", "--refresh"],
+                [binary, "models", model_provider, "--verbose", "--refresh"],
                 cwd=empty,
                 env=environment,
                 stdout=subprocess.PIPE,
@@ -226,7 +233,9 @@ def read_program_catalog(provider: str, access: str) -> list[ModelDescriptor]:
                 check=True,
                 timeout=60,
             )
-            models = list(opencode_catalog(result.stdout.decode(), free=access == "free"))
+            models = list(
+                opencode_catalog(result.stdout.decode(), access == "free", model_provider)
+            )
         else:
             result = subprocess.run(
                 [

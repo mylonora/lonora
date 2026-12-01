@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T16:27:32Z",
+  "updatedAt": "2026-12-01T16:43:16Z",
   "tasks": [
     {
       "title": "Provider program transport for Lonora agents",
@@ -110,6 +110,11 @@
           "ref": "tests/test_device_connector.py",
           "change": "new",
           "note": "Tests owner authorization, one-agent scope and exact approval for orders opened or closed in Full mode."
+        },
+        {
+          "ref": "scripts/agent_eval/provider_parity.py",
+          "change": "new",
+          "note": "Pairs Arabic market-judgment scenarios for the engine and provider programs with contradictory evidence and the same outside instruction."
         }
       ]
     },

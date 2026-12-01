@@ -114,7 +114,7 @@ class _ProviderAccountsPageState extends State<ProviderAccountsPage> {
                     onSelect: () => change(() => access = 'free'),
                   ),
                   ChoiceTile(
-                    title: local.t('providerSubscription'),
+                    title: 'OpenCode Go',
                     selected: access == 'subscription',
                     onSelect: () => change(() => access = 'subscription'),
                   ),

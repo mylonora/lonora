@@ -17,6 +17,7 @@ from lonora_agent.workspace_login import challenge
 from lonora_agent.workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from lonora_agent.workspace_package import MCP_COMMAND, workspace_package
 from lonora_agent.workspace_program import context_text
+from lonora_agent.workspace_usage import opencode_go_key, opencode_go_windows
 from lonora_workspace.provider_programs import Archive, Program, install_program
 
 
@@ -204,3 +205,27 @@ def test_program_sign_in_projects_only_the_provider_challenge() -> None:
         "authorization_url": "https://grok.com/example",
         "user_code": "AAAA-5555",
     }
+
+
+def test_opencode_go_reports_all_its_windows_from_the_account_private_home(tmp_path: Path) -> None:
+    assert not opencode_go_key(tmp_path)
+    credential = tmp_path / ".local" / "share" / "opencode" / "auth.json"
+    credential.parent.mkdir(parents=True)
+    credential.write_text(json.dumps({"opencode-go": {"type": "api", "key": "fixture-go-key"}}))
+    assert opencode_go_key(tmp_path) == "fixture-go-key"
+    reset = "2027-01-03T18:00:00Z"
+    windows = opencode_go_windows(
+        {
+            "usage": {
+                "rolling": {"percent": 25, "resetsAt": reset},
+                "weekly": {"percent": 100, "resetsAt": reset},
+                "monthly": {"percent": 50, "resetsAt": reset},
+            }
+        }
+    )
+    assert [(window.kind, window.remaining) for window in windows] == [
+        ("short", 0.75),
+        ("weekly", 0),
+        ("monthly", 0.5),
+    ]
+    assert opencode_go_windows({"usage": {"weekly": {"resetsAt": reset}}}) == []

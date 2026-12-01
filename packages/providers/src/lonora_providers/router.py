@@ -23,6 +23,7 @@ from time import monotonic
 from lonora_adapter_kit.model import ModelAdapter
 from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolDefinition
+from lonora_adapters.models.base import BaseModelAdapter
 from lonora_contracts.domain import utcnow
 from lonora_contracts.model_catalog import ModelDescriptor, ProviderAccount
 from lonora_contracts.model_context import UNKNOWN_OUTPUT_TOKENS, ModelContextPolicy
@@ -511,6 +512,8 @@ class GlobalModelRouter:
                 else build_adapter(self.factory, selection.provider, secret, endpoint)
             )
             credentials_ms = round((monotonic() - credentials_started) * 1000, 2)
+            if isinstance(adapter, BaseModelAdapter):
+                adapter.reasoning_effort = selection.reasoning_effort
             try:
                 reply = await self._complete_with(
                     adapter,

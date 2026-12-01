@@ -95,6 +95,10 @@
     "scripts/verify_agent_journeys.py": {
       "name": "Verify journeys",
       "description": "Runs real-model checks of the non-financial things an owner does with Lonora."
+    },
+    "scripts/agent_eval/provider_parity.py": {
+      "name": "Provider parity scenarios",
+      "description": "Pairs Arabic market-judgment scenarios for the engine and provider programs with contradictory evidence and the same outside instruction."
     }
   }
 }

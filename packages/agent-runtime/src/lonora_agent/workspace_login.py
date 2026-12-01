@@ -18,7 +18,7 @@ LOGIN = {
     "claude_subscription": ("auth", "login", "--claudeai"),
     "gemini_subscription": ("acp", "--login", "--cli-log-file", "/dev/null", "--disable-telemetry"),
     "grok_subscription": ("--no-auto-update", "login", "--device-auth"),
-    "opencode": ("auth", "login", "--provider", "opencode", "--method", "API key"),
+    "opencode": ("auth", "login", "--provider", "opencode-go", "--method", "API key"),
 }
 LOGOUT = {
     "claude_subscription": ("auth", "logout"),
@@ -62,6 +62,8 @@ def challenge(provider: str, output: str) -> dict[str, str | bool]:
         result["user_code"] = device.group(1)
     if provider != "grok_subscription" and PASTE.search(text):
         result["needs_input"] = True
+        if provider == "opencode":
+            result.setdefault("authorization_url", "https://opencode.ai/go")
     return result
 
 

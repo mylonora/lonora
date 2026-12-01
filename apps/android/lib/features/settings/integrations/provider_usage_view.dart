@@ -234,7 +234,7 @@ class _AccountUsageViewState extends State<AccountUsageView> {
       data: data,
       onTap: () => showLnSheet<void>(
         context,
-        title: context.t('providerUsage'),
+        title: providerName(widget.provider),
         builder: (_) => SingleChildScrollView(
           child: ProviderUsageDetails(data: data, backup: widget.backup),
         ),

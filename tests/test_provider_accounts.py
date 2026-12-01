@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from check_streaming import Fixture
 from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
-from lonora_adapter_kit.types import ModelMessage, ModelReply
+from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall
 from lonora_agent.model_recovery import WORK, plan_failure
 from lonora_contracts.domain import utcnow
 from lonora_contracts.model_catalog import ModelDescriptor
@@ -20,7 +20,37 @@ from lonora_db.runs import claim_next, create_run
 from lonora_db.schema import AttentionRow, SecretRow, SettingRow, ThreadRow
 from lonora_providers.catalog import catalog_key, store_catalog
 from lonora_providers.credentials import ProviderCredentials
+from lonora_tools.loader import load_tools
 from sqlalchemy import delete, select
+
+
+@pytest.mark.asyncio
+async def test_chat_model_settings_uses_the_owner_picker_without_changing_the_profile() -> None:
+    fixture = await Fixture().open()
+    try:
+        agent = await fixture.agent("Model card fixture")
+        thread = await fixture.conversation(agent)
+        sent = await fixture.request(
+            "POST", f"/threads/{thread['id']}/messages", {"content": "أرني إعدادات النموذج"}
+        )
+        run = await fixture.request("GET", f"/runs/{sent['run_ids'][0]}")
+        agent_id = agent["id"]
+        before = await fixture.request("GET", f"/agents/{agent_id}/model")
+        context = await fixture.lease(run)
+        registry = load_tools()
+        tool = ToolCall(id="show-model-settings", name="model_request", arguments={})
+        result = await registry.execute(tool, context)
+        assert result["changed"] is False and result["owner_action"]["kind"] == "model_settings"
+        assert (await registry.execute(tool, context))["owner_action"]["id"] == result[
+            "owner_action"
+        ]["id"]
+        cards = await fixture.client.get("/api/owner-actions", params={"thread_id": thread["id"]})
+        assert cards.is_success
+        saved = next(card for card in cards.json() if card["id"] == result["owner_action"]["id"])
+        assert saved["facts"]["agent"]["id"] == agent_id
+        assert await fixture.request("GET", f"/agents/{agent_id}/model") == before
+    finally:
+        await fixture.close()
 
 
 @pytest.mark.asyncio

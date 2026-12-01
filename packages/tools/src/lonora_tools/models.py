@@ -1,14 +1,8 @@
 """The owner assigns an Agent's model from chat (VISION 12.3).
 
-``model_request`` changes the model an Agent's next turns use, and only on the owner's
-own words: it applies at once when the owner's typed message this run answers names the
-model (its id, its catalog name or a distinctive word of either); otherwise nothing
-changes and the result says to ask the owner. No card is raised either way. Any model
-Lonora's list holds for a connected provider (the owner's endpoint: the models it lists)
-is assignable. Only Lonora changes another
-agent's model. It never grants authority and never repeats anything: tool results,
-memory, Tasks, grants and uncertain operations stay exactly as they are, and the next
-model turn simply asks another model.
+``model_request`` opens the owner's model settings in chat. The owner picks the provider
+account, model, reasoning and backups there. A plain model assignment from the owner's
+typed words still applies to the agent's next run. Only Lonora acts for another agent.
 
 ``model_list`` gives the Agent the facts it needs first: the model answering now, who
 chose it, and catalog matches for a name ("Opus") with their exact ids. Every change
@@ -24,6 +18,7 @@ from lonora_contracts.model_routing import (
     ModelSelection,
     ProviderId,
 )
+from lonora_contracts.owner_actions import OwnerActionProposal
 from lonora_core.model_routing import names_model
 from lonora_core.user_error import LonoraError
 from lonora_db.agent_models import (
@@ -48,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .base import Tool
 from .context import ToolContext
+from .owner_actions import propose_card
 from .provenance import attachment_hint, owner_message_id
 
 NAME = "model_request"
@@ -58,8 +54,9 @@ UNCHANGED = "memory, tasks, grants, open trades and uncertain operations stay as
 
 
 class ModelRequestInput(Contract):
-    model: ModelSelection = Field(
-        description="The model the owner named, by exact provider and id from model_list."
+    model: ModelSelection | None = Field(
+        default=None,
+        description="The exact model the owner named. Omit to open his model settings card.",
     )
     agent_id: str | None = Field(
         default=None,
@@ -208,14 +205,28 @@ async def _not_in_catalog(context: ToolContext, selection: ModelSelection) -> di
 async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     params = ModelRequestInput.model_validate(args)
     target = params.agent_id or context.agent_id
-    credentials: Any = getattr(context.router, "credentials", None)
-    connected = True
-    if params.model.account_id is not None:
+    model = params.model
+    if model is None or model.account_id or model.reasoning_effort or model.provider_options:
+        if model is not None and (refusal := await _not_in_catalog(context, model)):
+            return refusal
         async with context.db.sessions() as session:
-            account = await provider_account(session, context.owner_id, params.model.account_id)
-            connected = account.provider == params.model.provider and account.status == "connected"
-    elif credentials is not None:
-        connected = await credentials.configured(params.model.provider)
+            run = await require_lease(session, context.lease)
+            if await owner_message_id(session, run) is None:
+                return {
+                    "ok": False,
+                    "changed": False,
+                    "code": "model_assignment_requires_owner_message",
+                }
+        card = await propose_card(
+            context,
+            OwnerActionProposal(
+                kind="model_settings",
+                agent_id=target,
+            ).model_dump(mode="json"),
+        )
+        return {"ok": True, "changed": False, **card}
+    credentials: Any = getattr(context.router, "credentials", None)
+    connected = credentials is None or await credentials.configured(model.provider)
     if not connected:
         return {
             "ok": False,
@@ -228,7 +239,7 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
     receipt_key = "model-request:" + context.resource_id
     async with context.db.sessions() as session:
         replayed = await session.get(EffectReceiptRow, receipt_key)
-    refusal = None if replayed else await _not_in_catalog(context, params.model)
+    refusal = None if replayed else await _not_in_catalog(context, model)
     if refusal is not None:
         return refusal
     async with context.db.sessions() as session, session.begin():
@@ -247,16 +258,14 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
         record = await stored_agent_model(session, context.owner_id, target)
         # The agent's own fallbacks stay behind the model the owner named.
         preference = AgentModelPreference(
-            primary=params.model,
+            primary=model,
             backup_mode=record.preference.backup_mode,
             fallbacks=[
-                item
-                for item in record.preference.fallbacks
-                if item.identity() != params.model.identity()
+                item for item in record.preference.fallbacks if item.identity() != model.identity()
             ],
         )
         message_id = await owner_message_id(session, run)
-        if message_id is None or not await owner_named(session, run, message_id, params.model):
+        if message_id is None or not await owner_named(session, run, message_id, model):
             # Only the owner assigns a model: his typed message this run answers names it.
             hint = await attachment_hint(session, run)
             result: dict[str, Any] = {
@@ -267,7 +276,7 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
                 "name it in chat." + (" " + hint if hint else ""),
             }
         elif same_choice(record, preference):
-            result = {"ok": True, "changed": False, "model": params.model.model_dump(mode="json")}
+            result = {"ok": True, "changed": False, "model": model.model_dump(mode="json")}
         else:
             await apply_agent_model(
                 session,
@@ -284,7 +293,7 @@ async def request_model(context: ToolContext, args: dict[str, Any]) -> dict[str,
             result = {
                 "ok": True,
                 "changed": True,
-                "model": params.model.model_dump(mode="json"),
+                "model": model.model_dump(mode="json"),
                 "applies_from": "the next run",
                 "unchanged": UNCHANGED,
             }
@@ -298,11 +307,11 @@ def tools() -> list[Tool]:
     return [
         Tool(
             NAME,
-            "Assign the model the owner names in his message to you (or, for Lonora, to an "
-            "agent he names), by exact provider and model id from model_list. It applies "
-            "to the agent's next run when his typed message this turn names the model; otherwise "
-            "nothing changes. Nothing is repeated: memory, tasks, grants and open trades "
-            "stay as they are.",
+            "When the owner asks for model settings, omit model to show the card where he "
+            "chooses a provider, account, model, reasoning, provider options and backups. "
+            "A plain model named in his typed message can be assigned by exact provider and "
+            "model id from model_list. It applies to the agent's next run. Lonora may open "
+            "the card or assign a model for an agent the owner names.",
             ModelRequestInput,
             request_model,
             replay_safe=True,

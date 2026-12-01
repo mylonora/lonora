@@ -5,13 +5,49 @@ import os
 import subprocess
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal, cast
 
+import httpx
 from lonora_contracts.model_catalog import PlanUsageWindow
 from lonora_workspace.provider_programs import PROGRAMS
 from pydantic import ValidationError
 
 from .workspace_acp import record
+
+OPENCODE_GO_USAGE = "https://opencode.ai/inference/go/v1/usage"
+
+
+def opencode_go_key(home: Path) -> str | None:
+    """The program's own private credential. Called only in the program's Unix home."""
+    file = home / ".local" / "share" / "opencode" / "auth.json"
+    if not file.is_file():
+        return None
+    entry = record(record(json.loads(file.read_text())).get("opencode-go"))
+    key = entry.get("key")
+    return key if entry.get("type") == "api" and isinstance(key, str) and key else None
+
+
+def opencode_go_windows(payload: dict[str, Any]) -> list[PlanUsageWindow]:
+    meters = record(payload.get("usage"))
+    reported: list[PlanUsageWindow] = []
+    for label, kind in (("rolling", "short"), ("weekly", "weekly"), ("monthly", "monthly")):
+        meter = record(meters.get(label))
+        percent, reset = meter.get("percent"), reset_time(meter.get("resetsAt"))
+        if isinstance(percent, int | float) and not isinstance(percent, bool) and reset is not None:
+            try:
+                reported.append(
+                    PlanUsageWindow.model_validate(
+                        {
+                            "kind": kind,
+                            "remaining": 1.0 - percent / 100,
+                            "resets_at": reset,
+                        }
+                    )
+                )
+            except ValidationError:
+                continue
+    return reported
 
 
 def reset_time(value: object) -> datetime | None:
@@ -102,6 +138,21 @@ def claude_window(data: dict[str, Any]) -> PlanUsageWindow | None:
 
 def main() -> None:
     provider = sys.argv[1]
+    if provider == "opencode":
+        try:
+            key = opencode_go_key(Path.home())
+            if not key:
+                print('{"windows":[]}')
+                return
+            with httpx.Client(timeout=15, follow_redirects=False) as client:
+                response = client.get(OPENCODE_GO_USAGE, headers={"Authorization": "Bearer " + key})
+                response.raise_for_status()
+                windows = opencode_go_windows(record(response.json()))
+        except (OSError, ValueError, httpx.HTTPError):
+            print('{"usage_error":true}')
+            return
+        print(json.dumps({"windows": [window.model_dump(mode="json") for window in windows]}))
+        return
     if provider != "gemini_subscription":
         print('{"windows":[]}')
         return

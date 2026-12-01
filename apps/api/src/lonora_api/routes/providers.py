@@ -341,8 +341,11 @@ async def account_usage(
                     raise LonoraError("provider_usage_unavailable", 502) from None
         return windows or None
 
+    supports_read = provider == "gemini_subscription" or (
+        provider == "opencode" and account.access == "subscription"
+    )
     reading = await subscription_allowance(
-        db, owner.id, account, read_plan if provider == "gemini_subscription" else None
+        db, owner.id, account, read_plan if supports_read else None
     )
     return {"kind": "subscription", **reading.public()}
 

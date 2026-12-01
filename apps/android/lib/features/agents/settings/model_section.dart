@@ -16,9 +16,10 @@ import '../profile/agent_data.dart';
 import '../profile/agent_page.dart';
 
 class ModelSection extends StatefulWidget {
-  const ModelSection({super.key, required this.agentId});
+  const ModelSection({super.key, required this.agentId, this.onSaved});
 
   final String agentId;
+  final VoidCallback? onSaved;
 
   @override
   State<ModelSection> createState() => _ModelSectionState();
@@ -60,6 +61,7 @@ class _ModelSectionState extends State<ModelSection> {
         backupMode: backupMode,
         fallbacks: fallbacks,
       );
+      if (mounted) widget.onSaved?.call();
       await _load();
     } catch (error) {
       if (mounted) showErrorToast(context, error);
@@ -319,7 +321,8 @@ class _ModelSectionState extends State<ModelSection> {
     }
     final lines = agentModelLines(summary, l10n.lang);
     final available = asJsonList(summary['available']);
-    final selection = asJson(_preference['primary']);
+    final chosen = asJson(_preference['primary']);
+    final selection = chosen.isEmpty ? asJson(summary['current']) : chosen;
     final account = asString(selection['account_id']);
     final limit = asJson(summary['provider_limit']);
     final backup = asString(asJson(limit['using'])['model']);
@@ -337,7 +340,7 @@ class _ModelSectionState extends State<ModelSection> {
               title: lines.first,
               subtitle: lines.skip(1).join('\n'),
             ),
-            if (selectedModel != null)
+            if (_hasAccounts && selectedModel != null)
               WrapTile(
                 icon: FIcons.settings,
                 title: providerName(asStr(selection['provider'])),
