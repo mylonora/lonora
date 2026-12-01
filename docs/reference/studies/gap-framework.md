@@ -244,14 +244,14 @@ deadline chosen to sit below Docker's 10 s.
 
 This is not a Stop control (Amendment 1): it refuses nothing and decides nothing, and the turn continues on the next
 Gateway from its checkpoint. It makes `lonora quiesce` (PHASES P1-T5, Amendment 3.9) and the weekend update window
-(DECISIONS D11) cleaner.
+cleaner.
 
 - Files: `packages/gateway/src/lonora_gateway/service.py`, `packages/gateway/src/lonora_gateway/shutdown.py`,
   `packages/agent-runtime/src/lonora_agent/executor.py`, `packages/agent-runtime/src/lonora_agent/tool_loop.py`,
   `packages/tools/src/lonora_tools/context.py`, `infra/compose/docker-compose.prod.yml`,
   `infra/systemd/lonora-gateway.service`, `docs/gateway-reliability.md` ("Drain and lease renewal").
 - VISION: 6.3 and 6.8 (fewer operations left uncertain; the rules themselves are unchanged), 14.1.2 (the core tests must
-  pass; `tests/check_execution_recovery.py` should gain a drain case), 17, Amendment 3.9, DECISIONS D11. There is no
+  pass; `tests/check_execution_recovery.py` should gain a drain case), 17, Amendment 3.9. There is no
   conflict.
 
 ### R3. Alarm on owner and broker-event runs left queued (P2, adopt, S)
@@ -354,7 +354,7 @@ invariants:
 (which carries the whole compiled component tree), every `run.reply_started`/`run.context_started` and every
 `tool.started`/`tool.completed` is an `ln_events` row. No code deletes any `ln_events` row. For a 24/7 trading assistant
 with routines and watches this grows without bound: on the order of gigabytes a year on a busy installation. That
-weighs on the Starter VM disk (DECISIONS D13), on nightly `scripts/backup.sh` dumps and their retention, and on restore
+weighs on the installation disk, on nightly `scripts/backup.sh` dumps and their retention, and on restore
 tests. Clients rebuild live activity from the live stream and from `model_metadata.activity`
 (`packages/core/src/turn-activity.ts`). Once a run is terminal, the committed `message.created` and `run.*` status
 events carry what the owner sees.
@@ -373,8 +373,7 @@ runs. The trading journal, receipts and settlement records are separate tables a
 
 - Files: `packages/db/src/lonora_db/events.py`, `packages/gateway/src/lonora_gateway/service.py` (the new step),
   possibly an index in `schema.py` and a migration under `packages/db/migrations/versions/`, `docs/gateway-reliability.md`.
-- VISION: 3.1.2 and 5.5 (journal and receipts are never deleted; events are not the journal), Amendment 3.4 (disk is a
-  plan resource), DECISIONS D10, D13. No conflict.
+- VISION: 3.1.2 and 5.5 (the journal and receipts stay), Amendment 3.4 (disk is a hosting resource).
 
 ### R8. One Gateway per installation, enforced by a Postgres lock, with immediate recovery at boot (P2, adapt, M)
 
@@ -428,7 +427,7 @@ lease is still valid. The fence makes a duplicate impossible.
 Each of those polls runs `publish_committed`, which takes the global advisory lock and a row lock on the counter and
 commits (`events.py:31`). That adds up to 0.5 s to a first reply and puts constant lock traffic on Postgres while idle.
 It is fine for one owner today. It is the first thing to improve if the per-customer VM is sized down
-(DECISIONS D1, D13).
+(D48).
 
 **What the references do.** rakazo publishes ids on `pg_notify` after commit. The row stays the truth, NOTIFY is only a
 latch, and a missed notification costs latency, never correctness. OpenMausBot's tick is paced (busy, parked, idle) and
@@ -446,7 +445,7 @@ instead of on every poll.
 ### R11. Framework counters for the Lonora Cloud host agent, with no trading data (P3, adapt, M, needs the owner's decision)
 
 **Gap.** Lonora exposes `/health`, `/ready` and `lonora status`. There is no machine-readable view of queue age, runs by
-status, lease expiries, fenced writes rejected, quarantines or step liveness. DECISIONS D26 plans a metrics stack for the
+status, lease expiries, fenced writes rejected, quarantines or step liveness. The original Cloud plan proposed a metrics stack for the
 fleet, and the host agent heartbeat (`docs/cloud/PLAN.md`) already carries `/ready`. rakazo has no metrics endpoint
 either, and its own report lists that as a gap. OpenMausBot keeps local JSONL traces only.
 
@@ -459,7 +458,7 @@ Whether such counts may leave the installation for the operator is the owner's c
 the non-trading counters.
 
 - Files: `infra/compose/lonora`, `apps/api/src/lonora_api/health.py`, `packages/gateway/src/lonora_gateway/health.py`.
-- VISION: Amendment 3.3, 3.4, 3.6, 3.7; DECISIONS D26.
+- VISION: Amendment 3.3, 3.4, 3.6, 3.7.
 
 ---
 
@@ -541,7 +540,7 @@ that never started; it does not expire waits.
 
 ### S4. Multi-tenant row-level security, a separate job queue, memory-based admission, starting runs inside the API (rakazo)
 
-Amendment 3.1 and DECISIONS D1: one dedicated installation per customer, and a shared installation stays out of scope.
+Amendment 3.1 and D48: one dedicated installation per customer, and a shared installation stays out of scope.
 Lonora's tables already carry `owner_id`. The supervised steps plus `ItemGuard` cover everything rakazo puts in Graphile.
 Lonora's agents do not spawn engine processes, so memory admission buys little. rakazo's own report lists starting runs
 inside the API process as something to avoid; Lonora's split is the better one. OpenMausBot's whole-file JSON registries

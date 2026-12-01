@@ -5,7 +5,7 @@ The company website, the customer's portal account and the staff admin panel (do
 - `cloud/site/`: the pages (`public/`), the handlers (`functions/`), the database tables (`schema.sql`) and the tests.
 - `cloud/host/`: what runs them on the server. `server.mjs` (the website), `compose.yml` (shared: Caddy with automatic TLS, PostgreSQL, SearXNG), `customer.yml` (one customer's Lonora), `customer.sh` (create, update, remove, release), `Caddyfile`, `lonora-site.service`.
 
-It lives here only until `loorksy/lonora-cloud` exists (D2). Nothing under `cloud/` goes into the Lonora image (VISION Amendment 3 §7).
+The Cloud site runs from this repository. The Lonora image excludes `cloud/` (VISION Amendment 3 §7).
 
 ## بالعربية
 
@@ -88,7 +88,7 @@ Each owner may link their own Telegram account in the app (Settings → Integrat
 - **Workspace and browser:** on demand, 1 GB each: `customer.sh workspace <handle> start|stop`.
 - **Delete on request:** removes the account and, with confirmation, the customer's installation and data (`customer.sh remove`).
 - **Android app:** the app is built and signed on this host and served at `https://<SITE_DOMAIN>/download/` (`lonora.apk`, the versioned APK and `lonora-android.json`, the update manifest the installed apps read). Once: install Flutter 3.47.9, JDK 17 or 21 and the Android SDK (platform 36, build-tools 36) so that `flutter` is on root's PATH and `flutter doctor` finds the SDK, then `sudo customer.sh app-key` makes the signing key in `/srv/lonora/keys` (mode 700; the nightly backup keeps it; keep one more copy off the server, since without it no customer can update). Each release: `sudo customer.sh app-release <git ref>`.
-- **Backups:** every night at 02:17 UTC, `customer.sh backup` writes `/srv/lonora/backups/<date>/` (mode 700): `postgres.sql.gz` (every customer's database and role), `site.db` (accounts and decisions) and `keys.tar.gz` (each customer's `.env` with its encryption key, `host.env`, `site.env`, `release.env`, `caddy/`). Without the keys the database copy cannot be read, so both are kept together. The last 7 nights stay on this disk; turn on the provider's server backup (Hostinger: weekly, in hPanel) for a copy off this disk. Workspaces are not included (D10). Run it by hand any time: `sudo customer.sh backup`.
+- **Backups:** every night at 02:17 UTC, `customer.sh backup` writes `/srv/lonora/backups/<date>/` (mode 700): `postgres.sql.gz` (every customer's database and role), `site.db` (accounts and decisions) and `keys.tar.gz` (each customer's `.env` with its encryption key, `host.env`, `site.env`, `release.env`, `caddy/`). Without the keys the database copy cannot be read, so both are kept together. The last 7 nights stay on this disk; turn on the provider's server backup (Hostinger: weekly, in hPanel) for a copy off this disk. Backups exclude workspaces. Run it by hand any time: `sudo customer.sh backup`.
 - **Restore:** stop the site and the customers, then `gunzip -c postgres.sql.gz | docker exec -i lonora-postgres psql -U postgres`, `tar -xzf keys.tar.gz -C /srv/lonora`, copy `site.db` to `/srv/lonora/site/` (owner `lonora-site`), and start everything again (`customer.sh update <handle>` for each customer).
 - **New staff member:** add the line to `caddy/staff`, the email to `ADMIN_EMAILS`, then `docker exec lonora-caddy caddy reload --config /etc/caddy/Caddyfile` and `systemctl restart lonora-site`. The staff file must never be empty, or Caddy refuses its configuration.
 

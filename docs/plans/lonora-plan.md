@@ -1,6 +1,6 @@
 # Lonora: work plan for the new lead session (runs without the owner)
 
-You are taking over as lead engineer on Lonora. The session that led the work until now cannot continue, and you start without its context. This document is the whole plan: the rules, the decisions the owner has already made, and six phases of work. Everything in it is approved. Carry it out from start to finish without asking the owner anything.
+You are taking over as lead engineer on Lonora. The session that led the work until now cannot continue, and you start without its context. This document is the whole plan: the rules, the decisions the owner has already made, and seven phases of work. Everything in it is approved. Carry it out from start to finish without asking the owner anything.
 
 ## 1. The product and the owner
 
@@ -92,7 +92,10 @@ These are owner decisions, and most have tests. Breaking one is never the smalle
 
 - On Cloud the operator pastes the Telegram API id and hash in the admin panel, next to the MetaApi token.
 
-**The owner's own subscriptions and OpenCode (Phase 4)**
+**Unlimited trading accounts (Phase 4)**
+- Amendment 11 is recorded in VISION and D28. A customer can connect as many MetaTrader accounts as they want. The operator pays MetaApi for every connected account. A plan cannot limit or bill the number of broker connections.
+
+**The owner's own subscriptions and OpenCode (Phase 5)**
 - Owner Amendments 9 and 10 are approved. Record both in VISION, dated the day you record them, and add matching rows to DECISIONS:
 
   > **Amendment 9: an agent may think with the owner's own command-line agent.** The owner decided that Claude Code, or a similar official command-line agent, can be installed in the owner's own workspace, signed in with the owner's own account, and run one of their Lonora agents («كل مستخدم مساحته الخاصة … المستخدم يستطيع ربط Claude code cli الي داخال مساحته ويربط حسابه وهاكذا اصبح Claude code هو lonora»). The following adds to the mandate:
@@ -106,7 +109,11 @@ These are owner decisions, and most have tests. Breaking one is never the smalle
   > 2. Amendment 4 item 3 is replaced: the owner's subscriptions are offered through OpenAI's Sign in with ChatGPT, and through the official programs of Anthropic, Google and xAI under Amendment 9, and through OpenCode, the open-source program, with its free models or its own plans. Another vendor's client id and private vendor endpoints stay prohibited. Claude Code or the Claude Agent SDK as Lonora's engine outside the owner's workspace stays prohibited.
   > 3. No subscription is switched off by default, by a release setting or by the operator.
 
-**Languages (Phase 5)**
+**Provider and model choice (Phase 5)**
+- Amendment 12 is recorded in VISION and D54. Use OpenBot's provider connection, account and agent profile design in Lonora's own UI. Read program models for the connected plan from its program. API-key providers keep Lonora's fixed list. ChatGPT keeps its direct sign-in transport.
+- The agent's selected backup order governs fallback and return under Amendment 9 item 4. Automatic selection can use the owner's same-provider API-key account when it is eligible.
+
+**Languages (Phase 6)**
 - Fifteen languages, with these tags: `ar`, `en`, `de`, `es`, `fr`, `he`, `it`, `ja`, `ko`, `nl`, `pl`, `pt-BR`, `ru`, `tr`, `zh-Hans`. The picker shows each in its own name: العربية, English, Deutsch, Español, Français, עברית, Italiano, 日本語, 한국어, Nederlands, Polski, Português (Brasil), Русский, Türkçe, 简体中文. Arabic is first in the list.
 - "Follow the phone" picks the phone's language when it is one of the fifteen, and English otherwise. An owner who already chose a language keeps it.
 - Arabic stays the language every screen is designed and checked in first (VISION section 17). Arabic and Hebrew are right-to-left.
@@ -265,13 +272,21 @@ These are owner decisions, and most have tests. Breaking one is never the smalle
 
 **Owner checklist entry.** Create an API id and hash at my.telegram.org and paste them in the admin panel. Link Telegram on the phone, choose a channel, tell an agent to watch it, and see it report the next post. After 3.8, check that the agent can read an image and reason about an edit or reply in that channel. Telegram may restrict accounts it sees as automated.
 
-## 10. Phase 4: the owner's own subscriptions for four providers, and OpenCode's free models
+## 10. Phase 4: Telegram follow-up and unlimited trading accounts
 
-**Goal.** An owner can run any of his agents on his own subscription to ChatGPT, Claude, Gemini or Grok, or on OpenCode's free models, instead of paying for an API key. The agent keeps the same app, conversation, instructions, memory, tools, skills, wakes, watches, status line, execution door and approval cards. The owner chooses a subscription in the existing model list. All five work on Lonora Cloud as soon as this phase is merged, with each option enabled and provider approval treated as given by the owner.
+Finish and merge step 3.8 and the section 5 judgment audit with the Amendment 11 check on the same branch.
 
-Start this phase as soon as step 3.8 and the section 5 audit are merged.
+4.1 **Unlimited trading accounts.** Audit the provisioning service, admin panel, `customer.sh` and the app for per-customer trading account caps or connection billing. Remove any such restriction. Keep account ownership, audit and token narrowing. Test connecting six trading accounts for one customer, exceeding the largest previously proposed plan allowance, without contacting MetaApi.
 
-**Decisions.** Amendments 9 and 10 in section 5.
+**Owner checklist entry.** Use a test customer to connect a sixth MetaTrader demo account and check that all six appear in the app.
+
+## 11. Phase 5: the owner's own subscriptions for four providers, and OpenCode's free models
+
+**Goal.** An owner can run any of his agents on his own subscription to ChatGPT, Claude, Gemini or Grok, or on OpenCode's free models, instead of paying for an API key. The agent keeps the same app, conversation, instructions, memory, tools, skills, wakes, watches, status line, execution door and approval cards. The owner selects the provider account, model and reasoning level in the agent settings or from chat using the model tools and card. All five work on Lonora Cloud as soon as this phase is merged, with each option enabled and provider approval treated as given by the owner.
+
+Start this phase as soon as Phase 4 is merged.
+
+**Decisions.** Amendments 9, 10 and 12 in section 5.
 
 **Where it stands.**
 - **ChatGPT is built and switched off on Cloud.** The sign-in uses OpenAI's open-source flow (`packages/providers/src/lonora_providers/chatgpt_sign_in.py`, flag `LONORA_CHATGPT_SIGN_IN`, default on; routes in `apps/api/src/lonora_api/routes/chatgpt_sign_in.py`; Android sign-in card). `cloud/host/customer.sh` writes `LONORA_CHATGPT_SIGN_IN=off` in `create` (line 73) and adds it in `update` (line 104).
@@ -301,59 +316,69 @@ Check each program's current documentation for the exact commands, flags and the
 - Share process start, streaming, session restore and MCP tool dispatch across the programs, with small provider adapters for the command, sign-in and output format. Use Lonora's existing ChatGPT transport and invoke Claude Code itself inside the owner's workspace. Grok Build, Antigravity and OpenCode can use the same ACP integration where it meets the parity checks. Keep context, tool receipts and approval cards in Lonora when a program session closes. [Session and ACP design](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/providers.md#opencode-and-acp)
 - Start sign-in in a separate workspace process. Send the app only the provider's link, code or status and pass the owner's response to that process. OpenBot's Antigravity adapter uses a paste-code flow and its Grok adapter uses device sign-in. Keep OpenCode's anonymous models separate from paid sign-in, so signing in for one plan leaves the free models available. [Sign-in design](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/integrations.md#add-a-provider) [OpenCode and Google details](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/providers.md#opencode-and-acp)
 
+- Use one source of valid choices for settings and chat. Save an agent's provider, account, model, reasoning level, provider options and backup order in its profile. Discover each program's available list per account and pin the version independently of the catalog that account receives. [Agent profile and choices](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/agents.md) [Providers and accounts](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/providers.md) [Account connection](https://github.com/nightly-labs/openbot/blob/aa6570d77bd3257dc00c83e5a43aa68f172e3eac/docs/architecture/integrations.md)
+
 **Steps**
 
-4.1 **Record Amendments 9 and 10** in VISION, with rows in DECISIONS.
+5.1 **Record Amendments 9 and 10** in VISION, with rows in DECISIONS.
 
-4.2 **Switch ChatGPT on everywhere.** Remove the `off` line from `customer.sh create`. In `update`, set existing installations to on. The flag's default stays on. Its sign-in appears in the app like the others in step 4.8.
+5.2 **Switch ChatGPT on everywhere.** Remove the `off` line from `customer.sh create`. In `update`, set existing installations to on. The flag's default stays on. Its sign-in appears in the app like the others in step 5.8.
 
-4.3 **Lonora's MCP server for one agent.** Inside the workspace, over a Unix socket the way the `lonora` command reaches its endpoint, authenticated with a short-lived token for one run.
+5.3 **Lonora's MCP server for one agent.** Inside the workspace, over a Unix socket the way the `lonora` command reaches its endpoint, authenticated with a short-lived token for one run.
 - It exposes exactly the agent's own tool registry: the same tools, read-only flags, permission frame and untrusted-content labels as in the engine.
 - Replies, cards and questions to the owner are tools too, so they reach the app exactly as the engine's do.
 - Trade tools go through `ExecutionService.execute` and nothing else.
 
-4.4 **One package that makes a program become Lonora.** It holds the same `lonora.md` instructions in place of the program's own system prompt where the program allows it (appended where it does not), the built-in skills in the Agent Skills format (`SKILL.md`), and the MCP configuration of step 4.3. Generate it from the engine's sources, with a drift test. The program's own tools stay limited to the workspace and are turned off where they do not fit an agent.
+5.4 **One package that makes a program become Lonora.** It holds the same `lonora.md` instructions in place of the program's own system prompt where the program allows it (appended where it does not), the built-in skills in the Agent Skills format (`SKILL.md`), and the MCP configuration of step 5.3. Generate it from the engine's sources, with a drift test. The program's own tools stay limited to the workspace and are turned off where they do not fit an agent.
 
-4.5 **The workspace brain.** Add Claude, Gemini, Grok and OpenCode as providers in the model list. Label subscription options with “your subscription” and OpenCode's free models with “free” in the same list. Each provider lists the models it offers for its plan or free access. When an agent's model is one of them, each run:
-- starts the workspace if it is stopped;
-- builds the context with the context builder, exactly as for the engine;
-- runs the program headless with the step 4.4 package, the context and a time limit;
-- turns the streamed text into the reply stream, records every tool call in the run as engine tool calls are recorded, and saves the final text as the agent's message.
+5.5 **Providers, agent model profiles and workspace runs.**
+- Register ChatGPT, Claude, Gemini, Grok and OpenCode beside Lonora's API-key providers. A provider can have several named accounts, with a subscription sign-in, an API key, or both. Keep each program account's sign-in separate inside the owner's workspace. Connect a subscription through the provider's page (5.6) and accept an API key through a Secret card.
+- Read a subscription program's models and supported reasoning levels and options from the program for the connected account. Refresh them on connect and on a pinned program update. ChatGPT uses its existing direct sign-in transport and the Lonora engine, with the same account and model controls and no workspace start. API-key providers keep Lonora's fixed catalog and its supported options.
+- Give each agent a provider, account, model and reasoning level, its provider's own options (such as fast mode when offered), and automatic backups or an ordered list of provider, model and account. Refuse an unknown model or unsupported reasoning level and name the valid choices. An owner-created agent starts on the owner's default. An agent created by another agent inherits its creator's provider, account, model and reasoning level. Apply provider or account changes when the agent is idle. A run keeps the settings it started with.
+- For a workspace program, start the workspace if necessary, use the existing context builder, and run the program headless with the package from 5.4, context and a time limit. Stream the reply, record each tool call like an engine tool call, and save the final text as the agent's message.
 
-A crash or a restart follows the existing run recovery. Store the program's session id to resume where the program supports it. The workspace stops when idle, as today. Measure the workspace's memory with a program running, and raise its limit for workspaces with a program brain if 1 GB is not enough.
+A crash or a restart follows the existing run recovery. Store the program's session id to resume where the program supports it. The workspace stops when idle, as today. Measure the workspace's memory with a program running, and raise its limit for workspaces with a program brain if 1 GB is insufficient.
 
-4.6 **Sign in, from the app, on the provider's own page.** For a workspace program, the server starts the program's own headless sign-in in the workspace. The app shows the provider's link and code. The owner signs in on the provider's page; if the program asks for a code back, the app sends it straight to that program.
+5.6 **Sign in, from the app, on the provider's own page.** For a workspace program, the server starts the program's own headless sign-in in the workspace. The app shows the provider's link and code. The owner signs in on the provider's page; if the program asks for a code back, the app sends it straight to that program.
 - OpenCode's free models are available immediately. OpenCode plans use its own sign-in.
 - The code is never stored or logged and never enters a model context.
 - The credentials stay in the workspace's home directory.
 - Signing out runs the program's own sign-out and deletes them.
 
-4.7 **Usage limits.** Recognise each provider's limit errors. Show the limit and its reset time in the status line and one attention item. If the owner has an API key for that provider, continue with it; otherwise queue the agent's wakes until the reset, coalesced so that a burst of watch triggers becomes one run.
+5.7 **Backup models, limits and return.**
+- A usage limit or provider error moves the agent to its next available backup. Respect the owner's ordered list. Automatic mode considers an eligible account for the same provider, including its API key, and other eligible models. Record the primary provider, account and model and the reason it was left. Show the switch and any reported reset in the status line and raise one attention item for the limit.
+- Restore the primary choice automatically at a reported reset, or on recovery when there is no reported reset. A new model selection from the owner clears a pending return. Resume through the existing run checkpoints and receipts so a switch cannot send an action twice.
+- With no eligible backup, hold the agent's wakes together until the account can run again. A burst of watch triggers becomes one pending run.
 
-4.8 **Android.** In the existing models settings, add a "Your subscriptions" group with ChatGPT, Claude, Gemini, Grok and OpenCode, with OpenCode marked free. Each sign-in shows connect or connected, the sign-in link and code, and sign out. OpenCode's free models and subscription models appear in the existing model picker and card. Where the owner chooses free models, show one plain line explaining their changing availability, usage limits and possible use of conversations to improve models. Use the existing components from `DESIGN.md`.
+5.8 **Android provider and agent model settings.**
+- In Settings, AI providers, show one row each for ChatGPT, Claude, Gemini, Grok, OpenCode and the supported API-key providers. Show connected, not connected or needs sign-in again, with connect, reconnect, sign out and add another account. Show named accounts under their provider. For a program, show its version and an update check that installs only a version that passed the parity tests.
+- In the agent's settings and in the existing chat tools and card, use the same choices for provider, account, model, supported reasoning levels, provider options and automatic or ordered backup models. Show the provider's link and code in its connection flow.
+- Mark OpenCode's free models in the picker. Show one plain line there about changing availability, usage limits and possible use of conversations to improve models. Use the existing components from `DESIGN.md`.
 
-4.9 **The same agent, proven.** Add parity scenarios to `scripts/agent_eval` and run them on the engine and on every program, with fake programs in CI. The behaviour must match:
+5.9 **The same agent, proven.** Add parity scenarios to `scripts/agent_eval` and run them on the engine and on every program, with fake programs in CI. The behaviour must match:
 - the same cards and the same trades through the door;
 - the same refusals of instructions found in outside content;
 - the same reply language and the same status lines;
 - the same judgment in the scenarios of section 5 (a real agent, not a rule machine). A program brain is a thinking agent too, never a script runner.
 - the same tools on the first turn and after a program restarts, with completed tool calls kept in the run record.
 
-4.10 **The package on the owner's own devices.** Provide the step 4.4 package as an authenticated download at the owner's installation so he can add Lonora to Claude Code, Gemini CLI, Antigravity CLI, Grok Build or OpenCode on his own computer. It uses the same MCP server over HTTPS at his installation's address with an OAuth sign-in. Any order requested this way creates a Trade Approval card in the Lonora app, whatever the agent's mode.
+5.10 **The package on the owner's own devices.** Provide the step 5.4 package as an authenticated download at the owner's installation so he can add Lonora to Claude Code, Gemini CLI, Antigravity CLI, Grok Build or OpenCode on his own computer. It uses the same MCP server over HTTPS at his installation's address with an OAuth sign-in. Any order requested this way creates a Trade Approval card in the Lonora app, whatever the agent's mode.
 
 **Tests that must exist**
 - A fake program that reads the prompt, calls Lonora's MCP tools and streams scripted output: the run completes, the reply and a card reach the conversation, tool calls are recorded, and a crash recovers.
 - In Ask mode, a trade from a program creates a Trade Approval card and sends nothing before approval. Through the outside connector a trade needs approval even in Full mode.
 - No credential or sign-in code appears in a context, a message, the database or a log.
-- A limit error shows in the status line, uses the API key when one is set, and otherwise coalesces wakes until the reset.
+- Fake programs expose distinct model lists per provider account. Unknown models and unsupported reasoning are refused with the valid choices. Test named accounts, owner defaults, creator inheritance and applying a change after the current run.
+- A limit or provider error shows in the status line and uses the next backup, including an API-key backup when eligible. At the reported reset the agent returns to its primary account and model. With no backup, wakes coalesce until reset or recovery.
+- Android provider settings, the agent model settings and the chat card have goldens.
 - `customer.sh` creates and updates installations with ChatGPT sign-in on.
 
 **Owner checklist entries**
 - Connect the four subscriptions on the phone and assign one to each of four agents. Choose OpenCode's free models for a fifth agent. Check that each agent answers, sends a card and reacts to a watch.
 - Check the note in the model picker. OpenCode's free models change over time, have their own usage limits, and their providers may use conversations to improve their models.
-- Know the risk the owner accepted: a provider that disagrees can restrict the customer's own subscription account. Lonora then continues on that customer's API key if one is set.
+- Know the risk the owner accepted: a provider that disagrees can restrict the customer's own subscription account. Lonora then uses the agent's backup settings. The customer's API key for that provider can be a backup.
 
-## 11. Phase 5: thirteen more languages
+## 12. Phase 6: thirteen more languages
 
 Languages is last in the plan. This work was completed and merged as the original Phase 4 at `35ce25a`. Later changes translate their new owner-facing text across the same fifteen languages.
 
@@ -365,26 +390,26 @@ Languages is last in the plan. This work was completed and merged as the origina
 
 **Steps**
 
-5.1 **Languages in the app.** The fifteen tags, right-to-left for `ar` and `he`, the picker and the follow-the-phone rule from section 5, and a language choice on the sign-in screen.
+6.1 **Languages in the app.** The fifteen tags, right-to-left for `ar` and `he`, the picker and the follow-the-phone rule from section 5, and a language choice on the sign-in screen.
 
-5.2 **One source of truth.** The committed catalogs become the source; remove the generator's dependence on the deleted app. Keep Arabic and English where they are. Each added language is one file that covers every text the app shows: catalog keys, strings registered in code, and core tables. Lookup falls back from the chosen language to English.
+6.2 **One source of truth.** The committed catalogs become the source; remove the generator's dependence on the deleted app. Keep Arabic and English where they are. Each added language is one file that covers every text the app shows: catalog keys, strings registered in code, and core tables. Lookup falls back from the chosen language to English.
 
-5.3 **Plurals** follow each language's own forms.
+6.3 **Plurals** follow each language's own forms.
 
-5.4 **Translate.** First write `docs/i18n/glossary.md`: the trading and product terms with one fixed translation per language; Lonora, MT5 and symbols stay as they are. Then translate one language at a time, committing each. Bulk translation may run in subagents on a cheaper model, one language per batch; you check samples against the glossary.
+6.4 **Translate.** First write `docs/i18n/glossary.md`: the trading and product terms with one fixed translation per language; Lonora, MT5 and symbols stay as they are. Then translate one language at a time, committing each. Bulk translation may run in subagents on a cheaper model, one language per batch; you check samples against the glossary.
 
-5.5 **Server text.** Widen the locale types in the Python contracts and `packages/core` to the fifteen tags, map the owner's reply language to the nearest of them (English otherwise), and translate what owners read: push and attention messages, notices, card labels, the pairing text.
+6.5 **Server text.** Widen the locale types in the Python contracts and `packages/core` to the fifteen tags, map the owner's reply language to the nearest of them (English otherwise), and translate what owners read: push and attention messages, notices, card labels, the pairing text.
 
-5.6 **Chart.** Both copies carry the fifteen languages and still match.
+6.6 **Chart.** Both copies carry the fifteen languages and still match.
 
-5.7 **The rest.** Update notes fall back to English. The Cloud site's public page and its account language accept the fifteen; the admin panel stays Arabic.
+6.7 **The rest.** Update notes fall back to English. The Cloud site's public page and its account language accept the fifteen; the admin panel stays Arabic.
 
 **Tests that must exist**
 - Every language has exactly the same keys as English, the same placeholders in each text, and no empty text.
 - Plural tests per language; right-to-left tests for Hebrew.
 - The Arabic and English goldens are unchanged. Add a small set, not fifteen copies: the conversation, settings, the Trade Approval card, the Mandate sheet, the safety pill and sign-in, in Hebrew, Japanese and German, proving nothing overflows.
 
-## 12. The end
+## 13. The end
 
 When the remaining steps are complete, send the final Arabic report: what is on `main`, the full Owner checklist in order, and everything you could not verify. Leave these known debts alone, since they are outside this plan: passkey sign-in for the Android package and agents calling the owner by voice, Firebase push in place of the Expo push service, the Google Play build, and stale documents (`docs/handoff`, `docs/mobile`, `docs/account-authority.md`).
 
@@ -437,29 +462,32 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] Phase 3 gate passed and merged to `main`
 - [x] 3.8 The Telegram agent thinks (added after the merge)
 - [x] Section 5, a real agent: work built so far checked for rules that decide for an agent, each one fixed
-- [ ] 3.8 and the check: gate passed and merged to `main`
 
 **Phase 4**
-- [x] 4.1 Amendments 9 and 10
-- [ ] 4.2 ChatGPT on everywhere
-- [ ] 4.3 Lonora's MCP server for one agent
-- [ ] 4.4 One package that makes a program become Lonora
-- [ ] 4.5 The workspace brain
-- [ ] 4.6 Sign in from the app
-- [ ] 4.7 Usage limits
-- [ ] 4.8 Android
-- [ ] 4.9 The same agent, proven
-- [ ] 4.10 The package on the owner's own devices
-- [ ] Phase 4 gate passed and merged to `main`
+- [ ] 4.1 Unlimited trading accounts
+- [ ] Phase 4 gate passed and merged to `main` (includes step 3.8 and the section 5 audit)
 
-**Phase 5 (Languages, merged as the original Phase 4)**
-- [x] 5.1 Languages in the app
-- [x] 5.2 One source of truth
-- [x] 5.3 Plurals
-- [x] 5.4 Translate
-- [x] 5.5 Server text
-- [x] 5.6 Chart
-- [x] 5.7 The rest
+**Phase 5**
+- [x] 5.1 Amendments 9 and 10, with Amendments 11 and 12 recorded in the document update
+- [ ] 5.2 ChatGPT on everywhere
+- [ ] 5.3 Lonora's MCP server for one agent
+- [ ] 5.4 One package that makes a program become Lonora
+- [ ] 5.5 Providers, agent model profiles and workspace runs
+- [ ] 5.6 Sign in from the app
+- [ ] 5.7 Backup models, limits and return
+- [ ] 5.8 Android provider and agent model settings
+- [ ] 5.9 The same agent, proven
+- [ ] 5.10 The package on the owner's own devices
+- [ ] Phase 5 gate passed and merged to `main`
+
+**Phase 6 (Languages, merged as the original Phase 4)**
+- [x] 6.1 Languages in the app
+- [x] 6.2 One source of truth
+- [x] 6.3 Plurals
+- [x] 6.4 Translate
+- [x] 6.5 Server text
+- [x] 6.6 Chart
+- [x] 6.7 The rest
 - [x] Languages gate passed and merged to `main` at `35ce25a`
 
 **The end**
@@ -470,7 +498,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 
 Decisions taken where the plan is silent, one line each (section 2).
 
-- Phase branches are cut from `main` and merged by fast-forward, the plan's own text staying unchanged above this section.
+- Phase branches are cut from `main` and merged by fast-forward. Only the owner amends the plan above this section.
 - 0.2: the map had no area for `apps/android`; added one node with every `lib/` file described from its own header comment (tests not described).
 - 0.5: Flutter is prepared only with `bash scripts/session_setup.sh android` (or `LONORA_SETUP_ANDROID=1`), so a session that needs no Flutter does not wait for a 1 GB download at start.
 - 0.5: the setup script installs the floorplan plugin itself, because cloud sessions skip the marketplaces a repository's settings declare.
@@ -490,7 +518,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 1.3: the new broker health code `broker_token_expiring` is raised for each connection on the token, withdrawn by the next renewal that succeeds.
 - 1.4, 1.5: `GET /trading/provisioning` gives both the hosted flag and the audit rows; the account page shows the latest 20 rows of that account and of the installation as a whole (renewals).
 - 1.5: on Lonora Cloud the add-account row opens Chats, with a toast saying what to send Lonora.
-- Not built in Phase 1: the per-connection cost confirmation of P1-T12 (D28 is still Proposed); every account is created at MetaApi's `regular` reliability, as today (D29 is still Proposed).
+- Phase 1 provisions connections at MetaApi's `regular` reliability. D28 records the owner's decision that per-connection pricing and allowances are out of scope.
 
 - 2.1: Amendment 7 is recorded with Amendment 8, since no step records it otherwise; DECISIONS already had a D49, so the sign-in decision is D50.
 - 2.3, 2.4: every Google or Telegram proof carries a one-time commitment, the SHA-256 of a secret the app makes for that sign-in and sends to the installation alone (the Google token's nonce, the Mini App's start parameter), so the proof the site sees on its way signs nobody in.
@@ -517,30 +545,32 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 3.6: `telegram_channel` watches are left out of the market watcher's polling; the existing watch tools create, list, pause and cancel them.
 - 3.7: the page opens from a "Telegram account" tile placed after the Telegram tile in Integrations and feeds.
 
-- 5.1: the follow-the-phone rule matches by language: any Portuguese reads Português (Brasil), any Chinese 简体中文, `iw` Hebrew; an owner's stored choice ('ar' or 'en') is kept.
-- 5.1: the sign-in chip keeps its label (English, or Arabic on an English screen) and opens the picker; the Appearance page lists the fifteen, and its follow-the-phone line says the new rule (its Arabic and English goldens change for that alone: the old line would be false).
-- 5.1: numbers keep the English grouping in every language but Arabic, so prices read as the broker shows them; dates use each language's own month and day names.
-- 5.2: an added language's file holds `texts` (catalog and registered keys), `core` (core texts keyed by their English, so a changed English shows as missing) and `plurals`; it is loaded when chosen, and a missing text reads in English.
-- 5.2: the converter that read the deleted Expo app is removed and its notes rewritten as docs/i18n/README.md; the two catalog tests that compared against those sources went with it.
-- 5.3: count phrases with a number use each language's CLDR plural categories (`intl`); other texts with a count are phrased so the noun does not change with it.
-- 5.4: translations were written per language by subagents from one set of sources: a cheaper model began, and when its usage limit stopped it the session's own model finished the remaining chunks; all were checked by script (every id, placeholders, HTML tags, plural forms) and in samples against the glossary.
-- 5.5: server owner text goes through `say(locale, en, ar)` in `lonora_contracts.owner_text`, one file per added language (`lonora_contracts/languages/<tag>.json`); an unknown language reads English, where it read Arabic before.
-- 5.5: the conversation language is the owner's reply language mapped to the nearest of the fifteen; without one, Arabic script reads Arabic and Latin text reads the app's language when it is an added one.
-- 5.5: a signed-in owner's push language follows the app language when it changes.
-- 5.5: the fixed-card guard and the card height measure every language: their words come from the language files, the server taking the app's translation where the English is the same.
-- 5.5: the agents' own chart captures (`chart_snapshot`) stay Arabic and English: widening that always-loaded tool would pass the tool schema budget.
-- 5.6: the chart library carries English and Simplified Chinese; the eleven others register their tooltip words in the shared verbatim block.
-- 5.7: the Cloud page shows its English spans in an added language's words from `/i18n/<tag>.json`; the account's language is a new `language` column, added to an existing database at start, because the old `lang` column's check allows only Arabic and English and rebuilding a table other tables reference is riskier.
-- 5.7: Hebrew and Japanese goldens show the test engine's placeholder glyphs (its fonts have neither script): they prove nothing overflows, not the glyphs' shapes.
+- 6.1: the follow-the-phone rule matches by language: any Portuguese reads Português (Brasil), any Chinese 简体中文, `iw` Hebrew; an owner's stored choice ('ar' or 'en') is kept.
+- 6.1: the sign-in chip keeps its label (English, or Arabic on an English screen) and opens the picker; the Appearance page lists the fifteen, and its follow-the-phone line says the new rule (its Arabic and English goldens change for that alone: the old line would be false).
+- 6.1: numbers keep the English grouping in every language but Arabic, so prices read as the broker shows them; dates use each language's own month and day names.
+- 6.2: an added language's file holds `texts` (catalog and registered keys), `core` (core texts keyed by their English, so a changed English shows as missing) and `plurals`; it is loaded when chosen, and a missing text reads in English.
+- 6.2: the converter that read the deleted Expo app is removed and its notes rewritten as docs/i18n/README.md; the two catalog tests that compared against those sources went with it.
+- 6.3: count phrases with a number use each language's CLDR plural categories (`intl`); other texts with a count are phrased so the noun does not change with it.
+- 6.4: translations were written per language by subagents from one set of sources: a cheaper model began, and when its usage limit stopped it the session's own model finished the remaining chunks; all were checked by script (every id, placeholders, HTML tags, plural forms) and in samples against the glossary.
+- 6.5: server owner text goes through `say(locale, en, ar)` in `lonora_contracts.owner_text`, one file per added language (`lonora_contracts/languages/<tag>.json`); an unknown language reads English, where it read Arabic before.
+- 6.5: the conversation language is the owner's reply language mapped to the nearest of the fifteen; without one, Arabic script reads Arabic and Latin text reads the app's language when it is an added one.
+- 6.5: a signed-in owner's push language follows the app language when it changes.
+- 6.5: the fixed-card guard and the card height measure every language: their words come from the language files, the server taking the app's translation where the English is the same.
+- 6.5: the agents' own chart captures (`chart_snapshot`) stay Arabic and English: widening that always-loaded tool would pass the tool schema budget.
+- 6.6: the chart library carries English and Simplified Chinese; the eleven others register their tooltip words in the shared verbatim block.
+- 6.7: the Cloud page shows its English spans in an added language's words from `/i18n/<tag>.json`; the account's language is a new `language` column, added to an existing database at start, because the old `lang` column's check allows only Arabic and English and rebuilding a table other tables reference is riskier.
+- 6.7: Hebrew and Japanese goldens show the test engine's placeholder glyphs (its fonts have neither script): they prove nothing overflows, not the glyphs' shapes.
 
-- Use one branch for step 3.8 and the section 5 audit. The subscriptions and OpenCode phase follows it as Phase 4. Languages is last as Phase 5, with its original completion at `35ce25a` preserved. Translate new owner text in the phase that adds it so the fifteen language catalogs keep passing the key tests.
+- Use the existing step 3.8 branch and its pending merge for Phase 4, including the judgment and unlimited-account checks. Subscriptions and OpenCode stay Phase 5 as the owner directed. Languages is last as Phase 6, with its original completion at `35ce25a` preserved. Translate new owner text in the phase that adds it so the fifteen language catalogs keep passing the key tests.
+- Audit the Cloud register against the implementation. Keep the current hosting, product and account decisions, the open company and counsel decisions, and the two rejections. Git retains the earlier fleet and commercial proposals.
+- The agent's backup list governs Amendment 9's API-key fallback. Use a reported reset for the scheduled return. For providers without a reset time, return on recovery. Use the same validated choices in Android and in chat.
 - The report for the original Phases 0 through 4 was sent before amending the plan. Send a final report for the expanded plan after its remaining work.
 - 3.8: deliver new posts, edits and same-channel replies in Telegram's update order. Store images with the watch wake and use the existing observation limit. Reading recent posts lists them in order and an exact post read makes its image available to `artifact_read`. Telegram returns its current post snapshot for older history.
 - Section 5 audit covered the completed phases from `2b066df16` to `35ce25a`. Broker provisioning checks account correctness, sign-in verifies identity, Telegram watches choose when to wake, and language handling formats what the owner reads. Trade choices stay in the model. The same signal in two different market states is covered by TG1 and TG2.
 - The full gate passed locally for 3.8, including the five Telegram scenarios and the isolated integration checks. GitHub returned HTTP 403 on a push check for `codex/telegram-agent-judgment` because the connected account can only read `mylonora/lonora`. The merge remains open.
-- 4.1 records the owner amendments with the plan update. Phase 4 implementation starts after 3.8 and the section 5 audit merge.
-- 4.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
-- 4.10 provides the package from each installation to its owner as part of the owner's release.
+- 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12. Phase 5 implementation starts after the Phase 4 merge.
+- 5.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
+- 5.10 provides the package from each installation to its owner as part of the owner's release.
 
 ## Owner checklist
 
@@ -563,8 +593,10 @@ What only the owner can do, in order, with what he should see.
 - Phase 3, on the phone, with a test customer: Settings, Integrations and feeds, «حساب Telegram». Enter the phone number, the code Telegram sends, and the two-step password if there is one. Your channels appear; tap one to choose it.
 - Phase 3, in chat: tell an agent "watch the channel <name> and tell me about each new post". When the channel posts, the agent should report it; in Ask mode a trade it proposes waits for your approval on a card.
 - Phase 3.8, on the phone after the update: watch a channel with a test agent. Check that the agent can reason about a picture, an edit and a reply, and can explain why it follows or skips the signal.
-- Phase 4, on the phone after the owner releases the update: connect the four subscriptions and assign one each to four agents. Choose OpenCode's free models for a fifth. See each answer, send a card and react to a watch.
-- Phase 4, in the model picker: check the note that OpenCode's free models change over time, have their own usage limits, and their providers may use conversations to improve their models.
-- Phase 4: a provider that disagrees may restrict the customer's subscription account. Lonora continues with the customer's API key for that provider when one is set.
-- Phase 5, on the server: after the pull and restart above, `sudo customer.sh release <the commit on main>` and `sudo customer.sh app-release <the commit on main>`. The website's language menu (top of the page) lists the fifteen languages.
-- Phase 5, on the phone: install the new app; Settings, Language: choose Deutsch, then עברית (the screens turn right to left), then back. Pushes from then on come in the chosen language. The translations were written by Claude and checked by script and in samples, not by native speakers: ask a speaker of each language to read the app before you advertise it.
+- Phase 4, with a test customer on the phone: connect six MetaTrader demo accounts and see each in the accounts list.
+- Phase 5, on the phone after the owner releases the update: connect the four subscriptions and assign one each to four agents. Choose OpenCode's free models for a fifth. See each answer, send a card and react to a watch.
+- Phase 5, in the model picker: check the note that OpenCode's free models change over time, have their own usage limits, and their providers may use conversations to improve their models.
+- Phase 5, in AI providers: name two accounts for one provider. From an agent's settings and its chat model card, choose an account and supported reasoning level and arrange its backups.
+- Phase 5: a provider that disagrees may restrict the customer's subscription account. Lonora follows the agent's backup settings, which can include the customer's API key for that provider.
+- Phase 6, on the server: after the pull and restart above, `sudo customer.sh release <the commit on main>` and `sudo customer.sh app-release <the commit on main>`. The website's language menu (top of the page) lists the fifteen languages.
+- Phase 6, on the phone: install the new app; Settings, Language: choose Deutsch, then עברית (the screens turn right to left), then back. Pushes from then on come in the chosen language. The translations were written by Claude and checked by script and in samples, not by native speakers: ask a speaker of each language to read the app before you advertise it.

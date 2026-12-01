@@ -1,6 +1,6 @@
 # Gap analysis: the user experience (chat, cards, channels, settings)
 
-Audience: Lonora developers. Lonora was read at `/home/user/wt-agent/fxmain` (read only). Reference inputs: `ref/reports/openmausbot-ui.md` and `ref/reports/rakazo-ui.md` (their claims are taken as reported; the third-party clones were not run). Binding texts: `VISION.md` (0.4, 6, 10, 11, 12, 14.1, 17, Amendments 1-3) and `docs/cloud/DECISIONS.md` (D4, D7, D36, D37, D40, D41).
+Audience: Lonora developers. Lonora was read at `/home/user/wt-agent/fxmain` (read only). Reference inputs: `ref/reports/openmausbot-ui.md` and `ref/reports/rakazo-ui.md` (their claims are taken as reported; the third-party clones were not run). Binding texts: `VISION.md` (0.4, 6, 10, 11, 12, 14.1, 17, Amendments 1-3) and `docs/cloud/DECISIONS.md` (D7, D41, D48, D49).
 
 Scope: how the owner experiences Lonora in the conversation and around it: the live stream, activity lines, fixed cards and GenUI, questions, push and Telegram, agent-to-agent display, settings and first run. The agent loop, memory, proactivity triggers and multi-agent runtime have their own gap reports. This one covers only what the owner sees of them.
 
@@ -20,7 +20,7 @@ Effort scale: S = up to 2 days, M = up to a week, L = 1 to 3 weeks, XL = more.
 | 8 | Record what ended a Trade Approval card (`ended_by`) and show it on the settled line | adapt | P2 | openmausbot | S | no |
 | 9 | Show the real host of agent-written links before opening them | adopt | P2 | rakazo | S | no |
 | 10 | Deep link in every Telegram alert ("open in the app") | adopt | P2 | rakazo | S | no |
-| 11 | Seal Secret card values in the app to the installation's key (HPKE) before TLS | adapt | P2 | openmausbot | L | yes (D4) |
+| 11 | Seal Secret card values in the app to the installation's key (HPKE) before TLS | adapt | P2 | openmausbot | L | yes |
 | 12 | Generate the TS wire types for events, runs and owner actions from the Pydantic contracts, with server-made event fixtures | adapt | P2 | both | M | no |
 | 13 | A short server-composed target on live steps ("Reading the EURUSD calendar"), redacted and capped | adapt | P3 | openmausbot | S | no |
 | 14 | Two-way Telegram: replies to Telegram-originated messages go back to Telegram, cards degrade to a title plus link | adapt | P3 | rakazo | M | yes |
@@ -147,7 +147,7 @@ Web draws persisted peer exchanges as a `PeerCard` ("Agent collaboration", with 
   - For Lonora this means a stale Trade Approval card (it may already have drifted), a missing Execution Receipt, and an agent status line that lies.
   - `NetworkStrip` and the "Reconnecting" phase depend on `connected`, which never turns false in this case.
 - **Files.** `apps/api/src/lonora_api/routes/events.py`, `apps/api/src/lonora_api/websocket/events.py`, `apps/web/src/lib/events.ts`, `apps/mobile/lib/events.ts`. Tests: the web and Expo event specs.
-- **VISION.** 10.3.1 (drift must be visible), 11.4 (reaching the owner), 17 (one plain status line built from what is really happening), D36 (the app is the product). No conflict.
+- **VISION.** 10.3.1 (drift must be visible), 11.4 (reaching the owner), 17 (one plain status line built from what is really happening), D49 (the app is the product). No conflict.
 
 ### R2. One shared thread reducer and subscription state machine (adapt, P1, L)
 - **What.** Move thread state into `packages/core`: an `applyThreadEvent(snapshot, event)` reducer (messages, runs, streams, reactions, thread options, owner-action and approval rows, receipts, peer rows) and a `runThreadSubscription` loop.
@@ -157,20 +157,20 @@ Web draws persisted peer exchanges as a `PeerCard` ("Agent collaboration", with 
   - Mobile opens one owner socket and fans it out (heads-up and thread), not one per screen.
 - **Why.**
   - Today web and mobile each hand-code a different reducer: web refetches everything, mobile patches some kinds and refetches the rest. That is exactly the drift VISION 10.1.5 and 13.1 forbid.
-  - D36 and Amendment 3.13 make the Android app the product, so mobile must not be the second-class copy.
-  - Fewer refetches also means less load per customer VM (D1, Amendment 3.4).
+  - D49 and Amendment 3.13 make the Android app the product, so mobile must not be the second-class copy.
+  - Fewer refetches also means less load per installation (D48).
 - **How (adapted from Rakazo).**
   - Keep Lonora's server snapshots as the canonical repair path. Lonora's events already carry `payload.run` and full message rows, so most kinds can be applied without a GET.
   - Do not copy Rakazo's giant `if (block.kind)` chain. Use a registry keyed by event kind.
 - **Files.** `packages/core/src/reply-stream.ts`, `packages/core/src/turn-activity.ts` (`projectRunEvents` already exists), new `packages/core/src/thread-snapshot.ts`, `apps/web/src/hooks/useEvents.ts`, `apps/web/src/hooks/useThreads.ts`, `apps/web/src/providers/ClientProvider.tsx`, `apps/web/src/conversation/Conversation.tsx`, `apps/mobile/app/thread.tsx`, `apps/mobile/lib/events.ts`, `apps/mobile/components/heads-up.tsx`, `apps/mobile/lib/shell-data.tsx`.
 - **Test.** Replay one recorded event fixture (R12) through the reducer on both clients and compare the resulting timeline.
-- **VISION.** 10.1.5, 13.1, 17 (durable runs, recovery after restarts), D36/D37. No conflict.
+- **VISION.** 10.1.5, 13.1, 17 (durable runs, recovery after restarts), D49. No conflict.
 
 ### R3. Agent-to-agent exchanges on mobile (adopt, P1, S)
 - **What.** Move `peersByMessage` and the peer label logic from `apps/web/src/conversation/Cards.tsx` into `packages/core`. Fetch `/peer-messages?thread_id=` in `apps/mobile/app/thread.tsx`, and add `apps/mobile/components/peer-card.tsx` with the same frame as the web: who asked whom, a link to the other conversation, and the status.
 - **Why.** VISION 3.2.3 (peers message each other) and 3.1.5/3.1.6 (Lonora reads and speaks for the team). The owner can see the team talking on web but not on the phone. Rakazo draws `bot_message_sent/received` rows on both clients. This is a 13.1 "mobile screen missing where web and server have it".
 - **Files.** `apps/web/src/conversation/Cards.tsx`, `packages/core/src/peer-outcome.ts`, `apps/mobile/app/thread.tsx`, `apps/mobile/components/message-bubble.tsx`, new `apps/mobile/components/peer-card.tsx`.
-- **VISION.** 3.2.3, 13.1, Amendment 3.13, D36. No conflict.
+- **VISION.** 3.2.3, 13.1, Amendment 3.13, D49. No conflict.
 
 ### R4. A first run that needs no model (adapt, P1, M)
 - **What.** In `ensure_personal_agent()`, or the first owner session after it:
@@ -188,7 +188,7 @@ Web draws persisted peer exchanges as a `PeerCard` ("Agent collaboration", with 
 - **What.** Keep `streams` in a small external store keyed by run id or thread id, read with `useSyncExternalStore` by the transcript that shows that thread only. Take `events` out of the `ClientProvider` value, or replace it with per-thread selectors. Swap the preview for the committed message in one commit (Lonora already matches on `message_id`).
 - **Why.** Every admitted delta (about 5 per second) re-renders all `useClient()` consumers, the shell included. This is the OpenMausBot `live-reply.ts` pattern.
 - **Files.** `apps/web/src/hooks/useEvents.ts`, `apps/web/src/providers/ClientProvider.tsx`, `apps/web/src/lib/response_streaming.ts`, `apps/web/src/conversation/Conversation.tsx`, `apps/web/src/components/ai/TurnActivity.tsx`.
-- **Priority.** P2 rather than P1 because D37 plans to switch web off for cloud customers. It stays the self-hosted client. Do it together with R2.
+- **Priority.** This was a P2 proposal for the former web client. The product now uses Android (D49).
 - **VISION.** 10.1.4 (budgets), 17. No conflict.
 
 ### R6. Signal-only fan-out (adapt, P2, M)
@@ -199,15 +199,15 @@ Web draws persisted peer exchanges as a `PeerCard` ("Agent collaboration", with 
 - **Why.** Each open client currently runs a locking write transaction 2 to 10 times a second (`events.py:31-61`). With web, the phone's heads-up and an open conversation, that is three pollers per owner. It adds up to 0.5 s of latency when idle and costs CPU on every customer VM. Rakazo's design keeps the durable log as the truth and uses the notify only as a doorbell.
 - **Keep.** The commit watermark logic that `publish_committed()` exists for.
 - **Files.** `packages/db/src/lonora_db/events.py`, `packages/bus/src/lonora_bus/durable_events.py`, `apps/api/src/lonora_api/routes/events.py`, `apps/api/src/lonora_api/websocket/events.py`, `packages/gateway/src/lonora_gateway/service.py`.
-- **VISION.** 17 (durable runs), Amendment 3.4 (plans limit hosting resources only, so per-instance cost matters), D1, D13. Section 6 untouched: the trading journal is separate.
+- **VISION.** 17 (durable runs), Amendment 3.4 (hosting resources), D48. Section 6 untouched: the trading journal is separate.
 
 ### R7. Retention for live deltas and a `resumed` flag (adapt, P2, M)
 - **What.** A maintenance step that deletes `run.delta` and `run.rich_partial` rows older than N days (for example 7) whose run's `reply_stream.phase` is terminal. The preview state lives on `RunRow`, and clients seed from runs, so nothing is lost.
   - Keep every other kind: the push, channel and attention cursors read `attention.ready` and `message.created`.
   - If a client resumes with a cursor older than the oldest retained row, the `ready` frame says `resumed:false`, and the client refetches snapshots instead of replaying a gap (OpenMausBot's rule).
-- **Why.** Unbounded growth of one row per 200 ms of every streamed reply, for ever, inflates the database, `lonora backup` and its restore time (D10, D24). Rakazo's own report names this as its mistake.
+- **Why.** Unbounded growth of one row per 200 ms of every streamed reply, for ever, inflates the database, `lonora backup` and its restore time (D24). Rakazo's own report names this as its mistake.
 - **Files.** `packages/db/src/lonora_db/events.py`, a new maintenance step in `packages/gateway/src/lonora_gateway/service.py`, a migration (index on kind and created_at), `apps/api/src/lonora_api/routes/events.py`, `apps/api/src/lonora_api/websocket/events.py`, `apps/web/src/lib/events.ts`, `apps/mobile/lib/events.ts`.
-- **VISION.** 17, Amendment 3.4, D10. No conflict. Do not touch journal, receipt, approval or settlement records (3.1.2: never deleted).
+- **VISION.** 17, Amendment 3.4. No conflict. Do not touch journal, receipt, approval or settlement records (3.1.2: never deleted).
 
 ### R8. Record what ended a Trade Approval card (adapt, P2, S)
 - **What.** Add `ended_by` (`owner`, `agent`, `mode_change`, `agent_deleted`, `drift`, `conversation_deleted`) to `ln_trade_approvals`, set in `end_card`, `withdraw_own`, `withdraw_pending` and the decision path. Show it on the settled line, for example "Withdrawn: the agent was switched to Full", or "Withdrawn by the agent: its reason no longer holds".
@@ -230,16 +230,16 @@ Web draws persisted peer exchanges as a `PeerCard` ("Agent collaboration", with 
 
 ### R11. Seal Secret card values on the client (adapt, P2, L, owner decision)
 - **What.** Each installation holds an X25519 key pair. The app pins the public key when it connects by QR (Amendment 3.6 hosting hook) and seals Secret card values with HPKE before sending. The server opens them only in `secret_cards.py` and writes them to the encrypted store as today. Web uses the same envelope with the key served from its own origin (weaker, but it does no harm).
-- **Why.** D4 proposes Cloudflare-proxied TLS, so Cloudflare would see broker passwords and model keys in plain text at the edge. Amendment 3.3 and D7 promise that the operator side cannot access an installation. OpenMausBot seals phone-entered secrets to a pinned key for the same reason. This makes the promise hold even with a TLS-terminating edge.
-- **Owner decision.** It is entangled with D4 (Proposed) and D30. If the owner picks DNS-only plus Caddy, the value is smaller.
+- **Why.** The original edge proposal used a TLS-terminating proxy, which would see broker passwords and model keys in plain text. The current host uses Caddy (D48). Amendment 3.3 and D7 promise that the operator side cannot access an installation. OpenMausBot seals phone-entered secrets to a pinned key for the same reason. This makes the promise hold even with a TLS-terminating edge.
+- **Owner decision.** Re-evaluate against the Caddy deployment in D48 and the Secret card in D30.
 - **Files.** `apps/mobile/components/owner-action-card.tsx`, `apps/web/src/components/owner-actions/OwnerActionCard.tsx`, `apps/api/src/lonora_api/routes/owner_actions.py`, `packages/db/src/lonora_db/secret_cards.py`, `packages/security/` (cipher), `apps/mobile/app/server.tsx` (pinning).
-- **VISION.** 7.2.6, Amendment 3.3 and 3.6, D4, D7, D30. No conflict with section 6. It is a hosting hook, so per Amendment 3.6 it must be additive and must not change agent behaviour.
+- **VISION.** 7.2.6, Amendment 3.3 and 3.6, D7, D30, D48. No conflict with section 6. It is a hosting hook, so per Amendment 3.6 it must be additive and must not change agent behaviour.
 
 ### R12. Generated wire types and event fixtures (adapt, P2, M)
 - **What.** Extend the `scripts/export_genui_catalog.py` pattern: export JSON Schema from `lonora_contracts.events`, `runs`, the stream identity and `owner_actions`, and generate `packages/contracts/src/*.ts` from it. A test fails when the hand-written and generated types differ. Record a server-made event sequence (stream, tool steps, card raised, decided, receipt) as a fixture and replay it through the R2 reducer on web and Expo.
 - **Why.** The Python server and two TS clients drift today wherever GenUI's generated catalog does not reach. Both references pin parity with one source: OpenMausBot's protocol package and vectors, Rakazo's Zod contracts.
 - **Files.** `scripts/export_genui_catalog.py` (pattern), new `scripts/export_contracts.py`, `packages/contracts/src/events.ts`, `runs.ts`, `owner-actions.ts`, `tests/fixtures/`, `tests/web/`, the Expo e2e.
-- **VISION.** 10.1.5, 13.1, D36. No conflict.
+- **VISION.** 10.1.5, 13.1, D49. No conflict.
 
 ### R13. A target on live steps (adapt, P3, S)
 - **What.** On `tool.started`, the server adds a short `target` taken only from validated, non-secret arguments: symbol, timeframe, account login label, file name. It is at most 60 characters and goes through `redact()` (already called in `progress.py`). The step label becomes "Analyzing · XAUUSD H1".
@@ -272,8 +272,8 @@ Web draws persisted peer exchanges as a `PeerCard` ("Agent collaboration", with 
 | 20 | "stop" typed in Telegram, or a turn cancel labelled Stop | Amendment 1 removes every Stop control. Lonora's pauses (4.6, 4.7) and the Mandate card are the owner's controls. Pausing an agent from chat already works. |
 | 21 | Generated settings index and a large settings dialog (OpenMausBot) | P5 lists the only views outside conversations (plus the Amendment 3.5 Account link). By 0.4 the existing extra pages must not be extended. New settings go to chat. |
 | 22 | Sandboxed HTML or MCP Apps inline in a reply | 10.1.1: one design system, and agents never write CSS. 6.10 provenance. Lonora already has an isolated viewer for files (`apps/web/src/components/SandboxedHtmlViewer.tsx`). |
-| 23 | Web Push via a service worker | D36/D37: the Android app is the product and web is a fallback. 11.4 requires mobile push through Expo, which exists. Not worth building for a client that will be switched off for cloud customers. |
-| 24 | iOS Live Activities, VoIP incoming-call push | D40: iOS comes later. Revisit with the iOS build. |
+| 23 | Web Push via a service worker | The product uses the Android app (D49). |
+| 24 | iOS Live Activities, VoIP incoming-call push | This proposal would apply to an iOS client. |
 
 ---
 
