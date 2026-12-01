@@ -323,7 +323,12 @@ class _ModelSectionState extends State<ModelSection> {
     final available = asJsonList(summary['available']);
     final chosen = asJson(_preference['primary']);
     final selection = chosen.isEmpty ? asJson(summary['current']) : chosen;
-    final account = asString(selection['account_id']);
+    final provider = asStr(selection['provider']);
+    final account =
+        asString(selection['account_id']) ??
+        (_hasAccounts && legacyUsageProviders.contains(provider)
+            ? legacyProviderAccount
+            : null);
     final limit = asJson(summary['provider_limit']);
     final backup = asString(asJson(limit['using'])['model']);
     final selectedModel = available
@@ -411,7 +416,7 @@ class _ModelSectionState extends State<ModelSection> {
         ),
         if (account != null)
           AccountUsageView(
-            provider: asStr(selection['provider']),
+            provider: provider,
             account: account,
             agentId: widget.agentId,
             backup: backup,

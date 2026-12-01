@@ -102,8 +102,8 @@ services:
       - cli-socket:/app/.runtime/cli:ro
     tmpfs: ["/tmp:size=512m,mode=1777", "/var/tmp:size=256m,mode=1777", "/run/lock:size=1m,mode=1777", "/run/secrets:size=4m,mode=0750"]
     shm_size: 128m
-    mem_limit: 1g
-    memswap_limit: 1g
+    mem_limit: ${LONORA_WORKSPACE_MEMORY:-1g}
+    memswap_limit: ${LONORA_WORKSPACE_MEMORY:-1g}
     cpus: 1
     cpu_shares: 128
     pids_limit: 256

@@ -261,7 +261,7 @@ async def test_native_sign_in_passes_the_code_once_to_the_program_and_keeps_it_o
     catalog_reads = 0
 
     class Workspace:
-        async def ensure_running(self) -> bool:
+        async def ensure_provider_running(self) -> bool:
             return True
 
         async def install_provider_program(self, name: str) -> str:

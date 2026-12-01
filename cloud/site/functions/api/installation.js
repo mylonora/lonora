@@ -3,6 +3,7 @@
 //   password {hash}             the new password, as this site's own hash (never the password itself)
 //   identity {provider, subject} a sign-in way the owner added; subject null removes it
 //   workspace_start             start the calling installation's own workspace
+//   workspace_start_program     start its workspace with room for its provider program
 // It changes only the account of the calling installation, and gives nothing that signs in anywhere.
 import { audit, json, nowIso, readJson } from "../_lib/core.js";
 import { installation } from "../_lib/installation.js";
@@ -17,9 +18,9 @@ export async function onRequestPost({ request, env }) {
   const account = await env.DB.prepare("SELECT id FROM accounts WHERE handle = ?").bind(handle).first();
   const body = await readJson(request);
   if (!account || !body) return json({ ok: false, error: "bad_request" }, 400);
-  if (body.op === "workspace_start") {
+  if (["workspace_start", "workspace_start_program"].includes(body.op)) {
     if (Object.keys(body).length !== 1) return json({ ok: false, error: "bad_request" }, 400);
-    if (!await startWorkspace(env, handle)) return json({ ok: false, error: "workspace_unavailable" }, 503);
+    if (!await startWorkspace(env, handle, body.op === "workspace_start_program")) return json({ ok: false, error: "workspace_unavailable" }, 503);
     return json({ ok: true });
   }
   if (body.op === "password") {

@@ -133,7 +133,7 @@ class WorkspaceAdapter:
 
     async def start(self, messages: list[ModelMessage], tools: list[ToolDefinition]) -> None:
         workspace = self.context.workspace
-        if workspace is None or not await workspace.ensure_running():
+        if workspace is None or not await workspace.ensure_provider_running():
             raise ModelProviderError(FailureReason.NOT_CONFIGURED)
         if self.selection.account_id is not None:
             await workspace.install_provider_program(self.selection.provider)
