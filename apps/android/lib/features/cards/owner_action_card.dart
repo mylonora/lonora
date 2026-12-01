@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart' show FIcons;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/services.dart';
@@ -20,6 +21,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/app_state.dart';
+import '../agents/settings/model_section.dart';
 import 'card_parts.dart';
 import 'cards_actions.dart';
 import 'cards_strings.dart';
@@ -257,9 +259,62 @@ class _OwnerActionCardState extends State<OwnerActionCard> {
     );
   });
 
+  Widget _modelSettings(BuildContext context) {
+    final agent = asJson(asJson(_row['facts'])['agent']);
+    final agentId = asString(agent['id']);
+    final text = agentModelText(context.l10n.lang);
+    final canOpen = agentId != null && _row['status'] != 'cancelled';
+    return ActionCard(
+      width: widget.width,
+      semanticLabel: text.title,
+      header: CardHeaderArt(agentId: agentId, icon: FIcons.cpu),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardKicker(text: text.title),
+          if (agent['name'] case final String name)
+            Text(name, style: context.ln.text.title),
+          CardError(text: _error),
+        ],
+      ),
+      actions: [
+        BlockButton(
+          label: text.chooseModel,
+          onPressed: !canOpen || _busy
+              ? null
+              : () async {
+                  var saved = false;
+                  await showLnSheet<void>(
+                    context,
+                    title: text.title,
+                    builder: (_) => SingleChildScrollView(
+                      child: ModelSection(
+                        agentId: agentId,
+                        onSaved: () => saved = true,
+                      ),
+                    ),
+                  );
+                  if (saved && mounted && _row['status'] == 'pending') {
+                    await _run('model_settings', () async {
+                      await context.dispatchAndWait(
+                        OwnerActionDecisionAction(
+                          threadId: widget.threadId,
+                          cardId: _id,
+                          decision: 'confirm',
+                        ),
+                      );
+                    });
+                  }
+                },
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     registerCardsStrings(context.l10n);
+    if (_row['kind'] == 'model_settings') return _modelSettings(context);
     final ln = context.ln;
     final c = ln.colors;
     final locale = context.l10n.lang;

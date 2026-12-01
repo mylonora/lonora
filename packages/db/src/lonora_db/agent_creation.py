@@ -171,7 +171,7 @@ async def create_root_agent(
     mode = "full" if spec.get("mode") == "full" else "ask"
     # A new agent: nothing can send for it yet, so no authority lock is held here.
     row.trading_mode = mode
-    from .agent_models import change_agent_model, inherit_lead_model
+    from .agent_models import change_agent_model, inherit_creator_model
     from .agent_permissions import initial_permission
 
     # Never a grant and never "No trading" (4.1): the old ladder's "Ask me".
@@ -183,9 +183,8 @@ async def create_root_agent(
             row.id,
             AgentModelChange(primary=ModelSelection.model_validate(spec["model"])),
         )
-    else:
-        # No model named: Lonora's current one (VISION 3.1.2).
-        await inherit_lead_model(session, owner_id, row.id)
+    elif created_by_agent_id:
+        await inherit_creator_model(session, owner_id, row.id, created_by_agent_id)
     origin: dict[str, Any] = {
         "owner_id": owner_id,
         "agent_id": row.id,

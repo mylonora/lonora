@@ -21,13 +21,14 @@ from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import Contract
 from lonora_contracts.model_routing import Capability
 from lonora_core.user_error import LonoraError
-from lonora_db.model_credentials import CONNECTION_SETTING
+from lonora_db.model_credentials import connection_setting
 from lonora_db.owner_actions import (
     continue_after_card,
     live_status,
     owned_card,
     owner_action_data,
 )
+from lonora_db.provider_accounts import provider_account
 from lonora_db.schema import OwnerActionRow, SecretRow
 from lonora_db.transactions import SettingsRepository
 from lonora_providers.catalog import read_catalog
@@ -55,10 +56,11 @@ class ChatGptFinish(Contract):
     address: str = Field(min_length=1, max_length=16384)
 
 
-def sign_in(request: Request, owner: OwnerIdentity) -> ChatGptSignIn:
+def sign_in(request: Request, owner: OwnerIdentity, account_id: str | None = None) -> ChatGptSignIn:
     rt = runtime(request)
     return ChatGptSignIn(
-        EncryptedSecretStore(rt.db, rt.settings.encryption_key.get_secret_value(), owner.id)
+        EncryptedSecretStore(rt.db, rt.settings.encryption_key.get_secret_value(), owner.id),
+        account_id,
     )
 
 
@@ -69,6 +71,11 @@ async def waiting_chatgpt_card(
     replayed, so nothing is started, exchanged or saved for it."""
     async with runtime(request).db.sessions() as session:
         row = await owned_card(session, owner.id, card_id)
+        account_id = row.payload.get("details", {}).get("account_id")
+        if account_id is not None:
+            account = await provider_account(session, owner.id, account_id)
+            if account.provider != PROVIDER or account.access != "subscription":
+                raise LonoraError("provider_account_not_found", 404)
     if (
         row.kind != "secret"
         or row.payload.get("connect") != "model_provider"
@@ -101,8 +108,10 @@ async def start(
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
     require_enabled()
-    await waiting_chatgpt_card(request, owner, card_id)
-    return await sign_in(request, owner).start(card_id, new_account=bool(body and body.new_account))
+    card = await waiting_chatgpt_card(request, owner, card_id)
+    return await sign_in(request, owner, card.payload["details"].get("account_id")).start(
+        card_id, new_account=bool(body and body.new_account)
+    )
 
 
 @router.post("/owner-actions/{card_id}/chatgpt/finish")
@@ -115,13 +124,18 @@ async def finish(
     require_enabled()
     rt = runtime(request)
     card = await waiting_chatgpt_card(request, owner, card_id)
+    account_id = card.payload["details"].get("account_id")
+    signin = sign_in(request, owner, account_id)
     # OpenAI is asked with no lock held; the card settles after.
-    account = await sign_in(request, owner).finish(card_id, body.address)
+    account = await signin.finish(card_id, body.address)
     # Lonora's listed plan models the account offers; unknown when its list was not read.
-    models = None if account["offered"] is None else len(await read_catalog(rt.db, PROVIDER))
+    models = (
+        None if account["offered"] is None else len(await read_catalog(rt.db, PROVIDER, account_id))
+    )
     # Where Lonora chose the model, the plan now answers; the owner's own choice stands,
     # and the agent is told which model answers it.
-    await adopt_plan(rt.db, PROVIDER)
+    if account_id is None:
+        await adopt_plan(rt.db, PROVIDER)
     model = await answering(request, owner, card.agent_id)
     async with rt.db.sessions() as session, session.begin():
         row = await pending_card(session, owner, card_id)
@@ -131,12 +145,12 @@ async def finish(
             select(SecretRow.id).where(
                 SecretRow.owner_id == owner.id,
                 SecretRow.scope == "provider",
-                SecretRow.name == PROVIDER,
+                SecretRow.name == signin.credential_name,
             )
         )
         # The router's record, as a saved key has one; the credential is read by its id.
         await SettingsRepository().put(
-            session, CONNECTION_SETTING + PROVIDER, {"secret_id": secret_id, "url": None}
+            session, connection_setting(PROVIDER, account_id), {"secret_id": secret_id, "url": None}
         )
         await settle_saved(
             session,
@@ -160,8 +174,13 @@ async def finish(
 
 @router.post("/providers/openai_chatgpt/sign-out")
 async def sign_out(
-    request: Request, owner: OwnerIdentity = Depends(require_owner)
+    request: Request, owner: OwnerIdentity = Depends(require_owner), account_id: str | None = None
 ) -> dict[str, Any]:
     # Always offered, the sign-in turned off included: a sign-in made before is revoked
     # and cleared rather than left at rest.
-    return await sign_in(request, owner).sign_out()
+    if account_id is not None:
+        async with runtime(request).db.sessions() as session:
+            account = await provider_account(session, owner.id, account_id)
+            if account.provider != PROVIDER or account.access != "subscription":
+                raise LonoraError("provider_account_not_found", 404)
+    return await sign_in(request, owner, account_id).sign_out()

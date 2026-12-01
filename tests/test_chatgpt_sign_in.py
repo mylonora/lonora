@@ -283,6 +283,67 @@ async def sign_in(world: dict[str, Any]) -> str:
     return card_id
 
 
+async def test_named_chatgpt_accounts_use_separate_registrations(world: dict[str, Any]) -> None:
+    from check_streaming import Fixture
+    from lonora_db.model_credentials import connection_setting
+    from lonora_db.provider_accounts import account_key
+    from lonora_providers.catalog import plan_models_key
+
+    fixture: Fixture = world["fixture"]
+    credentials = ProviderCredentials(fixture.runtime.db, world["store"])
+    ids: list[str] = []
+    try:
+        for label in ("Personal ChatGPT", "Work ChatGPT"):
+            account = await fixture.request(
+                "POST",
+                "/providers/openai_chatgpt/accounts",
+                {"name": label, "access": "subscription"},
+            )
+            account_id = account["id"]
+            ids.append(account_id)
+            secret_card = await fixture.request(
+                "POST", f"/providers/openai_chatgpt/accounts/{account_id}/key-card"
+            )
+            done = await finish(
+                world, secret_card["id"], callback(await start(world, secret_card["id"]))
+            )
+            assert done.status_code == 200 and done.json()["status"] == "confirmed", done.text
+        first = await credentials.sign_in(ids[0]).credential()
+        second = await credentials.sign_in(ids[1]).credential()
+        assert (
+            first is not None and second is not None and first.access_token != second.access_token
+        )
+        assert await credentials.sign_in().credential() is None
+        assert (await credentials.connection_for_account("openai_chatgpt", ids[0]))[
+            0
+        ] == first.access_token
+        assert (await credentials.connection_for_account("openai_chatgpt", ids[1]))[
+            0
+        ] == second.access_token
+        await fixture.request("POST", f"/providers/openai_chatgpt/sign-out?account_id={ids[0]}")
+        assert not await credentials.sign_in(ids[0]).usable()
+        assert await credentials.sign_in(ids[1]).usable()
+    finally:
+        async with fixture.runtime.db.sessions() as session, session.begin():
+            for account_id in ids:
+                for key in (
+                    account_key(fixture.owner, account_id),
+                    connection_setting(signin.PROVIDER, account_id),
+                    plan_models_key(account_id),
+                ):
+                    row = await session.get(SettingRow, key)
+                    if row is not None:
+                        await session.delete(row)
+                for row in await session.scalars(
+                    select(SecretRow).where(
+                        SecretRow.name.in_(
+                            [signin.PROVIDER + ":" + account_id, signin.PENDING + ":" + account_id]
+                        )
+                    )
+                ):
+                    await session.delete(row)
+
+
 async def expire(world: dict[str, Any], seconds: float = 30) -> None:
     """The access token in its last minute (or, with ``seconds`` <= 0, expired)."""
     async with world["fixture"].runtime.db.sessions() as session, session.begin():

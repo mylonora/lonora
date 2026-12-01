@@ -15,6 +15,8 @@ import 'package:flutter/widgets.dart';
 import '../../core/json.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../settings/integrations/integrations_data.dart';
+import '../settings/integrations/provider_usage_view.dart';
 import 'safety_pill.dart' show AgentReadiness;
 
 /// Whether the line of [state] (AgentLiveState JSON) shows: never while the agent waits only
@@ -26,6 +28,7 @@ import 'safety_pill.dart' show AgentReadiness;
 bool agentStatusShown(Json state, {required bool detailed}) =>
     !_onlyDeviceAuthorization(state) &&
     (detailed ||
+        asJson(state['provider_limit']).isNotEmpty ||
         asJsonList(state['watches']).isNotEmpty ||
         asJsonList(state['tasks']).isNotEmpty ||
         const {
@@ -84,7 +87,26 @@ class AgentStatusLine extends StatelessWidget {
       if (state == null) return const SizedBox.shrink();
       final ln = context.ln;
       final l10n = context.l10n;
-      final line = agentStatusLine(state, l10n.lang, DateTime.now());
+      final limit = asJson(state['provider_limit']);
+      final backup = asString(asJson(limit['using'])['model']);
+      final line =
+          limit.isNotEmpty &&
+              !const {'paused', 'action_required'}.contains(state['state'])
+          ? [
+              context.t(
+                limit['reason'] == 'billing'
+                    ? 'providerBalanceSpent'
+                    : 'providerLimitReached',
+                [isolate(providerName(asStr(limit['provider'])))],
+              ),
+              if (limit['reset_at'] != null)
+                context.t('providerUsageReset', [
+                  providerReset(context, limit['reset_at']),
+                ]),
+              if (backup != null)
+                context.t('providerBackupInUse', [isolate(backup)]),
+            ].join(dotSeparator)
+          : agentStatusLine(state, l10n.lang, DateTime.now());
       return Padding(
         padding: EdgeInsetsDirectional.fromSTEB(
           LnSpace.pageGutter,

@@ -34,7 +34,15 @@ def assert_transition(current: str, target: RunStatus) -> None:
 
 
 def is_conversational(trigger: str) -> bool:
-    return trigger not in {"routine", "webhook", "created", "tickets", "watch", "workspace_wake"}
+    return trigger not in {
+        "routine",
+        "webhook",
+        "created",
+        "tickets",
+        "watch",
+        "workspace_wake",
+        "device_connector",
+    }
 
 
 # VISION 11.5: a scheduled or background run with nothing new posts nothing. These wakes

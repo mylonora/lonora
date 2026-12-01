@@ -35,6 +35,7 @@
   "mandate_proposed": "대화에서 위임 카드가 당신의 탭을 기다리고 있어요. 에이전트가 스스로 거래할지, 먼저 물어볼지 정해요.",
   "gateway_stopped": "Lonora의 백그라운드 서비스가 멈췄어요. 다시 시작될 때까지 에이전트, 루틴, 감시, 거래 확인이 실행되지 않아요.",
   "model_access_failed": "모델 제공자가 백그라운드 작업을 거부해서, 해결될 때까지 루틴이 기다려요. 설정에서 모델 키를 확인하세요.",
+  "provider_usage_limited": "제공자의 사용 한도에 도달했습니다",
   "model_access_failed_auth": "{provider}가 모델 키를 거부해서 백그라운드 작업이 멈췄어요. 새 키를 저장할 때까지 루틴이 기다리고, Lonora가 때때로 다시 시도해요.",
   "model_access_failed_billing": "{provider}에서 크레딧이 소진되었거나 요금제가 종료되었다고 알려 왔어요. 백그라운드 작업이 멈췄어요. 루틴은 기다리고 Lonora가 때때로 다시 시도하므로, 계정을 충전하면 재개돼요.",
   "model_access_failed_permission": "{provider} 키로는 이 모델을 쓸 수 없을 수 있어요. 이 모델의 백그라운드 작업이 멈췄어요. 다른 모델을 고르거나 제공자가 이 모델을 허용할 때까지 루틴이 기다리고, Lonora가 때때로 다시 시도해요.",

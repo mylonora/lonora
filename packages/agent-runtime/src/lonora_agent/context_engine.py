@@ -164,6 +164,11 @@ async def resolve_limits(
                     agent_id=context.agent_id,
                     input_scale=input_scale,
                     run_choice=getattr(context, "run_model", None),
+                    **(
+                        {"run_preference": profile}
+                        if (profile := getattr(context, "run_model_preference", None))
+                        else {}
+                    ),
                 ),
             )
         return cast(ContextLimits, await resolver(capability))

@@ -108,7 +108,6 @@ LONORA_BOOTSTRAP_TOKEN=$token
 LONORA_WEBHOOK_SECRET=$(secret 32)
 LONORA_CHART_RENDERER_URL=http://$project-api:8000/charts/render
 LONORA_WORKSPACE_HOST_ADDRESSES=$(host_addresses)
-LONORA_CHATGPT_SIGN_IN=off
 EOF
     broker_key
     merge_operator
@@ -139,9 +138,9 @@ EOF
 
 update() {
     [[ -f "$dir/.env" ]] || die "No customer $handle."
-    # Sign in with ChatGPT stays off on Lonora Cloud until OpenAI approves it for remotely hosted
-    # apps (docs/cloud/DECISIONS.md D6); installs made before this line get it here.
-    grep -q '^LONORA_CHATGPT_SIGN_IN=' "$dir/.env" || printf 'LONORA_CHATGPT_SIGN_IN=off\n' | run_in tee -a "$dir/.env" >/dev/null
+    # Migrate the former Cloud override (VISION Amendment 10).
+    sed -i '/^LONORA_CHATGPT_SIGN_IN=/d' "$dir/.env"
+    printf 'LONORA_CHATGPT_SIGN_IN=on\n' >>"$dir/.env"
     broker_key
     merge_operator
     local running
@@ -233,9 +232,9 @@ init() {
     chmod 755 "$HOME_DIR" "$HOME_DIR/run" "$HOME_DIR/caddy" "$HOME_DIR/caddy/customers" "$HOME_DIR/downloads"
     chmod 600 "$HOME_DIR/caddy/staff"
     run docker compose -f "$HOST/compose.yml" --env-file "$HOME_DIR/host.env" up -d --wait
-    # The website may run exactly three commands as root: create and remove a customer, and apply the
-    # operator's settings to every customer.
-    printf 'lonora-site ALL=(root) NOPASSWD: %s create *, %s remove *, %s settings\n' "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" |
+    # The website provisions installations, delivers settings and starts each installation's workspace.
+    printf 'lonora-site ALL=(root) NOPASSWD: %s create *, %s remove *, %s settings, %s workspace * start\n' \
+        "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" |
         run_in install -m 440 /dev/stdin /etc/sudoers.d/lonora-site
     run visudo -cqf /etc/sudoers.d/lonora-site
     run install -m 644 "$HOST/lonora-site.service" /etc/systemd/system/lonora-site.service
@@ -318,7 +317,7 @@ case "${1:-}" in
     release) release "${2:-}" ;;
     create | update | remove) customer "${2:-}"; lock 60; "$1" "${@:3}" ;;
     settings) lock 60; settings ;;
-    workspace) customer "${2:-}"; lock 60; workspace "${3:-}" ;;
+    workspace) [[ $# -eq 3 ]] || die 'usage: customer.sh workspace <handle> start|stop'; customer "$2"; lock 60; workspace "$3" ;;
     backup) backup ;;
     app-key) app_key ;;
     app-release) app_release "${2:-}" ;;

@@ -35,6 +35,7 @@
   "mandate_proposed": "Sohbette bir Yetki kartı dokunuşunuzu bekliyor: ajanınızın kendi işlem mi yapacağını yoksa önce size mi soracağını belirler.",
   "gateway_stopped": "Lonora'nın arka plan hizmeti durdu: yeniden başlatılana kadar ajanlar, rutinler, izlemeler ve işlem kontrolleri çalışmıyor.",
   "model_access_failed": "Bir model sağlayıcı arka plan işini reddetti; rutinler sorun düzelene kadar bekliyor. Ayarlar'dan model anahtarını kontrol edin.",
+  "provider_usage_limited": "Sağlayıcının kullanım sınırına ulaşıldı",
   "model_access_failed_auth": "{provider} model anahtarını reddetti: arka plan işi durdu. Rutinler siz yeni bir anahtar kaydedene kadar bekler ve Lonora zaman zaman yeniden dener.",
   "model_access_failed_billing": "{provider} kredinin bittiğini veya planın sona erdiğini bildiriyor: arka plan işi durdu. Rutinler bekler ve Lonora zaman zaman yeniden dener; hesaba bakiye yüklenince rutinler devam eder.",
   "model_access_failed_permission": "{provider} anahtarı bu modeli kullanamıyor: bu modeldeki arka plan işi durdu. Rutinleri, siz başka bir model seçene veya sağlayıcı buna izin verene kadar bekler ve Lonora zaman zaman yeniden dener.",

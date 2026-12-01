@@ -35,6 +35,7 @@
   "mandate_proposed": "Eine Mandatskarte wartet im Chat auf Ihr Tippen: Sie legt fest, ob Ihr Agent selbstständig handelt oder Sie zuerst fragt.",
   "gateway_stopped": "Der Hintergrunddienst von Lonora wurde angehalten: Agents, Routinen, Beobachtungen und Handelsprüfungen laufen erst nach einem Neustart wieder.",
   "model_access_failed": "Ein Modellanbieter hat Hintergrundarbeit abgelehnt, und Routinen warten, bis das behoben ist. Prüfen Sie den Modellschlüssel in den Einstellungen.",
+  "provider_usage_limited": "Nutzungslimit des Anbieters erreicht",
   "model_access_failed_auth": "{provider} hat den Modellschlüssel abgelehnt: Die Hintergrundarbeit wurde angehalten. Routinen warten, bis Sie einen neuen Schlüssel speichern, und Lonora versucht es von Zeit zu Zeit erneut.",
   "model_access_failed_billing": "{provider} meldet, dass das Guthaben aufgebraucht oder der Tarif beendet ist: Die Hintergrundarbeit wurde angehalten. Routinen warten, und Lonora versucht es von Zeit zu Zeit erneut, sodass sie weiterlaufen, sobald das Konto aufgeladen ist.",
   "model_access_failed_permission": "Der Schlüssel von {provider} darf dieses Modell nicht nutzen: Die Hintergrundarbeit damit wurde angehalten. Seine Routinen warten, bis Sie ein anderes Modell wählen oder der Anbieter dieses erlaubt, und Lonora versucht es von Zeit zu Zeit erneut.",

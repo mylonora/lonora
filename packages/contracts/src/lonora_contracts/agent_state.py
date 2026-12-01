@@ -52,5 +52,8 @@ class AgentLiveState(Contract):
     # it. Never consulted for enforcement; the executor re-checks at the moment of send.
     trading_readiness: dict[str, Any] | None = None
     current_work: CurrentWork | None = None
+    current_model: dict[str, Any] | None = None
+    provider_limit: dict[str, Any] | None = None
+    device_connector: bool = False
     # The newest pending owner-action card or trade approval waiting for the owner.
     pending_card_id: str | None = None

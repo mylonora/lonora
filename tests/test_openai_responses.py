@@ -14,6 +14,7 @@ import pytest
 from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall, ToolDefinition
 from lonora_adapters.models.openai_responses import OpenAIResponsesAdapter
+from lonora_providers.catalog import listed_models
 
 KEY = "fixture-not-a-real-key"
 QUOTE = ToolDefinition(
@@ -55,6 +56,22 @@ def sse(*events: dict[str, Any]) -> str:
     return "".join(
         "event: " + event["type"] + "\ndata: " + json.dumps(event) + "\n\n" for event in events
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("plan", [False, True])
+async def test_reasoning_effort_uses_the_same_responses_field_for_api_and_plan(plan: bool) -> None:
+    model = "gpt-6.2-sol" if plan else "gpt-5.4-mini"
+    provider = "openai_chatgpt" if plan else "openai"
+    choices = next(item.reasoning_levels for item in listed_models(provider) if item.id == model)
+    assert "high" in choices and ("none" in choices) != plan
+    adapter = OpenAIResponsesAdapter(KEY, chatgpt_plan=plan)
+    try:
+        assert "reasoning" not in adapter.request_body(model, ASK, [], None)
+        adapter.reasoning_effort = "high"
+        assert adapter.request_body(model, ASK, [], None)["reasoning"] == {"effort": "high"}
+    finally:
+        await adapter.close()
 
 
 def started() -> list[dict[str, Any]]:

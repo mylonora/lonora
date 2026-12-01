@@ -533,15 +533,18 @@ class ToolRegistry:
         tool = self.tools.get(call.name)
         if tool is None:
             raise self.unknown(call.name)
-        if tool.financial and scope != "full":
+        if tool.financial and scope not in {"full", "device"}:
             raise LonoraError("observe_only_execution_forbidden", 403)
         if not tool.permitted(scope):
             raise LonoraError("tool_not_allowed", 403)
         async with context.db.sessions() as session:
             run = await require_lease(session, context.lease)
+            authority = run_scope(run.trigger, run.model_metadata)
+            if authority == "device" and not tool.permitted(authority):
+                raise LonoraError("tool_not_allowed", 403)
             if tool.financial:
                 # The Run row, not the caller's scope, is authoritative.
-                if run_scope(run.trigger, run.model_metadata) != "full":
+                if authority not in {"full", "device"}:
                     raise LonoraError("observe_only_execution_forbidden", 403)
                 # The financial implementation checks current permission before
                 # preparing a new action. Keep completed receipt retrieval

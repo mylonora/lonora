@@ -35,6 +35,7 @@
   "mandate_proposed": "Een mandaatkaart wacht op je tik in de chat: daarmee bepaal je of je agent zelfstandig handelt of het je eerst vraagt.",
   "gateway_stopped": "De achtergronddienst van Lonora is gestopt: agents, routines, bewakingen en handelscontroles draaien niet tot hij opnieuw is gestart.",
   "model_access_failed": "Een modelaanbieder weigerde achtergrondwerk, en routines wachten tot dat is opgelost. Controleer de modelsleutel in Instellingen.",
+  "provider_usage_limited": "Gebruikslimiet van de aanbieder bereikt",
   "model_access_failed_auth": "{provider} heeft de modelsleutel geweigerd: het achtergrondwerk is gestopt. Routines wachten tot je een nieuwe sleutel opslaat, en Lonora probeert het af en toe opnieuw.",
   "model_access_failed_billing": "{provider} meldt dat het tegoed op is of het abonnement is beëindigd: het achtergrondwerk is gestopt. Routines wachten en Lonora probeert het af en toe opnieuw, zodat ze hervatten zodra het account is aangevuld.",
   "model_access_failed_permission": "De sleutel van {provider} mag dit model mogelijk niet gebruiken: het achtergrondwerk ermee is gestopt. De routines ervan wachten tot je een ander model kiest of de aanbieder dit model toestaat, en Lonora probeert het af en toe opnieuw.",

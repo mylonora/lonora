@@ -119,6 +119,8 @@ class AnthropicAdapter(BaseModelAdapter):
             "messages": wire,
             "system": cacheable_system(system),
         }
+        if self.reasoning_effort:
+            payload["output_config"] = {"effort": self.reasoning_effort}
         if tools:
             payload["tools"] = [
                 {

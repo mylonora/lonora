@@ -44,13 +44,14 @@ from dotenv import dotenv_values
 from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
 from lonora_adapters.storage.secret_store import EncryptedSecretStore
 from lonora_core.user_error import LonoraError
-from lonora_db.model_credentials import CONNECTION_SETTING
+from lonora_db.model_credentials import connection_setting
+from lonora_db.provider_accounts import provider_account, put_provider_account
 from lonora_db.schema import SecretRow, SettingRow
 from lonora_db.transactions import SettingsRepository
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .catalog import PLAN_MODELS
+from .catalog import plan_models_key
 
 log = logging.getLogger("lonora.chatgpt_sign_in")
 
@@ -95,9 +96,10 @@ TERMINAL_REFRESH = frozenset(
 
 
 def sign_in_enabled() -> bool:
-    """``LONORA_CHATGPT_SIGN_IN`` (default on). Lonora Cloud sets it off until OpenAI
-    approves it for remotely hosted apps (M8); off, nothing offers or uses the sign-in, and
-    only sign-out still works on a sign-in made before."""
+    """``LONORA_CHATGPT_SIGN_IN`` defaults to on, including on Lonora Cloud.
+
+    If disabled in a standalone installation, sign-out still works for an existing login.
+    """
     value = os.environ.get(FLAG) or dotenv_values(".env").get(FLAG) or "on"
     return value.strip().lower() not in {"off", "0", "false", "no"}
 
@@ -236,8 +238,13 @@ def _models_stale(plan: dict[str, Any]) -> bool:
 class ChatGptSignIn:
     """The owner's ChatGPT registration on this installation."""
 
-    def __init__(self, store: EncryptedSecretStore):
-        self.store, self.db = store, store.db
+    def __init__(self, store: EncryptedSecretStore, account_id: str | None = None):
+        self.store, self.db, self.account_id = store, store.db, account_id
+        suffix = ":" + account_id if account_id else ""
+        self.credential_name = PROVIDER + suffix
+        self.pending_name = PENDING + suffix
+        self.plan_key = plan_models_key(account_id)
+        self.refresh_key = store.owner_id + suffix
 
     # Storage ------------------------------------------------------------------------
 
@@ -245,12 +252,39 @@ class ChatGptSignIn:
         return await self.store.read_named_in_session(session, name, "provider")
 
     async def _saved(self, session: AsyncSession) -> Credential | None:
-        return credential_of(await self._value(session, PROVIDER))
+        return credential_of(await self._value(session, self.credential_name))
 
-    async def _save(self, session: AsyncSession, credential: Credential) -> str:
-        return await self.store.write_in_session(
-            session, PROVIDER, credential_json(credential), "provider"
+    async def _save(
+        self, session: AsyncSession, credential: Credential, *, connection_changed: bool = False
+    ) -> str:
+        secret_id = await self.store.write_in_session(
+            session, self.credential_name, credential_json(credential), "provider"
         )
+        if self.account_id is not None:
+            account = await provider_account(
+                session, self.store.owner_id, self.account_id, lock=True
+            )
+            if account.provider != PROVIDER or account.access != "subscription":
+                raise LonoraError("provider_account_not_found", 404)
+            status = (
+                "connected"
+                if credential.plan
+                else "needs_sign_in"
+                if credential.sign_in_again
+                else "not_connected"
+            )
+            if connection_changed or account.status != status:
+                await put_provider_account(
+                    session,
+                    self.store.owner_id,
+                    account.model_copy(
+                        update={
+                            "status": status,
+                            "connection_revision": account.connection_revision + 1,
+                        }
+                    ),
+                )
+        return secret_id
 
     async def _forget(self, session: AsyncSession, name: str) -> None:
         row = await session.scalar(
@@ -483,7 +517,12 @@ class ChatGptSignIn:
                 "new_account": new_account,
                 "expires_at": expires,
             }
-            await self.store.write_in_session(session, PENDING, json.dumps(pending), "provider")
+            if self.account_id is not None:
+                account = await provider_account(session, self.store.owner_id, self.account_id)
+                pending["connection_revision"] = account.connection_revision
+            await self.store.write_in_session(
+                session, self.pending_name, json.dumps(pending), "provider"
+            )
         # The address may carry the ID token as a hint: it goes to the owner's browser only,
         # and is never logged.
         return {
@@ -497,7 +536,7 @@ class ChatGptSignIn:
         one exchange. An address of another attempt leaves this one waiting."""
         async with self.db.sessions() as session, session.begin():
             await _lock(session, self.store.owner_id)
-            value = await self._value(session, PENDING)
+            value = await self._value(session, self.pending_name)
             pending: dict[str, Any] | None = json.loads(value) if value else None
             if (
                 pending is None
@@ -507,7 +546,7 @@ class ChatGptSignIn:
                 raise LonoraError("chatgpt_sign_in_expired", 409)
             if not hmac.compare_digest(state.encode(), str(pending["state"]).encode()):
                 raise LonoraError("chatgpt_state_mismatch", 422)
-            await self._forget(session, PENDING)
+            await self._forget(session, self.pending_name)
             return pending
 
     async def finish(self, card_id: str, address: str) -> dict[str, Any]:
@@ -578,6 +617,12 @@ class ChatGptSignIn:
         offered = await self._offered(tokens["access_token"]) if plan else None
         async with self.db.sessions() as session, session.begin():
             await _lock(session, self.store.owner_id)
+            if self.account_id is not None:
+                account = await provider_account(
+                    session, self.store.owner_id, self.account_id, lock=True
+                )
+                if account.connection_revision != pending.get("connection_revision"):
+                    raise LonoraError("chatgpt_sign_in_expired", 409)
             current = await self._saved(session)
             if current is not None and current.subject is not None:
                 if pending.get("new_account"):
@@ -598,11 +643,12 @@ class ChatGptSignIn:
                     email=email,
                     **tokens,
                 ),
+                connection_changed=True,
             )
             # A new sign-in starts the account's models afresh, refusals included.
             await SettingsRepository().put(
                 session,
-                PLAN_MODELS,
+                self.plan_key,
                 {
                     "subject": subject,
                     "offered": offered,
@@ -637,10 +683,7 @@ class ChatGptSignIn:
         advisory lock orders renewals (``_refresh``)."""
         if not sign_in_enabled():
             raise LonoraError("model_not_configured", 409)
-        token = self._current(await self.credential())
-        if token is not None:
-            return token
-        async with _refresh_gate(self.store.owner_id):
+        async with _refresh_gate(self.refresh_key):
             # Renewed (or failed) while this caller waited.
             saved = await self.credential()
             token = self._current(saved) or self._held_back(cast(Credential, saved))
@@ -651,7 +694,7 @@ class ChatGptSignIn:
     def _held_back(self, saved: Credential) -> str | None:
         """After a transient failure renewing this refresh token, no new attempt until its
         backoff ends: the saved token while it is still valid, else the failure at once."""
-        held = _held.get(self.store.owner_id)
+        held = _held.get(self.refresh_key)
         now = time.time()
         if (
             held is None
@@ -670,7 +713,7 @@ class ChatGptSignIn:
         ``REFRESH_BACKOFF`` seconds, and the saved token answers while it is valid."""
         until = time.time() + REFRESH_BACKOFF
         fingerprint = _fingerprint(cast(str, saved.refresh_token))
-        _held[self.store.owner_id] = (fingerprint, until, error.reason)
+        _held[self.refresh_key] = (fingerprint, until, error.reason)
         if saved.expires_at > time.time():
             return cast(str, saved.access_token)
         error.retry_after = REFRESH_BACKOFF
@@ -766,7 +809,7 @@ class ChatGptSignIn:
                 else:
                     renewed = replace(saved, **tokens)
                     await self._save(session, renewed)
-                    _held.pop(self.store.owner_id, None)
+                    _held.pop(self.refresh_key, None)
                     if not renewed.plan:
                         failure = ModelProviderError(
                             FailureReason.PERMISSION, provider_type="chatgpt_plan_use_off"
@@ -800,18 +843,18 @@ class ChatGptSignIn:
         window; what it read is saved under the advisory lock, only while the same account
         is still signed in. A failed read keeps what was read before."""
         async with self.db.sessions() as session:
-            plan = await SettingsRepository().get(session, PLAN_MODELS)
+            plan = await SettingsRepository().get(session, self.plan_key)
         if not _models_stale(plan):
             return
         async with self.db.sessions() as session, session.begin():
             row = await session.get(
-                SettingRow, PLAN_MODELS, with_for_update=True, populate_existing=True
+                SettingRow, self.plan_key, with_for_update=True, populate_existing=True
             )
             if row is None or not _models_stale(row.payload):
                 return
             subject = row.payload["subject"]
             await SettingsRepository().put(
-                session, PLAN_MODELS, {**row.payload, "tried_at": time.time()}
+                session, self.plan_key, {**row.payload, "tried_at": time.time()}
             )
         offered = await self._offered(access_token)
         if offered is None:
@@ -820,11 +863,11 @@ class ChatGptSignIn:
             await _lock(session, self.store.owner_id)
             saved = await self._saved(session)
             settings = SettingsRepository()
-            plan = await settings.get(session, PLAN_MODELS, fresh=True)
+            plan = await settings.get(session, self.plan_key, fresh=True)
             if saved is None or saved.subject != subject or plan.get("subject") != subject:
                 return  # Signed out, or another account signed in, meanwhile.
             await settings.put(
-                session, PLAN_MODELS, {**plan, "offered": offered, "read_at": time.time()}
+                session, self.plan_key, {**plan, "offered": offered, "read_at": time.time()}
             )
 
     async def refuse_model(self, model: str) -> None:
@@ -834,12 +877,12 @@ class ChatGptSignIn:
             await _lock(session, self.store.owner_id)
             saved = await self._saved(session)
             settings = SettingsRepository()
-            plan = await settings.get(session, PLAN_MODELS, fresh=True)
+            plan = await settings.get(session, self.plan_key, fresh=True)
             if saved is None or saved.subject is None or plan.get("subject") != saved.subject:
                 return
             refused = list(plan.get("refused", []))
             if model not in refused:
-                await settings.put(session, PLAN_MODELS, {**plan, "refused": [*refused, model]})
+                await settings.put(session, self.plan_key, {**plan, "refused": [*refused, model]})
 
     # Sign-out -------------------------------------------------------------------------
 
@@ -886,9 +929,25 @@ class ChatGptSignIn:
             if saved is not None and saved.refresh_token:
                 revoked = await self._revoke(saved)
             if saved is not None:
-                await self._save(session, saved.cleared(sign_in_again=False))
-            await self._forget(session, PENDING)
-            for key in (CONNECTION_SETTING + PROVIDER, PLAN_MODELS):
+                await self._save(
+                    session, saved.cleared(sign_in_again=False), connection_changed=True
+                )
+            elif self.account_id is not None:
+                account = await provider_account(
+                    session, self.store.owner_id, self.account_id, lock=True
+                )
+                await put_provider_account(
+                    session,
+                    self.store.owner_id,
+                    account.model_copy(
+                        update={
+                            "status": "not_connected",
+                            "connection_revision": account.connection_revision + 1,
+                        }
+                    ),
+                )
+            await self._forget(session, self.pending_name)
+            for key in (connection_setting(PROVIDER, self.account_id), self.plan_key):
                 row = await session.get(SettingRow, key)
                 if row is not None:
                     await session.delete(row)

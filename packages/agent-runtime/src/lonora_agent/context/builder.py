@@ -329,6 +329,13 @@ async def build_context(
                 telegram_post_block(telegram_post, image_available=bool(telegram_image)),
                 96,
             ),
+            ContextSection(
+                "coalesced_watch_observations",
+                "watch_events",
+                "retrieved_untrusted",
+                coalesced_watch_observations(run.model_metadata),
+                95,
+            ),
             # Third-party content keeps the untrusted label it had as a tool result.
             ContextSection(
                 "recent_external_evidence",
@@ -403,6 +410,17 @@ async def telegram_post_image(context: ToolContext, post: object) -> str:
             raise
         return ""
     return f"data:{descriptor['media_type']};base64," + base64.b64encode(content).decode("ascii")
+
+
+def coalesced_watch_observations(metadata: dict[str, Any]) -> str:
+    facts = metadata.get("coalesced_watch_observations")
+    if not isinstance(facts, list) or not facts:
+        return ""
+    return (
+        f"This watch received {metadata.get('coalesced_watch_count')} more events while its provider was unavailable. "
+        "These are the most recent observations, in order.\n"
+        + json.dumps(facts, ensure_ascii=False)
+    )
 
 
 def telegram_post_block(post: object, *, image_available: bool = False) -> str:

@@ -27,6 +27,8 @@ class ModelMessage(Contract):
     tool_calls: list[ToolCall] = Field(default_factory=list[ToolCall])
     tool_call_id: str | None = None
     images: list[str] = Field(default_factory=list[str])
+    # A hydrated image observation identifies its producing call for MCP delivery.
+    observation_call_id: str | None = None
 
 
 class ModelReply(Contract):

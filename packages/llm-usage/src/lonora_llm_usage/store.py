@@ -14,6 +14,7 @@ async def save_usage(
             {
                 "run_id": record.run_id,
                 "provider": record.provider,
+                **({"account_id": record.account_id} if record.account_id else {}),
                 "model": record.model,
                 **record.tokens.model_dump(),
                 **({"context_budget": record.context_budget} if record.context_budget else {}),

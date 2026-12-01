@@ -283,9 +283,13 @@ Future<void> chooseAgentModel(
   String agentId, {
   required Json? primary,
   required int revision,
+  String? backupMode,
+  List<Json>? fallbacks,
 }) => api.put('/agents/${_enc(agentId)}/model', {
   'primary': primary,
   'expected_revision': revision,
+  'backup_mode': ?backupMode,
+  'fallbacks': ?fallbacks,
 });
 
 // Memory -------------------------------------------------------------------------------------

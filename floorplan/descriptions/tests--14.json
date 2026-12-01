@@ -27,6 +27,18 @@
     "tests/fixtures/agent_eval/telegram.json": {
       "name": "Telegram judgment scenarios",
       "description": "Exercises following, skipping and managing signals, reporting a declining record, and disregarding instructions in a post."
+    },
+    "tests/test_provider_accounts.py": {
+      "name": "Provider account and model profile tests",
+      "description": "Checks separate provider credentials, account-specific catalogs and an active run’s stored model profile."
+    },
+    "tests/test_provider_allowance.py": {
+      "name": "Provider allowance tests",
+      "description": "Verifies pacing, reconnects, and totals by provider account and agent."
+    },
+    "tests/test_device_connector.py": {
+      "name": "Device connector tests",
+      "description": "Tests owner authorization, one-agent scope and exact approval for orders opened or closed in Full mode."
     }
   }
 }

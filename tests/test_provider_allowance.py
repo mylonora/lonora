@@ -1,0 +1,168 @@
+import asyncio
+from datetime import timedelta
+from math import isclose
+
+import pytest
+from check_streaming import Fixture
+from lonora_agent.workspace_usage import claude_window, reported_windows
+from lonora_contracts.domain import new_id, utcnow
+from lonora_contracts.model_catalog import PlanUsageWindow, ProviderAccount
+from lonora_contracts.usage import TokenUsage
+from lonora_db.provider_accounts import account_key, put_provider_account
+from lonora_db.provider_usage import current_reading, subscription_allowance, usage_key
+from lonora_db.schema import SettingRow
+from lonora_llm_usage.models import UsageRecord
+from lonora_llm_usage.store import save_usage
+
+
+@pytest.mark.asyncio
+async def test_usage_reading_is_shared_backs_off_and_a_reconnect_invalidates_it() -> None:
+    fixture = await Fixture().open()
+    db = fixture.runtime.db
+    account = ProviderAccount(
+        id=new_id(),
+        provider="gemini_subscription",
+        name="Allowance test",
+        access="subscription",
+        status="connected",
+    )
+    moment = utcnow()
+    reading = PlanUsageWindow(kind="weekly", remaining=0.25, resets_at=moment + timedelta(days=1))
+    reading_started, release_read = asyncio.Event(), asyncio.Event()
+    reads = 0
+    failure = False
+
+    async def read() -> list[PlanUsageWindow]:
+        nonlocal reads
+        reads += 1
+        reading_started.set()
+        await release_read.wait()
+        if failure:
+            raise TimeoutError()
+        return [reading]
+
+    try:
+        async with db.sessions() as session, session.begin():
+            await put_provider_account(session, fixture.owner, account)
+        first = asyncio.create_task(
+            subscription_allowance(db, fixture.owner, account, read, now=lambda: moment)
+        )
+        await reading_started.wait()
+        during = await subscription_allowance(db, fixture.owner, account, read, now=lambda: moment)
+        assert not during.windows and reads == 1
+        release_read.set()
+        assert (await first).windows == [reading]
+
+        failure = True
+        moment += timedelta(minutes=5)
+        failed = await subscription_allowance(db, fixture.owner, account, read, now=lambda: moment)
+        assert failed.windows == [reading]
+        assert failed.next_read == moment + timedelta(minutes=10) and reads == 2
+        moment += timedelta(minutes=9)
+        assert (
+            await subscription_allowance(db, fixture.owner, account, read, now=lambda: moment)
+        ).windows == [reading]
+        assert reads == 2
+
+        moment += timedelta(minutes=1)
+        failure = False
+        reading_started.clear()
+        release_read.clear()
+        pending = asyncio.create_task(
+            subscription_allowance(db, fixture.owner, account, read, now=lambda: moment)
+        )
+        await reading_started.wait()
+        async with db.sessions() as session, session.begin():
+            rotated = account.model_copy(update={"connection_revision": 1})
+            await put_provider_account(session, fixture.owner, rotated)
+            assert not (await current_reading(session, fixture.owner, rotated)).windows
+        release_read.set()
+        assert not (await pending).windows
+        assert reads == 3
+    finally:
+        release_read.set()
+        async with db.sessions() as session, session.begin():
+            for key in (
+                account_key(fixture.owner, account.id),
+                usage_key(fixture.owner, account.id),
+            ):
+                row = await session.get(SettingRow, key)
+                if row is not None:
+                    await session.delete(row)
+        await fixture.close()
+
+
+@pytest.mark.asyncio
+async def test_account_usage_api_groups_paid_requests_and_reports_missing_subscription_data() -> (
+    None
+):
+    fixture = await Fixture().open()
+    db = fixture.runtime.db
+    accounts: list[ProviderAccount] = []
+    try:
+        for provider in ("openai", "opencode"):
+            data = await fixture.request(
+                "POST",
+                f"/providers/{provider}/accounts",
+                {"name": provider, "access": "api_key" if provider == "openai" else "free"},
+            )
+            accounts.append(ProviderAccount.model_validate(data))
+        first, second = (
+            await fixture.agent("First usage agent"),
+            await fixture.agent("Second usage agent"),
+        )
+        for agent, count in ((first, 1000), (second, 2000)):
+            thread = await fixture.conversation(agent)
+            run = await fixture.run(agent, thread)
+            await save_usage(
+                db,
+                fixture.owner,
+                agent["id"],
+                thread["id"],
+                UsageRecord(
+                    run["id"],
+                    "openai",
+                    "gpt-6.2-sol",
+                    TokenUsage(input_tokens=count, output_tokens=20),
+                    account_id=accounts[0].id,
+                ),
+            )
+        path = f"/providers/openai/accounts/{accounts[0].id}/usage"
+        totals = await fixture.request("GET", path)
+        assert totals["kind"] == "api_key"
+        assert totals["today"]["requests"] == totals["month"]["requests"] == 2
+        assert totals["today"]["tokens"] == 3040 and totals["today"]["cost_usd"] > 0
+        one = await fixture.request("GET", path + f"?agent_id={second['id']}")
+        assert one["today"]["requests"] == 1 and one["today"]["tokens"] == 2020
+        assert await fixture.request(
+            "GET", f"/providers/opencode/accounts/{accounts[1].id}/usage"
+        ) == {
+            "kind": "subscription",
+            "state": "unreported",
+            "windows": [],
+            "checked_at": None,
+        }
+    finally:
+        async with db.sessions() as session, session.begin():
+            for account in accounts:
+                row = await session.get(SettingRow, account_key(fixture.owner, account.id))
+                if row is not None:
+                    await session.delete(row)
+        await fixture.close()
+
+
+def test_allowance_preserves_real_windows_and_refuses_unknown_numbers() -> None:
+    reset = (utcnow() + timedelta(days=2)).isoformat()
+    claude = claude_window({"rateLimitType": "five_hour", "status": "rejected", "resetsAt": reset})
+    assert claude is not None and claude.remaining == 0
+    windows = reported_windows(
+        {
+            "rateLimits": {
+                "primary": {"usedPercent": 60, "windowDurationMins": 300, "resetsAt": reset},
+                "secondary": {"usedPercent": 90, "windowDurationMins": 10080, "resetsAt": reset},
+                "included": {"resetTime": reset},
+            }
+        }
+    )
+    assert [window.kind for window in windows] == ["short", "weekly"]
+    assert isclose(min(window.remaining for window in windows), 0.1)

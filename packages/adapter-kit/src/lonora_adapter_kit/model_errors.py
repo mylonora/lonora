@@ -46,6 +46,7 @@ from email.utils import parsedate_to_datetime
 from enum import StrEnum
 from typing import Any, cast
 
+from lonora_contracts.model_routing import ModelAvailabilityHold
 from lonora_core.user_error import LonoraError
 
 
@@ -135,6 +136,9 @@ class ModelProviderError(LonoraError):
         # The provider whose candidate failed, set by the router: the owner's error card
         # names the ChatGPT plan's own limit (Amendment 4).
         self.provider: str | None = None
+        self.availability: ModelAvailabilityHold | None = None
+        self.account_id: str | None = None
+        self.model: str | None = None
 
 
 def reason_of(error: LonoraError) -> FailureReason | None:

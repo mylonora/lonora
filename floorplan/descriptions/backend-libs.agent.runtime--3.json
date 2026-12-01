@@ -59,6 +59,50 @@
     "packages/agent-runtime/resources/skills/following-signal-channels/skill.json": {
       "name": "Signal channel skill manifest",
       "description": "Declares the bundled signal channel skill and the capabilities it uses."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_mcp.py": {
+      "name": "Workspace MCP socket",
+      "description": "Accepts calls on a run-scoped Unix socket and passes only permitted tool calls to the run loop."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_mcp_stdio.py": {
+      "name": "Workspace MCP stdio bridge",
+      "description": "Connects provider programs to their active run socket through the standard MCP stdio transport."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_package.py": {
+      "name": "Provider instructions package",
+      "description": "Builds provider instructions, skills and MCP settings from the runtime sources."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_driver.py": {
+      "name": "Provider launcher",
+      "description": "Launches a provider under its own workspace user with the Lonora prompt and MCP tool bridge."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_program.py": {
+      "name": "Workspace model turns",
+      "description": "Feeds provider output and tool calls through the usual run loop, keeping its checkpoints and owner cards."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_acp.py": {
+      "name": "Agent Client Protocol driver",
+      "description": "Sends the run prompt to Grok Build over stdin and registers the scoped Lonora MCP bridge."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_catalog.py": {
+      "name": "Workspace program model lists",
+      "description": "Reads account models and reasoning options from each provider program."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_login.py": {
+      "name": "Native workspace sign-in",
+      "description": "Runs provider sign-in inside the named account home and forwards only the owner’s verification challenge."
+    },
+    "packages/agent-runtime/src/lonora_agent/workspace_usage.py": {
+      "name": "Native usage windows",
+      "description": "Reads and normalizes allowance reports in the owner’s workspace."
+    },
+    "packages/agent-runtime/resources/device-connector/lonora-device.py": {
+      "name": "Desktop MCP bridge",
+      "description": "Runs device OAuth and forwards stdio requests to the owner’s installation."
+    },
+    "packages/agent-runtime/resources/device-connector/README.md": {
+      "name": "Desktop connector instructions",
+      "description": "Installs the canonical Lonora prompt and skills in the owner’s program and explains device sign-in."
     }
   }
 }

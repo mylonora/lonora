@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from lonora_adapter_kit.types import ToolDefinition
+from lonora_contracts.runs import DEVICE_CONNECTOR
 from pydantic import BaseModel
 
 from .context import ToolContext
@@ -45,8 +46,9 @@ def eager_for(*profiles: ExposureProfile) -> frozenset[ExposureProfile]:
 # still under its signed grant. A "helper" is a temporary subagent:
 # reads and reports, never workspace commands, memory writes, new agents,
 # peer messages or financial tools.
-ToolScope = Literal["full", "observe_only", "helper"]
+ToolScope = Literal["full", "observe_only", "helper", "device"]
 HELPER_EFFECTS = frozenset({"artifact_create"})
+DEVICE_EFFECTS = frozenset({"trade_execute", "trade_close_positions", "owner_action_propose"})
 # What a state-changing call did, on its result's "effect" key: the owner was asked,
 # it is queued, it went out with no outcome yet, it is done, nothing changed, or unknown
 # (check before any repeat). Financial tools keep their journal status instead.
@@ -58,6 +60,8 @@ def run_scope(trigger: str, metadata: Mapping[str, Any]) -> ToolScope:
         return "helper"
     if metadata.get("authority") == "observe_only":
         return "observe_only"
+    if trigger == DEVICE_CONNECTOR:
+        return "device"
     return "full"
 
 
@@ -98,6 +102,12 @@ class Tool:
     def permitted(self, scope: ToolScope) -> bool:
         if scope == "full":
             return True
+        if scope == "device":
+            return self.name in DEVICE_EFFECTS or (
+                self.read_only
+                and self.name not in {"tool_call", "tool_environment"}
+                and not self.name.startswith(("workspace_", "mcp_", "skill_repository_"))
+            )
         if self.financial:
             return False
         return scope == "observe_only" or self.read_only or self.name in HELPER_EFFECTS

@@ -111,6 +111,10 @@
     "apps/api/src/lonora_api/routes/workspace_running.py": {
       "name": "What is running",
       "description": "Shows every task running in the workspace with the agent that started it, and stops one or all of them with a tap."
+    },
+    "apps/api/src/lonora_api/routes/device_connector.py": {
+      "name": "Device connector",
+      "description": "Exports the owner’s agent package and binds HTTPS MCP to one agent through browser OAuth."
     }
   },
   "routes": {

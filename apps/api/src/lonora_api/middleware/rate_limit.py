@@ -16,6 +16,8 @@ BUCKETS = {
     "/api/auth/mobile/google": "password",
     "/api/auth/mobile/telegram": "password",
     "/api/auth/password": "password",
+    "/api/device-connector/oauth/authorize": "password",
+    "/api/device-connector/oauth/token": "device_connector_token",
     "/api/onboarding": "password",
     "/api/auth/devices/enrollment": "enrollment",
     "/api/auth/devices/enrollment/verify": "enrollment_verify",

@@ -35,6 +35,7 @@
   "mandate_proposed": "Karta upoważnienia czeka na twoje dotknięcie na czacie: ustala, czy twój agent handluje samodzielnie, czy najpierw pyta ciebie.",
   "gateway_stopped": "Usługa w tle Lonora zatrzymała się: agenci, rutyny, obserwacje i kontrole transakcji nie działają, dopóki nie zostanie ponownie uruchomiona.",
   "model_access_failed": "Dostawca modeli odmówił pracy w tle, a rutyny czekają, aż zostanie to naprawione. Sprawdź klucz modelu w Ustawieniach.",
+  "provider_usage_limited": "Osiągnięto limit użycia u dostawcy",
   "model_access_failed_auth": "{provider} odrzucił klucz modelu: praca w tle została zatrzymana. Rutyny czekają, aż zapiszesz nowy klucz, a Lonora co jakiś czas próbuje ponownie.",
   "model_access_failed_billing": "{provider} zgłasza, że środki się wyczerpały lub plan się zakończył: praca w tle została zatrzymana. Rutyny czekają, a Lonora co jakiś czas próbuje ponownie, więc wznowią się po doładowaniu konta.",
   "model_access_failed_permission": "Klucz {provider} może nie mieć dostępu do tego modelu: praca w tle na nim została zatrzymana. Jego rutyny czekają, aż wybierzesz inny model lub dostawca na niego zezwoli, a Lonora co jakiś czas próbuje ponownie.",

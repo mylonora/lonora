@@ -284,16 +284,16 @@ Finish and merge step 3.8 and the section 5 judgment audit with the Amendment 11
 
 **Goal.** An owner can run any of his agents on his own subscription to ChatGPT, Claude, Gemini or Grok, or on OpenCode's free models, instead of paying for an API key. The agent keeps the same app, conversation, instructions, memory, tools, skills, wakes, watches, status line, execution door and approval cards. The owner selects the provider account, model and reasoning level in the agent settings or from chat using the model tools and card. All five work on Lonora Cloud as soon as this phase is merged, with each option enabled and provider approval treated as given by the owner.
 
-Start this phase as soon as Phase 4 is merged.
+Merge this phase after Phase 4. If the Phase 4 merge is blocked, follow section 2 and work on this phase on a separate branch from `main`.
 
 **Decisions.** Amendments 9, 10 and 12 in section 5.
 
 **Where it stands.**
-- **ChatGPT is built and switched off on Cloud.** The sign-in uses OpenAI's open-source flow (`packages/providers/src/lonora_providers/chatgpt_sign_in.py`, flag `LONORA_CHATGPT_SIGN_IN`, default on; routes in `apps/api/src/lonora_api/routes/chatgpt_sign_in.py`; Android sign-in card). `cloud/host/customer.sh` writes `LONORA_CHATGPT_SIGN_IN=off` in `create` (line 73) and adds it in `update` (line 104).
+- **ChatGPT uses OpenAI's existing sign-in flow.** The transport is in `packages/providers/src/lonora_providers/chatgpt_sign_in.py` with routes in `apps/api/src/lonora_api/routes/chatgpt_sign_in.py` and a sign-in card on Android. Step 5.2 removes the Cloud override on create and migrates older installations to on on update.
 - **The model list** is `packages/providers/src/lonora_providers/catalog.py` with `models.json`, and the router is `router.py`. Agents already choose models from chat and from a card (the W15-10 model choice).
 - **The engine.** Runs execute in `packages/agent-runtime/src/lonora_agent/executor.py`. The context builder is `packages/agent-runtime/src/lonora_agent/context/builder.py`, the system prompt is `packages/agent-runtime/resources/system/lonora.md`, and the built-in skills are in `packages/agent-runtime/resources/skills`.
 - **The workspace** is one Linux workspace per owner, started on request with 1 GB (`customer.sh workspace`). The `lonora` command (`packages/cli/lonora`, endpoint `apps/api/src/lonora_api/cli/app.py`) already reaches Lonora from the workspace over a Unix socket with a per-agent token.
-- **Lonora is an MCP client only.** It has no MCP server.
+- **The workspace MCP server** now presents the live run’s tool registry through a private Unix socket on the Phase 5 branch. The device connector remains step 5.10.
 - **The agent evaluation harness** is `scripts/agent_eval`.
 - **Two outside projects solved parts of this.** Study them, but follow their licences:
   - nanobot (https://github.com/HKUDS/nanobot, MIT) keeps its whole harness and swaps only the model transport for the ChatGPT subscription. Code adapted from it needs its notice in `THIRD_PARTY_NOTICES.md`.
@@ -478,15 +478,15 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 
 **Phase 5**
 - [x] 5.1 Amendments 9 and 10, with Amendments 11 and 12 recorded in the document update
-- [ ] 5.2 ChatGPT on everywhere
-- [ ] 5.3 Lonora's MCP server for one agent
-- [ ] 5.4 One package that makes a program become Lonora
-- [ ] 5.5 Providers, agent model profiles and workspace runs
-- [ ] 5.6 Sign in from the app
-- [ ] 5.7 Backup models, limits and return
-- [ ] 5.8 Android provider and agent model settings
-- [ ] 5.9 The same agent, proven
-- [ ] 5.10 The package on the owner's own devices
+- [x] 5.2 ChatGPT on everywhere
+- [x] 5.3 Lonora's MCP server for one agent
+- [x] 5.4 One package that makes a program become Lonora
+- [x] 5.5 Providers, agent model profiles and workspace runs
+- [x] 5.6 Sign in from the app
+- [x] 5.7 Backup models, limits and return
+- [x] 5.8 Android provider and agent model settings
+- [x] 5.9 The same agent, proven
+- [x] 5.10 The package on the owner's own devices
 - [ ] 5.11 Show subscription allowance and API-key usage
 - [ ] Phase 5 gate passed and merged to `main`
 
@@ -581,10 +581,28 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 4.1: the provisioner, host script and admin panel impose no trading-account quota. The app reads the installation's account directory, which inherited a 200-row limit. Exempted broker connections from that limit. Removed the old connection allowances and monthly charges from the public site's copy in all fifteen languages.
 - 4.1: fake tests provision and deploy six accounts for one installation, narrow its renewal to those six, and connect six hosted accounts in an installation that already has 200 older directory entries. The API returns all the entries.
 - Phase 4: the full gate passed on `8a36ec1a` with 3,685 pytest passes and 15 skips, all isolated foundation checks, and 180 TypeScript tests. All 80 Cloud site tests passed. GitHub rejected the branch push with HTTP 403 because its connected account has read access only. `main` is at `3aef68fd`. The merge and the subsequent CI check are still open.
-- 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12. Phase 5 implementation starts after the Phase 4 merge.
+- 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12.
+- After the owner said to continue, GitHub still refused writes. Under section 2, Phase 5 starts on `codex/provider-subscriptions` from `main` at `3aef68fd`. The Phase 4 branch and its gate result are preserved for the earlier merge.
+- 5.2 uses the default on new installations. Update removes all old flag entries and writes one `on` value under the host's existing lock. The dry-run host test covers creation, older installs and repeated updates.
+- 5.3 reuses the CLI socket volume. The short-lived token is held in the program environment. The Gateway turns each request into a normal tool-loop call and returns its checkpointed result. The reply tool uses the ordinary reply path. The fake program proves a reply, card and Ask-mode trade through the production run loop.
+- 5.4 generates the shared package from the shipped system prompt and built-in skills, with a drift test. All four launchers use it to configure their native tool restrictions. Grok Build uses ACP to send the prompt through stdin and register the bridge, and Antigravity uses the documented JSON input and project's agent definition. Use a separate workspace Unix user for each program's sign-in so the agent's terminal user cannot read those credentials.
+- 5.5 has four launch and output paths and a workspace stdout stream. On Cloud, the Gateway uses its existing installation key to start its workspace. The site accepts the start only from its own active installation.
+- 5.5 stores named account metadata separately from credentials. A named API key stays in the encrypted provider scope. ChatGPT registrations stay separate and use the existing direct transport. The Gateway takes the agent's profile when it first claims a run and keeps it through recovery, so a change applies to the next run. Creator inheritance copies the profile picked for that creator.
+- 5.5 pins Claude Code 2.1.333, Antigravity CLI 1.5.20, Grok Build 1.0.97 and OpenCode 1.19.6 to their official Linux artifacts by SHA-512. The supervisor installs them on demand in a root-owned path. The app can refresh a named account's models and install the version approved in the Lonora release. Model discovery reads the Claude Code initialization response, Antigravity and Grok's ACP options, and OpenCode's verbose catalog. OpenCode free access offers only tool-capable models with no input or output price. Live subscription runs still need verification.
+- 5.5 sets the Cloud workspace to stop after 30 minutes idle. Active commands keep it running. The OpenCode process occupied about 626 MiB during the isolated free-model smoke attempt, which timed out. Keep the 1 GiB limit for now and measure live agent turns before deciding whether to raise it. Resume Claude Code, Antigravity or OpenCode from a session only after its previous process completed successfully. An interrupted tool round recovers from Lonora's checkpoint and receipts.
 - 5.5: Google ended Gemini CLI service for free individual, AI Pro and AI Ultra accounts on 2026-06-18. Use its official successor, Antigravity CLI, for the Google subscription path in Amendment 9. [Google announcement](https://github.com/google-gemini/gemini-cli/discussions/28017)
+- 5.5 sends the existing context's images as native inputs with the original source labels. Claude Code uses image blocks, OpenCode uses attachments, and Grok Build and Antigravity use ACP for turns with images when the session advertises support. Images produced by Lonora tools travel with their MCP tool results. The automated checks cover the payloads. Live subscription verification remains open. [Antigravity ACP](https://antigravity.google/docs/ide/extensions/acp/)
+- 5.5 exposes documented reasoning levels on the fixed OpenAI and Anthropic catalogs and on the corresponding ChatGPT plan models. The adapters send the selected level as part of the request. The program catalogs read the supported levels directly from the account. [OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning) [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort)
+- 5.6 starts each official login inside its named account's Unix home. Use `claude auth login --claudeai` so Claude Code saves its own credentials there. Use Antigravity's ACP terminal login and Grok's device-code login. OpenCode free access reads its catalog without an account. New paid connections use OpenCode Go's own key with `opencode auth login`. The supervisor keeps the attempt and any challenge in memory and forwards the owner's input through stdin. The API test covers connecting, polling twice and signing out. Android connects to these endpoints in 5.8. [OpenCode Go connection](https://opencode.ai/docs/console/go/)
+- 5.7 applies the ordered list exactly and automatic backups consider another connected account for the same provider first. A named account's hold uses its connection revision. A newly connected account starts fresh. A waiting watch folds further observations from the same watch into its queued run, with outside-content labels. Its watch receipts are retained. The model summary exposes the held choice, any provider reset and the backup in use.
+- 5.8 adds named accounts, the native program sign-in and the agent's model and backup settings on Android. Accounts already connected before this phase can still manage their legacy key or ChatGPT sign-in.
+- 5.8 opens the same picker in the model settings card raised from chat. The owner selects the provider account, reasoning and backups there. A plain assignment continues through the owner's typed model request. The existing backup list is retained when the owner edits just the primary model. Android goldens cover the provider screen, settings and chat card in Arabic and English with both themes.
+- 5.9 runs two Arabic scenarios on the engine and the four fake program transports. They use the same outside instruction with different market evidence and compare the reason and the card. The fake programs also test the existing Ask approval, the live state, and recovery after a stored card without repeating it. These cases prove the transport, provenance and effects. The owner's checklist covers live model judgment on his accounts.
 - 5.10 provides the package from each installation to its owner as part of the owner's release.
+- 5.10 uses OAuth authorization-code sign-in with PKCE on the installation HTTPS address. The owner shares the ZIP from the agent's settings. A portable stdio bridge makes the same connection available to the four programs and keeps the one-hour token in that computer's private state directory. The owner can revoke the agent's device connections from the app. A device can read through the agent's tools, reply, and propose cards and trades. It cannot change standing instructions, delegate work or run terminal commands in the installation. Every broker mutation waits for its own approval, including a risk-reducing request. The regression test exercises a Full agent and a simulation account through approval, execution, replay and revocation.
 - 5.11 uses one reading per account every five minutes and backs off up to an hour, following the OpenBot usage pacing design. An account connection change creates a fresh reading and old in-flight responses cannot repopulate it.
+- 5.11 has the account usage endpoint and tests for a shared read, backoff, reconnects and named API-key totals. The workspace records structured Claude and OpenCode reports, calls Antigravity's usage command, and reads OpenCode Go's three windows from its documented public endpoint from within its private Unix home. Accounts without a supported report show the unreported state. The documented Codex allowance reader requires Codex authentication. The existing direct ChatGPT sign-in remains in use. A reader for that connection and a live Grok usage report remain open. [Codex account and rate-limit API](https://learn.chatgpt.com/docs/app-server) [OpenCode Go usage](https://opencode.ai/docs/console/go/)
+- 5.11 uses one allowance view in provider settings and in the agent's model settings and conversation header. Test plenty of allowance, near exhaustion, a backup in use, and unavailable reporting in Arabic and English with both themes. The Android settings and status-line suite passed 210 checks with seven existing skips.
 
 ## Owner checklist
 
@@ -608,9 +626,11 @@ What only the owner can do, in order, with what he should see.
 - Phase 3, in chat: tell an agent "watch the channel <name> and tell me about each new post". When the channel posts, the agent should report it; in Ask mode a trade it proposes waits for your approval on a card.
 - Phase 3.8, on the phone after the update: watch a channel with a test agent. Check that the agent can reason about a picture, an edit and a reply, and can explain why it follows or skips the signal.
 - Phase 4, with a test customer on the phone: connect six MetaTrader demo accounts and see each in the accounts list.
+- Phase 5, on the host: run `sudo customer.sh init` once for the workspace-start grant.
 - Phase 5, on the phone after the owner releases the update: connect the four subscriptions and assign one each to four agents. Choose OpenCode's free models for a fifth. See each answer, send a card and react to a watch.
 - Phase 5, in the model picker: check the note that OpenCode's free models change over time, have their own usage limits, and their providers may use conversations to improve their models.
 - Phase 5, in AI providers: name two accounts for one provider. From an agent's settings and its chat model card, choose an account and supported reasoning level and arrange its backups.
+- Phase 5, from an agent's settings share the device package and follow the included sign-in steps on the owner's computer. On a demo account, request an order from that device using a Full agent. The app should show a Trade Approval card and nothing should reach the broker before approval.
 - Phase 5, on the phone: check the subscription windows or API-key totals under the provider account and in the agent's model settings. Tap the ring in a subscription agent's conversation header to see the reset times and backup.
 - Phase 5: a provider that disagrees may restrict the customer's subscription account. Lonora follows the agent's backup settings, which can include the customer's API key for that provider.
 - Phase 6, on the server: after the pull and restart above, `sudo customer.sh release <the commit on main>` and `sudo customer.sh app-release <the commit on main>`. The website's language menu (top of the page) lists the fifteen languages.

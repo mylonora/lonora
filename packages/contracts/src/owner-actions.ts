@@ -8,7 +8,9 @@ export type OwnerActionKind =
   /** The Secret card: the owner's values go straight to the encrypted store. */
   | "secret"
   /** The Mandate card: the agent's mode read live and one button for the other mode. */
-  | "trading_mode";
+  | "trading_mode"
+  /** Opens the owner's model profile picker. */
+  | "model_settings";
 /**
  * A grant card's one choice: Custom (the markets, actions, duration and own positions the
  * card shows) or Full delegation (every pair on the account, every action and the owner's

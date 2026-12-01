@@ -40,6 +40,7 @@ AttentionCode = Literal[
     "mandate_proposed",
     "gateway_stopped",
     "model_access_failed",
+    "provider_usage_limited",
 ]
 AttentionStatus = Literal["pending", "ready", "seen", "suppressed"]
 # Why a model provider refused background work (``model_access_failed``): a rejected key,
@@ -71,6 +72,7 @@ ATTENTION_EVENTS: dict[AttentionCode, AttentionEvent] = {
     # provider refused access to background work (one item per route and cause).
     "gateway_stopped": "background_health",
     "model_access_failed": "background_health",
+    "provider_usage_limited": "background_health",
 }
 # The broker health problems of mandate 9.4, one item per account and problem.
 BROKER_HEALTH_CODES: tuple[AttentionCode, ...] = (
