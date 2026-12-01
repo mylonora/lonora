@@ -248,7 +248,7 @@ rakazo sends `status` "Paused until the user responds"; OMB resumes the parent e
 
 **Change.** Port `peersByMessage` and `PeerCard` logic into `packages/core` and render it in `apps/mobile/components/message-bubble.tsx`, using `apps/mobile/lib` for `peer-messages`.
 
-**VISION.** Serves 13.1 (no screen missing on mobile where web has it), D36 (the native app is the product) and D37 (web off for customers after parity).
+**VISION.** Serves VISION 13.1 and the native app (D49).
 
 ### 7. Mention resolution (adopt, P3, S)
 

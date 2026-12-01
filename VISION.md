@@ -766,6 +766,7 @@ mandate:
 4. **Plans limit hosting resources only:** CPU, memory, disk, backup retention, snapshot frequency, regions, domains,
    the number of broker connections the operator provides (item 10), and support level. Nothing in a plan limits a trading decision, an agent's activity or model use (P1). Model access stays
    API keys the owner provides (section 12); the operator sells no model access.
+   Amendment 11 removes broker connections from plan limits and billing.
 5. **P5 addition.** When `LONORA_HOSTED_PORTAL_URL` is set, the app MAY also show, outside conversations and only in the
    sign-in and settings areas: one "Account" link to the operator's portal (in an app-store build, only where the
    store's payments policy allows it), and the operator's notices about maintenance, billing or suspension. No portal
@@ -796,7 +797,7 @@ mandate:
     - the execution door (section 6) and every order path in the installation are unchanged: the installation trades
       with its narrowed token exactly as it trades today;
     - connections are a hosting resource under item 4. A plan may include a number of connections and bill more; it
-      never limits trading on a connected account.
+      never limits trading on a connected account. Amendment 11 replaces this bullet.
 11. **Hosting never narrows the agent.** Lonora is an open agent like Grok Bot («يستطيع الاتصال بأي خادم … أي API أو
     MCP أو تثبيت أي بلوجن»). Lonora Cloud keeps every capability of the
     self-hosted product: the workspace's internet egress, any command-line tool or package (7.1, 12.2), owner-trusted
@@ -837,6 +838,7 @@ key ايظن»), and that Lonora offers a fixed, pre-installed list of models in
    provider is connected and the list holds it; a subscription may offer fewer of its models. Lonora reads no
    provider's model list, except the owner's own OpenAI-compatible endpoint, whose models are the owner's. The list
    changes only with a Lonora release." 12.3 stays: the owner assigns any available model to any agent from chat.
+   Amendment 12 changes the model list for subscription programs.
 5. **Amendment 3, item 4,** reads "Model access stays the owner's own keys or subscriptions (section 12); the operator
    sells no model access." Until OpenAI approves Lonora Cloud for Sign in with ChatGPT (OpenAI requires an application
    from paid or remotely hosted apps), Lonora Cloud installations offer API keys only; self-hosted installations offer
@@ -895,7 +897,7 @@ Recorded after Amendments 7 and 8, which were recorded first; its number is the 
 
 For individual Google accounts, the official program in this amendment is Antigravity CLI, Gemini CLI's successor. [Google migration notice](https://github.com/google-gemini/gemini-cli/discussions/28017)
 
-The owner's own devices may connect to Lonora through OAuth and the MCP package in plan step 4.10. Those requests require a Trade Approval card for every order. Lonora runs provider programs on the server only inside the owner's workspace.
+The owner's own devices may connect to Lonora through OAuth and the MCP package in plan step 5.10. Those requests require a Trade Approval card for every order. Lonora runs provider programs on the server only inside the owner's workspace.
 
 ### Amendment 10 (2026-11-30): all five on Lonora Cloud now
 
@@ -905,3 +907,13 @@ The owner's own devices may connect to Lonora through OAuth and the MCP package 
 3. No subscription is switched off by default, by a release setting or by the operator.
 
 These model access options also govern P8, section 12 and Amendment 3 item 4. The operator sells no model access.
+
+### Amendment 11 (2026-12-01): no limit on trading accounts
+
+The owner decided that a customer can connect as many MetaTrader accounts as they want («كم حساب تداول غير محدود»). Amendment 3 item 4 no longer lets a plan limit or bill the number of broker connections. The operator pays MetaApi for every connected account. This also replaces the last bullet of Amendment 3 item 10.
+
+### Amendment 12 (2026-12-01): providers and models as in OpenBot
+
+The owner decided that providers and models are connected and chosen the way OpenBot does it, for Lonora («دعنا نستخدم نفس طريقة openbot تماماً كيف يتم تحديد النموذج او المزود و الاستدلال و ممكن لكل مزود خيار مختلف مثل open bot تماما لكن لي lonora»). Amendment 4 item 4 changes: a subscription program's models are the models that the program and the owner's plan offer, read from the program; API-key providers keep Lonora's fixed list.
+
+Amendment 9 item 4 follows the agent's backup settings. With automatic backups, the owner's API key for the same provider is eligible. If no backup can run, wakes wait together for the account's reset or recovery. The status line and the attention item still report the limit.
