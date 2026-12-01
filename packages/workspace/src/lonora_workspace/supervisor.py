@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import shlex
 import signal
 import socket
 import time
@@ -22,15 +23,15 @@ import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI
 from fastapi import Request as HttpRequest
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 
-from .provider_programs import install_program
+from .provider_programs import PROGRAMS, install_program
 from .users import AGENTS_GID, Users, is_agent_uid, user_name
 
 ROOT = Path("/workspace")
@@ -53,6 +54,7 @@ PROTECTED_ENV = {
 }
 ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]{0,127}$")
 SECRET_NAME = r"^[A-Z][A-Z0-9_]{0,63}$"
+LOGIN_SECONDS = 600
 # Runs as the agent's user: every path below is resolved with the agent's permissions.
 WRAPPER = (
     'cd -- "$1" || exit 126\n'
@@ -64,6 +66,25 @@ log = logging.getLogger("lonora.workspace.supervisor")
 
 class Request(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class ProviderLogin(Request):
+    operation: Literal["start", "status", "input", "sign-out"]
+    provider: str
+    agent_id: uuid.UUID
+    attempt_id: str | None = None
+    code: SecretStr | None = Field(default=None, min_length=1, max_length=16384)
+
+
+@dataclass
+class ProviderAttempt:
+    agent_id: uuid.UUID
+    provider: str
+    job_id: str
+    process: asyncio.subprocess.Process
+    started: float = field(default_factory=time.monotonic)
+    challenge: dict[str, Any] = field(default_factory=dict[str, Any])
+    status: str = "waiting"
 
 
 Command = Annotated[str, StringConstraints(min_length=1, max_length=32768)]
@@ -410,7 +431,15 @@ class Supervisor:
             self.release(job_id)
 
     async def spawn(
-        self, cwd: str, log_path: str, command: str, pipe: int, env: dict[str, str], uid: int
+        self,
+        cwd: str,
+        log_path: str,
+        command: str,
+        pipe: int,
+        env: dict[str, str],
+        uid: int,
+        *,
+        input_pipe: bool = False,
     ) -> asyncio.subprocess.Process:
         return await asyncio.create_subprocess_exec(
             "/bin/bash",
@@ -420,7 +449,7 @@ class Supervisor:
             cwd,
             log_path,
             command,
-            stdin=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.PIPE if input_pipe else asyncio.subprocess.DEVNULL,
             stdout=pipe,
             stderr=pipe,
             cwd="/",
@@ -432,7 +461,9 @@ class Supervisor:
             start_new_session=True,
         )
 
-    async def start(self, request: RunCommand) -> tuple[Job, asyncio.subprocess.Process]:
+    async def start(
+        self, request: RunCommand, *, input_pipe: bool = False
+    ) -> tuple[Job, asyncio.subprocess.Process]:
         if "\0" in request.command or (request.cwd and "\0" in request.cwd):
             raise ValueError("workspace_command_invalid")
         async with self.lock:
@@ -459,7 +490,9 @@ class Supervisor:
         if request.agent_token is not None:
             env["LONORA_AGENT_TOKEN"] = request.agent_token
         try:
-            process = await self.spawn(cwd, log_path, request.command, pipe, env, uid)
+            process = await self.spawn(
+                cwd, log_path, request.command, pipe, env, uid, input_pipe=input_pipe
+            )
         except OSError:
             async with self.lock:
                 self.release(job_id)
@@ -709,6 +742,8 @@ class Supervisor:
 def create_app(supervisor: Supervisor) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     provider_install_lock = asyncio.Lock()
+    login_lock = asyncio.Lock()
+    logins: dict[str, ProviderAttempt] = {}
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Any, error: RequestValidationError) -> JSONResponse:
@@ -721,6 +756,37 @@ def create_app(supervisor: Supervisor) -> FastAPI:
 
     def refused(code: str, status: int = 422) -> JSONResponse:
         return JSONResponse({"code": code, "boot_id": supervisor.boot_id}, status_code=status)
+
+    async def follow_login(job: Job, login: ProviderAttempt) -> None:
+        process = login.process
+        stderr = process.stderr
+        assert process.stdout is not None and stderr is not None
+
+        async def discard_errors() -> None:
+            while await stderr.read(65536):
+                pass
+
+        errors = asyncio.create_task(discard_errors())
+        try:
+            async with asyncio.timeout(LOGIN_SECONDS):
+                while line := await process.stdout.readline():
+                    event = json.loads(line)
+                    if not isinstance(event, dict):
+                        raise ValueError("provider_login_invalid")
+                    login.challenge = {
+                        key: event[key]
+                        for key in ("authorization_url", "user_code", "needs_input")
+                        if key in event
+                    }
+                login.status = "complete" if await process.wait() == 0 else "failed"
+        except (ValueError, TimeoutError, OSError):
+            login.status = "failed"
+        finally:
+            login.challenge.clear()
+            stop_family(process.pid, job.id)
+            errors.cancel()
+            await asyncio.gather(errors, return_exceptions=True)
+            supervisor.ended(job, process.returncode)
 
     @app.get("/v1/health")
     async def health() -> dict[str, Any]:
@@ -780,6 +846,76 @@ def create_app(supervisor: Supervisor) -> FastAPI:
         except OSError:
             return refused("provider_program_download_failed", 503)
         return {"version": version}
+
+    @app.post("/v1/provider-login", response_model=None)
+    async def provider_login(body: ProviderLogin) -> dict[str, Any] | JSONResponse:
+        if body.provider not in PROGRAMS:
+            return refused("provider_program_unknown", 404)
+        job_command = ("python3", "-m", "lonora_agent.workspace_login", body.provider)
+        async with login_lock:
+            for attempt, login in list(logins.items()):
+                if time.monotonic() - login.started > LOGIN_SECONDS + 30:
+                    logins.pop(attempt)
+            if body.operation == "sign-out":
+                for attempt, login in list(logins.items()):
+                    if login.agent_id == body.agent_id:
+                        logins.pop(attempt)
+                await supervisor.stop_all(body.agent_id)
+                response = await supervisor.foreground(
+                    RunCommand(
+                        agent_id=body.agent_id,
+                        command=shlex.join((*job_command, "sign-out")),
+                        timeout_seconds=30,
+                    )
+                )
+                if response.get("exit_code") != 0:
+                    return refused("provider_sign_out_failed", 502)
+                return {"signed_out": True}
+            if body.operation == "start":
+                for attempt, login in logins.items():
+                    if (
+                        login.agent_id == body.agent_id
+                        and login.provider == body.provider
+                        and login.status == "waiting"
+                    ):
+                        return {"id": attempt, "status": login.status, **login.challenge}
+                try:
+                    job, process = await supervisor.start(
+                        RunCommand(
+                            agent_id=body.agent_id,
+                            command=shlex.join((*job_command, "sign-in")),
+                        ),
+                        input_pipe=True,
+                    )
+                except (ValueError, OSError):
+                    return refused("provider_sign_in_failed", 503)
+                login = ProviderAttempt(body.agent_id, body.provider, job.id, process)
+                attempt = uuid.uuid4().hex
+                logins[attempt] = login
+                asyncio.create_task(follow_login(job, login))
+                return {"id": attempt, "status": login.status}
+            login = logins.get(body.attempt_id or "")
+            if login is None or login.agent_id != body.agent_id or login.provider != body.provider:
+                return refused("provider_sign_in_expired", 404)
+            if body.operation == "input":
+                pipe = login.process.stdin
+                if (
+                    not login.challenge.get("needs_input")
+                    or pipe is None
+                    or body.code is None
+                    or login.status != "waiting"
+                ):
+                    return refused("provider_sign_in_input_unexpected", 409)
+                code = body.code.get_secret_value()
+                if any(ord(char) < 32 or ord(char) == 127 for char in code):
+                    return refused("provider_sign_in_input_invalid")
+                login.challenge.pop("needs_input", None)
+                try:
+                    pipe.write(code.encode() + b"\n")
+                    await pipe.drain()
+                except (OSError, ValueError):
+                    return refused("provider_sign_in_expired", 409)
+            return {"id": body.attempt_id, "status": login.status, **login.challenge}
 
     @app.post("/v1/files/read", response_model=None)
     async def read_file(request: ReadFile) -> dict[str, Any] | JSONResponse:

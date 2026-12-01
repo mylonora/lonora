@@ -12,6 +12,7 @@ from lonora_agent.skills.document import skill_document
 from lonora_agent.skills.loader import resources_root
 from lonora_agent.workspace_catalog import claude_catalog, opencode_catalog
 from lonora_agent.workspace_driver import EFFORT_ENV, command
+from lonora_agent.workspace_login import challenge
 from lonora_agent.workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 from lonora_agent.workspace_package import MCP_COMMAND, workspace_package
 from lonora_workspace.provider_programs import Archive, Program, install_program
@@ -148,3 +149,17 @@ def test_program_catalogs_report_plan_models_and_supported_options() -> None:
         "opencode/fixture",
         "opencode/paid",
     ]
+
+
+def test_program_sign_in_projects_only_the_provider_challenge() -> None:
+    printed = "Visit https://invalid.example/first\nOpen https://claude.ai/authorize?nonce=fixture\nPaste the authorization code here:\nSecret provider diagnostics"
+    assert challenge("claude_subscription", printed) == {
+        "authorization_url": "https://claude.ai/authorize?nonce=fixture",
+        "needs_input": True,
+    }
+    assert challenge(
+        "grok_subscription", "Open https://grok.com/example\nYour code: AAAA-5555\nRaw diagnostics"
+    ) == {
+        "authorization_url": "https://grok.com/example",
+        "user_code": "AAAA-5555",
+    }

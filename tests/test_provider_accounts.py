@@ -1,4 +1,5 @@
 import json
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -201,6 +202,129 @@ async def test_account_catalog_rejects_unknown_choices_and_profile_is_pinned_for
                                 "catalog:" + catalog_key(provider, account_id),
                             ]
                         )
+                    )
+                )
+        await fixture.close()
+
+
+@pytest.mark.asyncio
+async def test_native_sign_in_passes_the_code_once_to_the_program_and_keeps_it_out_of_records(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from lonora_agent.workspace_program import provider_user
+    from lonora_api.routes import providers
+    from sqlalchemy import select
+
+    fixture = await Fixture().open()
+    provider = "claude_subscription"
+    program_code = "display-this-only-once-in-the-provider-session"
+    attempt = "a" * 32
+    official_page = "https://claude.ai/authorize?state=fixture"
+    collected: list[tuple[str, str, str | None]] = []
+    catalog_reads = 0
+
+    class Workspace:
+        async def ensure_running(self) -> bool:
+            return True
+
+        async def install_provider_program(self, name: str) -> str:
+            assert name == provider
+            return "fixture-version"
+
+        async def provider_login(
+            self,
+            agent_id: str,
+            name: str,
+            operation: str,
+            *,
+            attempt_id: str | None = None,
+            code: str | None = None,
+        ) -> dict[str, Any]:
+            assert name == provider
+            collected.append((agent_id, operation, code))
+            if operation == "start":
+                return {
+                    "status": "waiting",
+                    "id": attempt,
+                    "authorization_url": official_page,
+                    "needs_input": True,
+                }
+            if operation == "sign-out":
+                return {"signed_out": True}
+            assert attempt_id == attempt and code == program_code
+            return {"status": "complete", "id": attempt}
+
+        async def stream_program(
+            self, agent_id: str, command: str, *, seconds: float, environment: dict[str, str]
+        ) -> AsyncGenerator[bytes, None]:
+            nonlocal catalog_reads
+            catalog_reads += 1
+            assert (
+                "workspace_catalog" in command and program_code not in command and not environment
+            )
+            yield (
+                json.dumps(
+                    {
+                        "models": [
+                            {
+                                "id": "fixture",
+                                "provider": provider,
+                                "name": "Fixture",
+                                "source": "fake-program",
+                            }
+                        ]
+                    }
+                )
+                + "\n"
+            ).encode()
+
+    monkeypatch.setattr(providers, "WORKSPACE", Workspace())
+    account_id = ""
+    try:
+        account = await fixture.request(
+            "POST",
+            f"/providers/{provider}/accounts",
+            {"name": "First program", "access": "subscription"},
+        )
+        account_id = account["id"]
+        path = f"/providers/{provider}/accounts/{account_id}/login"
+        response = await fixture.client.post("/api" + path, json={"action": "start"})
+        assert response.headers["Cache-Control"] == "no-store"
+        assert response.json()["authorization_url"] == official_page
+        connected = await fixture.request(
+            "POST", path, {"action": "input", "attempt_id": attempt, "code": program_code}
+        )
+        assert (
+            connected["status"] == "connected" and connected["account"]["connection_revision"] == 1
+        )
+        assert (
+            await fixture.request("POST", path, {"action": "status", "attempt_id": attempt})
+            == connected
+        )
+        assert catalog_reads == 1
+        assert await fixture.request("POST", path, {"action": "sign-out"}) == {"signed_out": True}
+        assert collected == [
+            (provider_user(fixture.owner, provider, account_id), action, code)
+            for action, code in [("start", None), ("input", program_code), ("sign-out", None)]
+        ]
+        async with fixture.runtime.db.sessions() as session:
+            owner_account = await provider_account(session, fixture.owner, account_id)
+            assert (
+                owner_account.status == "not_connected" and owner_account.connection_revision == 2
+            )
+            assert program_code not in owner_account.model_dump_json()
+            secrets = await session.scalars(
+                select(SecretRow.name).where(SecretRow.owner_id == fixture.owner)
+            )
+            assert not any(account_id in name for name in secrets)
+        assert program_code not in caplog.text
+    finally:
+        if account_id:
+            async with fixture.runtime.db.sessions() as session, session.begin():
+                await session.execute(
+                    delete(SettingRow).where(
+                        SettingRow.key == account_key(fixture.owner, account_id)
                     )
                 )
         await fixture.close()

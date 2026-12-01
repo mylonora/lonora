@@ -242,13 +242,17 @@ async def save_model_key(
     account_id = row.payload["details"].get("account_id")
     scope = WORKSPACE
     if account_id is not None:
-        account = await provider_account(session, row.owner_id, account_id)
+        account = await provider_account(session, row.owner_id, account_id, lock=True)
         if account.provider != provider or account.access != "api_key":
             raise LonoraError("provider_account_not_found", 404)
         name, scope = "model_provider_" + account_id, "provider"
         status = "needs_sign_in" if checked == "rejected" else "connected"
         await put_provider_account(
-            session, row.owner_id, account.model_copy(update={"status": status})
+            session,
+            row.owner_id,
+            account.model_copy(
+                update={"status": status, "connection_revision": account.connection_revision + 1}
+            ),
         )
     secret_id = await store.write_in_session(session, name, values["API_KEY"], scope)
     await SettingsRepository().put(

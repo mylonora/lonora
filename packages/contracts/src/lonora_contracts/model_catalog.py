@@ -30,6 +30,8 @@ class ProviderAccount(Contract):
     access: Literal["api_key", "subscription", "free"]
     status: Literal["not_connected", "connected", "needs_sign_in"] = "not_connected"
     program_version: str | None = None
+    connection_revision: int = Field(default=0, ge=0)
+    last_login_id: str | None = None
 
 
 class ProviderAccountCreate(Contract):

@@ -254,12 +254,16 @@ class ChatGptSignIn:
     async def _saved(self, session: AsyncSession) -> Credential | None:
         return credential_of(await self._value(session, self.credential_name))
 
-    async def _save(self, session: AsyncSession, credential: Credential) -> str:
+    async def _save(
+        self, session: AsyncSession, credential: Credential, *, connection_changed: bool = False
+    ) -> str:
         secret_id = await self.store.write_in_session(
             session, self.credential_name, credential_json(credential), "provider"
         )
         if self.account_id is not None:
-            account = await provider_account(session, self.store.owner_id, self.account_id)
+            account = await provider_account(
+                session, self.store.owner_id, self.account_id, lock=True
+            )
             if account.provider != PROVIDER or account.access != "subscription":
                 raise LonoraError("provider_account_not_found", 404)
             status = (
@@ -269,9 +273,16 @@ class ChatGptSignIn:
                 if credential.sign_in_again
                 else "not_connected"
             )
-            if account.status != status:
+            if connection_changed or account.status != status:
                 await put_provider_account(
-                    session, self.store.owner_id, account.model_copy(update={"status": status})
+                    session,
+                    self.store.owner_id,
+                    account.model_copy(
+                        update={
+                            "status": status,
+                            "connection_revision": account.connection_revision + 1,
+                        }
+                    ),
                 )
         return secret_id
 
@@ -506,6 +517,9 @@ class ChatGptSignIn:
                 "new_account": new_account,
                 "expires_at": expires,
             }
+            if self.account_id is not None:
+                account = await provider_account(session, self.store.owner_id, self.account_id)
+                pending["connection_revision"] = account.connection_revision
             await self.store.write_in_session(
                 session, self.pending_name, json.dumps(pending), "provider"
             )
@@ -603,6 +617,12 @@ class ChatGptSignIn:
         offered = await self._offered(tokens["access_token"]) if plan else None
         async with self.db.sessions() as session, session.begin():
             await _lock(session, self.store.owner_id)
+            if self.account_id is not None:
+                account = await provider_account(
+                    session, self.store.owner_id, self.account_id, lock=True
+                )
+                if account.connection_revision != pending.get("connection_revision"):
+                    raise LonoraError("chatgpt_sign_in_expired", 409)
             current = await self._saved(session)
             if current is not None and current.subject is not None:
                 if pending.get("new_account"):
@@ -623,6 +643,7 @@ class ChatGptSignIn:
                     email=email,
                     **tokens,
                 ),
+                connection_changed=True,
             )
             # A new sign-in starts the account's models afresh, refusals included.
             await SettingsRepository().put(
@@ -908,7 +929,23 @@ class ChatGptSignIn:
             if saved is not None and saved.refresh_token:
                 revoked = await self._revoke(saved)
             if saved is not None:
-                await self._save(session, saved.cleared(sign_in_again=False))
+                await self._save(
+                    session, saved.cleared(sign_in_again=False), connection_changed=True
+                )
+            elif self.account_id is not None:
+                account = await provider_account(
+                    session, self.store.owner_id, self.account_id, lock=True
+                )
+                await put_provider_account(
+                    session,
+                    self.store.owner_id,
+                    account.model_copy(
+                        update={
+                            "status": "not_connected",
+                            "connection_revision": account.connection_revision + 1,
+                        }
+                    ),
+                )
             await self._forget(session, self.pending_name)
             for key in (connection_setting(PROVIDER, self.account_id), self.plan_key):
                 row = await session.get(SettingRow, key)

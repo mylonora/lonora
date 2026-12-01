@@ -302,6 +302,28 @@ class WorkspaceClient:
             raise LonoraError("provider_program_download_failed", 503)
         return version
 
+    async def provider_login(
+        self,
+        agent_id: str,
+        provider: str,
+        operation: str,
+        *,
+        attempt_id: str | None = None,
+        code: str | None = None,
+    ) -> dict[str, Any]:
+        return await self._call(
+            "POST",
+            "/v1/provider-login",
+            {
+                "agent_id": agent_id,
+                "provider": provider,
+                "operation": operation,
+                "attempt_id": attempt_id,
+                "code": code,
+            },
+            55,
+        )
+
     async def processes(self, scan: SecretScan) -> dict[str, Any]:
         listing = await self._call("GET", "/v1/processes", None, 30)
         # The supervisor cuts a command line (4096 bytes): a secret it cut is replaced too.

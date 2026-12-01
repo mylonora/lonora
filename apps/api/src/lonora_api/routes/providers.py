@@ -1,10 +1,11 @@
 import shlex
 from contextlib import aclosing
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from lonora_agent.workspace_program import frames, provider_user
 from lonora_auth.identity import OwnerIdentity
-from lonora_contracts.domain import new_id
+from lonora_contracts.domain import Contract, new_id
 from lonora_contracts.model_catalog import (
     ModelDescriptor,
     ProviderAccount,
@@ -15,16 +16,18 @@ from lonora_contracts.model_routing import WORKSPACE_PROVIDERS, ProviderId
 from lonora_contracts.owner_actions import OwnerActionProposal
 from lonora_core.user_error import LonoraError
 from lonora_db.lead import personal_agent_id
+from lonora_db.model_credentials import connection_setting
 from lonora_db.owner_actions import owner_action_data, propose
 from lonora_db.provider_accounts import provider_account, provider_accounts, put_provider_account
+from lonora_db.schema import SecretRow, SettingRow
 from lonora_db.threads import conversation_thread
-from lonora_providers.catalog import put_catalog, read_catalog
+from lonora_providers.catalog import catalog_key, put_catalog, read_catalog
 from lonora_providers.chatgpt_sign_in import sign_in_enabled
 from lonora_providers.credentials import ProviderCredentials
 from lonora_providers.registry import OWNER_ENDPOINT, PROVIDERS, SIGN_IN
 from lonora_workspace.client import WorkspaceClient
 from lonora_workspace.provider_programs import PROGRAMS
-from pydantic import TypeAdapter, ValidationError
+from pydantic import Field, SecretStr, TypeAdapter, ValidationError
 
 from ..middleware.auth import require_owner, runtime
 from .model_router import answer_unconfigured
@@ -32,6 +35,12 @@ from .model_router import answer_unconfigured
 router = APIRouter(prefix="/providers")
 WORKSPACE = WorkspaceClient()
 CATALOG = TypeAdapter(list[ModelDescriptor])
+
+
+class ProgramLogin(Contract):
+    action: Literal["start", "status", "input", "sign-out"]
+    attempt_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    code: SecretStr | None = Field(default=None, min_length=1, max_length=16384)
 
 
 def settings_provider(provider: ProviderId) -> ProviderId:
@@ -148,6 +157,19 @@ async def refresh_program(
         account = await provider_account(session, owner.id, account_id)
     if account.provider != provider or provider not in PROGRAMS:
         raise LonoraError("provider_account_not_found", 404)
+    return await refresh_account(request, owner, account, connecting=account.status != "connected")
+
+
+async def refresh_account(
+    request: Request,
+    owner: OwnerIdentity,
+    account: ProviderAccount,
+    *,
+    connecting: bool,
+    login_id: str | None = None,
+) -> ProviderAccount:
+    db = runtime(request).db
+    provider, account_id = account.provider, account.id
     if not await WORKSPACE.ensure_running():
         raise LonoraError("workspace_unavailable", 503)
     version = await WORKSPACE.install_provider_program(provider)
@@ -169,10 +191,109 @@ async def refresh_program(
     if not catalog or any(item.provider != provider for item in catalog):
         raise LonoraError("provider_catalog_unavailable", 409)
     async with db.sessions() as session, session.begin():
-        updated = account.model_copy(update={"status": "connected", "program_version": version})
+        current = await provider_account(session, owner.id, account.id, lock=True)
+        if login_id is not None and current.last_login_id == login_id:
+            return current
+        if current.connection_revision != account.connection_revision:
+            raise LonoraError("provider_connection_changed", 409)
+        updated = current.model_copy(
+            update={
+                "status": "connected",
+                "program_version": version,
+                "connection_revision": current.connection_revision + int(connecting),
+                "last_login_id": login_id if connecting else current.last_login_id,
+            }
+        )
         await put_catalog(session, provider, catalog, account_id)
         await put_provider_account(session, owner.id, updated)
     await answer_unconfigured(request, owner)
+    return updated
+
+
+@router.post("/{provider}/accounts/{account_id}/login")
+async def program_login(
+    request: Request,
+    response: Response,
+    provider: ProviderId,
+    account_id: str,
+    body: ProgramLogin,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+    db = runtime(request).db
+    async with db.sessions() as session:
+        account = await provider_account(session, owner.id, account_id)
+    if account.provider != provider or provider not in PROGRAMS:
+        raise LonoraError("provider_account_not_found", 404)
+    agent_id = provider_user(owner.id, provider, account_id)
+    if body.action == "start" and account.access == "free":
+        connected = await refresh_account(
+            request, owner, account, connecting=account.status != "connected"
+        )
+        return {"status": "connected", "account": connected.model_dump(mode="json")}
+    if body.action in {"start", "sign-out"} and not await WORKSPACE.ensure_running():
+        raise LonoraError("workspace_unavailable", 503)
+    if body.action == "start":
+        await WORKSPACE.install_provider_program(provider)
+    if body.action == "sign-out":
+        async with db.sessions() as session, session.begin():
+            current = await provider_account(session, owner.id, account_id, lock=True)
+            updated = current.model_copy(
+                update={
+                    "status": "not_connected",
+                    "connection_revision": current.connection_revision + 1,
+                    "last_login_id": None,
+                }
+            )
+            await put_provider_account(session, owner.id, updated)
+            catalog = await session.get(SettingRow, "catalog:" + catalog_key(provider, account_id))
+            if catalog is not None:
+                await session.delete(catalog)
+        return await WORKSPACE.provider_login(agent_id, provider, "sign-out")
+    if body.action != "start" and body.attempt_id is None:
+        raise LonoraError("provider_sign_in_expired", 404)
+    if body.action == "status" and body.attempt_id == account.last_login_id:
+        return {"status": "connected", "account": account.model_dump(mode="json")}
+    result = await WORKSPACE.provider_login(
+        agent_id,
+        provider,
+        body.action,
+        attempt_id=body.attempt_id,
+        code=body.code.get_secret_value() if body.code is not None else None,
+    )
+    if result.get("status") == "complete":
+        connected = await refresh_account(
+            request, owner, account, connecting=True, login_id=body.attempt_id
+        )
+        return {"status": "connected", "account": connected.model_dump(mode="json")}
+    return result
+
+
+@router.delete("/{provider}/accounts/{account_id}/credential")
+async def disconnect_key(
+    request: Request,
+    provider: ProviderId,
+    account_id: str,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> ProviderAccount:
+    async with runtime(request).db.sessions() as session, session.begin():
+        account = await provider_account(session, owner.id, account_id, lock=True)
+        if account.provider != provider or account.access != "api_key":
+            raise LonoraError("provider_account_not_found", 404)
+        record = await session.get(SettingRow, connection_setting(provider, account_id))
+        if record is not None:
+            secret_id = record.payload.get("secret_id")
+            secret = await session.get(SecretRow, secret_id) if secret_id else None
+            if secret is not None and secret.owner_id == owner.id:
+                await session.delete(secret)
+            await session.delete(record)
+        updated = account.model_copy(
+            update={
+                "status": "not_connected",
+                "connection_revision": account.connection_revision + 1,
+            }
+        )
+        await put_provider_account(session, owner.id, updated)
     return updated
 
 

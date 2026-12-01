@@ -16,12 +16,18 @@ def account_key(owner_id: str, account_id: str) -> str:
 
 
 async def provider_account(
-    session: AsyncSession, owner_id: str, account_id: str
+    session: AsyncSession,
+    owner_id: str,
+    account_id: str,
+    *,
+    lock: bool = False,
 ) -> ProviderAccount:
-    raw = await SettingsRepository().get(session, account_key(owner_id, account_id))
-    if not raw:
+    row = await session.get(
+        SettingRow, account_key(owner_id, account_id), with_for_update=lock, populate_existing=lock
+    )
+    if row is None:
         raise LonoraError("provider_account_not_found", 404)
-    return ProviderAccount.model_validate(raw)
+    return ProviderAccount.model_validate(row.payload)
 
 
 async def provider_accounts(session: AsyncSession, owner_id: str) -> list[ProviderAccount]:

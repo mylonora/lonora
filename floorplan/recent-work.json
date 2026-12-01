@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T14:33:36Z",
+  "updatedAt": "2026-12-01T14:41:23Z",
   "tasks": [
     {
       "title": "Provider program transport for Lonora agents",
@@ -50,6 +50,11 @@
           "ref": "packages/workspace/src/lonora_workspace/provider_programs.py",
           "change": "new",
           "note": "Installs only the binaries pinned in the release."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_login.py",
+          "change": "new",
+          "note": "The provider accepts the owner’s sign-in input inside the workspace."
         }
       ]
     },
