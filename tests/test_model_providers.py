@@ -11,12 +11,18 @@ for API keys, and nothing in a request depends on the plan behind the key.
 """
 
 import json
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 import httpx
 import pytest
 from lonora_adapter_kit.types import ModelMessage
-from lonora_contracts.model_routing import Capability, ModelSelection, ProviderId, RoutingPolicy
+from lonora_contracts.model_routing import (
+    WORKSPACE_PROVIDERS,
+    Capability,
+    ModelSelection,
+    ProviderId,
+    RoutingPolicy,
+)
 from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
 from lonora_db.transactions import SettingsRepository
@@ -114,9 +120,15 @@ def adapter_with(provider: str, client: httpx.AsyncClient) -> Any:
     return PROVIDERS[provider](KEY, client)
 
 
-def test_the_registry_has_exactly_the_seven_paths_of_12_1() -> None:
+def test_direct_transports_and_workspace_programs_have_distinct_provider_ids() -> None:
     assert set(PROVIDERS) == set(PATHS)
-    assert set(ProviderId.__args__) == set(PATHS)  # type: ignore[attr-defined]
+    assert WORKSPACE_PROVIDERS == {
+        "claude_subscription",
+        "gemini_subscription",
+        "grok_subscription",
+        "opencode",
+    }
+    assert set(get_args(ProviderId)) == set(PATHS) | WORKSPACE_PROVIDERS
 
 
 @pytest.mark.asyncio
@@ -292,9 +304,8 @@ async def test_an_owner_endpoint_connects_from_the_deployment_and_answers_throug
 async def test_the_legacy_settings_routes_stay_as_they_were(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The settings screens outside chat are removed (P5) and are not extended (0.4):
-    their routes neither list nor take the owner's endpoint, so no screen shows its raw
-    id or a page that cannot open it. The router and the agent's tools still see it."""
+    """The provider list includes subscriptions under Amendment 12. The legacy actions
+    still leave the owner's custom endpoint to the router and agent tools."""
     import os
 
     if not os.environ.get("LONORA_DATABASE_URL"):
@@ -314,6 +325,10 @@ async def test_the_legacy_settings_routes_stay_as_they_were(
             "deepseek",
             "zai",
             "openrouter",
+            "claude_subscription",
+            "gemini_subscription",
+            "grok_subscription",
+            "opencode",
         ]
         for method, path, body in (
             ("PUT", "/api/providers/openai_compatible/credential", {"api_key": KEY}),

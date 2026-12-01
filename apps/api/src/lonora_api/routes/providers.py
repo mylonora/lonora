@@ -175,7 +175,7 @@ async def refresh_account(
 ) -> ProviderAccount:
     db = runtime(request).db
     provider, account_id = account.provider, account.id
-    if not await WORKSPACE.ensure_running():
+    if not await WORKSPACE.ensure_provider_running():
         raise LonoraError("workspace_unavailable", 503)
     version = await WORKSPACE.install_provider_program(provider)
     command = shlex.join(
@@ -236,7 +236,7 @@ async def program_login(
             request, owner, account, connecting=account.status != "connected"
         )
         return {"status": "connected", "account": connected.model_dump(mode="json")}
-    if body.action in {"start", "sign-out"} and not await WORKSPACE.ensure_running():
+    if body.action in {"start", "sign-out"} and not await WORKSPACE.ensure_provider_running():
         raise LonoraError("workspace_unavailable", 503)
     if body.action == "start":
         await WORKSPACE.install_provider_program(provider)
@@ -312,11 +312,18 @@ async def account_usage(
 ) -> dict[str, Any]:
     db = runtime(request).db
     async with db.sessions() as session:
+        if agent_id is not None:
+            await owned_agent(session, owner.id, agent_id)
+        if account_id == "legacy" and provider not in WORKSPACE_PROVIDERS:
+            if provider in SIGN_IN:
+                return {"kind": "subscription", "state": "unreported", "windows": []}
+            return {
+                "kind": "api_key",
+                **await account_totals(session, owner.id, provider, None, utcnow(), agent_id),
+            }
         account = await provider_account(session, owner.id, account_id)
         if account.provider != provider:
             raise LonoraError("provider_account_not_found", 404)
-        if agent_id is not None:
-            await owned_agent(session, owner.id, agent_id)
         if account.access == "api_key":
             return {
                 "kind": "api_key",
@@ -324,7 +331,7 @@ async def account_usage(
             }
 
     async def read_plan() -> list[PlanUsageWindow] | None:
-        if not await WORKSPACE.ensure_running():
+        if not await WORKSPACE.ensure_provider_running():
             raise LonoraError("workspace_unavailable", 503)
         command = shlex.join(("python3", "-m", "lonora_agent.workspace_usage", provider))
         program = WORKSPACE.stream_program(
@@ -341,7 +348,7 @@ async def account_usage(
                     raise LonoraError("provider_usage_unavailable", 502) from None
         return windows or None
 
-    supports_read = provider == "gemini_subscription" or (
+    supports_read = provider in ("gemini_subscription", "grok_subscription") or (
         provider == "opencode" and account.access == "subscription"
     )
     reading = await subscription_allowance(

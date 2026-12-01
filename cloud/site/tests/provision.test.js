@@ -227,6 +227,8 @@ describe("one-click activation on the host", () => {
     for (const name of ["browser", "workspace-net", "workspace"]) assert.match(block(name), /\n {4}env_file: \[\]\n/, name);
     assert.match(block("workspace-net"), /LONORA_WORKSPACE_HOST_ADDRESSES: \$\{LONORA_WORKSPACE_HOST_ADDRESSES/);
     assert.doesNotMatch(block("workspace"), /BROKER_PROVISIONER/);
+    assert.match(block("workspace"), /mem_limit: \$\{LONORA_WORKSPACE_MEMORY:-1g\}/);
+    assert.match(block("browser"), /mem_limit: 1g/);
   });
 
   test("an active installation can start only its own workspace", async () => {
@@ -237,16 +239,48 @@ describe("one-click activation on the host", () => {
       json, origin: null, headers: { authorization: `Bearer ${token}` },
     });
     assert.equal((await start({ op: "workspace_start" })).status, 200);
+    assert.equal((await start({ op: "workspace_start_program" })).status, 200);
     assert.equal((await start({ op: "workspace_start", handle: "bob" })).status, 400);
     assert.equal((await start({ op: "workspace_start" }, key + "wrong")).status, 401);
     const dry = script("workspace", "sara", "start");
     assert.equal(dry.status, 0, dry.stderr);
     assert.match(dry.stderr, /up -d workspace-net workspace browser/);
+    assert.doesNotMatch(dry.stderr, /touch .*workspace-program/);
+    const program = script("workspace", "sara", "start-program");
+    assert.equal(program.status, 0, program.stderr);
+    assert.match(program.stderr, /touch .*workspace-program/);
+    assert.equal((await start({ op: "workspace_start_program", memory: "10g" })).status, 400);
     assert.notEqual(script("workspace", "sara", "stop", "start").status, 0);
     await staff(env, "POST", "/api/admin/decide", {
       json: { id: account().id, action: "suspend", reason: "fixture" },
     });
     assert.equal((await start({ op: "workspace_start" })).status, 401);
+  });
+
+  test("the first program raises the running workspace's limit once and preserves its jobs", async () => {
+    await activate();
+    const bin = path.join(home, "bin");
+    const log = path.join(home, "docker.log");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "mountpoint"), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+    fs.writeFileSync(path.join(bin, "docker"), `#!/bin/sh
+printf '%s %s\n' "$LONORA_WORKSPACE_MEMORY" "$*" >>"$LONORA_TEST_DOCKER_LOG"
+case "$*" in *"ps -q --status running workspace") printf '%s\n' workspace-id;; esac
+`, { mode: 0o700 });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const start = spawnSync("bash", [SCRIPT, "workspace", "sara", "start-program"], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LONORA_TEST_DOCKER_LOG: log },
+      });
+      assert.equal(start.status, 0, start.stderr);
+    }
+    const calls = fs.readFileSync(log, "utf8").trim().split("\n");
+    assert.equal(calls.length, 5);
+    assert.match(calls[0], /^1g compose .* ps -q --status running workspace$/);
+    assert.match(calls[1], /update --memory=4g --memory-swap=4g workspace-id$/);
+    assert.match(calls[2], /^4g compose .* up -d --no-recreate workspace-net workspace browser$/);
+    assert.match(calls[3], /^4g compose .* ps -q --status running workspace$/);
+    assert.equal(calls[4], calls[2]);
   });
 
   test("update gives an older installation its broker key once, and remove forgets the hash", async () => {

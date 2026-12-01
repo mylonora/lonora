@@ -24,6 +24,17 @@ const Map<String, String> providerNames = {
 
 String providerName(String id) => providerNames[id] ?? id;
 
+const legacyProviderAccount = 'legacy';
+const legacyUsageProviders = {
+  'openai',
+  'openai_chatgpt',
+  'anthropic',
+  'deepseek',
+  'zai',
+  'openrouter',
+  'openai_compatible',
+};
+
 /// One `GET /providers` row: whether a key is stored (never the key) and, for the ChatGPT
 /// plan, its sign-in status.
 @immutable

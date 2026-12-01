@@ -248,6 +248,12 @@ class _ProviderAccountsPageState extends State<ProviderAccountsPage> {
             account: account.id,
           ),
       ],
+      if (_provider.legacyConfigured == true &&
+          legacyUsageProviders.contains(_provider.id))
+        AccountUsageView(
+          provider: _provider.id,
+          account: legacyProviderAccount,
+        ),
       const SectionGap(),
       LnSection(
         children: [

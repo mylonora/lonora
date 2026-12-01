@@ -437,10 +437,16 @@ async def test_a_bridged_financial_call_is_a_single_inflight_barrier_between_par
     log: list[str] = []
     holder: list[ToolContext] = []
     marker: dict[str, Any] = {}
+    both_reads_started = asyncio.Event()
+    first_reads: set[int] = set()
 
     async def read(_: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         log.append(f"start:{args['n']}")
-        await asyncio.sleep(0.03)
+        if args["n"] in {1, 2}:
+            first_reads.add(args["n"])
+            if len(first_reads) == 2:
+                both_reads_started.set()
+            await asyncio.wait_for(both_reads_started.wait(), 5)
         log.append(f"end:{args['n']}")
         return {"n": args["n"]}
 

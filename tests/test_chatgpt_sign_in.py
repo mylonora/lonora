@@ -48,6 +48,7 @@ from lonora_providers.registry import PROVIDERS
 from lonora_providers.router import GlobalModelRouter
 from lonora_providers.routing_policy import CHOSEN_BY_LONORA
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from test_secret_card import call, thread_cards
 
 pytestmark = pytest.mark.asyncio
@@ -283,13 +284,23 @@ async def sign_in(world: dict[str, Any]) -> str:
     return card_id
 
 
-async def test_named_chatgpt_accounts_use_separate_registrations(world: dict[str, Any]) -> None:
+async def test_named_chatgpt_accounts_use_separate_registrations(
+    world: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
     from check_streaming import Fixture
+    from lonora_api.routes import providers
     from lonora_db.model_credentials import connection_setting
     from lonora_db.provider_accounts import account_key
     from lonora_providers.catalog import plan_models_key
 
     fixture: Fixture = world["fixture"]
+
+    async def card_agent(_: AsyncSession, owner_id: str) -> str:
+        # Keep the wake from each confirmed card in this fixture's conversation.
+        assert owner_id == fixture.owner
+        return str(world["agent"]["id"])
+
+    monkeypatch.setattr(providers, "personal_agent_id", card_agent)
     credentials = ProviderCredentials(fixture.runtime.db, world["store"])
     ids: list[str] = []
     try:

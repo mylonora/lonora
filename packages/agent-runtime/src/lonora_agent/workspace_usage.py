@@ -136,6 +136,31 @@ def claude_window(data: dict[str, Any]) -> PlanUsageWindow | None:
     )
 
 
+def program_windows(
+    provider: Literal["gemini_subscription", "grok_subscription"],
+) -> list[PlanUsageWindow]:
+    arguments = (
+        ("usage", "--json")
+        if provider == "grok_subscription"
+        else ("--print", "/usage", "--output-format", "json", "--print-timeout", "15s")
+    )
+    result = subprocess.run(
+        [str(PROGRAMS[provider].path()), *arguments],
+        env={
+            key: value
+            for key, value in os.environ.items()
+            if key in {"HOME", "PATH", "LANG", "TMPDIR", "USER"}
+        },
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=30,
+    )
+    if provider == "grok_subscription" and b"can't show your plan's usage here" in result.stderr:
+        return []
+    result.check_returncode()
+    return reported_windows(record(json.loads(result.stdout)))
+
+
 def main() -> None:
     provider = sys.argv[1]
     if provider == "opencode":
@@ -153,33 +178,11 @@ def main() -> None:
             return
         print(json.dumps({"windows": [window.model_dump(mode="json") for window in windows]}))
         return
-    if provider != "gemini_subscription":
+    if provider not in ("gemini_subscription", "grok_subscription"):
         print('{"windows":[]}')
         return
-    environment = {
-        key: value
-        for key, value in os.environ.items()
-        if key in {"HOME", "PATH", "LANG", "TMPDIR", "USER"}
-    }
     try:
-        result = subprocess.run(
-            [
-                str(PROGRAMS[provider].path()),
-                "--print",
-                "/usage",
-                "--output-format",
-                "json",
-                "--print-timeout",
-                "15",
-            ],
-            env=environment,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=30,
-            check=True,
-        )
-        windows = reported_windows(record(json.loads(result.stdout)))
+        windows = program_windows(provider)
     except (OSError, ValueError, subprocess.SubprocessError):
         print('{"usage_error":true}')
         return
