@@ -6,12 +6,14 @@ A file whose bytes are returned raw (an export) is refused when it carries a sec
 because bytes cannot be rewritten.
 """
 
+import asyncio
 import base64
 import codecs
 import json
 import os
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from lonora_core.user_error import LonoraError
@@ -148,10 +150,55 @@ class WorkspaceClient:
         # this class serves every concurrent run.
         self.socket_path = None if transport else socket_path
         self.fixed = transport
+        self.start_lock = asyncio.Lock()
 
     def present(self) -> bool:
         """Whether the supervisor's socket is there (presentation only)."""
         return self.socket_path is None or os.path.exists(self.socket_path)
+
+    def cloud_start_enabled(self) -> bool:
+        return bool(
+            os.environ.get("LONORA_BROKER_PROVISIONER_URL")
+            and os.environ.get("LONORA_BROKER_PROVISIONER_KEY")
+        )
+
+    async def ensure_running(self) -> bool:
+        """Start the installation's workspace through its authenticated Cloud endpoint."""
+
+        async def running() -> bool:
+            if not self.present():
+                return False
+            try:
+                await self._call("GET", "/v1/health", None, 2)
+            except LonoraError:
+                return False
+            return True
+
+        async with self.start_lock:
+            if await running():
+                return True
+            if not self.cloud_start_enabled():
+                return False
+            url = os.environ["LONORA_BROKER_PROVISIONER_URL"]
+            key = os.environ["LONORA_BROKER_PROVISIONER_KEY"]
+            if urlsplit(url).scheme != "https":
+                return False
+            async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
+                try:
+                    result = await client.post(
+                        urljoin(url, "installation"),
+                        headers={"Authorization": "Bearer " + key},
+                        json={"op": "workspace_start"},
+                    )
+                except httpx.HTTPError:
+                    return False
+            if result.status_code != 200:
+                return False
+            for _ in range(24):
+                if await running():
+                    return True
+                await asyncio.sleep(0.5)
+            return False
 
     async def _call(
         self, method: str, path: str, body: dict[str, Any] | None, seconds: float

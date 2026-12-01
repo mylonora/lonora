@@ -416,7 +416,9 @@ async def execute_tool_loop(
 ) -> LoopOutcome:
     async with context.db.sessions() as session:
         run = await require_lease(session, context.lease)
-    if context.workspace is None or not context.workspace.present():
+    if context.workspace is None or not (
+        context.workspace.present() or context.workspace.cloud_start_enabled()
+    ):
         return await _execute_loop(context, registry, maximum_rounds, run)
     scope = run_scope(run.trigger, run.model_metadata)
     programs = WorkspacePrograms(context, registry, scope)

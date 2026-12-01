@@ -120,7 +120,7 @@ class WorkspaceAdapter:
 
     async def start(self, messages: list[ModelMessage], tools: list[ToolDefinition]) -> None:
         workspace = self.context.workspace
-        if workspace is None or not workspace.present():
+        if workspace is None or not await workspace.ensure_running():
             raise ModelProviderError(FailureReason.NOT_CONFIGURED)
         bridge = await self.resources.enter_async_context(
             workspace_mcp(self.registry, self.scope, RUN_SECONDS)

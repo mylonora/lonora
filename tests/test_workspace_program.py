@@ -68,6 +68,9 @@ class ScriptedProgram(WorkspaceClient):
     def present(self) -> bool:
         return True
 
+    async def ensure_running(self) -> bool:
+        return True
+
     async def write(
         self, scan: SecretScan, agent_id: str, path: str, data: bytes, *, append: bool = False
     ) -> dict[str, Any]:

@@ -19,9 +19,13 @@ ProviderId = Literal[
     "openrouter",
     "openai_compatible",
     "claude_subscription",
+    "gemini_subscription",
+    "grok_subscription",
     "opencode",
 ]
-WORKSPACE_PROVIDERS = frozenset({"claude_subscription", "opencode"})
+WORKSPACE_PROVIDERS = frozenset(
+    {"claude_subscription", "gemini_subscription", "grok_subscription", "opencode"}
+)
 # A model provider's key is the owner's workspace secret under the provider's usual
 # environment-variable name (lead decision Q14 (b)), the name a command-line tool
 # expects (12.2). The router reads it on the server.

@@ -68,6 +68,11 @@ function host(env, args, input = "") {
   });
 }
 
+export async function startWorkspace(env, handle) {
+  if (!provisioningEnabled(env) || !validHandle(handle)) return false;
+  return (await host(env, ["workspace", handle, "start"])).ok;
+}
+
 // Removes the customer's installation (its Lonora, database, route and files). Missing parts are not an error.
 export async function deprovision(env, job) {
   const out = await host(env, ["remove", job.handle]);

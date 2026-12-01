@@ -9,15 +9,17 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
-from .workspace_package import MCP_COMMAND, workspace_package
+from .workspace_acp import drive_acp
+from .workspace_acp import record as fields
+from .workspace_package import MCP_COMMAND, mcp_config, workspace_package
 
 
 def command(
-    provider: str, model: str, directory: Path, prompt: str
+    provider: str, model: str, directory: Path, prompt: str, environment: dict[str, str]
 ) -> tuple[list[str], dict[str, str], bytes | None]:
-    env = dict(os.environ)
+    env = dict(environment)
     if provider == "claude_subscription":
         for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"):
             env.pop(key, None)
@@ -25,6 +27,7 @@ def command(
         current = directory / ".claude" / "skills"
         current.parent.mkdir()
         (directory / "skills").rename(current)
+        env["DISABLE_AUTOUPDATER"] = "1"
         return (
             [
                 "claude",
@@ -94,11 +97,73 @@ def command(
             env,
             None,
         )
+    if provider == "gemini_subscription":
+        for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"):
+            env.pop(key, None)
+        agent = directory / ".agents" / "agents" / "lonora" / "agent.md"
+        agent.parent.mkdir(parents=True)
+        policy = (directory / "lonora.md").read_text()
+        agent.write_text(
+            "---\nname: lonora\ndescription: The owner's Lonora agent.\n---\n\n" + policy
+        )
+        (directory / "skills").rename(directory / ".agents" / "skills")
+        (directory / ".agents" / "mcp_config.json").write_text(json.dumps(mcp_config()))
+        settings = Path(env["HOME"]) / ".gemini" / "antigravity-cli" / "settings.json"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        saved = fields(json.loads(settings.read_text())) if settings.is_file() else {}
+        saved["permissions"] = {
+            "allow": ["mcp(lonora)"],
+            "deny": [
+                f"{name}(*)"
+                for name in ("command", "read_file", "write_file", "read_url", "execute_url")
+            ],
+        }
+        with tempfile.NamedTemporaryFile(mode="w", dir=settings.parent, delete=False) as target:
+            json.dump(saved, target)
+        Path(target.name).replace(settings)
+        event = {"event": "user", "message": {"content": prompt}}
+        return (
+            [
+                "agy",
+                "--model",
+                model,
+                "--agent",
+                "lonora",
+                "--mode",
+                "default",
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+            ],
+            env,
+            (json.dumps(event, ensure_ascii=False) + "\n").encode(),
+        )
+    if provider == "grok_subscription":
+        for key in ("XAI_API_KEY", "XAI_BASE_URL"):
+            env.pop(key, None)
+        skills = directory / ".agents" / "skills"
+        skills.parent.mkdir()
+        (directory / "skills").rename(skills)
+        return (
+            [
+                "grok",
+                "--no-auto-update",
+                "--model",
+                model,
+                "--tools",
+                "",
+                "--allow",
+                "MCPTool(lonora__*)",
+                "--system-prompt-override",
+                (directory / "lonora.md").read_text(),
+                "agent",
+                "stdio",
+            ],
+            env,
+            None,
+        )
     raise ValueError("provider_program_unknown")
-
-
-def fields(value: Any) -> dict[str, Any]:
-    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
 
 
 def tokens(value: Any) -> int:
@@ -143,6 +208,23 @@ def inspect_event(provider: str, event: dict[str, Any]) -> dict[str, Any] | None
         if kind == "error":
             failure = fields(event.get("error"))
             return {"error": failure.get("name") or "program_failed"}
+    elif provider == "gemini_subscription":
+        if event.get("event") == "step_update":
+            update = fields(event.get("step_update"))
+            if update.get("step_type") == "agent_response":
+                return {"text": update.get("text_delta")}
+        if event.get("event") == "result":
+            result = fields(event.get("result"))
+            usage = fields(result.get("usage"))
+            return {
+                "fallback_text": result.get("response"),
+                "input_tokens": tokens(usage.get("input_tokens"))
+                + tokens(usage.get("cache_read_tokens")),
+                "output_tokens": usage.get("output_tokens"),
+                "cached_tokens": usage.get("cache_read_tokens"),
+                "session_id": result.get("conversation_id"),
+                "error": None if result.get("status") == "SUCCESS" else "program_failed",
+            }
     return None
 
 
@@ -159,7 +241,7 @@ def main() -> None:
             file = directory / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(value)
-        args, env, stdin = command(provider, model, directory, prompt)
+        args, env, stdin = command(provider, model, directory, prompt, dict(os.environ))
         with subprocess.Popen(
             args,
             cwd=directory,
@@ -169,6 +251,18 @@ def main() -> None:
             stderr=subprocess.DEVNULL,
         ) as process:
             assert process.stdin is not None and process.stdout is not None
+            if provider == "grok_subscription":
+                try:
+                    drive_acp(process, directory, prompt, env)
+                finally:
+                    process.stdin.close()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                if process.returncode not in (0, None):
+                    raise SystemExit(1)
+                return
             if stdin is not None:
                 process.stdin.write(stdin)
             process.stdin.close()

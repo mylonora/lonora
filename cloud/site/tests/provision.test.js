@@ -229,6 +229,26 @@ describe("one-click activation on the host", () => {
     assert.doesNotMatch(block("workspace"), /BROKER_PROVISIONER/);
   });
 
+  test("an active installation can start only its own workspace", async () => {
+    await activate();
+    env.BROKER_KEYS_DIR = path.join(home, "broker-keys");
+    const key = setting("sara", "LONORA_BROKER_PROVISIONER_KEY");
+    const start = (json, token = key) => call(env, "POST", "/api/installation", {
+      json, origin: null, headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal((await start({ op: "workspace_start" })).status, 200);
+    assert.equal((await start({ op: "workspace_start", handle: "bob" })).status, 400);
+    assert.equal((await start({ op: "workspace_start" }, key + "wrong")).status, 401);
+    const dry = script("workspace", "sara", "start");
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stderr, /up -d workspace-net workspace browser/);
+    assert.notEqual(script("workspace", "sara", "stop", "start").status, 0);
+    await staff(env, "POST", "/api/admin/decide", {
+      json: { id: account().id, action: "suspend", reason: "fixture" },
+    });
+    assert.equal((await start({ op: "workspace_start" })).status, 401);
+  });
+
   test("update gives an older installation its broker key once, and remove forgets the hash", async () => {
     await activate();
     const file = path.join(home, "customers", "sara", ".env");
