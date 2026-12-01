@@ -183,7 +183,8 @@ async def _not_in_catalog(context: ToolContext, selection: ModelSelection) -> di
     """The refusal for a model no catalog lists, with the closest real ids to retry with."""
     async with context.db.sessions() as session:
         if await catalog_has(session, selection):
-            await validate_model_options(session, selection)
+            if selection.reasoning_effort or selection.provider_options:
+                await validate_model_options(session, selection)
             return None
     connected = await _connected(context)
     async with context.db.sessions() as session:
