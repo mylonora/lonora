@@ -474,7 +474,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 
 **Phase 4**
 - [x] 4.1 Unlimited trading accounts
-- [ ] Phase 4 gate passed and merged to `main` (includes step 3.8 and the section 5 audit)
+- [x] Phase 4 gate passed and merged to `main` (includes step 3.8 and the section 5 audit)
 
 **Phase 5**
 - [x] 5.1 Amendments 9 and 10, with Amendments 11 and 12 recorded in the document update
@@ -488,7 +488,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 5.9 The same agent, proven
 - [x] 5.10 The package on the owner's own devices
 - [x] 5.11 Show subscription allowance and API-key usage
-- [ ] Phase 5 gate passed and merged to `main`
+- [x] Phase 5 gate passed and merged to `main`
 
 **Phase 6 (Languages, merged as the original Phase 4)**
 - [x] 6.1 Languages in the app
@@ -502,7 +502,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 
 **The end**
 - [x] Final report for the original Phases 0 through 4 sent
-- [ ] Final report for the expanded plan sent
+- [x] Final report for the expanded plan sent
 
 ## Decisions
 
@@ -580,7 +580,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - The full gate passed locally for 3.8, including the five Telegram scenarios and the isolated integration checks. GitHub returned HTTP 403 on a push check for `codex/telegram-agent-judgment` because the connected account can only read `mylonora/lonora`. The merge remains open.
 - 4.1: the provisioner, host script and admin panel impose no trading-account quota. The app reads the installation's account directory, which inherited a 200-row limit. Exempted broker connections from that limit. Removed the old connection allowances and monthly charges from the public site's copy in all fifteen languages.
 - 4.1: fake tests provision and deploy six accounts for one installation, narrow its renewal to those six, and connect six hosted accounts in an installation that already has 200 older directory entries. The API returns all the entries.
-- Phase 4: the full gate passed on `8a36ec1a` with 3,685 pytest passes and 15 skips, all isolated foundation checks, and 180 TypeScript tests. All 80 Cloud site tests passed. GitHub rejected the branch push with HTTP 403 because its connected account has read access only. `main` is at `3aef68fd`. The merge and the subsequent CI check are still open.
+- Phase 4: the full gate passed on `8a36ec1a` with 3,685 pytest passes and 15 skips, all isolated foundation checks, and 180 TypeScript tests. All 80 Cloud site tests passed. GitHub rejected the branch push with HTTP 403 because its connected account had read access only. At that point `main` was at `3aef68fd` and the merge and subsequent CI check were pending.
 - 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12.
 - After the owner said to continue, GitHub still refused writes. Under section 2, Phase 5 starts on `codex/provider-subscriptions` from `main` at `3aef68fd`. The Phase 4 branch and its gate result are preserved for the earlier merge.
 - 5.2 uses the default on new installations. Update removes all old flag entries and writes one `on` value under the host's existing lock. The dry-run host test covers creation, older installs and repeated updates.
@@ -606,10 +606,11 @@ Decisions taken where the plan is silent, one line each (section 2).
 - 2026-12-02, 5.11: the official direct ChatGPT sign-in gives Lonora access to the public models and Responses APIs and reports a usage-limit error. That grant has no supported allowance reader. The Codex rate-limit reader belongs to a Codex account session. Lonora shows “This provider does not report usage” for direct ChatGPT accounts in the provider and agent settings and in the conversation usage sheet. The settings retain the link to the owner's ChatGPT usage page. [OpenAI direct grant in Codex](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server) [ChatGPT usage and error handling](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery) [ChatGPT usage settings guidance](https://developers.openai.com/siwc/ui-ux-guidelines)
 - 5.11 uses one allowance view in provider settings and in the agent's model settings and conversation header. Test plenty of allowance, near exhaustion, a backup in use, and unavailable reporting in Arabic and English with both themes. The Android settings and status-line suite passed 210 checks with seven existing skips.
 - The combined Telegram and provider branch passed 52 targeted integration tests and 83 Cloud site tests. The latest Android change passed 112 targeted checks. The combined branch is `codex/subscriptions-after-telegram`.
-- On 2026-12-01, GitHub refused the owner's requested push of the combined branch with HTTP 403. The connector also reported read access and no write access for `mylonora/lonora`. The branch and the verified Git bundle are local. Remote `main` remains at `3aef68fd`.
-- The owner then linked `mylonora`. GitHub reports that account as a repository administrator. The new connection lists no GitHub App installations and returns HTTP 403 “Resource not accessible by integration” for writing a blob and creating the exact branch ref. The Cloud terminal still authenticates as `loorksy` and GitHub also rejects that push. Both phase branches stay local.
+- On 2026-12-01, GitHub refused the owner's requested push of the combined branch with HTTP 403. The connector also reported read access and no write access for `mylonora/lonora`. The branch and the verified Git bundle stayed local and remote `main` remained at `3aef68fd` at that point.
+- The owner then linked `mylonora`. GitHub reported that account as a repository administrator. That connection listed no GitHub App installations and returned HTTP 403 “Resource not accessible by integration” for writing a blob and creating the exact branch ref. The Cloud terminal still authenticated as `loorksy` and GitHub also rejected that push. Both phase branches stayed local after that attempt.
 - The Phase 5 build and the full pytest suite passed on `9af92f3f` with 3,734 passes and 15 skips. The isolated model-choice check still expected the earlier catalog response. It now checks the advertised reasoning levels alongside the exact model and provider. That check passed against a fresh database.
-- The full isolated foundation suite passed after the model-choice check was updated. All 180 TypeScript tests passed. The results are from separate runs of the gate's components. The Phase 5 merge remains open, as does live verification of subscription allowance.
+- The full isolated foundation suite passed after the model-choice check was updated. All 180 TypeScript tests passed. Those results came from separate runs of the gate's components.
+- On 2026-12-02, PR #2 passed the full local gate with 3,736 Python tests, isolated foundation checks and 180 TypeScript tests. The local Android checks passed 2,498 Flutter tests and 14 chart page tests. The local environment lacked the Android SDK for the APK build. GitHub built the debug APK on the PR and on `main`. The PR was squash-merged at `c119fd03`. Server validation, Android and the automatic server image build succeeded on that commit. Live subscription checks and the installation update are on the owner checklist. [PR #2](https://github.com/mylonora/lonora/pull/2) [Server validation](https://github.com/mylonora/lonora/actions/runs/46789284459) [Android](https://github.com/mylonora/lonora/actions/runs/46789284564) [Server image](https://github.com/mylonora/lonora/actions/runs/46789284416)
 
 ## Owner checklist
 
