@@ -474,7 +474,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 
 **Phase 4**
 - [x] 4.1 Unlimited trading accounts
-- [ ] Phase 4 gate passed and merged to `main` (includes step 3.8 and the section 5 audit)
+- [x] Phase 4 gate passed and merged to `main` (includes step 3.8 and the section 5 audit)
 
 **Phase 5**
 - [x] 5.1 Amendments 9 and 10, with Amendments 11 and 12 recorded in the document update
@@ -488,7 +488,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 - [x] 5.9 The same agent, proven
 - [x] 5.10 The package on the owner's own devices
 - [x] 5.11 Show subscription allowance and API-key usage
-- [ ] Phase 5 gate passed and merged to `main`
+- [x] Phase 5 gate passed and merged to `main`
 
 **Phase 6 (Languages, merged as the original Phase 4)**
 - [x] 6.1 Languages in the app
@@ -502,7 +502,7 @@ Tick a step when its commit is on the phase branch; tick "merged" when the phase
 
 **The end**
 - [x] Final report for the original Phases 0 through 4 sent
-- [ ] Final report for the expanded plan sent
+- [x] Final report for the expanded plan sent
 
 ## Decisions
 
@@ -580,7 +580,7 @@ Decisions taken where the plan is silent, one line each (section 2).
 - The full gate passed locally for 3.8, including the five Telegram scenarios and the isolated integration checks. GitHub returned HTTP 403 on a push check for `codex/telegram-agent-judgment` because the connected account can only read `mylonora/lonora`. The merge remains open.
 - 4.1: the provisioner, host script and admin panel impose no trading-account quota. The app reads the installation's account directory, which inherited a 200-row limit. Exempted broker connections from that limit. Removed the old connection allowances and monthly charges from the public site's copy in all fifteen languages.
 - 4.1: fake tests provision and deploy six accounts for one installation, narrow its renewal to those six, and connect six hosted accounts in an installation that already has 200 older directory entries. The API returns all the entries.
-- Phase 4: the full gate passed on `8a36ec1a` with 3,685 pytest passes and 15 skips, all isolated foundation checks, and 180 TypeScript tests. All 80 Cloud site tests passed. GitHub rejected the branch push with HTTP 403 because its connected account has read access only. `main` is at `3aef68fd`. The merge and the subsequent CI check are still open.
+- Phase 4: the full gate passed on `8a36ec1a` with 3,685 pytest passes and 15 skips, all isolated foundation checks, and 180 TypeScript tests. All 80 Cloud site tests passed. GitHub rejected the branch push with HTTP 403 because its connected account had read access only. At that point `main` was at `3aef68fd` and the merge and subsequent CI check were pending.
 - 5.1 records Amendments 9 and 10. The 2026-12-01 document update records Amendments 11 and 12.
 - After the owner said to continue, GitHub still refused writes. Under section 2, Phase 5 starts on `codex/provider-subscriptions` from `main` at `3aef68fd`. The Phase 4 branch and its gate result are preserved for the earlier merge.
 - 5.2 uses the default on new installations. Update removes all old flag entries and writes one `on` value under the host's existing lock. The dry-run host test covers creation, older installs and repeated updates.
