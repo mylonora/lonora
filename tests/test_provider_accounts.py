@@ -1,6 +1,6 @@
 import json
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -9,13 +9,14 @@ from lonora_adapter_kit.model_errors import FailureReason, ModelProviderError
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall
 from lonora_agent.model_recovery import WORK, plan_failure
 from lonora_contracts.domain import utcnow
-from lonora_contracts.model_catalog import ModelDescriptor
+from lonora_contracts.model_catalog import ModelDescriptor, PlanUsageWindow
 from lonora_contracts.model_routing import AgentModelPreference, Capability, ModelSelection
 from lonora_contracts.runs import RunRequest
 from lonora_db.agent_models import RUN_MODEL_PROFILE, inherit_creator_model
 from lonora_db.model_credentials import connection_setting
 from lonora_db.provider_accounts import account_key, provider_account, put_provider_account
 from lonora_db.provider_holds import hold_key
+from lonora_db.provider_usage import record_usage_window, usage_key
 from lonora_db.runs import claim_next, create_run
 from lonora_db.schema import AttentionRow, SecretRow, SettingRow, ThreadRow
 from lonora_providers.catalog import catalog_key, store_catalog
@@ -367,7 +368,9 @@ async def test_native_sign_in_passes_the_code_once_to_the_program_and_keeps_it_o
 
 
 @pytest.mark.asyncio
-async def test_ordered_backups_hold_one_account_coalesce_watch_and_return_at_its_reset() -> None:
+async def test_ordered_backups_hold_one_account_coalesce_watch_and_return_at_its_reset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fixture = await Fixture().open()
     db = fixture.runtime.db
     selections: list[ModelSelection] = []
@@ -414,15 +417,12 @@ async def test_ordered_backups_hold_one_account_coalesce_watch_and_return_at_its
                 )
         primary, backup = selections
         path = f"/agents/{agent['id']}/model"
-        await fixture.request(
-            "PUT",
-            path,
-            {
-                "primary": primary.model_dump(mode="json"),
-                "fallbacks": [backup.model_dump(mode="json")],
-                "backup_mode": "ordered",
-            },
-        )
+        profile = {
+            "primary": primary.model_dump(mode="json"),
+            "fallbacks": [backup.model_dump(mode="json")],
+            "backup_mode": "ordered",
+        }
+        await fixture.request("PUT", path, profile)
         message = ModelMessage(role="user", content="A scripted request")
         router = fixture.runtime.services(fixture.owner).router
 
@@ -496,6 +496,30 @@ async def test_ordered_backups_hold_one_account_coalesce_watch_and_return_at_its
         fail_primary = False
         router.health.benches.clear()  # A restarted Gateway reads the durable state too.
         assert (await turn())[1] == primary
+
+        # A reported empty window is enough to hold the account before an inference error.
+        assert primary.account_id is not None
+        reset = utcnow() + timedelta(hours=5)
+        async with db.sessions() as session, session.begin():
+            row = await provider_account(session, fixture.owner, primary.account_id)
+            await record_usage_window(
+                session,
+                fixture.owner,
+                row.id,
+                row.connection_revision,
+                PlanUsageWindow(kind="short", remaining=0, resets_at=reset),
+            )
+        await fixture.request("PUT", path, profile)
+        summary = await fixture.request("GET", path + "/summary")
+        assert summary["current"]["model"] == backup.model
+        assert summary["provider_limit"]["reset_at"] == reset.isoformat()
+        attempted.clear()
+        assert (await turn())[1] == backup and attempted == [backup.model]
+
+        monkeypatch.setattr("lonora_db.provider_holds.utcnow", lambda: reset)
+        monkeypatch.setattr("lonora_providers.router.utcnow", lambda: reset)
+        attempted.clear()
+        assert (await turn())[1] == primary and attempted == [primary.model]
     finally:
         async with db.sessions() as session, session.begin():
             for selection in selections:
@@ -507,6 +531,7 @@ async def test_ordered_backups_hold_one_account_coalesce_watch_and_return_at_its
                                 account_key(fixture.owner, selection.account_id),
                                 "catalog:" + catalog_key(selection.provider, selection.account_id),
                                 hold_key(fixture.owner, selection),
+                                usage_key(fixture.owner, selection.account_id),
                             ]
                         )
                     )

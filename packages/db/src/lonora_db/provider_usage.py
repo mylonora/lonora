@@ -29,7 +29,10 @@ class SubscriptionReading(Contract):
     failures: int = 0
 
     def public(self) -> dict[str, object]:
-        return self.model_dump(mode="json", include={"state", "windows", "checked_at"})
+        data = self.model_dump(mode="json", include={"state", "windows", "checked_at"})
+        if self.state == "unreported" and self.checked_at is None and self.read_id is not None:
+            data["state"] = "checking"
+        return data
 
 
 def usage_key(owner_id: str, account_id: str) -> str:

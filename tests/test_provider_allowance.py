@@ -53,8 +53,13 @@ async def test_usage_reading_is_shared_backs_off_and_a_reconnect_invalidates_it(
         await reading_started.wait()
         during = await subscription_allowance(db, fixture.owner, account, read, now=lambda: moment)
         assert not during.windows and reads == 1
+        assert during.public()["state"] == "checking"
         release_read.set()
         assert (await first).windows == [reading]
+        assert (
+            await subscription_allowance(db, fixture.owner, account, read, now=lambda: moment)
+        ).public()["state"] == "reported"
+        assert reads == 1
 
         failure = True
         moment += timedelta(minutes=5)
@@ -170,6 +175,34 @@ async def test_account_usage_api_groups_paid_requests_and_reports_missing_subscr
                 row = await session.get(SettingRow, account_key(fixture.owner, account.id))
                 if row is not None:
                     await session.delete(row)
+        await fixture.close()
+
+
+@pytest.mark.asyncio
+async def test_chatgpt_direct_sign_in_does_not_report_allowance() -> None:
+    fixture = await Fixture().open()
+    db = fixture.runtime.db
+    account = ProviderAccount(
+        id=new_id(),
+        provider="openai_chatgpt",
+        name="Direct ChatGPT sign-in",
+        access="subscription",
+        status="connected",
+    )
+    try:
+        async with db.sessions() as session, session.begin():
+            await put_provider_account(session, fixture.owner, account)
+        for account_id in ("legacy", account.id):
+            data = await fixture.request(
+                "GET", f"/providers/{account.provider}/accounts/{account_id}/usage"
+            )
+            assert data["kind"] == "subscription"
+            assert data["state"] == "unreported" and data["windows"] == []
+    finally:
+        async with db.sessions() as session, session.begin():
+            row = await session.get(SettingRow, account_key(fixture.owner, account.id))
+            if row is not None:
+                await session.delete(row)
         await fixture.close()
 
 

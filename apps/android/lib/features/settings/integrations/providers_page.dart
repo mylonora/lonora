@@ -181,6 +181,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
                   if (email is String && email.isNotEmpty) ltr(email),
                 ].join(dotSeparator),
               ),
+              if (planRow.signOut)
+                WrapTile(title: context.t('providerUsageUnreported')),
               LnListTile(
                 icon: FIcons.globe,
                 title: text.manageUsage,

@@ -187,7 +187,6 @@ class _AccountUsageViewState extends State<AccountUsageView> {
   void initState() {
     super.initState();
     _reload();
-    _timer = Timer.periodic(const Duration(minutes: 5), (_) => _reload());
   }
 
   @override
@@ -202,6 +201,7 @@ class _AccountUsageViewState extends State<AccountUsageView> {
   }
 
   Future<void> _reload() async {
+    _timer?.cancel();
     final load = ++_loadId;
     try {
       final data = await fetchProviderUsage(
@@ -211,9 +211,21 @@ class _AccountUsageViewState extends State<AccountUsageView> {
       );
       if (mounted && load == _loadId) setState(() => _data = data);
     } catch (_) {
-      if (mounted && load == _loadId && _data == null) {
+      if (mounted &&
+          load == _loadId &&
+          (_data == null || _data?['state'] == 'checking')) {
         setState(() => _data = const {'state': 'unavailable'});
       }
+    }
+    if (mounted && load == _loadId) {
+      // Another screen may have started the first read. Ask the server for its
+      // cached result without waiting for the next regular refresh.
+      _timer = Timer(
+        _data?['state'] == 'checking'
+            ? const Duration(seconds: 5)
+            : const Duration(minutes: 5),
+        _reload,
+      );
     }
   }
 
@@ -226,7 +238,9 @@ class _AccountUsageViewState extends State<AccountUsageView> {
   @override
   Widget build(BuildContext context) {
     final data = _data;
-    if (data == null) return const SizedBox.shrink();
+    if (data == null || data['state'] == 'checking') {
+      return const SizedBox.shrink();
+    }
     if (!widget.ring) {
       return ProviderUsageDetails(data: data, backup: widget.backup);
     }

@@ -175,7 +175,7 @@ class _ProviderAccountsPageState extends State<ProviderAccountsPage> {
     title: providerName(_provider.id),
     onRefresh: () => _perform(_reload),
     children: [
-      if (_provider.id == chatgptProvider)
+      if (_provider.id == chatgptProvider) ...[
         LnSection(
           children: [
             LnListTile(
@@ -195,6 +195,13 @@ class _ProviderAccountsPageState extends State<ProviderAccountsPage> {
               ),
           ],
         ),
+        if (_provider.legacyConfigured == true ||
+            _provider.signIn?['signed_in'] == true)
+          const AccountUsageView(
+            provider: chatgptProvider,
+            account: legacyProviderAccount,
+          ),
+      ],
       if (_provider.id == 'opencode')
         LnSection(
           footer: context.t('providerFreeDetails'),
@@ -243,12 +250,13 @@ class _ProviderAccountsPageState extends State<ProviderAccountsPage> {
         ),
         if (account.connected)
           AccountUsageView(
-            key: ValueKey(account.id),
+            key: ValueKey((account.id, account.connectionRevision)),
             provider: _provider.id,
             account: account.id,
           ),
       ],
-      if (_provider.legacyConfigured == true &&
+      if (_provider.id != chatgptProvider &&
+          _provider.legacyConfigured == true &&
           legacyUsageProviders.contains(_provider.id))
         AccountUsageView(
           provider: _provider.id,

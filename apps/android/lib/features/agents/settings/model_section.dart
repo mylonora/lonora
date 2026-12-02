@@ -387,13 +387,16 @@ class _ModelSectionState extends State<ModelSection> {
                 enabled: !_busy,
                 onTap: _backups,
               ),
-            if (usesChatGptPlan(summary))
+            if (provider == chatgptProvider || usesChatGptPlan(summary)) ...[
+              if (provider == chatgptProvider && account == null)
+                WrapTile(title: context.t('providerUsageUnreported')),
               WrapTile(
                 icon: FIcons.externalLink,
                 title: chatgptText(l10n.lang).manageUsage,
                 onTap: () =>
                     openExternalUrl(context, Uri.parse(manageUsageUrl)),
               ),
+            ],
             if (offersDefaultModel(summary))
               WrapTile(
                 icon: FIcons.rotateCcw,

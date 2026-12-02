@@ -83,6 +83,7 @@ class ProviderAccountInfo {
     required this.access,
     required this.status,
     this.programVersion,
+    this.connectionRevision,
   });
 
   factory ProviderAccountInfo.fromJson(Json json) => ProviderAccountInfo(
@@ -91,6 +92,7 @@ class ProviderAccountInfo {
     access: asStr(json['access']),
     status: asStr(json['status']),
     programVersion: asString(json['program_version']),
+    connectionRevision: asInt(json['connection_revision']),
   );
 
   final String id;
@@ -98,6 +100,7 @@ class ProviderAccountInfo {
   final String access;
   final String status;
   final String? programVersion;
+  final int? connectionRevision;
 
   bool get connected => status == 'connected';
 }
@@ -169,6 +172,8 @@ Future<Json> fetchProviderUsage(
   await api.get(
     '${providerAccountPath(provider, account)}/usage',
     query: {'agent_id': ?agentId},
+    // The first reader can wait for the workspace and the provider program.
+    timeout: const Duration(seconds: 95),
   ),
 );
 

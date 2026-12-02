@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/features/agents/settings/model_section.dart';
 import 'package:lonora/features/cards/owner_action_card.dart';
+import 'package:lonora/features/settings/integrations/integrations_data.dart';
+import 'package:lonora/features/settings/integrations/provider_accounts_page.dart';
 import 'package:lonora/features/settings/integrations/provider_usage_view.dart';
 import 'package:lonora/features/settings/integrations/providers_page.dart';
 import 'package:lonora/features/settings/settings_common.dart';
@@ -41,6 +43,78 @@ void main() {
       .15,
     );
     expect(leastProviderAllowance(reading([])), isNull);
+  });
+
+  for (final account in ['legacy', 'named-chatgpt']) {
+    testWidgets('ChatGPT shows unreported usage for $account', (tester) async {
+      final legacy = account == legacyProviderAccount;
+      final api = await setUpExtServices(
+        (api) => api.on(
+          'GET /providers/$chatgptProvider/accounts/$account/usage',
+          (_) => reading([]),
+        ),
+      );
+      await pumpExt(
+        tester,
+        extStore(),
+        ProviderAccountsPage(
+          initial: ProviderStatus(
+            id: chatgptProvider,
+            configured: true,
+            supportsAccounts: true,
+            legacyConfigured: legacy,
+            signIn: legacy ? {'signed_in': true} : null,
+            accounts: [
+              if (!legacy)
+                ProviderAccountInfo(
+                  id: account,
+                  name: 'ChatGPT at work',
+                  access: 'subscription',
+                  status: 'connected',
+                ),
+            ],
+          ),
+        ),
+      );
+      expect(
+        api.callsTo(
+          'GET',
+          '/providers/$chatgptProvider/accounts/$account/usage',
+        ),
+        hasLength(1),
+      );
+      expect(find.text('Manage usage'), findsOneWidget);
+      expect(find.text('This provider does not report usage.'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a concurrent first read waits for the shared usage result', (
+    tester,
+  ) async {
+    var pending = true;
+    await setUpExtServices(
+      (api) => api.on(
+        'GET /providers/$providerId/accounts/$providerAccount/usage',
+        (_) => pending
+            ? {'kind': 'subscription', 'state': 'checking', 'windows': []}
+            : reading([window('short', .8)]),
+      ),
+    );
+    await pumpExt(
+      tester,
+      extStore(),
+      const SettingsPageScaffold(
+        title: 'Lonora',
+        children: [
+          AccountUsageView(provider: providerId, account: providerAccount),
+        ],
+      ),
+    );
+    expect(find.text('This provider does not report usage.'), findsNothing);
+    pending = false;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('80%'), findsOneWidget);
   });
 
   final states = {
