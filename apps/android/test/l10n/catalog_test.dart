@@ -30,16 +30,24 @@ void main() {
     expect(count('apps/mobile/lib/incoming-call-labels.json'), 16);
     expect(count('apps/mobile/lib/attention-labels.ts'), 27 + 4);
 
+    const nativeLabels = 58;
+    const nativeAttentionLabels = 1;
     for (final lang in [ar, en]) {
       final keys = lang.keys;
       expect(keys.length, manifest['total']);
-      expect(keys.length, 590 + 176 + 2 + 16 + 31);
+      expect(
+        keys.length,
+        590 + 176 + 2 + 16 + 31 + nativeLabels + nativeAttentionLabels,
+      );
       expect(keys.where((k) => k.startsWith('sh_')).length, 176 + 2);
       expect(keys.where((k) => k.startsWith('incoming.')).length, 16);
-      expect(keys.where((k) => k.startsWith('attention.')).length, 31);
+      expect(
+        keys.where((k) => k.startsWith('attention.')).length,
+        31 + nativeAttentionLabels,
+      );
       expect(
         keys.where((k) => !k.contains('.') && !k.startsWith('sh_')).length,
-        590,
+        590 + nativeLabels,
       );
     }
   });

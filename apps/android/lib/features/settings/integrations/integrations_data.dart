@@ -130,7 +130,7 @@ Future<Json> providerLogin(
   return asJson(
     action == 'sign-out'
         ? await api.post(path, body)
-        : await api.postWithin(path, body, const Duration(minutes: 4)),
+        : await api.postProviderOperation(path, body),
   );
 }
 
@@ -140,10 +140,9 @@ Future<Json> providerSecretCard(String provider, String account) async =>
     );
 
 Future<void> refreshProviderAccount(String provider, String account) async {
-  await api.postWithin(
+  await api.postProviderOperation(
     '${providerAccountPath(provider, account)}/refresh',
     const <String, Object?>{},
-    const Duration(minutes: 4),
   );
 }
 

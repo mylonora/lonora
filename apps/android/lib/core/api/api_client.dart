@@ -141,6 +141,11 @@ class ApiClient {
   /// method, so the test fakes' `post` overrides stay valid.
   Future<dynamic> postWithin(String path, Object body, Duration timeout) =>
       _send('POST', path, body: body, timeout: timeout);
+
+  /// Connecting or refreshing a provider may start a workspace and install its program.
+  Future<dynamic> postProviderOperation(String path, Object body) =>
+      _send('POST', path, body: body, timeout: const Duration(minutes: 4));
+
   Future<dynamic> put(String path, [Object? body]) =>
       _send('PUT', path, body: body ?? const <String, Object?>{});
   Future<dynamic> patch(String path, [Object? body]) =>
