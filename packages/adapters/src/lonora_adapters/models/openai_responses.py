@@ -130,6 +130,8 @@ class OpenAIResponsesAdapter(BaseModelAdapter):
     ) -> dict[str, Any]:
         instructions, items = response_input(messages, NAMESPACE if self.chatgpt_plan else None)
         payload: dict[str, Any] = {"model": model, "input": items, "stream": True, "store": False}
+        if self.reasoning_effort:
+            payload["reasoning"] = {"effort": self.reasoning_effort}
         if instructions:
             payload["instructions"] = instructions
         if tools:

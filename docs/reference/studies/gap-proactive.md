@@ -232,7 +232,7 @@ saving a key withdraws the item and the routine fires on its next tick.
 ### 3.3 [P2, S, adopt] Tell a late routine run that it is late
 
 **Today.** The routine Run carries `routine_id` and `origin_thread_id` only. After downtime, a suspension and
-`lonora quiesce` (Amendment 3.9), or a weekend update window (DECISIONS D11), `enqueue_routine` collapses the missed
+`lonora quiesce` (Amendment 3.9), `enqueue_routine` collapses the missed
 occurrences into one wake that starts at once, with nothing saying it was due hours ago. A "check positions before the
 London open" run then starts mid-session and believes it is on time.
 
@@ -422,7 +422,7 @@ Lonora's `profile_taint.py` mark is read only by the owner-profile check, which 
 
 **S4. Keyed job queue and reconciler (RKZ), due-timer primitive (OMB).** Lonora polls the database in each step with
 `FOR UPDATE SKIP LOCKED`; the database is the only truth, so there is no lost job to reconcile. OMB's due timer exists
-for laptop sleep; Lonora runs on an always-on server or one VM per customer (DECISIONS D1).
+for laptop sleep; Lonora runs as an always-on service (D48).
 
 **S5. Per-routine model pin (RKZ).** 12.3: the owner assigns the model per agent from chat, and `owner_message_id`
 gates model assignment (14.3.5). An agent pinning its own routine model would bypass that. Only by owner amendment.
@@ -448,5 +448,4 @@ background questions are already in the attention view (11.7) and copied into th
   name, or `lonora_trading/opportunities.py`. Nothing was run; the overlap (3.1) and failure (3.2) gaps come from
   reading `enqueue_routine`, `claim_next`, `plan_failure` and `classify_attention`, and each has a test proposed that
   would confirm it before any fix.
-- The Lonora Cloud documents add nothing specific to proactivity except D1 (one VM per customer, always on), D6/D41 (the
-  customer's own key, which makes 3.2 more important) and D11 (weekend update window, which makes 3.3 more useful).
+- Cloud keeps installations running on the shared host (D48), and each customer provides access to their own model providers (D6, D41).

@@ -31,6 +31,45 @@ class Supervisor:
         return httpx.Response(200, content=json.dumps(listing))
 
 
+@pytest.mark.asyncio
+async def test_cloud_program_start_upgrades_an_already_running_workspace_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    supervisor = Supervisor()
+    supervisor.up = True
+    workspace = WorkspaceClient(transport=httpx.MockTransport(supervisor.handle))
+    monkeypatch.setenv("LONORA_BROKER_PROVISIONER_URL", "https://cloud.example/api/broker")
+    monkeypatch.setenv("LONORA_BROKER_PROVISIONER_KEY", "installation-test-key")
+    operations: list[str] = []
+
+    def installation(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://cloud.example/api/installation"
+        assert request.headers["authorization"] == "Bearer installation-test-key"
+        operations.append(json.loads(request.content)["op"])
+        supervisor.up = True
+        return httpx.Response(200, json={"ok": True})
+
+    real_client = httpx.AsyncClient
+
+    def client(**kwargs: Any) -> httpx.AsyncClient:
+        kwargs.setdefault("transport", httpx.MockTransport(installation))
+        return real_client(**kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+    assert await workspace.ensure_running()
+    assert operations == []
+    assert await asyncio.gather(
+        workspace.ensure_provider_running(), workspace.ensure_provider_running()
+    ) == [
+        True,
+        True,
+    ]
+    assert operations == ["workspace_start_program"]
+    supervisor.up = False
+    assert await workspace.ensure_running()
+    assert operations == ["workspace_start_program", "workspace_start"]
+
+
 async def tick(gateway: Any, liveness: Liveness) -> None:
     """One run of the real `workspace` step under the Gateway's step runner."""
     spec = StepSpec("workspace", 10, 60, critical=False)

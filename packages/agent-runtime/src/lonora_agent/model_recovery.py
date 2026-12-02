@@ -163,6 +163,13 @@ def plan_failure(
     """Record the failure in ``state`` and decide what the Run does next."""
     record = recovery_state(state)
     reason = error.reason if isinstance(error, ModelProviderError) else None
+    moment = now or utcnow()
+    if (
+        isinstance(error, ModelProviderError)
+        and (hold := error.availability)
+        and hold.until > moment
+    ):
+        return Decision("retry", not_before=hold.until)
     if reason in {FailureReason.CONTEXT_OVERFLOW, FailureReason.PAYLOAD_TOO_LARGE}:
         retries = int(record.get("overflow_retries") or 0)
         scale = input_scale(state)
@@ -174,7 +181,6 @@ def plan_failure(
     if not is_transient(error):
         return Decision("raise")
     failures = int(record.get("failures") or 0) + 1
-    moment = now or utcnow()
     record.update(
         failures=failures,
         code=error.code,

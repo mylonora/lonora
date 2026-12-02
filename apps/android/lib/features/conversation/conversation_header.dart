@@ -72,6 +72,7 @@ class ConversationHeader extends StatelessWidget {
     this.home = false,
     this.safety,
     this.status,
+    this.providerUsage,
   });
 
   final String threadId;
@@ -96,6 +97,7 @@ class ConversationHeader extends StatelessWidget {
   /// The agent's status line ([AgentStatusLine]), under the capsule while shown (never with the
   /// pill).
   final Widget? status;
+  final Widget? providerUsage;
 
   @override
   Widget build(BuildContext context) {
@@ -197,8 +199,12 @@ class ConversationHeader extends StatelessWidget {
                   onTap: () => _actions(capsule),
                 ),
               ),
-              trailing: a != null && callable
-                  ? CircleIconButton(
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ?providerUsage,
+                  if (a != null && callable)
+                    CircleIconButton(
                       icon: const Icon(FIcons.phone),
                       semanticLabel: l10n.t('callAgent'),
                       onTap: () => VoiceCalls.start(
@@ -206,8 +212,9 @@ class ConversationHeader extends StatelessWidget {
                         agentId: a.id,
                         threadId: threadId,
                       ),
-                    )
-                  : null,
+                    ),
+                ],
+              ),
             ),
             ?safety,
             ?status,

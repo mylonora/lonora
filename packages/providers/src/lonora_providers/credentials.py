@@ -26,6 +26,11 @@ class ProviderCredentials:
         self.db, self.store = db, store
 
     async def connection(self, provider: str) -> tuple[str, str | None]:
+        return await self.connection_for_account(provider, None)
+
+    async def connection_for_account(
+        self, provider: str, account_id: str | None = None
+    ) -> tuple[str, str | None]:
         """The provider's key and, for a provider with an owner endpoint, the base URL that
         key belongs to, read consistently: the record is read before and after the key is
         decrypted, so a card saved meanwhile (a rotation keeps the secret's id) never
@@ -35,14 +40,19 @@ class ProviderCredentials:
         failing every route that lists it. The ChatGPT plan's is a fresh access token of
         the owner's sign-in, with OpenAI's public API."""
         if provider in SIGN_IN:
-            sign_in = self.sign_in()
+            sign_in = self.sign_in(account_id)
             token = await sign_in.access_token()
             await sign_in.keep_models_fresh(token)
             return token, RESOURCE
+        if account_id is not None and provider not in OWNER_ENDPOINT:
+            saved = await self._saved(provider, account_id)
+            if saved is None:
+                raise LonoraError("model_not_configured", 409)
+            return await self.store.read(saved.secret_id), None
         if provider not in OWNER_ENDPOINT:
             return await self.resolve(provider), None
         prefix = "LONORA_" + provider.upper()
-        saved = await self._saved(provider)
+        saved = await self._saved(provider, account_id)
         key: str | None = None
         for _ in range(READ_ATTEMPTS):
             if saved is None:
@@ -50,14 +60,16 @@ class ProviderCredentials:
             # The key is decrypted in its own read: the record is read again after it,
             # and the pair is used only if a card saved meanwhile changed neither.
             key = await self.store.read(saved.secret_id)
-            again = await self._saved(provider)
+            again = await self._saved(provider, account_id)
             if again == saved:
                 break
             saved, key = again, None
         else:
             raise LonoraError("model_not_configured", 409)
         if saved is not None:
-            url = saved.url or _deployment(prefix + "_BASE_URL")
+            url = saved.url or (_deployment(prefix + "_BASE_URL") if account_id is None else None)
+        elif account_id is not None:
+            raise LonoraError("model_not_configured", 409)
         else:
             key, url = _deployment(prefix + "_API_KEY"), _deployment(prefix + "_BASE_URL")
         if not key or not url:
@@ -69,20 +81,20 @@ class ProviderCredentials:
             log.warning("model_endpoint_unsafe provider=%s", provider)
             raise LonoraError("model_not_configured", 409) from None
 
-    async def _saved(self, provider: str) -> SavedKey | None:
+    async def _saved(self, provider: str, account_id: str | None = None) -> SavedKey | None:
         async with self.db.sessions() as session:
-            return await saved_key(session, provider)
+            return await saved_key(session, provider, account_id)
 
-    def sign_in(self) -> ChatGptSignIn:
+    def sign_in(self, account_id: str | None = None) -> ChatGptSignIn:
         """The owner's ChatGPT sign-in; only the encrypted store holds it."""
         if not isinstance(self.store, EncryptedSecretStore):
             raise LonoraError("model_not_configured", 409)
-        return ChatGptSignIn(self.store)
+        return ChatGptSignIn(self.store, account_id)
 
-    async def model_refused(self, provider: str, model: str) -> None:
+    async def model_refused(self, provider: str, model: str, account_id: str | None = None) -> None:
         """A model the signed-in account refused at run time leaves its list."""
         if provider in SIGN_IN:
-            await self.sign_in().refuse_model(model)
+            await self.sign_in(account_id).refuse_model(model)
 
     async def resolve(self, provider: str) -> str:
         if provider in OWNER_ENDPOINT or provider in SIGN_IN:

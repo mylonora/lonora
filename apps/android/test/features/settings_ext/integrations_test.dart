@@ -336,6 +336,7 @@ void main() {
       expect(find.text('OpenAI'), findsOneWidget);
       expect(find.text('Anthropic'), findsOneWidget);
       expect(find.text('Not configured'), findsNWidgets(3));
+      expect(find.text('This provider does not report usage.'), findsOneWidget);
       expect(find.text('Manage usage'), findsOneWidget);
       expect(find.textContaining('owner@example.com'), findsOneWidget);
       // It opens the browser: the up-right arrow, never the chevron.

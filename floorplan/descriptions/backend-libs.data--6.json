@@ -31,6 +31,10 @@
     "packages/db/src/lonora_db/workspace_wakes.py": {
       "name": "Workspace wakes store",
       "description": "Handles the `lonora wake` command that wakes an agent by its handle."
+    },
+    "packages/db/src/lonora_db/provider_usage.py": {
+      "name": "Subscription allowance cache",
+      "description": "Keeps reported usage windows, shares reads and backs off per connection."
     }
   }
 }

@@ -74,6 +74,7 @@ class BaseModelAdapter:
             timeout=httpx.Timeout(90, connect=15), follow_redirects=False
         )
         self.owns_client = client is None
+        self.reasoning_effort: str | None = None
 
     def auth_headers(self) -> dict[str, str]:
         """The API key in the header the provider documents for API keys."""

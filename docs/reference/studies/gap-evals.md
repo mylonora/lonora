@@ -30,7 +30,7 @@ Binding constraints applied throughout:
 | 15 | A loopback HTTP model emulator for a few end-to-end trading journeys (split tool arguments, disconnect mid-stream after a trade call) | adapt | P3 | rakazo | M | no | new `tests/model_emulator.py`, `packages/providers`, `packages/adapters/src/lonora_adapters/models/` | 6.3, 6.4, 17 |
 | 16 | A per-model qualification report for the providers in §12, for information only and never a limit on assignment | adapt | P3 | neither (both lack it) | M | no (yes if shown to customers) | `scripts/agent_eval/run.py`, `docs/agent-eval.md` | 12.1, 12.3, P1, D41 |
 | 17 | A simulated owner (a second model, Arabic, private brief) for the live run of §16 | adapt | P3 | rakazo | L | no | `scripts/agent_eval/acceptance.py` | 16, 17, 5.3.3 |
-| 18 | Weekly capped exploratory QA of the web and Android clients on a seeded stack with the fake terminal | adapt | P3 | rakazo | M | **yes** | new `scripts/exploratory_qa/`, `playwright.config.mjs` | 17 (RTL), P5, 10, D36 |
+| 18 | Weekly capped exploratory QA of the web and Android clients on a seeded stack with the fake terminal | adapt | P3 | rakazo | M | **yes** | new `scripts/exploratory_qa/`, `playwright.config.mjs` | 17 (RTL), P5, 10, D49 |
 | A1 | Owner's own Arabic case bank, with the forbidden vocabulary derived from code | already-better | – | both | – | – | `scripts/agent_eval/score.py`, `tests/fixtures/agent_eval/scenarios.json` | 5.3, 17 |
 | A2 | Expected failures held strictly in both directions (`BASELINE.json`, acceptance `defects`) | already-better | – | both | – | – | `tests/test_agent_eval.py`, `tests/test_acceptance_scenario.py` | 14.1.2 |
 | A3 | Structural probes: the ideal calls with no model ("would the product deliver?") | already-better | – | both | – | – | `scripts/agent_eval/run.py --probe` | 16 |
@@ -236,7 +236,7 @@ Each item gives the verdict, why, the files it touches, the VISION clauses invol
 - Grade from the fake terminal and the product state, never from the agent's own claims (rakazo: "the bot's claims are not evidence"; §5.3.3).
 
 **18. Weekly capped exploratory QA** (adapt, P3, M, owner decision)
-- A model drives the web client and the Android client (D36: the app is the product) on a seeded stack with the fake terminal, in Arabic RTL, with budget, step and issue caps.
+- A model drives the web client and the Android client (D49: the app is the product) on a seeded stack with the fake terminal, in Arabic RTL, with budget, step and issue caps.
 - A second job with no model access files the issues.
 - It needs a runner and a spend decision.
 

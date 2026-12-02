@@ -50,7 +50,7 @@ without rewriting them; fewer tokens; fewer mistakes.
   Unix user and exposes its tools through the same bridge after the owner's trust message. The server never runs as the
   Gateway user (the current rule) and never receives broker-destination secrets.
 - Plugin bundles (skills + MCP servers installed together) and a skills catalogue installable from chat, as in nanobot
-  (`nanobot/agent/plugins.py`, `nanobot/webui/skills_marketplace.py`), are the second step (cloud decision D35).
+  (`nanobot/agent/plugins.py`, `nanobot/webui/skills_marketplace.py`), are the second step in this proposal.
 
 ### G3 — Reaching any server
 Today the relay refuses bare IP addresses and client-first protocols other than TLS, HTTP and SSH. That covers every

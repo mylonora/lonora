@@ -3,6 +3,7 @@ from typing import Any
 
 from lonora_contracts.account import Order, Position
 from lonora_contracts.domain import Contract, utcnow
+from lonora_contracts.runs import DEVICE_CONNECTOR
 from lonora_contracts.trading import (
     AnnotatedTradeRequest,
     TradeAnnotation,
@@ -410,6 +411,7 @@ async def approved_execution(
     provisional = False
     async with context.db.sessions() as reader:
         origin = await require_lease(reader, context.lease)
+        outside = origin.trigger == DEVICE_CONNECTOR
         # Shadow trading is removed (Q57): a Run started in it never asks or sends.
         if origin.model_metadata.get("execution_mode", "live") != "live":
             raise LonoraError("shadow_execution_forbidden", 403)
@@ -432,7 +434,7 @@ async def approved_execution(
                 await available_authority(reader, context.owner_id, origin, request)
                 for request in authority_requests
             ]
-            if not gate_only and level == "autonomous"
+            if not (gate_only or outside) and level == "autonomous"
             else []
         )
     if grants and all(grants) and not provisional:
@@ -450,7 +452,9 @@ async def approved_execution(
     adding: list[TradeRequest] = []
     on_ask_tickets: list[TradeRequest] = []
     owner_message = await run_owner_message(context)
-    reusing = previous is None and not gate_only and await reused_card(context, requests)
+    reusing = (
+        previous is None and not (gate_only or outside) and await reused_card(context, requests)
+    )
     if previous is None and not gate_only and not reusing:
         # Full executes on its own; Ask asks only for requests that add risk (4.1).
         # A request already journaled is answered from its record (the door's idempotency),
@@ -468,7 +472,9 @@ async def approved_execution(
                 # Never a card for new risk from a paused agent: the door refuses it (4.7.1).
                 paused = await acting_agent(reader, context.owner_id, context.agent_id)
                 require_pause_allows(paused, reduces=False)
-        if not adding or (mode == "full" and not any(r in on_ask_tickets for r in adding)):
+        if not outside and (
+            not adding or (mode == "full" and not any(r in on_ask_tickets for r in adding))
+        ):
             return await direct_execution(
                 context, requests, owner_message_id=owner_message, annotation=annotation
             )
@@ -522,7 +528,7 @@ async def approved_execution(
                 raise LonoraError("agent_thread_mismatch", 409)
             await require_lease(session, context.lease, lock=True)
             row = await session.get(TradeApprovalRow, approval_id)
-            if row is None and not gate_only:
+            if row is None and not (gate_only or outside):
                 row = await reviewed_approval(session, context, requests)
                 if row is not None:
                     approval_id = row.id
@@ -530,7 +536,7 @@ async def approved_execution(
                 if reusing:
                     raise ReusedCardEnded
                 if (
-                    not gate_only
+                    not (gate_only or outside)
                     and mode != "full"
                     and not any(r in on_ask_tickets for r in adding)
                     and await trading_mode(session, context.owner_id, context.agent_id) == "full"

@@ -26,7 +26,7 @@
     { "id": "backend-libs", "label": "Server building blocks", "kind": "library", "summary": "The shared Python pieces the server and worker are built from, grouped by what they do." },
 
     { "id": "backend-libs.agent", "parent": "backend-libs", "label": "Agent engine", "kind": "library", "summary": "Runs each agent: its reasoning loop, its memory and its scheduled routines." },
-    { "id": "backend-libs.agent.runtime", "parent": "backend-libs.agent", "label": "Agent runner", "kind": "library", "summary": "Runs an agent's reasoning loop and carries out what it decides.", "paths": ["packages/agent-runtime"] },
+    { "id": "backend-libs.agent.runtime", "parent": "backend-libs.agent", "label": "Agent runner", "kind": "library", "summary": "Runs an agent's reasoning loop, supplies its built-in skills and carries out what it decides.", "paths": ["packages/agent-runtime"] },
     { "id": "backend-libs.agent.memory", "parent": "backend-libs.agent", "label": "Memory", "kind": "library", "summary": "What each agent remembers between conversations.", "paths": ["packages/memory"] },
     { "id": "backend-libs.agent.automation", "parent": "backend-libs.agent", "label": "Scheduled routines", "kind": "library", "summary": "Work agents do on a schedule, without being asked each time.", "paths": ["packages/automation"] },
 

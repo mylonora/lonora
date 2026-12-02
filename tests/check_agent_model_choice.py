@@ -307,7 +307,11 @@ async def main() -> None:
         )
         assert "mode" not in facts and "allowed" not in facts, facts
         assert facts["answering"]["model"] == DEFAULT.model and facts["chosen_by"] == "owner"
-        assert facts["matches"][0] == {**OPUS.model_dump(), "name": "Claude Opus 4.5 (latest)"}
+        assert facts["matches"][0] == {
+            **OPUS.model_dump(),
+            "name": "Claude Opus 4.5 (latest)",
+            "reasoning_levels": ["low", "medium", "high"],
+        }, facts
         guessed = await call(context, {"model": {"provider": "anthropic", "model": "claude-haiku"}})
         assert guessed["code"] == "model_not_in_catalog", guessed
         assert guessed["closest"][0] == {**HAIKU.model_dump(), "name": "Claude Haiku 4.5 (latest)"}

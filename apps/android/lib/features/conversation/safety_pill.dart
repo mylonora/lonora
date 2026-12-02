@@ -123,6 +123,8 @@ class AgentReadiness extends ChangeNotifier {
         k == 'owner_action.updated' ||
         k == 'account_authority.updated' ||
         k == 'agent.updated' ||
+        k == 'agent.model.updated' ||
+        k == 'attention.updated' ||
         k.startsWith('task.') ||
         k.startsWith('watch.') ||
         k.startsWith('market_watches.'))) {

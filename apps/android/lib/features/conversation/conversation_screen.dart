@@ -33,6 +33,9 @@ import '../cards/owner_action_card.dart' show TimelineCardJumpNotification;
 import '../cards/thread_cards.dart';
 import '../rich/rich_content_view.dart';
 import '../rich/rich_parts.dart' show CallPart, drawnSlots, validateRichContent;
+import '../settings/integrations/integrations_data.dart'
+    show legacyProviderAccount;
+import '../settings/integrations/provider_usage_view.dart';
 import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
 import 'agent_status_line.dart';
@@ -952,6 +955,37 @@ class _ConversationScreenState extends State<ConversationScreen>
                           callable:
                               agent != null && !agent.paused && !unavailable,
                           home: widget.home,
+                          providerUsage: safety != null
+                              ? ListenableBuilder(
+                                  listenable: safety,
+                                  builder: (context, _) {
+                                    final state = safety.state;
+                                    final limit = asJson(
+                                      state?['provider_limit'],
+                                    );
+                                    final model = limit.isEmpty
+                                        ? asJson(state?['current_model'])
+                                        : limit;
+                                    final provider = asStr(model['provider']);
+                                    final account =
+                                        asString(model['account_id']) ??
+                                        (provider == chatgptProvider
+                                            ? legacyProviderAccount
+                                            : null);
+                                    if (account == null) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final backup = asJson(limit['using']);
+                                    return AccountUsageView(
+                                      provider: provider,
+                                      account: account,
+                                      agentId: agent?.id,
+                                      backup: asString(backup['model']),
+                                      ring: true,
+                                    );
+                                  },
+                                )
+                              : null,
                           safety: safety != null && _safetyShown
                               ? SafetyPill(
                                   controller: safety,

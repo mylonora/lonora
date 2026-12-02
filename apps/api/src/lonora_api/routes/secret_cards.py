@@ -33,7 +33,7 @@ from lonora_contracts.model_routing import PROVIDER_KEY_NAMES
 from lonora_contracts.owner_actions import SecretCardSave
 from lonora_core.user_error import LonoraError
 from lonora_db.integrations import feed_host, source_url
-from lonora_db.model_credentials import CONNECTION_SETTING
+from lonora_db.model_credentials import connection_setting
 from lonora_db.owner_actions import (
     confirm_in_thread,
     continue_after_card,
@@ -44,10 +44,12 @@ from lonora_db.owner_actions import (
     settle,
     supersede_subject,
 )
+from lonora_db.provider_accounts import provider_account, put_provider_account
 from lonora_db.schema import IntegrationRow, OwnerActionRow
 from lonora_db.secret_cards import card_values, free_names, save_values, secret_stale_reason
 from lonora_db.secrets import BROKER, WORKSPACE
 from lonora_db.transactions import SettingsRepository
+from lonora_providers.catalog import catalog_key
 from lonora_providers.key_check import REJECTED, check_key
 from lonora_providers.registry import OWNER_ENDPOINT, SIGN_IN, model_adapter
 from lonora_security.network import compatible_endpoint, endpoint_sha256
@@ -112,14 +114,16 @@ async def save_secret(
             result = await save_values(session, row, body.values, write)
         elif target == "model_provider":
             provider = row.payload["details"]["provider"]
-            result = await save_model_key(session, store, row, card_values(row, body.values))
+            result = await save_model_key(
+                session, store, row, card_values(row, body.values), checked
+            )
             if provider in OWNER_ENDPOINT:
                 result["catalog"] = None if catalog is None else len(catalog)
                 # This key's catalog, empty when it could not be read: never the catalog
                 # of the key it replaced.
                 await SettingsRepository().put(
                     session,
-                    "catalog:" + provider,
+                    "catalog:" + catalog_key(provider, row.payload["details"].get("account_id")),
                     {"models": [item.model_dump(mode="json") for item in catalog or []]},
                 )
             else:
@@ -228,17 +232,41 @@ async def save_model_key(
     store: EncryptedSecretStore,
     row: OwnerActionRow,
     values: dict[str, str],
+    checked: str,
 ) -> dict[str, Any]:
     """The key as the owner's workspace secret under the provider's usual name, and the
     record the router reads it by: that secret's id with the endpoint URL it belongs to."""
     provider = row.payload["details"]["provider"]
     name = PROVIDER_KEY_NAMES[provider]
     url = compatible_endpoint(values["URL"]) if "URL" in values else None
-    secret_id = await store.write_in_session(session, name, values["API_KEY"], WORKSPACE)
+    account_id = row.payload["details"].get("account_id")
+    scope = WORKSPACE
+    if account_id is not None:
+        account = await provider_account(session, row.owner_id, account_id, lock=True)
+        if account.provider != provider or account.access != "api_key":
+            raise LonoraError("provider_account_not_found", 404)
+        name, scope = "model_provider_" + account_id, "provider"
+        status = "needs_sign_in" if checked == "rejected" else "connected"
+        await put_provider_account(
+            session,
+            row.owner_id,
+            account.model_copy(
+                update={"status": status, "connection_revision": account.connection_revision + 1}
+            ),
+        )
+    secret_id = await store.write_in_session(session, name, values["API_KEY"], scope)
     await SettingsRepository().put(
-        session, CONNECTION_SETTING + provider, {"secret_id": secret_id, "url": url}
+        session, connection_setting(provider, account_id), {"secret_id": secret_id, "url": url}
     )
-    return {"target": "model_provider", "provider": provider, "configured": True, "saved": [name]}
+    result: dict[str, Any] = {
+        "target": "model_provider",
+        "provider": provider,
+        "configured": True,
+        "saved": [name] if account_id is None else [],
+    }
+    if account_id is not None:
+        result["account_id"] = account_id
+    return result
 
 
 async def connect(

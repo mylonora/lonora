@@ -35,6 +35,7 @@
   "mandate_proposed": "Una tarjeta de mandato espera tu toque en el chat: define si tu agente opera por su cuenta o te pregunta primero.",
   "gateway_stopped": "El servicio en segundo plano de Lonora se detuvo: los agentes, las rutinas, las vigilancias y las comprobaciones de operaciones no funcionan hasta que se reinicie.",
   "model_access_failed": "Un proveedor de modelos rechazó el trabajo en segundo plano, y las rutinas esperan hasta que se solucione. Revisa la clave del modelo en Ajustes.",
+  "provider_usage_limited": "Se alcanzó el límite de uso del proveedor",
   "model_access_failed_auth": "{provider} rechazó la clave del modelo: el trabajo en segundo plano se detuvo. Las rutinas esperan hasta que guardes una clave nueva, y Lonora lo intenta de nuevo de vez en cuando.",
   "model_access_failed_billing": "{provider} indica que se agotó el crédito o terminó el plan: el trabajo en segundo plano se detuvo. Las rutinas esperan y Lonora lo intenta de nuevo de vez en cuando, así que se reanudan cuando se recargue la cuenta.",
   "model_access_failed_permission": "Puede que la clave de {provider} no pueda usar este modelo: el trabajo en segundo plano con él se detuvo. Sus rutinas esperan hasta que elijas otro modelo o el proveedor permita este, y Lonora lo intenta de nuevo de vez en cuando.",

@@ -1,4 +1,5 @@
 from collections.abc import Callable, Collection, Sequence
+from functools import partial
 from time import monotonic
 from typing import Any
 
@@ -180,7 +181,14 @@ async def model_turn(
         publication = publication_for(turn_id, streaming, projector)
 
     try:
-        reply, selection = await context.router.complete(
+        complete = context.router.complete
+        if profile := getattr(context, "run_model_preference", None):
+            complete = partial(complete, run_preference=profile)
+        programs = getattr(context, "workspace_programs", None)
+        if programs is not None:
+            programs.settle(messages, request_messages)
+            complete = partial(complete, workspace_adapter=programs.adapter)
+        reply, selection = await complete(
             capability,
             # Failures in words: the canonical ``messages`` keep their codes for the gates.
             failure_view(request_messages),
@@ -223,6 +231,7 @@ async def model_turn(
             selection.model,
             reply.usage,
             context_budget=reply.provider_metadata.get("context_budget", {}),
+            account_id=selection.account_id,
         ),
     )
     public_ids = public_broker_ids(messages)

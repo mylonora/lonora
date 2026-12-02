@@ -190,6 +190,10 @@ async def usage_groups(
     end: datetime,
     zone: ZoneInfo | None,
     agent_id: str | None = None,
+    *,
+    provider_id: str | None = None,
+    account_id: str | None = None,
+    legacy_account: bool = False,
 ) -> Sequence[RowMapping]:
     """Requests in ``[start, end)`` per agent, provider and model; with ``zone``, also per
     local hour (``local_hour``, a naive wall-clock time in that zone)."""
@@ -220,7 +224,42 @@ async def usage_groups(
     )
     if agent_id is not None:
         query = query.where(UsageRow.agent_id == agent_id)
+    if provider_id is not None:
+        query = query.where(UsageRow.payload["provider"].as_string() == provider_id)
+    if account_id is not None:
+        query = query.where(UsageRow.payload["account_id"].as_string() == account_id)
+    elif legacy_account:
+        query = query.where(UsageRow.payload["account_id"].as_string().is_(None))
     return (await session.execute(query)).mappings().all()
+
+
+async def account_totals(
+    session: AsyncSession,
+    owner_id: str,
+    provider_id: str,
+    account_id: str | None,
+    now: datetime,
+    agent_id: str | None = None,
+) -> dict[str, Any]:
+    zone = await owner_zone(session, owner_id, None)
+    period = windows("day", zone, now)
+    result: dict[str, Any] = {"timezone": zone.key}
+    for label, start in (("today", period.start), ("month", period.month_start)):
+        tally = Tally()
+        for row in await usage_groups(
+            session,
+            owner_id,
+            start,
+            now,
+            None,
+            agent_id,
+            provider_id=provider_id,
+            account_id=account_id,
+            legacy_account=account_id is None,
+        ):
+            tally.add(row)
+        result[label] = tally.figures()
+    return result
 
 
 @dataclass(frozen=True)

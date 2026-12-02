@@ -1,8 +1,8 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from .domain import Contract
 
@@ -11,8 +11,21 @@ from .domain import Contract
 # "openai_chatgpt" is the owner's ChatGPT plan, connected with Sign in with ChatGPT
 # (VISION Amendment 4): no key, so it has no name below.
 ProviderId = Literal[
-    "openai", "openai_chatgpt", "anthropic", "deepseek", "zai", "openrouter", "openai_compatible"
+    "openai",
+    "openai_chatgpt",
+    "anthropic",
+    "deepseek",
+    "zai",
+    "openrouter",
+    "openai_compatible",
+    "claude_subscription",
+    "gemini_subscription",
+    "grok_subscription",
+    "opencode",
 ]
+WORKSPACE_PROVIDERS = frozenset(
+    {"claude_subscription", "gemini_subscription", "grok_subscription", "opencode"}
+)
 # A model provider's key is the owner's workspace secret under the provider's usual
 # environment-variable name (lead decision Q14 (b)), the name a command-line tool
 # expects (12.2). The router reads it on the server.
@@ -40,6 +53,21 @@ class Capability(StrEnum):
 class ModelSelection(Contract):
     provider: ProviderId
     model: str = Field(min_length=1, max_length=200)
+    account_id: str | None = Field(default=None, pattern=r"^[0-9a-f-]{36}$")
+    reasoning_effort: str | None = Field(default=None, min_length=1, max_length=40)
+    provider_options: dict[str, bool | str | int] = Field(default_factory=dict)
+
+    def identity(self) -> tuple[str, str, str | None]:
+        return self.provider, self.model, self.account_id
+
+    @model_serializer(mode="wrap")
+    def wire(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        value: dict[str, Any] = handler(self)
+        # Old profiles and tools retain the same two-field representation.
+        for key in ("account_id", "reasoning_effort", "provider_options"):
+            if not value.get(key):
+                value.pop(key, None)
+        return value
 
 
 class RoutingPolicy(Contract):
@@ -68,12 +96,22 @@ class AgentModelPreference(Contract):
 
     primary: ModelSelection | None = None
     fallbacks: list[ModelSelection] = Field(default_factory=list[ModelSelection], max_length=3)
+    backup_mode: Literal["automatic", "ordered"] | None = None
+
+    @model_serializer(mode="wrap")
+    def wire(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        value: dict[str, Any] = handler(self)
+        if self.backup_mode is None:
+            value.pop("backup_mode", None)
+        return value
 
     @model_validator(mode="after")
     def distinct_models(self) -> "AgentModelPreference":
         chosen = ([self.primary] if self.primary else []) + self.fallbacks
-        if len({(item.provider, item.model) for item in chosen}) != len(chosen):
+        if len({item.identity() for item in chosen}) != len(chosen):
             raise ValueError("agent_model_duplicate")
+        if self.backup_mode == "automatic" and self.fallbacks:
+            raise ValueError("automatic_backups_have_no_list")
         return self
 
 
@@ -105,3 +143,10 @@ class AgentModelRecord(Contract):
     chosen_by_agent_id: str | None = None
     previous: AgentModelPreference | None = None
     changed_at: datetime | None = None
+
+
+class ModelAvailabilityHold(Contract):
+    reason: Literal["rate_limit", "billing"]
+    until: datetime
+    reset_at: datetime | None = None
+    account_revision: int = Field(ge=0)

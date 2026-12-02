@@ -6,11 +6,14 @@ A file whose bytes are returned raw (an export) is refused when it carries a sec
 because bytes cannot be rewritten.
 """
 
+import asyncio
 import base64
 import codecs
+import json
 import os
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from lonora_core.user_error import LonoraError
@@ -147,10 +150,67 @@ class WorkspaceClient:
         # this class serves every concurrent run.
         self.socket_path = None if transport else socket_path
         self.fixed = transport
+        self.start_lock = asyncio.Lock()
+        self.program_memory_ready = False
 
     def present(self) -> bool:
         """Whether the supervisor's socket is there (presentation only)."""
         return self.socket_path is None or os.path.exists(self.socket_path)
+
+    def cloud_start_enabled(self) -> bool:
+        return bool(
+            os.environ.get("LONORA_BROKER_PROVISIONER_URL")
+            and os.environ.get("LONORA_BROKER_PROVISIONER_KEY")
+        )
+
+    async def ensure_provider_running(self) -> bool:
+        if self.cloud_start_enabled():
+            return await self._ensure_running(provider_program=True)
+        return await self.ensure_running()
+
+    async def ensure_running(self) -> bool:
+        return await self._ensure_running(provider_program=False)
+
+    async def _ensure_running(self, *, provider_program: bool) -> bool:
+        """Start the installation's workspace through its authenticated Cloud endpoint."""
+
+        async def running() -> bool:
+            if not self.present():
+                return False
+            try:
+                await self._call("GET", "/v1/health", None, 2)
+            except LonoraError:
+                return False
+            return True
+
+        async with self.start_lock:
+            if await running() and (not provider_program or self.program_memory_ready):
+                return True
+            if not self.cloud_start_enabled():
+                return False
+            url = os.environ["LONORA_BROKER_PROVISIONER_URL"]
+            key = os.environ["LONORA_BROKER_PROVISIONER_KEY"]
+            if urlsplit(url).scheme != "https":
+                return False
+            operation = "workspace_start_program" if provider_program else "workspace_start"
+            async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
+                try:
+                    result = await client.post(
+                        urljoin(url, "installation"),
+                        headers={"Authorization": "Bearer " + key},
+                        json={"op": operation},
+                    )
+                except httpx.HTTPError:
+                    return False
+            if result.status_code != 200:
+                return False
+            if provider_program:
+                self.program_memory_ready = True
+            for _ in range(24):
+                if await running():
+                    return True
+                await asyncio.sleep(0.5)
+            return False
 
     async def _call(
         self, method: str, path: str, body: dict[str, Any] | None, seconds: float
@@ -204,6 +264,77 @@ class WorkspaceClient:
             if isinstance(result.get(stream), str):
                 result[stream] = trailing(scan, result[stream])
         return scan.data(result)
+
+    async def stream_program(
+        self,
+        agent_id: str,
+        command: str,
+        *,
+        seconds: float,
+        environment: dict[str, str],
+    ) -> AsyncGenerator[bytes, None]:
+        """Yield the program's stdout over the supervisor socket, then check its exit status.
+
+        Consumers decode provider frames and project owner text before publishing anything.
+        """
+        transport = self.fixed or httpx.AsyncHTTPTransport(uds=self.socket_path or SOCKET)
+        parameters = {
+            "agent_id": agent_id,
+            "command": command,
+            "timeout_seconds": seconds,
+            "env": environment,
+        }
+        try:
+            async with (
+                httpx.AsyncClient(
+                    transport=transport, base_url="http://workspace", timeout=seconds + 30
+                ) as client,
+                client.stream("POST", "/v1/run/stream", json=parameters) as response,
+            ):
+                if response.status_code != 200:
+                    raise LonoraError("workspace_start_failed", 503)
+                async for line in response.aiter_lines():
+                    frame: dict[str, Any] = json.loads(line)
+                    if "stdout" in frame:
+                        yield base64.b64decode(frame["stdout"], validate=True)
+                    elif frame.get("timed_out"):
+                        raise LonoraError("workspace_program_timed_out", 504)
+                    elif frame.get("exit_code") == 0:
+                        return
+                    else:
+                        raise LonoraError("workspace_program_failed", 502)
+        except (httpx.TransportError, ValueError, UnicodeError, RecursionError):
+            raise LonoraError("workspace_program_disconnected", 502) from None
+        raise LonoraError("workspace_program_disconnected", 502)
+
+    async def install_provider_program(self, provider: str) -> str:
+        response = await self._call("POST", f"/v1/provider-program/{provider}/install", None, 240)
+        version = response.get("version")
+        if not isinstance(version, str):
+            raise LonoraError("provider_program_download_failed", 503)
+        return version
+
+    async def provider_login(
+        self,
+        agent_id: str,
+        provider: str,
+        operation: str,
+        *,
+        attempt_id: str | None = None,
+        code: str | None = None,
+    ) -> dict[str, Any]:
+        return await self._call(
+            "POST",
+            "/v1/provider-login",
+            {
+                "agent_id": agent_id,
+                "provider": provider,
+                "operation": operation,
+                "attempt_id": attempt_id,
+                "code": code,
+            },
+            55,
+        )
 
     async def processes(self, scan: SecretScan) -> dict[str, Any]:
         listing = await self._call("GET", "/v1/processes", None, 30)

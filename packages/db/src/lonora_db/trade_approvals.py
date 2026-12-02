@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Any
 
 from lonora_contracts.domain import utcnow
+from lonora_contracts.runs import DEVICE_CONNECTOR
 from lonora_contracts.trading import TradeRequest
 from lonora_core.user_error import LonoraError
 from lonora_session.idempotency import stable_id
@@ -243,7 +244,7 @@ async def withdraw_pending(
             row, run = await locked_approval(session, owner_id, identifier)
         except LonoraError:
             continue  # Its conversation was deleted: it can no longer be decided anyway.
-        if row.status != "pending":
+        if row.status != "pending" or (run is not None and run.trigger == DEVICE_CONNECTOR):
             continue
         await end_card(session, row, run, "withdrawn", withdrawn_prompt(row, mode))
         withdrawn.append(row)
@@ -272,6 +273,8 @@ async def end_card(
         wake_waiting_run(session, row, run)
         return
     if run is not None and run.status not in {"completed", "failed", "cancelled"}:
+        return
+    if run is not None and run.trigger == DEVICE_CONNECTOR:
         return
     run_id = stable_id(row.id, status)
     if row.thread_id is None or await session.get(RunRow, run_id) is not None:

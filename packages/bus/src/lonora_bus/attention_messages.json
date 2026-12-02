@@ -39,7 +39,8 @@
     "model_access_failed_billing": "نفد الرصيد لدى {provider} أو انتهت الخطة: توقّف العمل في الخلفية. تنتظر المهام المجدولة وتعيد لونورا المحاولة من حين لآخر، فتُستأنف بعد شحن الحساب.",
     "model_access_failed_permission": "لا يسمح مفتاح {provider} باستخدام هذا النموذج: توقّف العمل في الخلفية عليه. تنتظر مهامه المجدولة حتى تختار نموذجًا آخر أو يسمح المزوّد بهذا النموذج، وتعيد لونورا المحاولة من حين لآخر.",
     "model_access_failed_model_not_found": "لم يعد هذا النموذج متاحًا لدى {provider}: توقّف العمل في الخلفية عليه، وتنتظر مهامه المجدولة حتى تختار نموذجًا آخر.",
-    "model_access_endpoint": "نقطة الاتصال المتوافقة مع OpenAI"
+    "model_access_endpoint": "نقطة الاتصال المتوافقة مع OpenAI",
+    "provider_usage_limited": "بلغ المزوّد حدّ الاستخدام"
   },
   "en": {
     "super_bot_authorization": "An older authorization request was retired and granted nothing. Trading on its own needs a grant you sign for each agent.",
@@ -81,6 +82,7 @@
     "model_access_failed_billing": "{provider} reports the credit is spent or the plan has ended: background work stopped. Routines wait and Lonora tries again from time to time, so they resume once the account is topped up.",
     "model_access_failed_permission": "The {provider} key may not use this model: background work on it stopped. Its routines wait until you choose another model or the provider allows this one, and Lonora tries again from time to time.",
     "model_access_failed_model_not_found": "{provider} no longer offers this model: background work on it stopped, and its routines wait until you choose another model.",
-    "model_access_endpoint": "your OpenAI-compatible endpoint"
+    "model_access_endpoint": "your OpenAI-compatible endpoint",
+    "provider_usage_limited": "Provider usage limit reached"
   }
 }

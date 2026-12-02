@@ -7,7 +7,7 @@ name = "lonora-agent"
 version = "0.2.0"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["lonora-adapter-kit==0.2.0", "lonora-automation==0.2.0", "lonora-contracts==0.2.0", "lonora-core==0.2.0", "lonora-db==0.2.0", "lonora-llm-usage==0.2.0", "lonora-memory==0.2.0", "lonora-security==0.2.0", "lonora-session==0.2.0", "lonora-tools==0.2.0", "sqlalchemy[asyncio]>=2.0.36,<3", "PyYAML>=6,<7"]
+dependencies = ["fastapi>=0.115,<1", "httpx>=0.27,<1", "lonora-adapter-kit==0.2.0", "lonora-automation==0.2.0", "lonora-contracts==0.2.0", "lonora-core==0.2.0", "lonora-db==0.2.0", "lonora-llm-usage==0.2.0", "lonora-memory==0.2.0", "lonora-security==0.2.0", "lonora-session==0.2.0", "lonora-tools==0.2.0", "sqlalchemy[asyncio]>=2.0.36,<3", "PyYAML>=6,<7", "uvicorn[standard]>=0.30,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -17,6 +17,7 @@ where = ["src"]
 "share/lonora/system" = ["packages/agent-runtime/resources/system/lonora.md", "packages/agent-runtime/resources/system/manifest.json"]
 "share/lonora/constitution" = ["packages/agent-runtime/resources/constitution/collaboration-policy.md", "packages/agent-runtime/resources/constitution/identity.md", "packages/agent-runtime/resources/constitution/memory-policy.md", "packages/agent-runtime/resources/constitution/security-policy.md", "packages/agent-runtime/resources/constitution/tool-policy.md", "packages/agent-runtime/resources/constitution/trading-policy.md"]
 "share/lonora/prompts" = ["packages/agent-runtime/resources/prompts/*.md"]
+"share/lonora/device-connector" = ["packages/agent-runtime/resources/device-connector/README.md", "packages/agent-runtime/resources/device-connector/lonora-device.py"]
 "share/lonora/skills/candles-and-breakouts" = ["packages/agent-runtime/resources/skills/candles-and-breakouts/SKILL.md", "packages/agent-runtime/resources/skills/candles-and-breakouts/skill.json"]
 "share/lonora/skills/chart-analysis" = ["packages/agent-runtime/resources/skills/chart-analysis/SKILL.md", "packages/agent-runtime/resources/skills/chart-analysis/skill.json"]
 "share/lonora/skills/chart-patterns" = ["packages/agent-runtime/resources/skills/chart-patterns/SKILL.md", "packages/agent-runtime/resources/skills/chart-patterns/skill.json"]
@@ -25,6 +26,7 @@ where = ["src"]
 "share/lonora/skills/family-forex" = ["packages/agent-runtime/resources/skills/family-forex/SKILL.md", "packages/agent-runtime/resources/skills/family-forex/skill.json"]
 "share/lonora/skills/family-indices" = ["packages/agent-runtime/resources/skills/family-indices/SKILL.md", "packages/agent-runtime/resources/skills/family-indices/skill.json"]
 "share/lonora/skills/family-metals" = ["packages/agent-runtime/resources/skills/family-metals/SKILL.md", "packages/agent-runtime/resources/skills/family-metals/skill.json"]
+"share/lonora/skills/following-signal-channels" = ["packages/agent-runtime/resources/skills/following-signal-channels/SKILL.md", "packages/agent-runtime/resources/skills/following-signal-channels/skill.json"]
 "share/lonora/skills/indicators-as-context" = ["packages/agent-runtime/resources/skills/indicators-as-context/SKILL.md", "packages/agent-runtime/resources/skills/indicators-as-context/skill.json"]
 "share/lonora/skills/market-analysis" = ["packages/agent-runtime/resources/skills/market-analysis/SKILL.md", "packages/agent-runtime/resources/skills/market-analysis/skill.json"]
 "share/lonora/skills/market-structure" = ["packages/agent-runtime/resources/skills/market-structure/SKILL.md", "packages/agent-runtime/resources/skills/market-structure/skill.json"]

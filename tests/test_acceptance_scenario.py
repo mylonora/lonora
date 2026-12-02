@@ -40,10 +40,17 @@ def flat(text: str) -> str:
 
 def test_every_clause_is_quoted_to_the_letter():
     section = flat(section_16())
+    plan = (ROOT / "docs/plans/lonora-plan.md").read_text()
+    telegram = flat(
+        plan.split("3.8 **The Telegram agent thinks.**", 1)[1].split(
+            "**Tests that must exist**", 1
+        )[0]
+    )
     assert flat(SCENARIO["setup"]) in section
     for step in SCENARIO["steps"]:
         if "void" not in step:
-            assert flat(step["clause"]) in section, step["id"]
+            source = telegram if step["id"].startswith("TG") else section
+            assert flat(step["clause"]) in source, step["id"]
 
 
 def test_every_sentence_of_section_16_is_a_step():
@@ -137,6 +144,7 @@ def test_the_offline_run_passes_every_step_whose_feature_is_here():
     assert {row["step"] for row in report} == set(STEPS)
     ran = {row["step"]: row for row in report if row["state"] in {"pass", "known defect"}}
     assert {"1", "4a", "4c", "5", "7a"} <= set(ran)
+    assert all(ran[step]["state"] == "pass" for step in ("TG1", "TG2", "TG3", "TG4", "TG5"))
     # Today's stand-ins are said, never passed off as the step itself.
     assert all("partial" in ran[step] for step in ("1", "4a", "5", "7a"))
     # The step's own actor: the gold agent in Full sent the close, no stand-in.

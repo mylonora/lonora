@@ -112,6 +112,7 @@ class BrokerSessionRepository(ResourceRepository):
     row_type = BrokerSessionRow
     kind = "broker_sessions"
     payload_model = BrokerConnection
+    list_limit = None
     secret_scopes = ("broker",)
 
     async def lock_owner(self, session: AsyncSession, owner_id: str) -> None:
@@ -124,7 +125,6 @@ class BrokerSessionRepository(ResourceRepository):
             raise LonoraError("owner_not_found", 404)
 
     async def all_connections(self, session: AsyncSession, owner_id: str) -> list[BrokerSessionRow]:
-        # Identity validation must not inherit the UI directory's 200-row limit.
         return list(
             await session.scalars(
                 select(BrokerSessionRow).where(BrokerSessionRow.owner_id == owner_id)

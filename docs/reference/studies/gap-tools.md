@@ -23,9 +23,9 @@ Ranking puts binding obligations first (a MUST NOT clause, a confirmed owner dec
 | R1 | Scan every third-party tool result for stored secret values, and mark it as data, at the one registry choke point (MCP first) | Adopt | Rakazo `redactConnectorPayload` (`packages/adapters/src/integrations/connector-safety.ts:32-60`); OMB `redactSecretsInText` | `mcp_execute` returns remote content unscanned (`packages/tools/src/lonora_tools/mcp.py:448-451`). `owner_scan` runs only on the workspace, artifact and CLI roads (`terminal.py:85-86`, `artifacts.py:250`, `apps/api/src/lonora_api/cli/app.py:139`, `packages/gateway/src/lonora_gateway/service.py:396`) | `packages/tools/src/lonora_tools/registry.py` (`execute`, 529-561); a test with a scripted MCP transport | 7.2.6 (MUST NOT), 6.10 | No | S |
 | R2 | Wire MCP OAuth sign-in, and accept more than one MCP protocol revision | Adopt | OMB `server/mcp-oauth*.ts` (discovery, store, refresh races, `timingSafeEqual` state); Rakazo `mcp/mcp-oauth.ts` | `pkce_pair`, `authorization_url` and `exchange_code` (`packages/adapters/src/lonora_adapters/mcp/oauth.py:11,17,37`) have no caller. The transport sends only a static bearer (`transport.py:51-52`). The client accepts only `2025-06-18` (`connector.py:49`) | `mcp/oauth.py`, `mcp/transport.py`, `mcp/connector.py`, `tools/mcp.py`, a callback route under `apps/api/src/lonora_api/routes/`, the web and mobile card | 13.1 (built but off), A3.11; **10.3 conflict** if sign-in becomes a sixth fixed card | Yes: card kind (10.3) | L |
 | R3 | Declare which tools are gated on the owner's typed words, and enforce coverage with a test | Adapt | Rakazo `EXPLICIT_APPROVAL_BUILTIN_TOOLS`; OMB's ordered `autoVerdict` with a typed `source` | Each handler calls the gate by hand (`secrets.py:80`, `telegram.py:39`, `models.py:220`, `source_trust.py:72`, `broker_connect.py:53,200`, `memory.py:173,355`, `trade.py:1029`). `Tool` has no such field (`base.py:65-92`), and no test lists the gated tools | `packages/tools/src/lonora_tools/base.py`, `registry.py`, a new test beside `tests/test_owner_intent.py` | 6.10, 14.3.5, 14.1.1 | No | M |
-| R4 | Make trusted MCP tools discoverable and callable through `tool_environment` / `tool_call` | Adapt | OMB `mcp:<server>:<name>` selectors (`shared/tool-scope.ts`); Rakazo lazy catalog (`tools/lazy-tool-catalog.ts`) | Discovery searches registry tools only (`registry.py:385-410`). MCP tools are reachable only through `mcp_connections`, `mcp_tools` and `mcp_execute` (`mcp.py:462-506`) | `registry.py` (`resolve_call`, `inspect_environment`), `tools/mcp.py`, `tool_discovery.py` | P3, A3.11 | Yes: A2 / D35 are Proposed | M |
+| R4 | Make trusted MCP tools discoverable and callable through `tool_environment` / `tool_call` | Adapt | OMB `mcp:<server>:<name>` selectors (`shared/tool-scope.ts`); Rakazo lazy catalog (`tools/lazy-tool-catalog.ts`) | Discovery searches registry tools only (`registry.py:385-410`). MCP tools are reachable only through `mcp_connections`, `mcp_tools` and `mcp_execute` (`mcp.py:462-506`) | `registry.py` (`resolve_call`, `inspect_environment`), `tools/mcp.py`, `tool_discovery.py` | P3, A3.11 | Yes: A2 is Proposed | M |
 | R5 | Pin MCP and OAuth HTTP connections to the address that passed validation | Harden (Lonora-internal) | none (see correction C1) | `validate_public_url(self.url)` (`transport.py:43`), then httpx resolves the name again (`transport.py:55`). The same in `oauth.py:40-41`. `lonora_security/public_http.py:55-75` already pins for the browser | `mcp/transport.py`, `mcp/oauth.py` (reuse `lonora_security.public_http.public_address`) | none directly (Gateway hardening) | No | S |
-| R6 | Supervised stdio MCP host inside the workspace | Adapt | OMB `server/mcp-gate.ts` (proxy per mount: scope filter, result budget, spill, tool-count cap); Rakazo `mcp-package-installer.ts` and its idle stdio reaper | Only HTTP is supported (`transport.py:28`). A stdio server is "a program an agent runs in the owner's workspace … the `mcp_*` tools do not reach it" (`docs/mcp-boundary.md:55-57`) | new module in `packages/workspace/`, `tools/mcp.py`, `adapters/mcp/` (new stdio transport over the supervisor socket) | P3, 7.1.1, A3.11 | Yes: A2 / D35 are Proposed | L |
+| R6 | Supervised stdio MCP host inside the workspace | Adapt | OMB `server/mcp-gate.ts` (proxy per mount: scope filter, result budget, spill, tool-count cap); Rakazo `mcp-package-installer.ts` and its idle stdio reaper | Only HTTP is supported (`transport.py:28`). A stdio server is "a program an agent runs in the owner's workspace … the `mcp_*` tools do not reach it" (`docs/mcp-boundary.md:55-57`) | new module in `packages/workspace/`, `tools/mcp.py`, `adapters/mcp/` (new stdio transport over the supervisor socket) | P3, 7.1.1, A3.11 | Yes: A2 is Proposed | L |
 
 ### Where Lonora is already better (keep; do not copy the reference)
 
@@ -54,7 +54,7 @@ Ranking puts binding obligations first (a MUST NOT clause, a confirmed owner dec
 | S5 | Tightening after taint: approval to create routines or watches, reviewer on memory and skill saves, approval for reads from a new connector (Rakazo) | Taint must not spread to later work, and there are no extra cards. Lonora's mitigations: profile taint (`profile_taint.py`), skill provenance labels (`packages/agent-runtime/src/lonora_agent/skills/provenance.py`), versions with revert | 6.10 (last bullet), P2, 10.3, 5.5.5 |
 | S6 | Gate on new outbound sites (Rakazo `outboundSiteGate`) | The workspace must have internet egress, and hosting never narrows the agent. Secret values cannot leave because they never enter context (7.2.6; R1 closes the MCP road) | 7.1.2, A3.11 |
 | S7 | Tool scopes per bot, tool groups switched off, MCP allow-lists per assignment (OMB `tool-scope.ts`, `tool-groups.ts`; Rakazo `mcpToolAllowed`) | No role or scope may make one agent less capable, and a built feature may not stay off | 3.2.1, P7, 13.1 |
-| S8 | Shell safety floor or literal command guard (OMB `safety-floor.ts`; Rakazo `desktop-command-guard.ts`) | Enforcement against the agent outside the P2 list. Unix-user isolation (AB2) and Cloud snapshots (D10) cover honest mistakes better than a lexer | P2 |
+| S8 | Shell safety floor or literal command guard (OMB `safety-floor.ts`; Rakazo `desktop-command-guard.ts`) | Enforcement against the agent outside the P2 list. Unix-user isolation (AB2) and backups can help with mistakes | P2 |
 | S9 | Refusing a repeat of an action the owner denied (Rakazo `repeatsDeniedAction`) | Whether to ask again is the agent's decision. Runaway loops are already blocked (`IDENTICAL_EFFECT_BLOCK_AFTER = 5`, `tool_guardrails.py`) | P2 |
 | S10 | Counting raw-API proxy tools as money tools (OMB `outbound.ts`) | Optional. Amendment 2 is applied on non-door paths through the operating manual, and the workspace already has egress, so blocking an MCP HTTP proxy buys little | A2 |
 | S11 | A fuse on tool calls per turn (Rakazo `MAX_TOOL_CALLS_PER_TURN`) | An activity budget | P1 |
@@ -231,7 +231,7 @@ adapted to Lonora's deterministic gate.
 `mcp_connections`, then `mcp_tools`, then `mcp_execute`, and `tool_environment` search cannot find a trusted server's
 tools. The search runs only over `allowed = [tool for tool in self.tools.values() if tool.permitted(scope)]`
 (`registry.py:385`). The owner's own proposal names this "Gap G2" (`docs/proposals/agent-environment.md` §1, decision
-A2) and cloud decision D35.
+A2).
 
 **What to do.**
 - Index the pinned tools of trusted servers (name, title, description and schema from the review row) into
@@ -242,7 +242,7 @@ A2) and cloud decision D35.
 - Keep MCP schemas out of the native list beyond the promoted budget. That avoids the provider tool-count limits OMB
   had to cap (`server/tool-count-limit.ts`).
 
-**Owner.** A2 and D35 are Proposed.
+**Owner.** A2 is Proposed.
 
 ### R5. Pin the MCP and OAuth connections (S)
 
@@ -271,7 +271,7 @@ by hand (`docs/mcp-boundary.md:55-57`), and migration 0200 deleted the saved std
   the file store. Take from Rakazo: install once into a managed directory, launch the binary directly, reap idle
   servers.
 
-**Owner.** A2 and D35 are Proposed. The proposal orders it after the CLI order commands (G4).
+**Owner.** A2 is Proposed. The proposal orders it after the CLI order commands (G4).
 
 ---
 

@@ -112,6 +112,9 @@ def secret_card_payload(proposal: OwnerActionProposal) -> tuple[str, dict[str, A
         provider = proposal.name
         assert provider is not None
         details = {"provider": provider}
+        account_id = proposal.provider_account_id
+        if account_id is not None:
+            details["account_id"] = account_id
         if provider in PROVIDER_NAMES:
             details["name"] = PROVIDER_NAMES[provider]
         elif provider in SIGN_IN_PROVIDERS:
@@ -119,7 +122,7 @@ def secret_card_payload(proposal: OwnerActionProposal) -> tuple[str, dict[str, A
             asked = ()
         else:
             asked = ENDPOINT_FIELDS
-        return subject_of(target, provider), {
+        return subject_of(target, provider + (":" + account_id if account_id else "")), {
             "label": None,
             "connect": target,
             "service": None,
@@ -268,8 +271,10 @@ async def secret_facts(
         facts["saves_as"] = keys
         facts["replaces"] = [key for key in keys if key in saved]
     elif payload["connect"] == "model_provider":
-        if payload["details"]["provider"] in SIGN_IN_PROVIDERS:
-            return facts  # A sign-in: no value is saved under a workspace name.
+        if payload["details"]["provider"] in SIGN_IN_PROVIDERS or payload["details"].get(
+            "account_id"
+        ):
+            return facts  # These credentials stay in their provider account.
         # One name, the provider's usual one; saving replaces the key saved there.
         name = PROVIDER_KEY_NAMES[payload["details"]["provider"]]
         held = await session.scalar(

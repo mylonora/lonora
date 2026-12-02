@@ -46,31 +46,65 @@ const List<String> catalogProviders = [
 /// One provider and model (`ModelSelection`).
 @immutable
 class ModelSelection {
-  const ModelSelection(this.provider, this.model);
+  const ModelSelection(
+    this.provider,
+    this.model, {
+    this.accountId,
+    this.reasoningEffort,
+    this.providerOptions = const {},
+  });
 
   static ModelSelection? fromJson(Object? value) {
     final j = asJson(value);
     final provider = asString(j['provider']);
     final model = asString(j['model']);
     if (provider == null || model == null) return null;
-    return ModelSelection(provider, model);
+    return ModelSelection(
+      provider,
+      model,
+      accountId: asString(j['account_id']),
+      reasoningEffort: asString(j['reasoning_effort']),
+      providerOptions: asJson(j['provider_options']),
+    );
   }
 
   final String provider;
   final String model;
+  final String? accountId;
+  final String? reasoningEffort;
+  final Json providerOptions;
 
-  String get key => '$provider:$model';
+  String get key => '$provider:$model:${accountId ?? ''}';
 
-  Json toJson() => {'provider': provider, 'model': model};
+  Json toJson() => {
+    'provider': provider,
+    'model': model,
+    'account_id': ?accountId,
+    'reasoning_effort': ?reasoningEffort,
+    if (providerOptions.isNotEmpty) 'provider_options': providerOptions,
+  };
 
   @override
   bool operator ==(Object other) =>
       other is ModelSelection &&
       other.provider == provider &&
-      other.model == model;
+      other.model == model &&
+      other.accountId == accountId &&
+      other.reasoningEffort == reasoningEffort &&
+      mapEquals(other.providerOptions, providerOptions);
 
   @override
-  int get hashCode => Object.hash(provider, model);
+  int get hashCode => Object.hash(
+    provider,
+    model,
+    accountId,
+    reasoningEffort,
+    Object.hashAllUnordered(
+      providerOptions.entries.map(
+        (entry) => Object.hash(entry.key, entry.value),
+      ),
+    ),
+  );
 }
 
 /// `RoutingPolicy`: one model for text work (`unified`) or a model per capability (`custom`).
@@ -159,6 +193,8 @@ class ModelDescriptor {
     required this.name,
     this.capabilities = const [],
     this.verified = false,
+    this.accountId,
+    this.accountName,
   });
 
   factory ModelDescriptor.fromJson(Json j) => ModelDescriptor(
@@ -167,6 +203,8 @@ class ModelDescriptor {
     name: asString(j['name']) ?? asStr(j['id']),
     capabilities: asStringList(j['capabilities']),
     verified: asBool(j['verified']),
+    accountId: asString(j['account_id']),
+    accountName: asString(j['account_name']),
   );
 
   final String id;
@@ -174,11 +212,14 @@ class ModelDescriptor {
   final String name;
   final List<String> capabilities;
   final bool verified;
+  final String? accountId;
+  final String? accountName;
 
-  ModelSelection get selection => ModelSelection(provider, id);
+  ModelSelection get selection =>
+      ModelSelection(provider, id, accountId: accountId);
 
   /// «OpenAI · GPT-5».
-  String get label => '${providerName(provider)} · $name';
+  String get label => [providerName(provider), ?accountName, name].join(' · ');
 }
 
 /// What a route asks of a model whose capabilities are known (apps/web ModelsPage.tsx
@@ -225,7 +266,7 @@ List<ModelDescriptor> modelsFor(
 /// A selection as the owner recognizes it: the listed name, else «provider · model».
 String selectionLabel(ModelSelection s, List<ModelDescriptor> models) {
   for (final m in models) {
-    if (m.provider == s.provider && m.id == s.model) return m.label;
+    if (m.selection.key == s.key) return m.label;
   }
   return '${providerName(s.provider)} · ${s.model}';
 }
@@ -240,9 +281,22 @@ Future<RoutingPolicy> saveRouting(RoutingPolicy policy) async =>
     );
 
 /// `GET /providers/{p}/models`: Lonora's list for a provider (never read from it).
-Future<List<ModelDescriptor>> fetchModels(String provider) async => asJsonList(
-  await api.get('/providers/${Uri.encodeComponent(provider)}/models'),
-).map(ModelDescriptor.fromJson).toList();
+Future<List<ModelDescriptor>> fetchModels(
+  String provider, [
+  ProviderAccountInfo? account,
+]) async => [
+  for (final model in asJsonList(
+    await api.get(
+      '/providers/${Uri.encodeComponent(provider)}/models',
+      query: account == null ? null : {'account_id': account.id},
+    ),
+  ))
+    ModelDescriptor.fromJson({
+      ...model,
+      'account_id': ?account?.id,
+      'account_name': ?account?.name,
+    }),
+];
 
 /// The lists of every connected provider, in [catalogProviders] order; a provider whose list
 /// cannot be read is left out.
@@ -251,14 +305,23 @@ Future<List<ModelDescriptor>> fetchConnectedModels(
 ) async {
   final connected = [
     for (final p in catalogProviders)
-      if (providers.any((s) => s.id == p && s.configured)) p,
+      if (providers.any(
+        (s) => s.id == p && (s.legacyConfigured ?? s.configured),
+      ))
+        p,
   ];
+  Future<List<ModelDescriptor>> read(
+    String provider, [
+    ProviderAccountInfo? account,
+  ]) => fetchModels(provider, account).catchError((Object error) {
+    if (error is SessionRequestCancelled) throw error;
+    return const <ModelDescriptor>[];
+  });
   final lists = await Future.wait([
-    for (final p in connected)
-      fetchModels(p).catchError((Object e) {
-        if (e is SessionRequestCancelled) throw e;
-        return const <ModelDescriptor>[];
-      }),
+    for (final p in connected) read(p),
+    for (final provider in providers)
+      for (final account in provider.accounts)
+        if (account.connected) read(provider.id, account),
   ]);
   return [for (final l in lists) ...l];
 }

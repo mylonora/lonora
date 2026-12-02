@@ -31,6 +31,10 @@
     "packages/workspace/src/lonora_workspace/users.py": {
       "name": "Per-agent users",
       "description": "Gives each agent its own separate account inside the workspace, kept stable even when the workspace is rebuilt."
+    },
+    "packages/workspace/src/lonora_workspace/provider_programs.py": {
+      "name": "Approved program versions",
+      "description": "Verifies and installs native provider binaries for the workspace."
     }
   },
   "routes": {

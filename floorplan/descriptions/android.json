@@ -1215,6 +1215,18 @@
     "apps/android/lib/l10n/languages.dart": {
       "name": "The fifteen languages",
       "description": "Lonora's fifteen languages, each in its own name, which read right to left, and how any phone or saved language maps onto one of them."
+    },
+    "apps/android/lib/features/settings/integrations/provider_accounts_page.dart": {
+      "name": "Provider accounts",
+      "description": "Connect named model accounts, show the provider’s official sign-in prompt, check the installed program and disconnect."
+    },
+    "apps/android/lib/features/settings/integrations/provider_usage_view.dart": {
+      "name": "Provider usage",
+      "description": "Show an account’s reported windows and API-key totals. The conversation ring draws from the window with the least allowance."
+    },
+    "apps/android/test/features/settings_ext/subscription_providers_test.dart": {
+      "name": "Subscription settings tests",
+      "description": "Checks the named settings screens and subscription allowance in both themes and reading directions."
     }
   }
 }

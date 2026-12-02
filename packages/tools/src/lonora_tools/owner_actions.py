@@ -81,7 +81,7 @@ async def propose_card(context: ToolContext, args: dict[str, Any]) -> dict[str, 
     if proposal.target == "model_provider" and proposal.name in SIGN_IN and not sign_in_enabled():
         # This installation does not offer Sign in with ChatGPT (M8): an API key does.
         raise LonoraError("chatgpt_sign_in_unavailable", 409)
-    if proposal.kind == "trading_mode":
+    if proposal.kind in {"trading_mode", "model_settings"}:
         proposal = await mandate_target(context, proposal)
     async with context.db.sessions() as session, session.begin():
         run, thread = await card_scope(context, session)

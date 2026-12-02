@@ -12,6 +12,7 @@ On when the operator's Telegram API id and hash are set (``LONORA_TELEGRAM_API_I
 ``LONORA_TELEGRAM_API_HASH``); they identify the application, not the owner.
 """
 
+import asyncio
 import importlib
 import os
 from collections.abc import Awaitable, Callable
@@ -19,10 +20,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from lonora_core.attachments import MAX_OBSERVATION_BYTES
 from lonora_core.user_error import LonoraError
 
 ID_ENV, HASH_ENV = "LONORA_TELEGRAM_API_ID", "LONORA_TELEGRAM_API_HASH"
 POSTS_LIMIT = 50
+IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 
 
 def configured() -> tuple[int, str] | None:
@@ -45,6 +48,21 @@ class Post:
     edited: datetime | None
     text: str
     has_photo: bool
+    reply_to_post_id: int | None = None
+    album_id: str | None = None
+    image: bytes | None = None
+    image_media_type: str = "image/jpeg"
+
+    def evidence(self) -> dict[str, int | str | bool | None]:
+        return {
+            "post_id": self.post_id,
+            "date": self.date.isoformat(),
+            "edited": self.edited.isoformat() if self.edited else None,
+            "text": self.text,
+            "has_photo": self.has_photo,
+            "reply_to_post_id": self.reply_to_post_id,
+            "album_id": self.album_id,
+        }
 
 
 def _client(session: str) -> Any:
@@ -54,21 +72,20 @@ def _client(session: str) -> Any:
     settings = configured()
     if settings is None:
         raise LonoraError("telegram_account_unavailable", 409)
-    return telethon.TelegramClient(sessions.StringSession(session), settings[0], settings[1])
+    return telethon.TelegramClient(
+        sessions.StringSession(session), settings[0], settings[1], sequential_updates=True
+    )
 
 
 def _channel_id(entity: Any) -> str:
     return str(entity.id)
 
 
-def _post(message: Any, channel_id: str) -> Post:
-    return Post(
-        channel_id=channel_id,
-        post_id=int(message.id),
-        date=message.date,
-        edited=message.edit_date,
-        text=str(message.message or ""),
-        has_photo=message.photo is not None,
+def _photo_size(size: Any) -> int:
+    return int(
+        getattr(size, "size", 0)
+        or max(getattr(size, "sizes", ()), default=0)
+        or len(getattr(size, "bytes", b""))
     )
 
 
@@ -145,18 +162,23 @@ class TelegramAccount:
             raise _failure(error) from None
         return found
 
-    async def posts(self, channel_id: str, limit: int = 20) -> list[Post]:
-        """The latest posts of one channel the owner follows, newest first."""
+    async def posts(
+        self, channel_id: str, limit: int = 20, *, post_id: int | None = None
+    ) -> list[Post]:
+        """Recent posts in order, or one exact post with its image when available."""
         entity = await self._broadcast(channel_id)
         try:
-            return [
-                _post(message, channel_id)
-                async for message in self._telegram.iter_messages(
-                    entity, limit=min(limit, POSTS_LIMIT)
-                )
+            filters = (
+                {"ids": post_id} if post_id is not None else {"limit": min(limit, POSTS_LIMIT)}
+            )
+            posts = [
+                await self._post(message, channel_id, include_image=post_id is not None)
+                async for message in self._telegram.iter_messages(entity, **filters)
+                if message is not None
             ]
         except Exception as error:
             raise _failure(error) from None
+        return list(reversed(posts))
 
     async def listen(
         self, channel_ids: list[str], on_post: Callable[[Post], Awaitable[None]]
@@ -167,11 +189,60 @@ class TelegramAccount:
         chats = [await self._broadcast(channel_id) for channel_id in channel_ids]
 
         async def handler(event: Any) -> None:
-            await on_post(_post(event.message, _channel_id(event.chat)))
+            # Telethon dispatches sequentially so downloads cannot reorder posts and edits.
+            await on_post(
+                await self._post(event.message, _channel_id(event.chat), include_image=True)
+            )
 
         self._telegram.add_event_handler(handler, events.NewMessage(chats=chats))
         self._telegram.add_event_handler(handler, events.MessageEdited(chats=chats))
         await self._telegram.run_until_disconnected()
+
+    async def _post(self, message: Any, channel_id: str, *, include_image: bool) -> Post:
+        photo = message.photo
+        document = getattr(message, "document", None)
+        mime_type = "image/jpeg" if photo else str(getattr(document, "mime_type", ""))
+        has_photo = bool(photo or mime_type in IMAGE_TYPES)
+        image = await self._image(message, photo, document) if include_image and has_photo else None
+        reply = getattr(message, "reply_to", None)
+        peer = getattr(reply, "reply_to_peer_id", None)
+        reply_id = (
+            getattr(reply, "reply_to_msg_id", None)
+            if peer is None or str(getattr(peer, "channel_id", "")) == channel_id
+            else None
+        )
+        album_id = getattr(message, "grouped_id", None)
+        return Post(
+            channel_id=channel_id,
+            post_id=int(message.id),
+            date=message.date,
+            edited=message.edit_date,
+            text=str(message.message or ""),
+            has_photo=has_photo,
+            reply_to_post_id=reply_id,
+            album_id=str(album_id) if album_id else None,
+            image=image,
+            image_media_type=mime_type,
+        )
+
+    async def _image(self, message: Any, photo: Any, document: Any) -> bytes | None:
+        try:
+            thumb = None
+            if photo:
+                sizes = [
+                    size for size in photo.sizes if 0 < _photo_size(size) <= MAX_OBSERVATION_BYTES
+                ]
+                if not sizes:
+                    return None
+                thumb = max(sizes, key=_photo_size).type
+            elif not 0 < document.size <= MAX_OBSERVATION_BYTES:
+                return None
+            async with asyncio.timeout(10):
+                data = await self._telegram.download_media(message, file=bytes, thumb=thumb)
+        except Exception:
+            # A missing or expired Telegram file must not lose the caption or the wake.
+            return None
+        return data if isinstance(data, bytes) and 0 < len(data) <= MAX_OBSERVATION_BYTES else None
 
     async def _broadcast(self, channel_id: str) -> Any:
         """The channel among the owner's own dialogs; anything else is refused."""

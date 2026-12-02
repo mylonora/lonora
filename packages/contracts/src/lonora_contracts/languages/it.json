@@ -35,6 +35,7 @@
   "mandate_proposed": "Una scheda di mandato attende il tuo tocco nella chat: stabilisce se il tuo agente opera da solo o ti chiede prima.",
   "gateway_stopped": "Il servizio in background di Lonora si è fermato: agenti, routine, monitoraggi e controlli delle operazioni non funzionano finché non viene riavviato.",
   "model_access_failed": "Un fornitore di modelli ha rifiutato un lavoro in background, e le routine attendono finché non viene risolto. Controlla la chiave del modello in Impostazioni.",
+  "provider_usage_limited": "Raggiunto il limite di utilizzo del fornitore",
   "model_access_failed_auth": "{provider} ha rifiutato la chiave del modello: il lavoro in background si è fermato. Le routine attendono finché non salvi una nuova chiave, e Lonora riprova di tanto in tanto.",
   "model_access_failed_billing": "{provider} segnala che il credito è esaurito o il piano è terminato: il lavoro in background si è fermato. Le routine attendono e Lonora riprova di tanto in tanto, quindi riprendono quando l'account viene ricaricato.",
   "model_access_failed_permission": "La chiave di {provider} non può usare questo modello: il lavoro in background su di esso si è fermato. Le sue routine attendono finché non scegli un altro modello o il fornitore non consente questo, e Lonora riprova di tanto in tanto.",

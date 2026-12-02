@@ -1,7 +1,7 @@
 from lonora_contracts.domain import utcnow
 from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
-from lonora_db.model_credentials import SIGN_IN_CREDENTIALS, sign_in_tokens
+from lonora_db.model_credentials import sign_in_credential, sign_in_tokens
 from lonora_db.schema import SecretRow
 from lonora_db.secrets import BROKER, WORKSPACE, delete_secret, require_scope
 from lonora_security.secrets import SHORTEST_SECRET, SecretCipher
@@ -102,7 +102,7 @@ class EncryptedSecretStore:
         values: dict[str, str] = {}
         for row in rows:
             value = self.cipher.decrypt(row.ciphertext)
-            if row.scope == "provider" and row.name in SIGN_IN_CREDENTIALS:
+            if row.scope == "provider" and sign_in_credential(row.name):
                 values.update(sign_in_tokens(row.name, value))
                 continue
             name = row.name if row.name not in values else row.scope + ":" + row.name

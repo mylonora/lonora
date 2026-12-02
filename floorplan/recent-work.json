@@ -1,6 +1,145 @@
 {
-  "updatedAt": "2026-11-29T06:00:00Z",
+  "updatedAt": "2026-12-01T16:45:49Z",
   "tasks": [
+    {
+      "title": "Provider program transport for Lonora agents",
+      "request": "Steps 5.2–5.4 of docs/plans/lonora-plan.md",
+      "summary": "Cloud enables the existing ChatGPT sign-in. Provider programs can present Lonora tool calls over a run-scoped Unix socket using the generated instructions and skills package.",
+      "items": [
+        {
+          "ref": "cloud/host/customer.sh",
+          "change": "changed",
+          "note": "New and updated installations enable Sign in with ChatGPT."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_mcp.py",
+          "change": "new",
+          "note": "Run-scoped MCP requests share the existing tool loop."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_package.py",
+          "change": "new",
+          "note": "Authoritative system policy and skills feed the program package."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_program.py",
+          "change": "new",
+          "note": "Splices program output and tool calls into the same durable run."
+        },
+        {
+          "ref": "tests/test_workspace_program.py",
+          "change": "new",
+          "note": "Checks the program reply, owner card and brokerage approval with fakes."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/provider_accounts.py",
+          "change": "new",
+          "note": "Holds the named accounts and their connection state."
+        },
+        {
+          "ref": "tests/test_provider_accounts.py",
+          "change": "new",
+          "note": "Exercises separate keys and model profiles through the settings API."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_catalog.py",
+          "change": "new",
+          "note": "Reads the signed-in account’s models and supported reasoning."
+        },
+        {
+          "ref": "packages/workspace/src/lonora_workspace/provider_programs.py",
+          "change": "new",
+          "note": "Installs only the binaries pinned in the release."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_login.py",
+          "change": "new",
+          "note": "The provider accepts the owner’s sign-in input inside the workspace."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/provider_holds.py",
+          "change": "new",
+          "note": "Keeps the reset and account revision for a model at its provider limit."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/provider_usage.py",
+          "change": "new",
+          "note": "Keeps reported usage windows, shares reads and backs off per connection."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/workspace_usage.py",
+          "change": "new",
+          "note": "Reads and normalizes allowance reports in the owner’s workspace."
+        },
+        {
+          "ref": "tests/test_provider_allowance.py",
+          "change": "new",
+          "note": "Verifies pacing, reconnects, and totals by provider account and agent."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/integrations/provider_accounts_page.dart",
+          "change": "new",
+          "note": "Connect named model accounts, show the provider’s official sign-in prompt, check the installed program and disconnect."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/integrations/provider_usage_view.dart",
+          "change": "new",
+          "note": "Show an account’s reported windows and API-key totals. The conversation ring draws from the window with the least allowance."
+        },
+        {
+          "ref": "apps/android/test/features/settings_ext/subscription_providers_test.dart",
+          "change": "new",
+          "note": "Checks the named settings screens and subscription allowance in both themes and reading directions."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/device_connector.py",
+          "change": "new",
+          "note": "Exports the owner’s agent package and binds HTTPS MCP to one agent through browser OAuth."
+        },
+        {
+          "ref": "packages/agent-runtime/resources/device-connector/lonora-device.py",
+          "change": "new",
+          "note": "Runs the device authorization flow and forwards stdio requests to the owner’s installation."
+        },
+        {
+          "ref": "packages/agent-runtime/resources/device-connector/README.md",
+          "change": "new",
+          "note": "Installs the canonical Lonora prompt and skills in the owner’s program and explains device sign-in."
+        },
+        {
+          "ref": "tests/test_device_connector.py",
+          "change": "new",
+          "note": "Tests owner authorization, one-agent scope and exact approval for orders opened or closed in Full mode."
+        },
+        {
+          "ref": "scripts/agent_eval/provider_parity.py",
+          "change": "new",
+          "note": "Pairs Arabic market-judgment scenarios for the engine and provider programs with contradictory evidence and the same outside instruction."
+        }
+      ]
+    },
+    {
+      "title": "Telegram signal judgment",
+      "request": "Step 3.8 of docs/plans/lonora-plan.md and the section 5 audit",
+      "summary": "Watches carry a channel's text, images, edit times and reply references as evidence. The signal channel skill teaches agents to use their own market judgment and track results.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/resources/skills/following-signal-channels/SKILL.md",
+          "change": "new",
+          "note": "Guidance for assessing and managing signals."
+        },
+        {
+          "ref": "packages/market/src/lonora_market/telegram_watch.py",
+          "change": "changed",
+          "note": "Saves an image with its wake and checks the owner still chose the channel."
+        },
+        {
+          "ref": "tests/fixtures/agent_eval/telegram.json",
+          "change": "new",
+          "note": "Five scenarios for the same production agent loop."
+        }
+      ]
+    },
     {
       "title": "The owner's own Telegram account, its channels and channel watches",
       "request": "Phase 3 of docs/plans/lonora-plan.md: link the owner's Telegram account, choose channels, let agents read them and wake on new posts",
