@@ -32,6 +32,10 @@ BROKER_READERS = {
     # back, and the gateway step that renews it (Amendment 3 item 10).
     "packages/adapters/src/lonora_adapters/brokers/hosted_provisioning.py",
     "packages/trading/src/lonora_trading/hosted_token.py",
+    # Moving a customer to the new Lonora (docs/cloud/MIGRATION.md): the export reads the
+    # values only to keep them out of its archives, and the cutover deletes them.
+    "apps/api/src/lonora_api/agent_export.py",
+    "apps/api/src/lonora_api/cutover.py",
 }
 
 

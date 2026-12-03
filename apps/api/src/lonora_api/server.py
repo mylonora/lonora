@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import contextlib
 import getpass
+import os
 import signal
 import sys
 from collections.abc import Generator
@@ -16,8 +17,10 @@ from lonora_db.client import Database
 from lonora_db.owner import get_owner
 from lonora_db.schema import OwnerRow
 
+from .agent_export import export
 from .app import create_app
 from .cli.app import create_cli_app
+from .cutover import cutover
 from .env import get_settings
 from .runtime import ApiRuntime
 
@@ -109,7 +112,22 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--create-owner")
     parser.add_argument("--import-owner", action="store_true")
+    # Moving a customer to the new Lonora (docs/cloud/MIGRATION.md).
+    parser.add_argument("--export", type=Path, metavar="DIR")
+    parser.add_argument("--agent", metavar="ID")
+    parser.add_argument("--cutover", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if (args.agent and not args.export) or (args.dry_run and not args.cutover):
+        parser.error("--agent goes with --export, and --dry-run with --cutover")
+    if args.export:
+        # The archives hold the customer's private data: only the operator reads them.
+        os.umask(0o077)
+        asyncio.run(export(args.export, args.agent))
+        return
+    if args.cutover:
+        asyncio.run(cutover(args.dry_run))
+        return
     if args.import_owner:
         asyncio.run(import_owner_from_stdin())
         return

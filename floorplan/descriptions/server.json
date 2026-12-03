@@ -4,6 +4,10 @@
       "name": "Server package",
       "description": "Marks the server code as one package; holds no logic of its own."
     },
+    "apps/api/src/lonora_api/agent_export.py": {
+      "name": "Customer export",
+      "description": "Writes each agent as an archive the new Lonora imports (name, instructions, memory, skills, routines paused on the same times or, with no such schedule there or no room left in the one routines file, listed to recreate, and its conversations by month) and the trade journal as a CSV, reading only and replacing every stored value and key-shaped text."
+    },
     "apps/api/src/lonora_api/app.py": {
       "name": "Server assembly",
       "description": "Builds the server: wires in the request guards, the sign-in and feature requests, the app-link and Android download addresses, and the chart drawing page."
@@ -19,6 +23,10 @@
     "apps/api/src/lonora_api/cli/app.py": {
       "name": "Command-line entry",
       "description": "The one way the `lonora` command reaches Lonora: it checks the caller's pass, then runs the named command (prices, candles, a snapshot, a notification, a wake) for the agent it belongs to, refusing anything that names no agent."
+    },
+    "apps/api/src/lonora_api/cutover.py": {
+      "name": "Customer cutover",
+      "description": "Moves the installation off its accounts once the customer moves to the new Lonora: pauses the agents, switches the MetaApi accounts off, deletes the broker values and marks the installation so it never asks for a token again. It refuses while work is unsettled, has a dry run, and a second run finds nothing to do."
     },
     "apps/api/src/lonora_api/device_metadata.py": {
       "name": "App link details",
@@ -50,7 +58,7 @@
     },
     "apps/api/src/lonora_api/server.py": {
       "name": "Server startup",
-      "description": "Starts the server: it ensures the owner account exists, then serves the apps on a host and port and the `lonora` command on a local socket, in one process."
+      "description": "Starts the server: it ensures the owner account exists, then serves the apps on a host and port and the `lonora` command on a local socket, in one process. Its flags also run the customer's export and cutover to the new Lonora."
     },
     "apps/api/src/lonora_api/sign_in_ways.py": {
       "name": "Google and Telegram sign-in",

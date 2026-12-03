@@ -62,7 +62,7 @@
     },
     "packages/db/src/lonora_db/secrets.py": {
       "name": "Secrets store",
-      "description": "Stores the owner's secrets by kind and refuses to delete one a connection still uses."
+      "description": "Stores the owner's secrets by kind, names the marker of an installation that moved to the new Lonora, and refuses to delete one a connection still uses."
     },
     "packages/db/src/lonora_db/skill_controls.py": {
       "name": "Blocked skill versions store",

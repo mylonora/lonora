@@ -1,6 +1,53 @@
 {
-  "updatedAt": "2026-12-01T16:45:49Z",
+  "updatedAt": "2026-12-03T16:21:56Z",
   "tasks": [
+    {
+      "title": "Moving a customer to the new Lonora",
+      "request": "Step P8 of the new Lonora's docs/plans/lonora-plan.md",
+      "summary": "The operator exports each agent as an archive the new Lonora imports, with the trade journal as a CSV, then runs the cutover: the agents pause, the MetaApi accounts switch off and the installation's broker token is deleted, so no account trades on both systems.",
+      "items": [
+        {
+          "ref": "apps/api/src/lonora_api/agent_export.py",
+          "change": "new",
+          "note": "Read-only export of the agents and the trade journal; routines keep their times or are listed to recreate."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/cutover.py",
+          "change": "new",
+          "note": "Pauses the agents and revokes the installation's broker token, with a dry run."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/server.py",
+          "change": "changed",
+          "note": "Adds --export, --agent, --cutover and --dry-run."
+        },
+        {
+          "ref": "packages/adapters/src/lonora_adapters/brokers/hosted_provisioning.py",
+          "change": "changed",
+          "note": "A moved installation never asks the service for a token."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/secrets.py",
+          "change": "changed",
+          "note": "Names the metaapi_cutover marker."
+        },
+        {
+          "ref": "docs/cloud/MIGRATION.md",
+          "change": "new",
+          "note": "The operator's runbook: export, cutover, then the new app's steps."
+        },
+        {
+          "ref": "tests/test_customer_export.py",
+          "change": "new",
+          "note": "The archive against the new app's import and schedule rules, secrets and the CSV."
+        },
+        {
+          "ref": "tests/check_customer_cutover.py",
+          "change": "new",
+          "note": "Refusal, dry run, cutover and a second run, on its own database."
+        }
+      ]
+    },
     {
       "title": "Provider program transport for Lonora agents",
       "request": "Steps 5.2–5.4 of docs/plans/lonora-plan.md",

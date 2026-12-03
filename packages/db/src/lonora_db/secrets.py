@@ -24,6 +24,9 @@ METAAPI_TOKEN = "metaapi_token"
 # Beside a token that Lonora Cloud's provisioning service issued (never one the owner entered):
 # its expiry and last renewal, as JSON. Only a token marked so is ever renewed or replaced by it.
 METAAPI_TOKEN_LEASE = "metaapi_token_lease"
+# Written by ``lonora-api --cutover`` once the installation's accounts moved to the new Lonora
+# (docs/cloud/MIGRATION.md): from then on it never asks the provisioning service for a token.
+METAAPI_CUTOVER = "metaapi_cutover"
 SCOPES = (BROKER, "provider", "integration", WORKSPACE)
 WORKSPACE_NAME = re.compile(r"[A-Z][A-Z0-9_]{0,63}")
 # Where a connection names its secrets: an MCP server saved from a Secret card also

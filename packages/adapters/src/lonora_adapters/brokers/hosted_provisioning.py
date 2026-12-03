@@ -9,8 +9,10 @@ records its expiry and marks it as the service's.
 
 On when ``LONORA_BROKER_PROVISIONER_URL`` and its key are set (customer.sh writes them), and only
 for an installation that holds no token its owner entered: one that does keeps provisioning and
-trading with it exactly as before, and renewal never replaces it. The calls are those of
-``MetaApiProvisioning``; a password passes through once and is never kept or logged here.
+trading with it exactly as before, and renewal never replaces it. Off for good once the
+installation moved to the new Lonora (``metaapi_cutover``, docs/cloud/MIGRATION.md). The calls
+are those of ``MetaApiProvisioning``; a password passes through once and is never kept or logged
+here.
 """
 
 import json
@@ -22,7 +24,7 @@ import httpx
 from lonora_contracts.domain import utcnow
 from lonora_core.user_error import LonoraError
 from lonora_db.schema import SecretRow
-from lonora_db.secrets import BROKER, METAAPI_TOKEN, METAAPI_TOKEN_LEASE
+from lonora_db.secrets import BROKER, METAAPI_CUTOVER, METAAPI_TOKEN, METAAPI_TOKEN_LEASE
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,7 +60,7 @@ def configured() -> tuple[str, str] | None:
 async def hosted(secrets: BrokerSecrets) -> bool:
     """Whether this installation provisions through the service: it is configured, and the
     MetaApi token it holds, if any, came from the service."""
-    if configured() is None:
+    if configured() is None or await secrets.named(METAAPI_CUTOVER) is not None:
         return False
     owner_token = await secrets.named(METAAPI_TOKEN) is not None
     return not owner_token or await secrets.named(METAAPI_TOKEN_LEASE) is not None
@@ -73,10 +75,12 @@ async def hosted_in_session(session: AsyncSession, owner_id: str) -> bool:
             select(SecretRow.name).where(
                 SecretRow.owner_id == owner_id,
                 SecretRow.scope == BROKER,
-                SecretRow.name.in_((METAAPI_TOKEN, METAAPI_TOKEN_LEASE)),
+                SecretRow.name.in_((METAAPI_TOKEN, METAAPI_TOKEN_LEASE, METAAPI_CUTOVER)),
             )
         )
     )
+    if METAAPI_CUTOVER in names:
+        return False
     return METAAPI_TOKEN not in names or METAAPI_TOKEN_LEASE in names
 
 

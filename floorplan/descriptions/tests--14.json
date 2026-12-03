@@ -39,6 +39,14 @@
     "tests/test_device_connector.py": {
       "name": "Device connector tests",
       "description": "Tests owner authorization, one-agent scope and exact approval for orders opened or closed in Full mode."
+    },
+    "tests/test_customer_export.py": {
+      "name": "Customer export tests",
+      "description": "Checks an exported agent against what the new Lonora's import requires, its schedule rules included, with routines paused or listed to recreate, colliding skill names, a skill with its own frontmatter, conversations split by month, no stored value or key in it, and the trade journal's CSV columns."
+    },
+    "tests/check_customer_cutover.py": {
+      "name": "Customer cutover check",
+      "description": "Checks the cutover refuses while work is unsettled, its dry run changes nothing, it pauses the agents, switches the MetaApi accounts off and removes the token without calling MetaApi or the service, and a second run does nothing."
     }
   }
 }
