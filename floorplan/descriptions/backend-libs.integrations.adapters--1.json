@@ -70,7 +70,7 @@
     },
     "packages/adapters/src/lonora_adapters/brokers/hosted_provisioning.py": {
       "name": "Lonora Cloud broker service client",
-      "description": "On Lonora Cloud, asks the operator's service to create, start, stop and remove the owner's MetaApi accounts, and keeps the access token it hands back for those accounts only."
+      "description": "On Lonora Cloud, asks the operator's service to create, start, stop and remove the owner's MetaApi accounts, and keeps the access token it hands back for those accounts only. Off for good once the installation moved to the new Lonora."
     },
     "packages/adapters/src/lonora_adapters/brokers/metaapi.py": {
       "name": "MetaApi broker",

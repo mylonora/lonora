@@ -13,6 +13,7 @@
 |---|---|
 | [DECISIONS.md](DECISIONS.md) | Current owner decisions, standing rejections, and open company and legal decisions. |
 | [JOURNEY.md](JOURNEY.md) | Website registration, app sign-in, model access and broker connection. |
+| [MIGRATION.md](MIGRATION.md) | Moving a customer to the new Lonora: agent export, trade journal CSV and the cutover. |
 | [Lonora work plan](../plans/lonora-plan.md) | Current work, checks and owner checklist. |
 | [Cloud site runbook](../../cloud/site/README.md) | Shared host configuration, activation, releases, site, admin panel and backups. |
 | [PLAN.md](PLAN.md) | Original hosting design, with the current broker provisioning path in §3.8. |

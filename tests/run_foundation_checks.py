@@ -116,6 +116,7 @@ CHECKS = (
     "check_metaapi_adapter.py",
     "check_broker_history.py",
     "check_broker_recovery.py",
+    "check_customer_cutover.py",
     "check_bound_market.py",
     "check_agent_binding.py",
     "check_flexible_agents.py",
