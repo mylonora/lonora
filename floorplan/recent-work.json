@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03T15:43:12Z",
+  "updatedAt": "2026-12-03T16:21:56Z",
   "tasks": [
     {
       "title": "Moving a customer to the new Lonora",
@@ -9,7 +9,7 @@
         {
           "ref": "apps/api/src/lonora_api/agent_export.py",
           "change": "new",
-          "note": "Read-only export of the agents and the trade journal."
+          "note": "Read-only export of the agents and the trade journal; routines keep their times or are listed to recreate."
         },
         {
           "ref": "apps/api/src/lonora_api/cutover.py",
@@ -39,7 +39,7 @@
         {
           "ref": "tests/test_customer_export.py",
           "change": "new",
-          "note": "The archive against the new app's import rules, secrets and the CSV."
+          "note": "The archive against the new app's import and schedule rules, secrets and the CSV."
         },
         {
           "ref": "tests/check_customer_cutover.py",

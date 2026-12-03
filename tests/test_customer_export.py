@@ -16,8 +16,10 @@ requires of an OpenClaw home, mirrored here from its files:
   20,000;
 - packages/core/src/skills/agent-skill.ts: a SKILL.md whose frontmatter has a name of at most
   80 characters and a description of at most 2,000;
-- packages/adapters/src/bots/agent-import-settings.ts: cron/jobs.json jobs of kind
-  ``agentTurn`` with a message, on a cron or an interval;
+- packages/adapters/src/bots/agent-import-settings.ts (openClawJob, intervalCron, validCron):
+  cron/jobs.json jobs of kind ``agentTurn`` with a message, on a cron of five fields that croner
+  parses (nextCronDate in packages/core/src/routines/schedule.ts) or an interval that
+  intervalCron turns into one; it skips any other job;
 - apps/api/src/bots/agent-import.ts: every imported routine is created with ``active: false``.
 
 The export is read-only, so it runs on the shared database: each case makes its own agent
@@ -35,12 +37,38 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from lonora_api.agent_export import MAX_FILE_LENGTH, month_documents, units
+from lonora_api.agent_export import MAX_FILE_LENGTH, import_cron, month_documents, units
 from test_proactive_wakes import database
 
 CONFIG_PATHS = {"cron/jobs.json"}
 SKILL_PATH = re.compile(r"^(?:\.agents/)?skills/(?:[^/]+/){1,4}SKILL\.md$")
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+# Fields croner parses for any value in range: the cron check below takes only these.
+PLAIN_CRON_FIELD = re.compile(r"\*(?:/\d+)?|\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*")
+
+
+def interval_cron(minutes: float) -> str | None:
+    """intervalCron in agent-import-settings.ts."""
+    if minutes != int(minutes) or minutes <= 0:
+        return None
+    minutes = int(minutes)
+    if minutes < 60:
+        return f"*/{minutes} * * * *" if 60 % minutes == 0 else None
+    if minutes % 60:
+        return None
+    hours = minutes // 60
+    if hours == 24:
+        return "0 0 * * *"
+    return f"0 */{hours} * * *" if hours < 24 and 24 % hours == 0 else None
+
+
+def imported_cron(schedule: dict[str, Any]) -> str | None:
+    """The cron openClawJob makes of a job's schedule, or None when the import skips the job."""
+    if schedule["kind"] == "every":
+        return interval_cron(schedule["everyMs"] / 60_000)
+    fields = str(schedule.get("expr", "")).split()
+    plain = len(fields) == 5 and all(PLAIN_CRON_FIELD.fullmatch(field) for field in fields)
+    return " ".join(fields) if schedule["kind"] == "cron" and plain else None
 
 
 def import_view(directory: Path, agent_id: str) -> dict[str, str]:
@@ -145,9 +173,30 @@ def test_a_long_month_splits_between_messages_under_the_import_limit() -> None:
     assert "[Trimmed here: the new app takes at most" in documents[-1]
 
 
+@pytest.mark.parametrize(
+    ("stored", "imported"),
+    [
+        ("0 7 * * MON-FRI", "0 7 * * MON-FRI"),
+        ("@weekly", "0 0 * * 0"),
+        ("0 7 * * 1-5 0", "0 7 * * 1-5"),
+        ("0 7 * * 1-5 30", None),
+        ("0/15 * * * *", None),
+        ("0 22-2 * * *", None),
+        ("0 */25 * * *", None),
+        ("R R * * *", None),
+    ],
+)
+def test_a_cron_keeps_its_times_in_the_new_app_or_is_left_to_recreate(
+    stored: str, imported: str | None
+) -> None:
+    """Checked once against croner 10.0.1, the new app's parser: each kept cron fires when
+    croniter fired the stored one, and croner refuses the others' syntax."""
+    assert import_cron(stored) == imported
+
+
 @pytest.mark.asyncio
 async def test_an_agent_exports_as_an_archive_the_new_app_imports_with_routines_paused(
-    tmp_path: Path,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     database()
     from check_streaming import Fixture
@@ -167,33 +216,57 @@ async def test_an_agent_exports_as_an_archive_the_new_app_imports_with_routines_
             memory = await session.get(MemoryRow, agent["id"])
             assert memory is not None
             memory.content = "The owner prefers short replies in Arabic."
+            start = datetime.now(UTC)
             session.add_all(
-                SkillRow(owner_id=fixture.owner, agent_id=agent["id"], payload=payload)
-                for payload in (
-                    {
-                        "name": "risk-check",
-                        "content": "# Risk check\n\nSize every order to one percent.",
-                        "enabled": True,
-                        "manifest": {"id": "risk-check", "description": "Sizes an order."},
-                    },
-                    {"name": "Morning brief", "content": "Summarise the night.\n\nBe short."},
-                    {"name": "old-habit", "content": "Never used.", "enabled": False},
+                SkillRow(
+                    owner_id=fixture.owner,
+                    agent_id=agent["id"],
+                    payload=payload,
+                    created_at=start + timedelta(seconds=index),
+                )
+                for index, payload in enumerate(
+                    (
+                        {
+                            "name": "risk-check",
+                            "content": "# Risk check\n\nSize every order to one percent.",
+                            "enabled": True,
+                            "manifest": {"id": "risk-check", "description": "Sizes an order."},
+                        },
+                        {"name": "Morning brief", "content": "Summarise the night.\n\nBe short."},
+                        {"name": "old-habit", "content": "Never used.", "enabled": False},
+                        # Their folders collide, one with the -2 an earlier skill already took.
+                        {"name": "Strategy 2", "content": "Second strategy."},
+                        {"name": "Strategy", "content": "First strategy."},
+                        {"name": "strategy", "content": "Lower-case strategy."},
+                        {
+                            "name": "news-scan",
+                            "content": "---\nname: news-scan\ndescription: Scans the news.\n"
+                            "---\n\nScan.",
+                        },
+                    )
                 )
             )
-            for request in (
-                RoutineCreate(
-                    title="Daily brief",
-                    prompt="Write the morning brief.",
-                    cron="0 7 * * 1-5",
-                    timezone="Asia/Riyadh",
-                ),
-                RoutineCreate(prompt="Check the open positions.", interval_seconds=3600),
-                RoutineCreate(prompt="Review the week.", cron="0 18 * * 5", enabled=False),
-                RoutineCreate(
-                    prompt="Remind me about NFP.", run_at=datetime.now(UTC) + timedelta(days=1)
-                ),
-            ):
+            routines = [
                 await create_routine(session, fixture.owner, agent["id"], request)
+                for request in (
+                    RoutineCreate(
+                        title="Daily brief",
+                        prompt="Write the morning brief.",
+                        cron="0 7 * * 1-5",
+                        timezone="Asia/Riyadh",
+                    ),
+                    RoutineCreate(prompt="Check the open positions.", interval_seconds=3600),
+                    RoutineCreate(prompt="Review the week.", cron="0 18 * * 5", enabled=False),
+                    RoutineCreate(prompt="Reset the daily limits.", cron="@daily"),
+                    RoutineCreate(prompt="Plan the week ahead.", interval_seconds=7 * 86_400),
+                    RoutineCreate(prompt="Scan the news.", interval_seconds=5_400),
+                    RoutineCreate(prompt="Rebalance.", interval_seconds=2 * 86_400),
+                    RoutineCreate(
+                        prompt="Remind me about NFP.", run_at=datetime.now(UTC) + timedelta(days=1)
+                    ),
+                )
+            ]
+            weekly = routines[4].next_run_at.astimezone(UTC)
         first = await add_messages(
             fixture,
             thread["id"],
@@ -224,18 +297,26 @@ async def test_an_agent_exports_as_an_archive_the_new_app_imports_with_routines_
         assert files["AGENTS.md"] == "Trade only with a stop loss.\nRisk one percent per trade."
         assert files["MEMORY.md"] == "The owner prefers short replies in Arabic."
         skills = {path: skill(text) for path, text in files.items() if SKILL_PATH.match(path)}
-        assert sorted(skills.values()) == [
-            ("Morning brief", "Summarise the night."),
-            ("risk-check", "Sizes an order."),
-        ]
+        assert skills == {
+            "skills/risk-check/SKILL.md": ("risk-check", "Sizes an order."),
+            "skills/morning-brief/SKILL.md": ("Morning brief", "Summarise the night."),
+            "skills/strategy-2/SKILL.md": ("Strategy 2", "Second strategy."),
+            "skills/strategy/SKILL.md": ("Strategy", "First strategy."),
+            "skills/strategy-3/SKILL.md": ("strategy", "Lower-case strategy."),
+            "skills/news-scan/SKILL.md": ("news-scan", "Scans the news."),
+        }
         assert "Size every order to one percent." in files["skills/risk-check/SKILL.md"]
+        assert files["skills/news-scan/SKILL.md"] == (
+            '---\nname: "news-scan"\ndescription: "Scans the news."\n---\n\nScan.'
+        )
 
         jobs = json.loads(files["cron/jobs.json"])["jobs"]
-        assert [job["enabled"] for job in jobs] == [False, False, False]
+        assert [job["enabled"] for job in jobs] == [False] * 5
         assert all(
             job["payload"]["kind"] == "agentTurn" and job["payload"]["message"] for job in jobs
         )
         assert all(0 < len(job["name"]) <= 80 for job in jobs)
+        assert all(imported_cron(job["schedule"]) for job in jobs)
         schedules = {job["payload"]["message"]: job["schedule"] for job in jobs}
         assert schedules == {
             "Write the morning brief.": {
@@ -245,7 +326,23 @@ async def test_an_agent_exports_as_an_archive_the_new_app_imports_with_routines_
             },
             "Check the open positions.": {"kind": "every", "everyMs": 3_600_000},
             "Review the week.": {"kind": "cron", "expr": "0 18 * * 5", "tz": "UTC"},
+            "Reset the daily limits.": {"kind": "cron", "expr": "0 0 * * *", "tz": "UTC"},
+            # At the minute, hour and weekday of its next run here.
+            "Plan the week ahead.": {
+                "kind": "cron",
+                "expr": f"{weekly.minute} {weekly.hour} * * {weekly.isoweekday() % 7}",
+                "tz": "UTC",
+            },
         }
+        recreate = files["memory/routines-to-recreate.md"]
+        printed = capsys.readouterr().out
+        for prompt, schedule in (
+            ("Scan the news.", "every 1:30:00 from "),
+            ("Rebalance.", "every 2 days, 0:00:00 from "),
+            ("Remind me about NFP.", "once at "),
+        ):
+            assert f"## {prompt}\n\n{schedule}" in recreate and f"\n\n{prompt}\n" in recreate
+            assert f"routine {prompt!r}, {schedule}" in printed
 
         january = files["memory/conversations-2026-01.md"]
         february = files["memory/conversations-2026-02.md"]

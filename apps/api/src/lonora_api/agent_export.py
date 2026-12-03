@@ -5,8 +5,9 @@ the trade journal as ``trade-journal.csv``. An archive has the layout of an Open
 one agent-import layout of the new app that carries skills and memory documents: IDENTITY.md
 (name and description), AGENTS.md (instructions), MEMORY.md (the agent's memory), USER.md (the
 owner profile every agent reads), skills/<name>/SKILL.md, cron/jobs.json (the routines; the
-import creates every one paused) and memory/conversations-YYYY-MM.md (its conversations, one
-document per month, the newest kept when the import's limits are reached). No credential goes
+import creates every one paused), memory/routines-to-recreate.md (the routines the new app has
+no schedule for) and memory/conversations-YYYY-MM.md (its conversations, one document per
+month, the newest kept when the import's limits are reached). No credential goes
 in: each value this installation stores is replaced by its name, and text shaped like a key
 by ``[redacted]``. It only reads: the agents in one read-only transaction, the stored values
 through their stores.
@@ -18,12 +19,15 @@ import json
 import os
 import re
 import zipfile
+from datetime import UTC, timedelta
 from pathlib import Path
 from typing import Any, cast
 
 from lonora_adapters.brokers.hosted_provisioning import KEY
 from lonora_adapters.storage.broker_secrets import BrokerSecrets
 from lonora_adapters.storage.secret_store import EncryptedSecretStore
+from lonora_agent.skills.document import skill_document
+from lonora_core.user_error import LonoraError
 from lonora_db.agents import list_agents
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.cli_tokens import owner_cli_tokens
@@ -101,6 +105,25 @@ JOURNAL_COLUMNS = (
     "code",
     "operation_id",
 )
+# What croniter, which runs the routines here, reads a macro as.
+CRON_MACROS = {
+    "@yearly": "0 0 1 1 *",
+    "@annually": "0 0 1 1 *",
+    "@monthly": "0 0 1 * *",
+    "@weekly": "0 0 * * 0",
+    "@daily": "0 0 * * *",
+    "@midnight": "0 0 * * *",
+    "@hourly": "0 * * * *",
+}
+CRON_NAMES = {
+    **{day: str(number) for number, day in enumerate("sun mon tue wed thu fri sat".split())},
+    **{
+        month: str(number)
+        for number, month in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)
+    },
+}
+DAY = 86_400
+RECREATE = "memory/routines-to-recreate.md"
 
 
 def units(value: str) -> int:
@@ -244,34 +267,102 @@ async def conversations(
     ]
 
 
-def routine_jobs(routines: list[RoutineRow], scan: SecretScan, notes: list[str]) -> str | None:
+def import_cron(expression: str) -> str | None:
+    """The cron as the new app takes it, firing when croniter fired it here, or None. The new
+    app takes five fields that croner parses (nextCronDate in its
+    packages/core/src/routines/schedule.ts), and croner refuses what croniter reads in a step
+    from one value (0/15), a range that wraps (22-2), a step longer than its field (*/25
+    hours) and a random value (R)."""
+    fields = CRON_MACROS.get(expression.strip().lower(), expression).split()
+    if len(fields) == 6 and fields[5] == "0":  # croniter's sixth field is the second
+        fields = fields[:5]
+    if len(fields) != 5:
+        return None
+    for field, size in zip(fields, (60, 24, 31, 12, 7), strict=True):
+        # Names become numbers; any other word, which croner refuses, fails the check below.
+        numbers = re.sub(r"[a-z]{3}", lambda name: CRON_NAMES.get(name[0], "!"), field.lower())
+        if (
+            re.search(r"[^\d*,/?#lw-]|(?:^|,)\d+/", numbers)
+            or any(int(low) > int(high) for low, high in re.findall(r"(\d+)-(\d+)", numbers))
+            or any(int(step) > size for step in re.findall(r"/(\d+)", numbers))
+        ):
+            return None
+    return " ".join(fields)
+
+
+def clock_interval(seconds: int) -> bool:
+    """Whether the new app's import turns the interval into a cron (intervalCron in its
+    packages/adapters/src/bots/agent-import-settings.ts): whole minutes that divide an hour,
+    or whole hours that divide a day."""
+    minutes, rest = divmod(seconds, 60)
+    if rest:
+        return False
+    if minutes < 60:
+        return 60 % minutes == 0
+    return minutes % 60 == 0 and 24 % (minutes // 60) == 0
+
+
+def import_schedule(routine: RoutineRow) -> dict[str, Any] | None:
+    """The routine's schedule in cron/jobs.json, or None when the new app has none like it."""
+    if routine.cron:
+        cron = import_cron(routine.cron)
+        return {"kind": "cron", "expr": cron, "tz": routine.timezone} if cron else None
+    seconds = routine.interval_seconds
+    if seconds in (DAY, 7 * DAY):
+        # The times it runs here: an interval counts from its next run, in UTC.
+        at = routine.next_run_at.astimezone(UTC)
+        weekday = "*" if seconds == DAY else at.isoweekday() % 7
+        return {"kind": "cron", "expr": f"{at.minute} {at.hour} * * {weekday}", "tz": "UTC"}
+    if seconds and clock_interval(seconds):
+        return {"kind": "every", "everyMs": seconds * 1000}
+    return None
+
+
+def described(routine: RoutineRow) -> str:
+    at = f"{routine.next_run_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
+    if routine.cron:
+        return f"cron {routine.cron} ({routine.timezone})"
+    if routine.interval_seconds:
+        return f"every {timedelta(seconds=routine.interval_seconds)} from {at}"
+    return f"once at {at}"
+
+
+def routine_files(
+    routines: list[RoutineRow], scan: SecretScan, notes: list[str]
+) -> tuple[str | None, str]:
+    """cron/jobs.json, where the import creates every routine paused, and the routines the new
+    app has no schedule for, as a memory document to recreate them from."""
     jobs: list[dict[str, Any]] = []
+    left: list[str] = []
     for routine in routines:
         name, prompt = scrubbed(scan, [routine.title or routine.prompt, routine.prompt.strip()])
         name = clip(one_line(name), MAX_NAME) or "Routine"
         if not routine.enabled:
             notes.append(f"routine {name!r} is off in old Lonora")
-        if routine.cron:
-            schedule: dict[str, Any] = {
-                "kind": "cron",
-                "expr": routine.cron,
-                "tz": routine.timezone,
-            }
-        elif routine.interval_seconds:
-            schedule = {"kind": "every", "everyMs": routine.interval_seconds * 1000}
+        schedule = import_schedule(routine)
+        if schedule:
+            jobs.append(
+                {
+                    "id": routine.id,
+                    "name": name,
+                    "enabled": False,
+                    "schedule": schedule,
+                    "payload": {"kind": "agentTurn", "message": prompt},
+                }
+            )
+        elif routine.run_at and routine.last_run_at:
+            notes.append(f"routine {name!r} ran once already and was left out")
         else:
-            notes.append(f"routine {name!r} runs once and was left out")
-            continue
-        jobs.append(
-            {
-                "id": routine.id,
-                "name": name,
-                "enabled": False,
-                "schedule": schedule,
-                "payload": {"kind": "agentTurn", "message": prompt},
-            }
-        )
-    return json.dumps({"jobs": jobs}, ensure_ascii=False, indent=2) + "\n" if jobs else None
+            notes.append(f"routine {name!r}, {described(routine)}, goes to {RECREATE}")
+            left.append(f"## {name}\n\n{described(routine)}\n\n{prompt}")
+    head = (
+        "# Routines to recreate\n\nOld Lonora ran these on schedules the new app has no "
+        "equivalent for. Recreate the ones still wanted.\n\n"
+    )
+    return (
+        json.dumps({"jobs": jobs}, ensure_ascii=False, indent=2) + "\n" if jobs else None,
+        head + "\n\n".join(left) + "\n" if left else "",
+    )
 
 
 async def agent_files(
@@ -306,21 +397,33 @@ async def agent_files(
     for row in skills:
         payload = row.payload
         manifest = cast(dict[str, Any], payload.get("manifest") or {})
-        content = str(payload.get("content", ""))
+        identity = str(payload.get("name", ""))
+        # Old Lonora reads the description from a frontmatter in the content, which the new
+        # head replaces; a skill whose frontmatter it refuses never loads there.
+        try:
+            stated, content = skill_document(str(payload.get("content", "")), identity)
+        except LonoraError:
+            stated, content = "", ""
         skill, description, content = scrubbed(
             scan,
             [
-                str(payload.get("name", "")),
-                str(manifest.get("description") or content.strip().split("\n")[0].lstrip("# ")),
+                identity,
+                stated
+                or str(manifest.get("description") or content.strip().split("\n")[0].lstrip("# ")),
                 content,
             ],
         )
         if payload.get("enabled") is False:
             notes.append(f"skill {skill!r} is off in old Lonora and was left out")
             continue
+        if not content.strip():
+            notes.append(f"skill {skill!r} never loads in old Lonora and was left out")
+            continue
         folder = base = slug(skill, "skill")
+        number = 1
         while folder in used:
-            folder = f"{base}-{len(used)}"
+            number += 1
+            folder = f"{base}-{number}"
         used.add(folder)
         # A JSON string is a YAML double-quoted scalar.
         name_field = json.dumps(clip(one_line(skill), MAX_NAME), ensure_ascii=False)
@@ -336,9 +439,10 @@ async def agent_files(
     routines = await session.scalars(
         select(RoutineRow).where(RoutineRow.agent_id == agent.id).order_by(RoutineRow.next_run_at)
     )
-    jobs = routine_jobs(list(routines), scan, notes)
+    jobs, recreate = routine_files(list(routines), scan, notes)
     if jobs:
         files["cron/jobs.json"] = jobs
+    put(RECREATE, recreate)
 
     count = len(files)
     length = sum(units(value) for value in files.values())

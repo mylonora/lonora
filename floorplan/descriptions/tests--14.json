@@ -42,7 +42,7 @@
     },
     "tests/test_customer_export.py": {
       "name": "Customer export tests",
-      "description": "Checks an exported agent against what the new Lonora's import requires, with routines paused, conversations split by month, no stored value or key in it, and the trade journal's CSV columns."
+      "description": "Checks an exported agent against what the new Lonora's import requires, its schedule rules included, with routines paused or listed to recreate, colliding skill names, a skill with its own frontmatter, conversations split by month, no stored value or key in it, and the trade journal's CSV columns."
     },
     "tests/check_customer_cutover.py": {
       "name": "Customer cutover check",
