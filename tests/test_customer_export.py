@@ -37,7 +37,15 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from lonora_api.agent_export import MAX_FILE_LENGTH, import_cron, month_documents, units
+from lonora_api.agent_export import (
+    MAX_FILE_LENGTH,
+    import_cron,
+    month_documents,
+    routine_files,
+    units,
+)
+from lonora_db.schema import RoutineRow
+from lonora_security.secrets import SecretScan
 from test_proactive_wakes import database
 
 CONFIG_PATHS = {"cron/jobs.json"}
@@ -192,6 +200,32 @@ def test_a_cron_keeps_its_times_in_the_new_app_or_is_left_to_recreate(
     """Checked once against croner 10.0.1, the new app's parser: each kept cron fires when
     croniter fired the stored one, and croner refuses the others' syntax."""
     assert import_cron(stored) == imported
+
+
+def test_routines_past_one_import_file_go_to_recreate() -> None:
+    at = datetime(2026, 3, 2, 7, tzinfo=UTC)
+    routines = [
+        RoutineRow(
+            id=f"routine-{index:02d}",
+            title=f"Brief {index}",
+            prompt=f"Brief {index}. " + "x" * 7_900,
+            cron="0 7 * * 1-5",
+            timezone="UTC",
+            enabled=True,
+            next_run_at=at,
+        )
+        for index in range(20)
+    ]
+    notes: list[str] = []
+
+    jobs, recreate = routine_files(routines, SecretScan({}), notes)
+
+    assert jobs is not None and units(jobs) <= MAX_FILE_LENGTH
+    kept = {job["name"] for job in json.loads(jobs)["jobs"]}
+    left = {f"Brief {index}" for index in range(20)} - kept
+    assert kept and left
+    assert all(f"## {name}\n\ncron 0 7 * * 1-5 (UTC)\n\nBrief" in recreate for name in left)
+    assert sum("as cron/jobs.json is full" in note for note in notes) == len(left)
 
 
 @pytest.mark.asyncio

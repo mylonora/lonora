@@ -6,7 +6,7 @@
     },
     "apps/api/src/lonora_api/agent_export.py": {
       "name": "Customer export",
-      "description": "Writes each agent as an archive the new Lonora imports (name, instructions, memory, skills, routines paused on the same times or, with no such schedule there, listed to recreate, and its conversations by month) and the trade journal as a CSV, reading only and replacing every stored value and key-shaped text."
+      "description": "Writes each agent as an archive the new Lonora imports (name, instructions, memory, skills, routines paused on the same times or, with no such schedule there or no room left in the one routines file, listed to recreate, and its conversations by month) and the trade journal as a CSV, reading only and replacing every stored value and key-shaped text."
     },
     "apps/api/src/lonora_api/app.py": {
       "name": "Server assembly",

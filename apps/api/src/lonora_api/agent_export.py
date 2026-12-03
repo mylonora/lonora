@@ -327,11 +327,17 @@ def described(routine: RoutineRow) -> str:
     return f"once at {at}"
 
 
+def jobs_file(jobs: list[dict[str, Any]]) -> str:
+    return json.dumps({"jobs": jobs}, ensure_ascii=False, indent=2) + "\n"
+
+
 def routine_files(
     routines: list[RoutineRow], scan: SecretScan, notes: list[str]
 ) -> tuple[str | None, str]:
-    """cron/jobs.json, where the import creates every routine paused, and the routines the new
-    app has no schedule for, as a memory document to recreate them from."""
+    """cron/jobs.json, where the import creates every routine paused, and the routines it
+    cannot take, as a memory document to recreate them from: those the new app has no
+    schedule for, and those past what one import file holds (a larger file fails the whole
+    import)."""
     jobs: list[dict[str, Any]] = []
     left: list[str] = []
     for routine in routines:
@@ -340,29 +346,26 @@ def routine_files(
         if not routine.enabled:
             notes.append(f"routine {name!r} is off in old Lonora")
         schedule = import_schedule(routine)
-        if schedule:
-            jobs.append(
-                {
-                    "id": routine.id,
-                    "name": name,
-                    "enabled": False,
-                    "schedule": schedule,
-                    "payload": {"kind": "agentTurn", "message": prompt},
-                }
-            )
-        elif routine.run_at and routine.last_run_at:
+        job = {
+            "id": routine.id,
+            "name": name,
+            "enabled": False,
+            "schedule": schedule,
+            "payload": {"kind": "agentTurn", "message": prompt},
+        }
+        if schedule and units(jobs_file([*jobs, job])) <= MAX_FILE_LENGTH:
+            jobs.append(job)
+        elif not schedule and routine.run_at and routine.last_run_at:
             notes.append(f"routine {name!r} ran once already and was left out")
         else:
-            notes.append(f"routine {name!r}, {described(routine)}, goes to {RECREATE}")
+            full = ", as cron/jobs.json is full," if schedule else ""
+            notes.append(f"routine {name!r}, {described(routine)}{full} goes to {RECREATE}")
             left.append(f"## {name}\n\n{described(routine)}\n\n{prompt}")
     head = (
-        "# Routines to recreate\n\nOld Lonora ran these on schedules the new app has no "
-        "equivalent for. Recreate the ones still wanted.\n\n"
+        "# Routines to recreate\n\nOld Lonora ran these, and the import could not schedule "
+        "them. Recreate the ones still wanted.\n\n"
     )
-    return (
-        json.dumps({"jobs": jobs}, ensure_ascii=False, indent=2) + "\n" if jobs else None,
-        head + "\n\n".join(left) + "\n" if left else "",
-    )
+    return (jobs_file(jobs) if jobs else None, head + "\n\n".join(left) + "\n" if left else "")
 
 
 async def agent_files(
