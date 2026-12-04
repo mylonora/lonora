@@ -63,6 +63,10 @@
     "packages/db/migrations/versions/0209_autonomy.py": {
       "name": "Expand routines and tickets",
       "description": "Prepares watches, the billing missed marker and a space board while preserving v1 routine and ticket records."
+    },
+    "packages/db/migrations/versions/0210_billing.py": {
+      "name": "Expand installation billing",
+      "description": "Adds the five billing tables, guarded credit entries and the two empty singleton rows. Prices, models and balances are supplied by sync."
     }
   }
 }

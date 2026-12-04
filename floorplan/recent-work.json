@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-04T19:23:29Z",
+  "updatedAt": "2026-12-04T19:26:13Z",
   "tasks": [
+    {
+      "title": "Expand installation billing",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.8",
+      "summary": "Adds the five billing tables, guarded credit entries and the two empty singleton rows. Prices, models and balances are supplied by sync.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0210_billing.py",
+          "change": "new",
+          "note": "Adds the five billing tables, guarded credit entries and the two empty singleton rows. Prices, models and balances are supplied by sync."
+        },
+        {
+          "ref": "tests/check_billing_schema_migration.py",
+          "change": "new",
+          "note": "Tests the expanded schema with disposable data."
+        }
+      ]
+    },
     {
       "title": "Expand routines and tickets",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.7",
