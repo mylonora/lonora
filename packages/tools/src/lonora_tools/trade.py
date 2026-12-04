@@ -1107,9 +1107,9 @@ def tools() -> list[Tool]:
         ),
         Tool(
             "trade_execute",
-            "Manage trades through the execution door. Ask mode requests approval for ungranted "
-            "new risk and needs tolerance. Reassess a changed decision and reconcile ambiguous "
-            "results before retrying. Omit account_id and symbol for your bound market.",
+            "Full or a risk-reducing request executes at once. In Ask new risk outside a signed "
+            "grant needs tolerance and a Trade Approval card. Reassess changed decisions. "
+            "Reconcile ambiguous results before retrying. Omit account_id and symbol for a bound market.",
             AnnotatedTradeRequest,
             execute,
             financial=True,

@@ -176,11 +176,22 @@ async def main() -> None:
                             )
                         ]
                     )
-                else:
-                    assert work_turns == 4 and completed["verify-step"]["plan_revision"] == 2
+                elif work_turns == 4:
+                    assert completed["verify-step"]["plan_revision"] == 2
                     reply = ModelReply(
-                        text="Completed the same analysis after the one-minute revision."
+                        tool_calls=[
+                            ToolCall(
+                                id="publish-revised-analysis",
+                                name="reply_to_owner",
+                                arguments={
+                                    "text": "Completed the same analysis after the one-minute revision."
+                                },
+                            )
+                        ]
                     )
+                else:
+                    assert work_turns == 5 and completed["publish-revised-analysis"]["posted"]
+                    reply = ModelReply(text="")
             else:
                 # A replayed owner turn ends with its date and origin (context/history.py).
                 latest = STAMP.sub(
