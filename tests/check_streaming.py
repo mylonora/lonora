@@ -339,6 +339,7 @@ async def checks():
             second["thread_id"] == bt["id"],
         )
         async with fixture.runtime.db.sessions() as session:
+            request = await session.get(PeerMessageRow, peers[0]["id"])
             requests = list(
                 await session.scalars(
                     select(MessageRow).where(
@@ -347,7 +348,14 @@ async def checks():
                     )
                 )
             )
-        check("one peer request is visibly persisted once in each conversation", len(requests) == 2)
+        check(
+            "one private peer request is linked to both conversations without a chat message",
+            request is not None
+            and request.payload["task"] == "Find the durable answer"
+            and request.payload["source_thread_id"] == at["id"]
+            and request.payload["target_thread_id"] == bt["id"]
+            and not requests,
+        )
         child_context = await fixture.lease(peers[0])
         peer_context = await build_context(child_context)
         check(

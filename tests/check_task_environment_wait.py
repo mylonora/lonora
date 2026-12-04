@@ -40,7 +40,23 @@ async def main() -> None:
         await f.request(
             "POST",
             f"/trading/connections/{account}/simulation",
-            {"snapshot": {"currency": "USD", "balance": "10000", "instruments": [], "quotes": {}}},
+            {
+                "snapshot": {
+                    "currency": "USD",
+                    "balance": "10000",
+                    "instruments": [
+                        {
+                            "symbol": "US500.cash",
+                            "digits": 2,
+                            "tick_size": "0.01",
+                            "volume_min": "0.01",
+                            "volume_max": "10",
+                            "volume_step": "0.01",
+                        }
+                    ],
+                    "quotes": {},
+                }
+            },
         )
         for kind in ("watch", "timer", "broker_recovery"):
             async with f.runtime.db.sessions() as session, session.begin():
@@ -116,6 +132,10 @@ async def main() -> None:
                         current
                         and current.status == "waiting_takeover"
                         and state["status"] == "waiting"
+                    ), (
+                        current.status if current else None,
+                        current.error_code if current else None,
+                        state,
                     )
                     assert state["waiting_reason"] == "external_" + kind
                     # The status line says what the work waits on: its own watch is

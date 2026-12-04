@@ -14,6 +14,7 @@ from lonora_agent.collaboration.outcome_return import return_outcome, return_pen
 from lonora_agent.collaboration.peer_messages import delegate_peer
 from lonora_agent.context.builder import build_context
 from lonora_agent.executor import execute_run
+from lonora_agent.steering import merge_steering
 from lonora_contracts.domain import MessageCreate
 from lonora_contracts.model_routing import ModelSelection
 from lonora_core.user_error import LonoraError
@@ -30,6 +31,7 @@ from lonora_db.schema import (
     SteeringRow,
     TradingJournalRow,
 )
+from lonora_tools.context import ToolContext
 from lonora_tools.loader import load_tools
 from lonora_tools.message import send as peer_send
 from sqlalchemy import func, select
@@ -201,9 +203,15 @@ async def steered(f: Fixture, run_id: str) -> list[str]:
             await session.scalars(
                 select(MessageRow.content)
                 .join(SteeringRow, SteeringRow.message_id == MessageRow.id)
-                .where(SteeringRow.run_id == run_id)
+                .where(SteeringRow.run_id == run_id, SteeringRow.consumed.is_(False))
             )
         )
+
+
+async def first_turn_context(context: ToolContext) -> str:
+    messages = await build_context(context)
+    assert await merge_steering(context, {}, messages)
+    return "\n".join(message.content for message in messages)
 
 
 async def fan_in() -> None:
@@ -278,7 +286,7 @@ async def fan_in() -> None:
         follow_context = await f.lease(
             {"id": follow_up.id, "agent_id": host["id"], "thread_id": thread["id"]}
         )
-        seen = "\n".join(m.content for m in await build_context(follow_context))
+        seen = await first_turn_context(follow_context)
         assert all(f"FANIN-{word}" in seen for word in ("ALPHA", "BETA", "GAMMA")), seen
         assert f"run_id='{e['id']}' status='cancelled'" in seen
         # A helper returning while that follow-up runs steers it; it starts nothing new.
@@ -353,7 +361,7 @@ async def held_fan_in() -> None:
         follow_context = await f.lease(
             {"id": follow_up.id, "agent_id": host["id"], "thread_id": thread["id"]}
         )
-        seen = "\n".join(m.content for m in await build_context(follow_context))
+        seen = await first_turn_context(follow_context)
         assert "HELD-GOLD" in seen
         await paused(f, silver, False)
         print(

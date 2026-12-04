@@ -1117,6 +1117,7 @@ def tools() -> list[Tool]:
             legacy_replay_safe=True,
             eager=eager_for("market"),
             availability=trading_permission_available,
+            search_terms="open trade buy sell positions place order افتح صفقة شراء بيع",
         ),
         Tool(
             "trade_close_positions",
