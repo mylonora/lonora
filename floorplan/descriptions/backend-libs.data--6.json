@@ -47,6 +47,10 @@
     "packages/db/migrations/versions/0205_approvals_effects.py": {
       "name": "Expand approval rules and effects",
       "description": "Adds the scoped approval settings and fenced effect ledger. Legacy delegation is absent from the new tables."
+    },
+    "packages/db/migrations/versions/0206_trading_limits.py": {
+      "name": "Expand owner trading limits",
+      "description": "Adds the optional limits table. The owner-configured values remain separate from approvals and the journal."
     }
   }
 }
