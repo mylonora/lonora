@@ -1,6 +1,18 @@
 {
-  "updatedAt": "2026-12-04T19:16:08Z",
+  "updatedAt": "2026-12-04T19:19:33Z",
   "tasks": [
+    {
+      "title": "Expand agent and message records",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.5",
+      "summary": "Prepares typed message blocks, thread reads, groups and instruction history while retaining v1 data.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0207_agents_messages.py",
+          "change": "new",
+          "note": "Prepares typed message blocks, thread reads, groups and instruction history while retaining v1 data."
+        }
+      ]
+    },
     {
       "title": "Expand owner trading limits",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.4",
