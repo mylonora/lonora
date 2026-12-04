@@ -8,6 +8,8 @@ import pytest
 from run_foundation_checks import run_isolated
 from sqlalchemy.engine import make_url
 
+# The workspace Docker acceptance needs a server image and a root loop mount. Its
+# offline egress tests are selected separately by the financial marker.
 CHECKS = (
     "check_account_recovery.py",
     "check_agent_market.py",
@@ -35,7 +37,6 @@ CHECKS = (
     "check_position_sizing.py",
     "check_settle_card_migration.py",
     "check_trading.py",
-    "check_workspace_service.py",
     *(p.name for p in sorted(Path(__file__).parent.glob("check_chart_*.py"))),
 )
 
