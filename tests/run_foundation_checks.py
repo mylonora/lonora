@@ -176,19 +176,23 @@ def main() -> None:
     for name in ("test_mandate_card.py", "test_trading_mode_tools.py"):
         commands.append([sys.executable, "-m", "pytest", "tests/" + name, "-q"])
     for command in commands:
-        name = "lonora_foundation_" + uuid4().hex + "_test"
-        asyncio.run(database(base, name, create=True))
-        try:
-            env = os.environ.copy()
-            url = base.set(database=name).render_as_string(hide_password=False)
-            env["LONORA_DATABASE_URL"] = url
-            env["LONORA_TASK_TEST_DATABASE_URL"] = url
-            subprocess.run(["bash", "scripts/migrate.sh"], env=env, check=True)
-            print("RUN", command[-1], flush=True)
-            subprocess.run(command, env=env, check=True)
-        finally:
-            asyncio.run(database(base, name, create=False))
+        run_isolated(base, command)
     print("All isolated foundation integrations passed", flush=True)
+
+
+def run_isolated(base: URL, command: list[str]) -> None:
+    name = "lonora_foundation_" + uuid4().hex + "_test"
+    asyncio.run(database(base, name, create=True))
+    try:
+        env = os.environ.copy()
+        url = base.set(database=name).render_as_string(hide_password=False)
+        env["LONORA_DATABASE_URL"] = url
+        env["LONORA_TASK_TEST_DATABASE_URL"] = url
+        subprocess.run(["bash", "scripts/migrate.sh"], env=env, check=True)
+        print("RUN", command[-1], flush=True)
+        subprocess.run(command, env=env, check=True)
+    finally:
+        asyncio.run(database(base, name, create=False))
 
 
 if __name__ == "__main__":

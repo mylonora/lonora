@@ -36,7 +36,7 @@ def test_the_production_stack_runs_web_search_and_the_research_browser() -> None
     )
     # The overlay that kept them off is gone, and nothing points at it.
     assert not (ROOT / "infra/research/compose.research.yml").exists()
-    for path in ("infra/compose/install.sh", "docs/operations.md", ".env.example"):
+    for path in ("infra/compose/install.sh", "docs/archive/operations.md", ".env.example"):
         assert "compose.research.yml" not in (ROOT / path).read_text()
 
 

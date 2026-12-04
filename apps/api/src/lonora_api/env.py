@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from lonora_contracts.mcp import McpToolDeclaration
@@ -12,6 +13,7 @@ class Settings(BaseSettings):
     database_url: str
     encryption_key: SecretStr
     bootstrap_token: SecretStr = Field(min_length=24)
+    engine: Literal["v1", "v2"] = "v1"
     session_seconds: int = Field(default=86400, ge=300, le=2592000)
     cookie_secure: bool = True
     # POSTs per minute per client host and bucket: one bucket for every route that checks a

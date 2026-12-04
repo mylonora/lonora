@@ -2,7 +2,7 @@
 
 One fixed translation per language for Lonora's product and trading terms. Every text in
 every language uses these words, so the same thing never has two names. Arabic and English
-are the source: Arabic is the language every screen is designed in first (VISION 17).
+are the source: Arabic is the language every screen is designed in first.
 
 **Never translated:** Lonora, Lonora Cloud, MT5, MetaTrader 5, MetaApi, Telegram, Google,
 ChatGPT, USDT, TRON, TRC-20, RSS, MCP, API, symbols (XAUUSD, EURUSD…), placeholders

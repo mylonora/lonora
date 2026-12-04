@@ -1,5 +1,3 @@
-Superseded by VISION.md
-
 # Broker-unit position sizing
 
 `market_position_size` is a read-only calculation using the existing owner-scoped
@@ -36,7 +34,7 @@ The resulting estimate must not exceed the requested budget at the assumed stop
 fill. Too little budget for minimum volume is a clear failure, not a larger trade.
 
 The result includes exact account/currency/symbol, tick basis, source timestamps,
-instrument, entry, stop, volume and estimated loss. It explicitly grants no
+instrument, entry, stop, volume and estimated loss. It confers no
 execution authority. It excludes gaps, slippage, commission, swap and margin
 validation: it is not a guaranteed maximum loss. Current quote economics are not
 historical execution costs or a valuation of the entire portfolio.

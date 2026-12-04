@@ -1,9 +1,6 @@
-Superseded by VISION.md
-
 # Thread preferences, chat lists and the owner's search
 
-The conversation list of the reference UI (phase 2) is server state per owner, shared by
-Web and Mobile (owner decision Q3). Nothing about it lives in a device's storage.
+The conversation list of the reference UI (phase 2) is server state per owner. Nothing about it lives in a device's storage.
 
 ## Per-conversation state (`ln_thread_prefs`, migration `0044_thread_prefs`)
 
@@ -20,9 +17,7 @@ conversation starts read up to its latest message, so the migration makes nothin
   archiving unpins and pinning unarchives. Event `thread.prefs_updated` with the row.
 - `POST /api/threads/{id}/clear` is «مسح» / «حذف» for a conversation (Q1): it sets
   `hidden_before_seq` to the latest message. Messages at or before it leave the owner's
-  history (`GET messages`), the inbox `last_message` and the search; the thread, its
-  grants, the journal and the agent stay, and the agent's own history is untouched.
-  Groups are still removed with `DELETE /api/groups/{id}`.
+  history (`GET messages`), the inbox `last_message` and the search; the thread, the journal and the agent stay, and the agent's own history is untouched.
 - `GET/PUT /api/threads/settings {keep_archived}` is «إبقاء المحادثات مؤرشفة». When it is
   off, the gateway step `thread_prefs` applies every published `message.created` event:
   an archived conversation returns to the list (`archived=false`, `thread.prefs_updated`).
@@ -33,21 +28,12 @@ messages after the read cursor), the preference fields, `hidden_before_seq` and
 `last_message {id, role, agent_id, seq, created_at, content, kind, preview, attachments
 {count, kinds}, consumed}`. `kind` is `card` for a rich answer with a ui part, `image`,
 `voice` or `file` from the first attachment, else `text`; `preview` is one line of at
-most 160 characters. Mute never hides critical or action_required attention (Q4): the
-projection only reports `muted`; the attention ledger is separate.
+most 160 characters.
 
 `consumed` (Q2: two accent ticks) is derived, never stored: an owner message is consumed
 once a run of its conversation has started (running or later) with `input_seq` at or past
 it, or once the message was steered into a running run and merged. `GET
 /api/threads/{id}/messages` adds the same `consumed` field to every owner message.
-
-## Groups and templates
-
-A group payload carries `purpose` (≤160) and `lead_agent_id` (a member); the lead answers
-when no agent is mentioned and no reply names one (Q8). `ln_agents.template` holds the
-template of agents created before the flat team (mandate 14.2.6); agents Lonora creates
-keep `null`, as do the personal agent and delegated helpers. The owner's `POST /api/agents`
-still derives `trading` from a focus pair and `general` otherwise until binding is removed.
 
 ## Chat lists (`ln_chat_lists`, `ln_chat_list_members`, migration `0045_chat_lists`)
 

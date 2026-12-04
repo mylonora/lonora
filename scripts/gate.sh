@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The one gate (VISION 14.1.2): run it in full before every merge to main.
+# The one gate (AGENTS.md): run it in full before every merge to main.
 # .github/workflows/ci.yml runs this same script.
 #
 # Needs a PostgreSQL server (never a production one) whose role may create databases, named by

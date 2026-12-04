@@ -4,7 +4,7 @@ Lonora ships twenty-five built-in skills under `packages/agent-runtime/resources
 Seven are procedures (how to use the tools): `chart-analysis`, `market-analysis`,
 `market-watch`, `memory`, `position-management`, `research` and `trade-management`.
 Eighteen are trading knowledge: what a professional trader weighs, written as judgment
-the agent may apply, never as a rule it must follow (VISION 5.1, 5.2, P1).
+the agent may apply, never as a rule it must follow.
 
 | Group | Skills |
 | --- | --- |
@@ -15,7 +15,7 @@ the agent may apply, never as a rule it must follow (VISION 5.1, 5.2, P1).
 
 There is no crypto skill (owner decision TX-D2) and nothing about backtesting
 (TX-D1; `tests/test_backtesting_excluded.py`). The plan and the owner's decisions are in
-[the proposal](proposals/trading-expertise.md); this document covers its batches TX1 and
+[the proposal](archive/proposals/trading-expertise.md); this document covers its batches TX1 and
 TX2. The close and weekly wakes do not request `trade-review` yet (TX4, TX5), so the
 model reads it from the catalog like any other skill.
 
@@ -36,7 +36,7 @@ model reads it from the catalog like any other skill.
   "N more: use skills_list", never cut mid-line.
 - **No authority.** Every trading skill is `risk_class: read_only` with no required
   tools, capabilities or dependencies, so it is eligible in every scope, observe-only
-  and helper runs included, and it grants nothing (`authority_granted: False`).
+  and helper runs included, and cannot authorize tools.
 
 ## What every trading skill must hold
 

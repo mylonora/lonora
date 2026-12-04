@@ -12,7 +12,7 @@ right to left.
 
 ## 1. Visual Theme & Atmosphere
 
-- **A quiet chat app for a trading agent.** The conversation is the product (VISION P5): white or
+- **A quiet chat app for a trading agent.** The conversation is the product: white or
   near-black canvas, one blue for the owner's own voice, neutral grey for the agent, and colour
   saved for meaning (status, market direction, errors).
 - **Floating chrome.** Header buttons, the name pill, the composer and the tab bar float over the
@@ -21,7 +21,7 @@ right to left.
 - **Round and soft.** Stadiums and large radii (24 dp cards and bubbles), hairline borders at a few
   percent of the ink, soft shadows in light; dark relies on fills one step above the canvas.
 - **Calm density.** 16 dp page gutter, 48 dp touch targets, 16/24 body text, no dividers in lists.
-- **Arabic first.** Every screen is designed and checked in Arabic, right to left, first (VISION 17);
+- **Arabic first.** Every screen is designed and checked in Arabic, right to left, first;
   English is the mirror.
 - **Platform font, platform feel.** Roboto (the Android system font) with the system fallback for
   Arabic; Lucide icons through forui (`FIcons`); press feedback is a fade, never a ripple.
@@ -171,12 +171,12 @@ for every override and §7 for the forui defaults kept.
   with a narrow chevron.
 
 **Cards**
-- `ActionCard` and `LnCardSurface`: the bordered conversation card for approvals and permissions:
+- `ActionCard` and `LnCardSurface`: the bordered conversation card for ask blocks
+  (approvals, questions, secret requests, choices):
   width min(315 dp, 80 % of the screen), radius 24, hairline border, card shadow, optional 110 dp
   illustration band on `fill2`, 16 dp body padding, block buttons inset 12 dp.
-- The five fixed cards (VISION 10.3) are built on these: the Trade Approval card
-  (`features/cards/trade_approval_card.dart`), the Execution Receipt, the owner-action cards (Secret,
-  Mandate and the others in `features/cards/`). Their layout is fixed: an agent never restyles them.
+- Ask blocks and the trade receipt are built on these. Their layout is fixed by the app; an agent's
+  content fills them and never restyles them.
 - `ScheduleCard`: 40 dp bordered icon tile with a clock, overflow menu, title, divider, label/value
   pairs and a bottom block button.
 - Explore: `ExploreTile` 144 × 144 and `WideTile` 296 × 128 (radius 24, solid or gradient, icon at
@@ -303,10 +303,11 @@ wide tile 296 × 128, jump button 36.
 **Don't**
 - No raw `Color(...)`, `TextStyle(...)` or magic numbers in feature code.
 - No default Material look: AppBar, ListTile, FAB, ink ripples, Material dialogs.
-- No Stop control anywhere and no interrupt button in voice calls (VISION Amendment 1).
-- No raw tool names, ids, JSON or internal wrappers in normal views (VISION 17).
-- No restyling of the five fixed cards from agent content; an agent's presentation lives inside the
-  conversation only (VISION 10).
+- No trading kill switch. The only stop is the conversation's run Stop, which stops agent work
+  and never cancels or closes a broker order.
+- No raw tool names, ids, JSON or internal wrappers in normal views.
+- No restyling of ask blocks or receipts from agent content; an agent's presentation lives in
+  message blocks only.
 - No hard-coded user-visible text, and no left/right where start/end is meant.
 - Do not mix up `error` and `negative`, or `selection` and `positive`.
 

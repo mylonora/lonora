@@ -69,6 +69,8 @@
     { "id": "frontend-libs.shared.logic", "parent": "frontend-libs.shared", "label": "Shared logic", "kind": "library", "summary": "Helper logic and the generated-UI pieces shared by the apps.", "paths": ["packages/core/src/*.ts", "packages/core/src/*.js", "packages/core/src/genui/**"] },
     { "id": "frontend-libs.shared.contracts", "parent": "frontend-libs.shared", "label": "Shared data shapes (apps)", "kind": "library", "summary": "The data shapes the apps and server agree on.", "paths": ["packages/contracts/src/*.ts"] },
 
+    { "id": "docs", "label": "Architecture and transformation", "kind": "area", "summary": "The target architecture, approved implementation plan and archived v1 documentation.", "paths": ["docs"] },
+
     { "id": "tests", "label": "Tests", "kind": "test", "summary": "The saved checks for the server, the clients and streaming, many against a real test database, and the unit tests of the shared TypeScript logic.", "paths": ["tests"] },
 
     { "id": "ops", "label": "Scripts & command line", "kind": "script", "summary": "Install, dev and build scripts, agent evaluations, and the command used to run Lonora on a server.", "paths": ["scripts"] },

@@ -1,5 +1,3 @@
-Superseded by VISION.md
-
 # Financial execution integrity and recovery
 
 Every live broker mutation passes through `ExecutionService.execute`
@@ -59,9 +57,8 @@ fresh broker target read at the boundary:
 Everything else — entries, pending-order edits, take-profit changes, removing or
 widening protection — is risk-increasing.
 
-- A risk-reducing request stays admissible on every path; this relaxes no
-  authorization (owner session, exact approval or matching signed grant still apply,
-  and the lease, preflight and broker checks still run).
+- A risk-reducing request stays admissible once the approval gate allows it.
+  The lease, preflight and broker checks still run.
 - An unresolved operation (`submitted` or `ambiguous`) blocks new risk-increasing
   requests on the same account and symbol, or the same position/order ticket, for
   every admission path including the owner API. It never blocks a risk-reducing
@@ -71,7 +68,7 @@ widening protection — is risk-increasing.
   and about to settle, so it rejects only on `ambiguous` operations; a request
   admitted there waits for the lock and is re-checked.
 - A `degraded` broker observation blocks only markets with unresolved operations
-  (also for decision readiness) with `broker_reconciliation_required`; a
+  with `broker_reconciliation_required`; a
   `disconnected` one (or any other non-admissible observation) blocks new risk on the
   whole account with `broker_observation_unavailable` — the account state could not
   be verified, which is a different cause than a previous operation — but still
@@ -80,7 +77,7 @@ widening protection — is risk-increasing.
 ## Observe-only recovery
 
 `reconcile_ambiguous` (the gateway's own `reconcile` step, every 10 s, bounded and
-rotating, with a 30 s timeout per broker observation; see `docs/gateway-reliability.md`)
+rotating, with a 30 s timeout per broker observation; see `archive/gateway-reliability.md`)
 and `reconcile_broker_account` share `observe_operation` and never send. No other
 maintenance step can delay or stop it.
 `reconcile_broker_account` observes while holding the account send lock, so every
@@ -133,38 +130,19 @@ receipt is never changed.
 
 ## Owner resolution with evidence
 
-The owner settles an `ambiguous` live operation only on its Settle Uncertain Operation
-card in the conversation (`docs/owner-actions.md`, VISION 6.8): exactly Executed / Not
-executed / Unknown, with no free text. The card's decision
-(`POST /owner-actions/{id}/decision`) requires the authenticated owner session (cookie
-with CSRF, or bearer token); the passkey device proof is not required because the action
-authorizes no broker mutation. It runs `attest_operation`, recorded with the statement
-"Owner attested via chat card; not broker confirmation." For Unknown the answer is
+The owner settles an `ambiguous` live operation through the system's Settle ask in the
+conversation (the [mobile contract](transformation/11_COMMUNICATION_AND_MOBILE.md), §6).
+The options are Executed, Not executed and Unknown. The authenticated owner answer calls
+`attest_operation` and records an attestation separately from broker evidence. For Unknown the answer is
 recorded in `details.owner_answers` and the row stays `ambiguous`, held and reconciled.
 Otherwise the row becomes `resolved` with `details.resolution` (source `owner`, outcome,
 statement, actor, time, `broker_confirmed: false`) and `details.prior_receipt`; the
 request, execution record and evidence stay. A durable `trading.operation_resolved` event
 records the audit fact. In-progress operations return `operation_in_progress` and settled
-ones `operation_already_settled`. There is no other settlement path: the former
-`POST /trading/journal/{operation_id}/resolve` and the Web journal's form are removed.
+ones `operation_already_settled`. The settlement never sends a broker mutation.
 
 Consumers of `resolved`:
 
-- Opportunity theses are the agent's memory, never a gate on execution (mandate
-  14.2.5). `sync_opportunity_execution` (run by the executor after the send, by this
-  route and by the gateway maintenance steps) links an operation that names a thesis:
-  an outcome not yet known is kept as the thesis's pending link, and the attestation
-  settles it. `executed` acts on the thesis as a confirmed entry would; `not_executed`
-  releases the pending link; an entry of `unknown` outcome still acts on the thesis. A
-  later entry on the same thesis is the agent's decision and becomes its entry. An
-  entry on an expired, invalidated or completed thesis is recorded as its last
-  operation and never revives it; an expired or invalidated thesis still records it as
-  its entry and its position, so a full close or an observed close of that position
-  completes the thesis. A management operation of
-  unknown outcome (owner `unknown` or any broker-state resolution) releases its
-  pending link; when it is a broker-state `target_closed` on the thesis entry
-  position, the position is observed closed and the thesis completes
-  (`thesis_position_no_longer_open`).
 - The agent's historical trade record (`record_excerpt`) keeps `send_state`,
   `prior_receipt`, `resolution` (without the owner's session reference) and the
   target-state `conclusion`, so an agent can tell a never-sent failure from a broker
@@ -178,41 +156,35 @@ Consumers of `resolved`:
 A batch of full closes of distinct positions (`trade_close_positions`, an approved
 close-all) is a set of independent exits: no close depends on another, each one is
 admitted again against its own fresh broker target under the send lock, and admission
-never blocks a risk-reducing exit. Both the standing-authority and approval paths
-therefore send every close of such a batch, whatever the result of the others: a close
+never blocks a risk-reducing exit. The execution door therefore admits every close of such a batch, whatever the result of the others: a close
 whose reviewed position was stopped out or changed fails on its own, and a lost
 response leaves only that close `ambiguous`. Calling the identical close-all again
-replays the completed approval.
+replays the original operation set.
 
-Any other multi-request batch is treated as a dependent sequence: both paths stop after
+Any other multi-request batch is treated as a dependent sequence and stops after
 the first result that is not `confirmed`, and the remaining requests are reported as
 `failed` with `batch_halted_after_unconfirmed_result` and `send_state: "not_sent"`.
 Today every other caller (`trade_execute`) submits a single request.
 
 ## Verification
 
-- `tests/test_financial_admission.py`: risk-reducing classification, global controls,
+- `tests/test_financial_admission.py`: risk-reducing classification,
   target-state rules (including a partly executed full close and a superseded
   modify), send state, batch halting and independent close-all batches, the agent
-  history view and thesis outcomes.
+  history view and operation outcomes.
 - `tests/check_execution_recovery.py` (disposable PostgreSQL, simulation broker,
   real child processes): crash before send, interruption after submission before
-  acknowledgement (Owner addendum §6 step 7: blocked new risk, traceable operation,
-  no resend), scoped blocking versus reduce-only admission on the uncertain market,
-  degraded and disconnected recovery, owner attestation on the Settle card,
+  acknowledgement (blocked new risk, traceable operation, no resend), scoped blocking versus reduce-only admission on the uncertain market,
+  degraded and disconnected recovery, owner attestation through the Settle ask,
   a crashed submission whose broker observation keeps failing (held send lock, then
   ambiguous and owner-resolvable), a sibling that waits for a definitive rejection
   under the send lock, modify/cancel target-state reconciliation, verification
   recheck, an approved close-all that keeps sending its other exits after a stopped-out
-  position and after a lost response, approved agent cards that close, cancel and
+  position and after a lost response, approved agent requests that close, cancel and
   tighten on an uncertain market while entries and wider stops there stay blocked, and
   a stopping Gateway's drain, which hands a Run back at its next step boundary and
   never cuts a send in flight: that close is journaled once and never resent
-  (`docs/gateway-reliability.md`, "Drain and lease renewal").
-- `tests/check_opportunity_runtime.py`: owner attestations settle a thesis entry
-  link (`not_executed` releases it, `executed` acts on it), an observed-closed entry
-  position completes its thesis, and an expired thesis whose entry settles late or
-  whose position closes still completes without being revived.
+  (`archive/gateway-reliability.md`, "Drain and lease renewal").
 - `tests/check_trading.py`: concurrency, lost responses, cancellation, legacy rows and
   observer fencing.
 
@@ -228,4 +200,4 @@ cards superseded, so no record keeps reading active while it can no longer run. 
 operation still uncertain after fifteen minutes raises one `operation_unresolved`
 attention item from the watchdog, in the conversation of the agent that placed it,
 unless its Settle card already asks the owner; it is never resent. See
-`docs/gateway-reliability.md`.
+`archive/gateway-reliability.md`.

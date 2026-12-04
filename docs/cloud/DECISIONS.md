@@ -1,66 +1,60 @@
-# Lonora Cloud — owner decisions
+# Lonora Cloud — decisions
 
-This register holds current owner decisions, rejections still in force, and open company and legal decisions.
-Confirmed decisions can describe work that is still in the [work plan](../plans/lonora-plan.md). IDs are stable.
-Git history holds withdrawn, deferred and replaced rows.
+This register holds the current decisions for Lonora Cloud (signup, hosting, broker
+provisioning and billing), rejections still in force, and open company and legal decisions.
+Product decisions are also listed in `VISION.md`. IDs are stable; git history and
+`docs/archive/` hold withdrawn and replaced rows. The owner approved the complete
+transformation of Lonora on 2026-12-04 (`docs/ARCHITECTURE.md`).
 
-## Product and architecture
+## Hosting, models and billing (owner decision of 2026-12-04)
 
 | ID | Decision | Recommendation | Why | Blocks | Status |
 |---|---|---|---|---|---|
-| D6 | Model access | **The customer's own keys, own subscriptions or OpenCode's free models.** D52 and D53 record the approved subscription and free-model paths. | The customer controls provider access. The earlier owner decisions "D4" and "Q22" recorded in docs/usage-dashboard.md forbid spend caps and budgets. | — | Changed (2026-11-30): all five options in D53 are approved on Cloud. |
+| D55 | Model access and provider keys | **Models, providers and keys are managed by the company.** Lonora is a hosted service. Staff configure models, providers and their keys in the admin panel; changing a model, a provider or a cost needs no code change. Provider keys are operator settings sealed with `SETTINGS_KEY` and delivered to each installation as `LONORA_PROVIDER_KEY_<NAME>`; they never appear in the billing configuration or in any API response. Customers never bring keys, connect providers or pick models. Replaces D6 and D41. | Owner decision of 2026-12-04 (complete transformation approved). | — | Confirmed (2026-12-04) |
+| D56 | How customers pay for Lonora | **A monthly subscription plus a prepaid balance.** The subscription is a fixed monthly price for the customer's server and hosting. Model use is paid from a prepaid balance: every model call (answers, helpers, compaction, setup, the automated approval review, speech to text and text to speech) is charged at cost × (1 + margin). The company funds no model use. The balance never expires and is never reset by a subscription change. There are no tiers, plans, monthly allocations, credit lots, expiries, packs, trials or referrals, and no card processor. | Owner decision of 2026-12-04 (complete transformation approved). | — | Confirmed (2026-12-04) |
+| D57 | Subscription payment and activation | **Subscription payment and activation.** The customer sends a USDT (TRC-20) transfer for the subscription and submits its transfer id on the website or in the app. Staff verify it in the payments queue: the period ends one calendar month after the later of now and the current end, and the subscription is active. The first verified subscription payment is also the activation payment (D46). Staff may cancel a subscription, which ends it now; the balance is untouched, and billing never deletes an installation. | Owner decision of 2026-12-04 (complete transformation approved). | — | Confirmed (2026-12-04) |
+| D58 | Balance top-ups and adjustments | **Balance top-ups.** The customer may top up at any time, also while the subscription has lapsed, choosing one of the top-up options staff configured (price paid, credit granted) and submitting the transfer id. A verified top-up is delivered to the installation once. Staff may adjust a balance up or down, always with a written reason. Every payment can be rejected with a reason. | Owner decision of 2026-12-04 (complete transformation approved). | — | Confirmed (2026-12-04) |
+| D59 | Where billing is configured | **The billing configuration lives in the admin panel.** Subscription price, top-up options, offerings (provider, model, cost rates per million tokens, optional margin), the margin, the minimum balance, the default, fallback and role offerings, and voice rates form one versioned configuration. Each change writes a new version and keeps the old ones. Installations receive it through the installation API and run on their last known configuration and state when the site cannot be reached. Nothing is hard-coded or seeded in a migration. | Owner decision of 2026-12-04 (complete transformation approved). | — | Confirmed (2026-12-04) |
+| D60 | Billing hold | **Billing hold.** An installation is on hold when its subscription is not active or its balance is at or below the minimum (the subscription reason wins). The owner is notified once. During a hold no new agent work starts, queued work is cancelled, routines skip their occurrences and watches do not start work; denials are applied and approvals are refused; nothing is deleted. Signing in and security, export and deletion, broker connections, trading limits, viewing, pausing agents and routines, denying approvals, closing a position by hand, reconciliation, broker sync, billing and top-up stay available. Work resumes once the hold is cleared. A hold never closes or changes a position. | Owner decision of 2026-12-04 (complete transformation approved). | — | Confirmed (2026-12-04) |
+| D61 | Installations per customer | **One installation per customer, permanently.** Each customer keeps one isolated installation; installations are never consolidated. Lonora Cloud provisions, updates, monitors and bills them. Users and spaces live inside an installation. | Owner decision of 2026-12-04 (complete transformation approved). | — | Confirmed (2026-12-04) |
+
+## Signup and hosting
+
+| ID | Decision | Recommendation | Why | Blocks | Status |
+|---|---|---|---|---|---|
 | D7 | Signing in with a website password | **One signup for Lonora Cloud.** For an email and password account, `customer.sh create` hands the salted website hash to the new installation. The installation checks it itself and replaces it with its own hash at first sign-in. Google and Telegram follow D50. The owner's installation created by hand still uses its one-time setup link. | The owner rejected signing up twice. Staff never receive the password. The website keeps its salted password hash, and each installation verifies its own sign-ins. | — | Confirmed (2026-11-27) |
-| D52 | A provider's own program inside the owner's workspace | **Lonora owns the run and its tools.** Claude Code, Google's official CLI, Grok Build and OpenCode can reason for it inside the owner's workspace. Sign-in goes through the provider's page and credentials stay in the workspace. Orders use the execution door. Usage limits are shown in the status line and an attention item, with backup and return handled under D54. | Owner's decision in VISION Amendment 9. | Phase 5 of the Lonora work plan | Confirmed (2026-11-30) |
-| D53 | Subscription and free-model options on Lonora Cloud | **Offer all five together.** Sign in with ChatGPT on Cloud, use the official programs for Claude, Gemini and Grok, and offer OpenCode's free models or own plans. Each option ships enabled. | The owner treats provider approval as given and accepts the risk to their subscription account (VISION Amendment 10). | Phase 5 of the Lonora work plan | Confirmed (2026-11-30) |
-| D54 | How providers and models are connected and chosen | **Follow OpenBot's provider and agent settings design in Lonora.** Each provider can have named accounts. Each agent can choose an account, model, supported reasoning level and provider options, with automatic or ordered backups. Read each subscription program's models for the connected plan from the program. API-key providers use Lonora's fixed catalog and ChatGPT keeps its direct sign-in transport. | Owner's decision in VISION Amendment 12. | Phase 5 of the Lonora work plan | Confirmed (2026-12-01) |
+| D46 | How customers sign up | **Website registration, staff approval, then activation.** The account starts pending. Staff approve and activate a dedicated installation from the admin panel (D48), or reject or suspend the account. The site records each decision. Signup and sign-in choices are in D50. Activation follows the first verified subscription payment (D57). | Owner: «يسجل طبيعي لكن الموافقة والتفعيل من لوحة الادمن». | — | Confirmed (2026-11-25) |
+| D48 | Where Lonora Cloud runs | **One Hostinger KVM 4 server** (4 vCPU, 16 GB, 200 GB NVMe) holds the site, admin panel, build and installations. Caddy, search and PostgreSQL are shared. Each customer has their own API, gateway, database and database role, encryption key, and workspace and browser on demand. A release builds once for the host. Measure memory against the initial estimate of six to eight customers before upgrading the host. | Owner: «عند تحديث lonora و تفعيل مستخدم لا تاخذ اكثر من دقيقه», «سيرفر واحد بدل ان يكون اكثر من مكان مثل كلودفلير», «KVM 4 الا تكفي لي 8 عملاء», «نعم موافق». | — | Confirmed (2026-11-26) |
+| D50 | How the app finds and signs in to the owner's installation | **The app carries Lonora Cloud's address** (a build setting of the server's release script). The owner signs in with email and password, Google or Telegram; the site's `/api/app/locate` answers the account's state and, once active, its installation's address, only after that proof. The installation checks the proof itself (Google's keys and the configured client id; Telegram's Ed25519 key and the sign-in bot's public id), with a one-time commitment only the app knows, so nothing the site sees signs in. Accounts are made on the website with any of the three ways. | Owner: «واجهة البداية لاداعي لي ادخال عنوان السيرفر … نضيف تسجيل بستخدام جوجل و تلجرام» (VISION Amendment 8). | — | Confirmed (2026-11-29) |
+| D39 | Payments | **The website handles payments.** Payments are USDT (TRC-20) transfers verified by staff (D57, D58). The app's billing screen may submit a transfer id through the customer's installation; nothing is charged by a card or a processor. | Owner decisions of 2026-11-22 and 2026-11-27 (USDT), amended 2026-12-04. | — | Confirmed (2026-11-22), amended (2026-12-04) |
+| D49 | Mobile-only product | **The Python backend plus the Android app (Flutter, `apps/android`).** The agent's chart captures use KLineChart (Apache-2.0, `apps/chart-renderer`, served at `/charts/render`; `chart_snapshot` renderer `visual`). | The owner chose the backend and Android app and an open-source chart library. | — | Confirmed (2026-11-28) |
 
 ## Broker connections (owner decision of 2026-11-22)
 
-| ID | Decision | Recommendation | Why | Blocks | Status |
-|---|---|---|---|---|---|
-| D27 | Who provides MetaApi | **The company's MetaApi account.** The customer enters only account number, server and password. The operator pays MetaApi for every connected account (D28). | Owner: «لا يحتاج المستخدم غير رقم الحساب والخادم وكلمة المرور، وليس توكن … يتم محاسبتنا نحن». VISION Amendment 3 item 10 and Amendment 11. | — | Confirmed (2026-11-22) |
-| D28 | Number and cost of trading connections | **Unlimited MetaTrader accounts per customer.** A plan cannot limit or bill the number of broker connections. The operator pays MetaApi for every connected account. | Owner: «كم حساب تداول غير محدود» (VISION Amendment 11). | — | Confirmed (2026-12-01) |
-| D30 | Where the password is typed | **In Lonora's Secret card, as today**; it passes once through the provisioning service to MetaApi in memory. Alternative: MetaApi's own configuration link (the customer types the password on a MetaApi page; it never touches our servers) but the customer leaves Lonora. | Keeps the journey inside chat (VISION §9.2); honest disclosure of the single pass. | P1-T12 | Confirmed (2026-11-29) |
-| D31 | Narrowed-token lifetime | **14 days, renewed every 3 days, or the longest MetaApi allows if it is shorter.** The installation publishes a broker health warning when renewal fails close to expiry. | The token is narrowed to the installation's own accounts. Short expiry limits exposure and renewal avoids interruption. | — | Confirmed (2026-11-29) |
+Rows D27, D28, D30 and D31 copied [in D28 replace "A plan cannot limit or bill" with "The subscription cannot limit or bill"; in D30 replace "In Lonora's Secret card, as today" with "In Lonora's secret request in chat"].
 
-## Open agent (owner requirement of 2026-11-22)
+## Rejections in force
 
 | ID | Decision | Recommendation | Why | Blocks | Status |
 |---|---|---|---|---|---|
 | D33 | Crypto as a first-class venue | — | Owner: «لا داعي للكريبتو نهائياً … على MT5 فقط». Lonora Cloud trades MT5 through MetaApi only, on any symbol the customer's broker offers (VISION Amendment 2). The crypto adapter spec was removed. | — | Rejected (2026-11-22) |
-
-## Customer app (owner direction of 2026-11-22)
-
-| ID | Decision | Recommendation | Why | Blocks | Status |
-|---|---|---|---|---|---|
-| D39 | Payments in Android | **The operator's website handles account payments.** Nothing is sold in Lonora's app. | VISION Amendment 3 items 5 and 13 and Amendment 8 item 3. | — | Confirmed (2026-11-22) |
-| D49 | Mobile-only product | **The Python backend plus the Android app (Flutter, `apps/android`).** The agent's chart captures use KLineChart (Apache-2.0, `apps/chart-renderer`, served at `/charts/render`; `chart_snapshot` renderer `visual`). | The owner chose the backend and Android app and an open-source chart library. | — | Confirmed (2026-11-28) |
-
-## Agent and product (owner, 2026-11-22)
-
-| ID | Decision | Recommendation | Why | Blocks | Status |
-|---|---|---|---|---|---|
-| D41 | Who pays for model usage | **The customer uses their own provider account or OpenCode's free models (D6).** The company sells no model access and pays for none. Help-centre guides explain how to connect supported providers. | Owner: «المستخدم هو من يضع حساب المزود الخاص به». | — | Changed (2026-11-30): includes the approved options in D53. |
 | D42 | A terminal client for the owner (nanobot style) | — | Owner: «CLI للوكيل وليس المستخدم». The spec was removed. | — | Rejected (2026-11-22) |
-| D43 | The agents' workspace CLI | **The agent's `lonora` command runs under its own token.** It reads the agent's market and account data, posts messages to the owner and wakes agents. The workspace cannot reach MetaApi or its token directly. Order commands specified in VISION §7.3 still require the execution door. | Owner: the CLI is for the agent, and tools run under the agent's identity (D42, VISION §7). | — | Confirmed in VISION §7.3 |
-| D45 | Signing in to remote MCP servers by OAuth | **Support OAuth for owner-trusted remote MCP servers.** Discovery, client registration, PKCE with `resource`, issuer checks, an Android sign-in card, and encrypted tokens with refresh. The existing MCP client has OAuth helpers. The sign-in flow is specified in [docs/proposals/mcp-oauth.md](../proposals/mcp-oauth.md). | Owner: «يلزم MCP OAuth». This decision concerns Lonora connecting to a remote server. | PT-7 | Confirmed (2026-11-22) |
 
-## Signup (owner decision of 2026-11-25)
+## Integrations
 
 | ID | Decision | Recommendation | Why | Blocks | Status |
 |---|---|---|---|---|---|
-| D46 | How customers sign up | **Website registration, staff approval, then activation.** The account starts pending. Staff approve and activate a dedicated installation from the admin panel (D48), or reject or suspend the account. The site records each decision. Signup and sign-in choices are in D50. | Owner: «يسجل طبيعي لكن الموافقة والتفعيل من لوحة الادمن». | — | Confirmed (2026-11-25) |
-| D48 | Where Lonora Cloud runs | **One Hostinger KVM 4 server** (4 vCPU, 16 GB, 200 GB NVMe) holds the site, admin panel, build and installations. Caddy, search and PostgreSQL are shared. Each customer has their own API, gateway, database and database role, encryption key, and workspace and browser on demand. A release builds once for the host. Measure memory against the initial estimate of six to eight customers before upgrading the host. | Owner: «عند تحديث lonora و تفعيل مستخدم لا تاخذ اكثر من دقيقه», «سيرفر واحد بدل ان يكون اكثر من مكان مثل كلودفلير», «KVM 4 الا تكفي لي 8 عملاء», «نعم موافق». | — | Confirmed (2026-11-26) |
-| D50 | How the app finds and signs in to the owner's installation | **The app carries Lonora Cloud's address** (a build setting of the server's release script). The owner signs in with email and password, Google or Telegram; the site's `/api/app/locate` answers the account's state and, once active, its installation's address, only after that proof. The installation checks the proof itself (Google's keys and the configured client id; Telegram's Ed25519 key and the sign-in bot's public id), with a one-time commitment only the app knows, so nothing the site sees signs in. Accounts are made on the website with any of the three ways. | Owner: «واجهة البداية لاداعي لي ادخال عنوان السيرفر … نضيف تسجيل بستخدام جوجل و تلجرام» (VISION Amendment 8). | — | Confirmed (2026-11-29) |
-| D51 | Telegram channels as signals | **The owner links their own Telegram account in fixed screens of the app** (Telethon, a narrow read-only client); the session is one encrypted secret of the installation. Agents read the chosen channels, and a watch of kind `telegram_channel` wakes its agent on each new post, carried as untrusted outside content; trades still go only through the execution door under the agent's mode. The operator supplies the Telegram API id and hash in the admin panel. | Owner: «يمكن للمستخدم ان يربط حسابه telegram … يراقب و ينفذ توصيات من قنوات تلجرام» (VISION Amendment 6). | — | Confirmed (2026-11-29) |
+| D45 | Signing in to remote MCP servers by OAuth | **Support OAuth for owner-trusted remote MCP servers.** Discovery, client registration, PKCE with `resource`, issuer checks, an Android sign-in card, and encrypted tokens with refresh. The existing MCP client has OAuth helpers. The sign-in flow is specified in [docs/proposals/mcp-oauth.md](../archive/proposals/mcp-oauth.md). | Owner: «يلزم MCP OAuth». This decision concerns Lonora connecting to a remote server. | PT-7 | Confirmed (2026-11-22) |
 
-## Company and legal (owner + counsel; never settled by Claude Code)
+## Overridden
 
-| ID | Decision | Notes | Blocks | Status |
-|---|---|---|---|---|
-| D19 | Company jurisdiction | Drives payment provider, tax, licensing and contracts. | P0 | Proposed |
-| D20 | Regulatory position | Counsel confirms the positioning "software the customer runs on their own accounts; we host it; our systems never place orders" in each target market, and whether any licence (investment advice, portfolio management, signal provider) applies. Since D27 the company also holds the MetaApi key behind every customer connection: counsel assesses that specifically. | Launch (P8) | Proposed |
-| D21 | Target markets and geo-blocking | Counsel lists countries to serve and to block (including sanctions). | P4-T2 | Proposed |
-| D23 | Unlicensed assets | `nvstly/icons` states no licence (THIRD_PARTY_NOTICES.md). Get permission or replace before commercial launch. SearXNG (AGPL-3.0) stays unmodified from upstream. | Launch (P8) | Proposed |
-| D24 | Data retention | The owner and counsel set retention for account records, suspended and deleted installations, and backups. The current host keeps seven nightly local backups. | Privacy and launch policy | Proposed |
-| D32 | MetaApi commercial agreement | No public partner or resale terms were found. Get a **written agreement** from MetaApi that allows serving the company's customers from the company's account, with volume pricing, a DPA and sub-processor terms. Counsel also assesses what holding one key that reaches every customer's trading connection means for licensing (D20). | Launch (P8); start in P0-T9 | Proposed |
+| ID | Was | Now |
+|---|---|---|
+| D6, D41 | Customers bring their own model access; the company sells none | D55, D56 |
+| D43 | The agents' workspace `lonora` CLI | the agent computer (`docs/ARCHITECTURE.md`) |
+| D51 | Telegram channels as signals | removed |
+| D52, D53, D54 | Provider programs, subscription sign-ins, OpenBot provider settings | D55 |
+
+## Company and legal (owner + counsel; never settled by an implementer)
+
+Rows D19, D20, D21, D23, D24 and D32 copied [none].

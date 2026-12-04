@@ -127,9 +127,9 @@ for item in "${missing[@]}"; do echo "- MISSING: $item"; done
   echo "- Android work: run \`bash scripts/session_setup.sh android\` first (Flutter $FLUTTER_VERSION)."
 cat <<'EOF'
 Reminders:
-- Find code with floorplan/architecture.json and floorplan/descriptions/ before any search; update the map in the same commit.
+- Use floorplan/architecture.json and floorplan/descriptions/ to locate code; confirm in source and update the map in the same commit.
 - Ponytail stays on at level full (.claude/skills/ponytail).
 - DESIGN.md binds all UI work.
-- The work plan is docs/plans/lonora-plan.md: continue from its first unticked step.
+- Read docs/transformation/00_MASTER_IMPLEMENTATION_DIRECTIVE.md and continue in order from docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md.
 EOF
 exit 0

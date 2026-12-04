@@ -27,7 +27,7 @@ PASSWORD = "gate-only-password"
 
 def core_tests() -> list[str]:
     """The files VISION 14.1.2 says MUST pass after every step."""
-    vision = (ROOT / "VISION.md").read_text(encoding="utf-8")
+    vision = (ROOT / "docs/archive/VISION.md").read_text(encoding="utf-8")
     section = vision.split("2. **Core regression tests.**", 1)[1].split("3. **Assertions.**", 1)[0]
     return re.findall(r"^\s+- `tests/([a-z0-9_]+\.py)`$", section, re.M)
 
