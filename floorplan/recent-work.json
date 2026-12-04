@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-04T19:28:53Z",
+  "updatedAt": "2026-12-04T19:33:51Z",
   "tasks": [
+    {
+      "title": "Expand push and notification preferences",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.10",
+      "summary": "Adds push registration fields and scoped preferences. The round-trip check preserves populated v1 records through all ten expansions.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0212_push.py",
+          "change": "new",
+          "note": "Adds push registration fields and scoped preferences. The round-trip check preserves populated v1 records through all ten expansions."
+        },
+        {
+          "ref": "tests/check_v2_schema_roundtrip.py",
+          "change": "new",
+          "note": "Tests the expanded schema with disposable data."
+        }
+      ]
+    },
     {
       "title": "Expand integrations and computers",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.9",
