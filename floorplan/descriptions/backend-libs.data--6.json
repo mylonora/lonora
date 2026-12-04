@@ -35,6 +35,10 @@
     "packages/db/src/lonora_db/provider_usage.py": {
       "name": "Subscription allowance cache",
       "description": "Keeps reported usage windows, shares reads and backs off per connection."
+    },
+    "packages/db/migrations/versions/0203_users_spaces.py": {
+      "name": "Tenancy expansion",
+      "description": "Creates users, spaces, memberships and identities and copies the legacy owner's tenancy."
     }
   }
 }
