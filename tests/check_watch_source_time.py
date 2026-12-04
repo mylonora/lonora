@@ -3,10 +3,9 @@
 import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
-from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-from check_streaming import Fixture
+from check_streaming import Fixture, simulation_instrument
 from lonora_contracts.domain import utcnow
 from lonora_contracts.market import Candle, Quote
 from lonora_db.schema import MarketWatchRow
@@ -36,6 +35,46 @@ async def main() -> None:
             ("EURUSDm", "1m", {"id": "level", "kind": "level", "level": "100"}),
             ("BTCUSDm", "1m", {"id": "doji", "kind": "candle", "pattern": "doji"}),
         ]
+        instruments = [simulation_instrument(symbol) for symbol, _, _ in configs]
+        quotes = {
+            symbol: Quote(
+                symbol=symbol,
+                bid=Decimal(101),
+                ask=Decimal(102),
+                observed_at=evidence_time,
+                source="broker-delayed",
+            )
+            for symbol, _, _ in configs
+        }
+        candles = {
+            symbol + ":" + timeframe: [
+                Candle(
+                    symbol=symbol,
+                    timeframe=timeframe,
+                    time=evidence_time - timedelta(minutes=1),
+                    open=Decimal(100),
+                    high=Decimal(102),
+                    low=Decimal(98),
+                    close=Decimal(100),
+                ).model_dump(mode="json")
+            ]
+            for symbol, timeframe, _ in configs
+        }
+        await f.request(
+            "POST",
+            f"/trading/connections/{connection_id}/simulation",
+            {
+                "snapshot": {
+                    "currency": "USD",
+                    "balance": "10000",
+                    "instruments": instruments,
+                    "quotes": {
+                        symbol: quote.model_dump(mode="json") for symbol, quote in quotes.items()
+                    },
+                    "candles": candles,
+                }
+            },
+        )
         for symbol, timeframe, detector in configs:
             watch = await f.request(
                 "POST",
@@ -54,30 +93,10 @@ async def main() -> None:
                     },
                 },
             )
-            quote = Quote(
-                symbol=symbol,
-                bid=Decimal(101),
-                ask=Decimal(102),
-                observed_at=evidence_time,
-                source="broker-delayed",
-            )
-            candle = Candle(
-                symbol=symbol,
-                timeframe=timeframe,
-                time=evidence_time - timedelta(minutes=1),
-                open=Decimal(100),
-                high=Decimal(102),
-                low=Decimal(98),
-                close=Decimal(100),
-            )
-            market = AsyncMock()
-            market.quote.return_value = quote
-            market.candles.return_value = [candle]
-            with patch("lonora_market.watchers.broker_market", return_value=market):
-                assert await check_watches(f.runtime.db, services.brokers, owner_id=f.owner) == 0
+            assert await check_watches(f.runtime.db, services.brokers, owner_id=f.owner) == 0
             async with f.runtime.db.sessions() as session:
                 row = await session.get(MarketWatchRow, watch["id"])
-                assert row and row.state["lifecycle"] == "expired"
+                assert row and row.state.get("lifecycle") == "expired", row.state if row else None
                 assert row.state["lifecycle_reason"] == "watch_confirmation_expired"
                 expiry = row.state["confirmation_valid_until"]
                 assert expiry == (evidence_time + timedelta(seconds=5)).isoformat()
@@ -86,9 +105,17 @@ async def main() -> None:
                 )
             # The next invocation reloads all state from PostgreSQL. An expired
             # watch stays expired even if a newer source packet is available.
-            market.quote.return_value = quote.model_copy(update={"observed_at": utcnow()})
-            with patch("lonora_market.watchers.broker_market", return_value=market):
-                assert await check_watches(f.runtime.db, services.brokers, owner_id=f.owner) == 0
+            fresh = quotes[symbol].model_copy(update={"observed_at": utcnow()})
+            assert (
+                await check_watches(
+                    f.runtime.db,
+                    services.brokers,
+                    owner_id=f.owner,
+                    connection_id=connection_id,
+                    price_update=fresh,
+                )
+                == 0
+            )
             async with f.runtime.db.sessions() as session:
                 row = await session.get(MarketWatchRow, watch["id"])
                 assert row and row.state["confirmation_valid_until"] == expiry

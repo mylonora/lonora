@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
-from check_streaming import Fixture
+from check_streaming import Fixture, simulation_instrument
 from lonora_adapters.brokers.base import BrokerManager
 from lonora_charts.runtime import chart_runtime_tick, refresh_chart
 from lonora_contracts.chart import ChartState
@@ -65,6 +65,7 @@ async def main() -> None:
                 "snapshot": {
                     "balance": "10000",
                     "currency": "USD",
+                    "instruments": [simulation_instrument(symbol)],
                     "quotes": {symbol: imported_quote},
                     "candles": {symbol + ":1h": candles},
                 }

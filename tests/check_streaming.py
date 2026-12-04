@@ -48,6 +48,17 @@ def test_settings():
     return get_settings()
 
 
+def simulation_instrument(symbol: str) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "digits": 2,
+        "tick_size": "0.01",
+        "volume_min": "0.01",
+        "volume_max": "10",
+        "volume_step": "0.01",
+    }
+
+
 class Fixture:
     def __init__(self):
         self.settings = test_settings()
@@ -108,6 +119,20 @@ class Fixture:
 
     async def conversation(self, agent: dict[str, Any]) -> dict[str, Any]:
         return await self.request("POST", f"/agents/{agent['id']}/conversation", {})
+
+    async def seed_simulation_instruments(self, account_id: str, *symbols: str) -> None:
+        await self.request(
+            "POST",
+            f"/trading/connections/{account_id}/simulation",
+            {
+                "snapshot": {
+                    "currency": "USD",
+                    "balance": "10000",
+                    "instruments": [simulation_instrument(symbol) for symbol in symbols],
+                    "quotes": {},
+                }
+            },
+        )
 
     async def run(self, agent: dict[str, Any], thread: dict[str, Any]) -> dict[str, Any]:
         return await self.request(

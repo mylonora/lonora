@@ -7,6 +7,7 @@ from check_streaming import Fixture
 from lonora_agent.collaboration.outcome_return import return_outcome, return_pending_outcomes
 from lonora_contracts.domain import MessageCreate
 from lonora_contracts.tasks import TaskControl, TaskCreate
+from lonora_core.run_state import OUTCOME_THREAD
 from lonora_db.collaboration import current_session
 from lonora_db.messages import send_message
 from lonora_db.schema import CollaborationSessionRow, MessageRow, RunRow
@@ -60,15 +61,22 @@ async def main() -> None:
             assert len(runs) == 1 and runs[0].id == synthesis
             assert runs[0].model_metadata["collaboration_round_id"] == round_id
             assert runs[0].parent_run_id == sent["run_ids"][0]
+            parent = await session.get(RunRow, sent["run_ids"][0])
+            assert parent is not None
+            hidden = parent.model_metadata[OUTCOME_THREAD]
+            assert hidden != thread["id"]
             guests = list(
                 await session.scalars(
                     select(MessageRow).where(
-                        MessageRow.thread_id == thread["id"],
+                        MessageRow.thread_id.in_([hidden, thread["id"]]),
                         MessageRow.agent_id.in_([p["id"] for p in peers]),
                     )
                 )
             )
-            assert len(guests) == 3
+            assert len(guests) == 3 and all(guest.thread_id == hidden for guest in guests)
+            assert {guest.id for guest in guests} == {
+                participant["source_message_id"] for participant in row.state["participants"]
+            }
             assert all(p["status"] == "completed" for p in row.state["participants"])
         print(
             "PASS three concurrent outcomes and nine duplicate deliveries create exactly one fenced synthesis with complete persisted evidence"

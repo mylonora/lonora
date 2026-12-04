@@ -26,10 +26,8 @@ async def drain(
 ) -> None:
     """Wait for ``tasks``; past ``grace_seconds``, cancel those still running.
 
-    A task in ``effects`` (a worker inside a call that is not read-only, from
-    ``before_effect`` until its result is checkpointed) is never cancelled there: the call
-    ends within its own deadline and its Run then hands back at the next boundary. Only
-    ``deadline_seconds``, the shutdown deadline, cancels whatever is still left.
+    A worker in ``effects`` may finish its current call and hand back the Run and its
+    checkpoint. Only ``deadline_seconds``, the shutdown deadline, cancels a protected worker.
     """
     if not tasks:
         return

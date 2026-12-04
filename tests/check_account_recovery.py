@@ -146,18 +146,25 @@ async def main() -> None:
             "PASS broker reconciliation precedes ready; one external change belongs to Personal and cannot execute"
         )
 
-        result_text = "Observed manual broker position " + connection_id
+        result_text = "رصدت مركز ذهب فتحته من منصة الوسيط."
+        published = await load_tools().execute(
+            ToolCall(id="observe-update", name="reply_to_owner", arguments={"text": result_text}),
+            context,
+        )
+        assert published["posted"] is True
+        private_result = "Observed manual broker position on account " + connection_id
         async with f.runtime.db.sessions() as session, session.begin():
             completed = await session.get(RunRow, context.lease.run_id)
             assert completed
             completed.status = "completed"
-            completed.result = result_text
+            completed.result = private_result
         await return_outcome(f.runtime.db, context.lease.run_id)
         await return_outcome(f.runtime.db, context.lease.run_id)
         visible = cast(
             list[dict[str, Any]], await f.request("GET", f"/threads/{origin_id}/messages")
         )
         assert sum(m["content"] == result_text for m in visible) == 1
+        assert all(m["content"] != private_result for m in visible)
         print(
             "PASS broker observations use internal work lane and return one real result to the original conversation"
         )

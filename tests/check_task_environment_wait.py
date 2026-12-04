@@ -37,27 +37,7 @@ async def main() -> None:
                 {"provider": "simulation", "account_id": "wait-source", "enabled": True},
             )
         )["id"]
-        await f.request(
-            "POST",
-            f"/trading/connections/{account}/simulation",
-            {
-                "snapshot": {
-                    "currency": "USD",
-                    "balance": "10000",
-                    "instruments": [
-                        {
-                            "symbol": "US500.cash",
-                            "digits": 2,
-                            "tick_size": "0.01",
-                            "volume_min": "0.01",
-                            "volume_max": "10",
-                            "volume_step": "0.01",
-                        }
-                    ],
-                    "quotes": {},
-                }
-            },
-        )
+        await f.seed_simulation_instruments(account, "US500.cash")
         for kind in ("watch", "timer", "broker_recovery"):
             async with f.runtime.db.sessions() as session, session.begin():
                 task = await create_task(

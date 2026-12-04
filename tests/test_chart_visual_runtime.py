@@ -375,6 +375,8 @@ async def test_real_missing_applied_ack_times_out_and_cleans_up(
         renderer_url, chromium_path, chromium_sandbox=False, total_timeout=1.5
     )
     try:
+        # Isolate the missing acknowledgement from Chromium's cold start.
+        await asyncio.wait_for(runtime._get_browser(), timeout=20)
         with pytest.raises(LonoraError, match="chart_visual_timeout"):
             await runtime.capture(value, account_id="account")
         assert runtime._browser is not None and runtime._browser.contexts == []
