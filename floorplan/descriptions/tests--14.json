@@ -51,6 +51,10 @@
     "tests/check_billing_schema_migration.py": {
       "name": "Expand installation billing check",
       "description": "Checks the migration on a fresh PostgreSQL installation."
+    },
+    "tests/check_v2_schema_roundtrip.py": {
+      "name": "Expand push and notification preferences check",
+      "description": "Checks the migration on a fresh PostgreSQL installation."
     }
   }
 }
