@@ -1,6 +1,18 @@
 {
-  "updatedAt": "2026-12-04T19:13:27Z",
+  "updatedAt": "2026-12-04T19:16:05Z",
   "tasks": [
+    {
+      "title": "Expand approval rules and effects",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.3",
+      "summary": "Adds the scoped approval settings and fenced effect ledger. Legacy delegation is absent from the new tables.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0205_approvals_effects.py",
+          "change": "new",
+          "note": "Adds the scoped approval settings and fenced effect ledger. Legacy delegation is absent from the new tables."
+        }
+      ]
+    },
     {
       "title": "Expand run orchestration",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.2",
