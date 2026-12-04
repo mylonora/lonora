@@ -39,6 +39,10 @@
     "tests/test_device_connector.py": {
       "name": "Device connector tests",
       "description": "Tests owner authorization, one-agent scope and exact approval for orders opened or closed in Full mode."
+    },
+    "tests/check_tenancy_migration.py": {
+      "name": "Tenancy migration check",
+      "description": "Exercises 0203 against v1 data, repeats its backfill and verifies downgrade."
     }
   }
 }
