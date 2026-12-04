@@ -43,6 +43,10 @@
     "tests/check_tenancy_migration.py": {
       "name": "Tenancy migration check",
       "description": "Exercises 0203 against v1 data, repeats its backfill and verifies downgrade."
+    },
+    "tests/check_run_orchestration_migration.py": {
+      "name": "Expand run orchestration check",
+      "description": "Checks the migration on a fresh PostgreSQL installation."
     }
   }
 }

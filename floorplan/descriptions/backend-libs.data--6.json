@@ -39,6 +39,10 @@
     "packages/db/migrations/versions/0203_users_spaces.py": {
       "name": "Tenancy expansion",
       "description": "Creates users, spaces, memberships and identities and copies the legacy owner's tenancy."
+    },
+    "packages/db/migrations/versions/0204_run_orchestration.py": {
+      "name": "Expand run orchestration",
+      "description": "Adds v2 run pins, attempts, fenced lease notifications, steering and thread event sequences alongside the v1 runtime."
     }
   }
 }
