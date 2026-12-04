@@ -7,7 +7,8 @@ name = "lonora-agent"
 version = "0.2.0"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["fastapi>=0.115,<1", "httpx>=0.27,<1", "lonora-adapter-kit==0.2.0", "lonora-automation==0.2.0", "lonora-contracts==0.2.0", "lonora-core==0.2.0", "lonora-db==0.2.0", "lonora-llm-usage==0.2.0", "lonora-memory==0.2.0", "lonora-security==0.2.0", "lonora-session==0.2.0", "lonora-tools==0.2.0", "sqlalchemy[asyncio]>=2.0.36,<3", "PyYAML>=6,<7", "uvicorn[standard]>=0.30,<1"]
+# FastAPI still passes positional logger arguments removed in OpenTelemetry 1.46.
+dependencies = ["fastapi>=0.115,<1", "opentelemetry-api>=1.44,<1.46", "httpx>=0.27,<1", "lonora-adapter-kit==0.2.0", "lonora-automation==0.2.0", "lonora-contracts==0.2.0", "lonora-core==0.2.0", "lonora-db==0.2.0", "lonora-llm-usage==0.2.0", "lonora-memory==0.2.0", "lonora-security==0.2.0", "lonora-session==0.2.0", "lonora-tools==0.2.0", "sqlalchemy[asyncio]>=2.0.36,<3", "PyYAML>=6,<7", "uvicorn[standard]>=0.30,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
