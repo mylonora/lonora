@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-04T19:33:51Z",
+  "updatedAt": "2026-12-04T19:51:32Z",
   "tasks": [
+    {
+      "title": "Define the v2 runtime contracts",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.1",
+      "summary": "Introduce typed messages, runtime events, usage, tool definitions and model errors for the future engine.",
+      "items": [
+        {
+          "ref": "packages/contracts/src/lonora_contracts/agent_messages.py",
+          "change": "new",
+          "note": "Typed model messages and content parts for the v2 engine."
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/agent_errors.py",
+          "change": "new",
+          "note": "Sanitized model and fenced-history errors."
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/agent_runtime.py",
+          "change": "new",
+          "note": "The internal v2 runtime event, usage, checkpoint and connector tool contracts."
+        }
+      ]
+    },
     {
       "title": "Expand push and notification preferences",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.10",
