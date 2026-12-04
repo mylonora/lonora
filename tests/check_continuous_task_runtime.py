@@ -11,6 +11,7 @@ from lonora_db.runs import complete_run, fail_run, require_lease
 from lonora_db.schema import MessageRow, RunRow
 from lonora_db.tasks import checkpoint_task, control_task, create_task, get_task, task_state
 from lonora_tools.context import ToolContext
+from lonora_tools.runtime_control import reply_to_owner
 from sqlalchemy import func, select
 
 
@@ -48,8 +49,14 @@ async def rejected_completion(fixture: Fixture, context: ToolContext) -> None:
 
 async def finite_compatibility(fixture: Fixture) -> None:
     context, identifier, origin = await work(fixture, "finite", "Finite independent review")
+    report = "راجعت الحالة الحالية."
+    selected = context.for_call("finite-result")
+    result = await reply_to_owner(selected, {"text": report})
+    assert result["posted"] and await reply_to_owner(selected, {"text": report}) == result
     async with fixture.runtime.db.sessions() as session, session.begin():
-        assert await complete_run(session, context.lease, "راجعت الحالة الحالية.", {})
+        assert await complete_run(
+            session, context.lease, "", {}, internal_result="Finite work record."
+        )
     await return_outcome(fixture.runtime.db, context.lease.run_id)
     await return_outcome(fixture.runtime.db, context.lease.run_id)
     async with fixture.runtime.db.sessions() as session:
@@ -66,6 +73,8 @@ async def finite_compatibility(fixture: Fixture) -> None:
             )
             == 1
         )
+        run = await session.get(RunRow, context.lease.run_id)
+        assert run is not None and run.result == "Finite work record."
     print("PASS finite empty-plan Task still completes and returns one canonical result")
 
 

@@ -68,16 +68,34 @@ async def list_accounts(context: ToolContext, args: dict[str, Any]) -> dict[str,
         }
 
 
-async def read_account(brokers: BrokerManager, owner_id: str, account_id: str) -> dict[str, Any]:
+async def read_account(
+    brokers: BrokerManager,
+    owner_id: str,
+    account_id: str,
+    *,
+    include_stop_exposure: bool = False,
+) -> dict[str, Any]:
     """Account, positions and orders: the account_read tool and `lonora account`,
     `lonora positions` and `lonora orders`."""
     return await account_snapshot(
-        await brokers.get(owner_id, account_id), await brokers.account(owner_id, account_id)
+        await brokers.get(owner_id, account_id),
+        await brokers.account(owner_id, account_id),
+        include_stop_exposure=include_stop_exposure,
     )
 
 
+class AccountReadInput(AccountInput):
+    include_stop_exposure: bool = False
+
+
 async def read(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    return await read_account(context.brokers, context.owner_id, args["account_id"])
+    params = AccountReadInput.model_validate(args)
+    return await read_account(
+        context.brokers,
+        context.owner_id,
+        params.account_id,
+        include_stop_exposure=params.include_stop_exposure,
+    )
 
 
 class ActivityInput(AccountInput):
@@ -134,8 +152,11 @@ def tools() -> list[Tool]:
         ),
         Tool(
             "account_read",
-            "Read real balance/equity/margin, positions and orders. account_id must be the internal connection_id returned by list_accounts, not the external MetaApi account ID.",
-            AccountInput,
+            "Read broker balance, equity, margin, positions and orders for a connection_id "
+            "from list_accounts. Set include_stop_exposure to measure gross loss at current "
+            "ticket stops in account currency. Unprotected or unpriced tickets make totals "
+            "unavailable. Fees, gaps and slippage are excluded.",
+            AccountReadInput,
             read,
             True,
             poller=True,

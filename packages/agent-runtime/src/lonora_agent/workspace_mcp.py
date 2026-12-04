@@ -27,7 +27,6 @@ from lonora_tools.registry import ToolRegistry, returns_external_content
 SOCKET_DIR = Path("/app/.runtime/cli")
 PROTOCOLS = frozenset({"2025-11-25", "2025-06-18", "2025-03-26"})
 MAX_REQUEST = 2 * 1024 * 1024
-REPLY_TOOL = "reply_to_owner"
 
 
 @dataclass
@@ -64,18 +63,6 @@ def describe_tools(
             "_meta": {"lonora/returnsUntrustedContent": returns_external_content(item.name)},
         }
         for item in definitions
-    ] + [
-        {
-            "name": REPLY_TOOL,
-            "description": "Finish this turn with your reply in Lonora's conversation.",
-            "inputSchema": {
-                "type": "object",
-                "properties": {"text": {"type": "string", "minLength": 1}},
-                "required": ["text"],
-                "additionalProperties": False,
-            },
-            "annotations": {"readOnlyHint": False},
-        }
     ]
 
 
@@ -152,11 +139,19 @@ class WorkspaceMcp:
         return await self._calls.get()
 
     def settle(
-        self, call_id: str, content: str, images: list[dict[str, str]] | None = None
+        self,
+        call_id: str,
+        content: str,
+        images: list[dict[str, str]] | None = None,
+        *,
+        observation: str | None = None,
     ) -> None:
         result = self._waiting.pop(call_id, None)
         if result is not None and not result.done():
-            result.set_result([{"type": "text", "text": content}, *(images or [])])
+            blocks = [{"type": "text", "text": content}]
+            if observation:
+                blocks.append({"type": "text", "text": observation})
+            result.set_result([*blocks, *(images or [])])
 
     def close(self) -> None:
         self._closed = True
@@ -173,18 +168,12 @@ class WorkspaceMcp:
         if not isinstance(name, str) or not isinstance(arguments, dict):
             return rpc_error(identity, -32602, "Invalid tool call")
         arguments = cast(dict[str, Any], arguments)
-        if name == REPLY_TOOL and (
-            set(arguments) != {"text"}
-            or not isinstance(arguments["text"], str)
-            or not arguments["text"].strip()
-        ):
-            return rpc_error(identity, -32602, "A reply requires text")
         invocation = self._rpc.get(identity)
         if invocation is not None:
             if invocation.call.name != name or invocation.call.arguments != arguments:
                 return rpc_error(identity, -32600, "Request ID already in use")
         else:
-            if name != REPLY_TOOL and name not in self._definitions:
+            if name not in self._definitions:
                 return rpc_error(identity, -32602, "Tool unavailable in this run")
             call = ToolCall(id=new_id(), name=name, arguments=arguments)
             invocation = Invocation(call, asyncio.get_running_loop().create_future())

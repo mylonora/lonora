@@ -1,10 +1,17 @@
 from typing import Any
 
-from lonora_contracts.tasks import TaskControl, TaskCreate, TaskInspect, TaskStepUpdate, TaskWait
+from lonora_contracts.tasks import (
+    TaskControl,
+    TaskCreate,
+    TaskInspect,
+    TaskReview,
+    TaskStepUpdate,
+    TaskWait,
+)
 from lonora_core.user_error import LonoraError
 from lonora_db.runs import require_lease
 from lonora_db.schema import TicketRow
-from lonora_db.tasks import control_task, create_task, get_task, snapshot
+from lonora_db.tasks import control_task, create_task, get_task, record_task_review, snapshot
 from lonora_db.threads import report_thread
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,8 +47,17 @@ async def start(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
             TaskCreate.model_validate(args),
             context.resource_id,
             starter=run,
+            origin_message_id=await owner_message_id(session, run),
         )
         return await snapshot(session, row)
+
+
+async def review(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    async with context.db.sessions() as session, session.begin():
+        recorded = await record_task_review(
+            session, context.lease, context.call_id, TaskReview.model_validate(args)
+        )
+        return {"review": recorded.model_dump(mode="json")}
 
 
 async def named_task(
@@ -127,9 +143,19 @@ def tools() -> list[Tool]:
     return [
         Tool(
             "task_wait",
-            "Suspend this same durable Task until its owned market watch triggers, its broker recovery is verified, or a timer is due. Continuous work must establish a real wait before yielding. Include a brief useful owner update in the accompanying assistant text when warranted; the server delivers it only after accepting this wait. No owner input or financial permission is implied. The same Run/checkpoint resumes and must revalidate external state.",
+            "Park this Task until a selected watch fires, the broker recovers or its review "
+            "timer is due. Send any update through reply_to_owner.",
             TaskWait,
             wait,
+            replay_safe=True,
+            eager=eager_for("task"),
+        ),
+        Tool(
+            "task_review",
+            "Save this Task's private assessment, plan and review conditions with actual tool "
+            "call IDs as evidence.",
+            TaskReview,
+            review,
             replay_safe=True,
             eager=eager_for("task"),
         ),

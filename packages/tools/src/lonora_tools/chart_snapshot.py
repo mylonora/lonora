@@ -25,6 +25,10 @@ class SnapshotInput(Contract):
         default=None,
         description="Defaults to PNG for new images; an interrupted older SVG operation preserves its original format on replay.",
     )
+    view_image: bool = Field(
+        default=False,
+        description="Ask to inspect the PNG pixels on your next turn as well as saving the image.",
+    )
     chart_id: str | None = Field(default=None, min_length=1, max_length=36)
     account_id: str | None = None
     symbol: str | None = None
@@ -35,6 +39,8 @@ class SnapshotInput(Contract):
     def source(self) -> "SnapshotInput":
         if self.renderer == "visual" and (not self.chart_id or self.format == "svg"):
             raise ValueError("A visual capture requires chart_id and PNG format")
+        if self.view_image and self.format == "svg":
+            raise ValueError("Use PNG format to inspect pixels")
         market = (self.account_id, self.symbol, self.timeframe)
         if self.chart_id and any(value is not None for value in market):
             raise ValueError("Use chart_id or explicit market fields, not both")
@@ -43,8 +49,10 @@ class SnapshotInput(Contract):
         return self
 
 
-def snapshot_result(artifact: dict[str, Any], descriptor: dict[str, Any]) -> dict[str, Any]:
-    return {
+def snapshot_result(
+    artifact: dict[str, Any], descriptor: dict[str, Any], *, view_image: bool = False
+) -> dict[str, Any]:
+    result = {
         **artifact,
         "chart_snapshot": descriptor,
         **{
@@ -53,6 +61,17 @@ def snapshot_result(artifact: dict[str, Any], descriptor: dict[str, Any]) -> dic
             if key in descriptor
         },
     }
+    if view_image:
+        payload = artifact["payload"]
+        if payload["media_type"] != "image/png":
+            result["image_observation_error"] = "artifact_image_format_unsupported"
+        else:
+            result["image_observation"] = {
+                "artifact_id": artifact["id"],
+                "media_type": payload["media_type"],
+                "sha256": payload["sha256"],
+            }
+    return result
 
 
 def source_request(args: dict[str, Any]) -> dict[str, Any]:
@@ -116,6 +135,7 @@ async def snapshot(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]
                 "source": "unknown",
                 "format": "png" if payload["media_type"] == "image/png" else "svg",
             },
+            view_image=args.get("view_image", False),
         )
     media_type = "image/png" if image_format == "png" else "image/svg+xml"
     if args.get("chart_id"):
@@ -172,7 +192,7 @@ async def snapshot(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]
             media_type,
             receipt_state={"chart_snapshot": descriptor},
         )
-        return snapshot_result(artifact, descriptor)
+        return snapshot_result(artifact, descriptor, view_image=args.get("view_image", False))
     # A read: a name or code resolves to the account's own symbol, stated in the result.
     symbol, _ = await read_symbol(
         await context.brokers.get(context.owner_id, args["account_id"]), args["symbol"]
@@ -201,14 +221,17 @@ async def snapshot(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]
         media_type,
         receipt_state={"chart_snapshot": descriptor},
     )
-    return snapshot_result(artifact, descriptor)
+    return snapshot_result(artifact, descriptor, view_image=args.get("view_image", False))
 
 
 def tools() -> list[Tool]:
     return [
         Tool(
             "chart_snapshot",
-            "Save a durable chart image with immutable source/revision provenance. Default renderer=semantic uses server SVG/Pillow drawing; renderer=visual with chart_id captures actual browser-rendered PNG pixels of the chart (candles, indicators and saved drawings) and an applied-revision receipt, when configured. Visual capture supports locale=en|ar and does not accept SVG or explicit market fields. Read the returned artifact with artifact_read(view_image=true) to inspect its actual pixels before claiming visual verification. Saved/delivered images do not prove the user rendered or saw them. Semantic mode also accepts account_id/symbol/timeframe for candle-only snapshots and format=svg for vector downloads. No execution or trading approval is implied.",
+            "Save a chart image with its source and revision. Visual mode takes chart_id and "
+            "captures the rendered PNG with drawings and indicators. Semantic mode also takes "
+            "account_id/symbol/timeframe and can render SVG. Use view_image=true with PNG to "
+            "inspect the pixels. Only a supplied image is visual evidence.",
             SnapshotInput,
             snapshot,
             replay_safe=True,

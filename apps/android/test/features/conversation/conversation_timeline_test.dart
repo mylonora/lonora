@@ -45,6 +45,65 @@ void main() {
       expect(keys(items), ['m:m1', 'm:m2', 'o:n1']);
     });
 
+    test('historical tool rows and peer exchanges stay out of chat', () {
+      final peerRequest = Message.fromJson({
+        ...messageJson(
+          id: 'peer',
+          seq: 4,
+          role: 'assistant',
+          content: 'Compare the sources.',
+          createdAt: at(4),
+        ),
+        'client_nonce': 'peer:previous-request:source',
+      });
+      final items = buildTimeline(
+        thread: thread(
+          messages: [
+            m1,
+            m2,
+            message('tool', 3, 'tool', 'Raw result', at(3)),
+            peerRequest,
+            message(
+              'outcome',
+              5,
+              'assistant',
+              "<peer_outcome run_id='past' status='completed'>\nEvidence\n</peer_outcome>",
+              at(5),
+            ),
+          ],
+        ),
+      );
+      expect(keys(items), ['m:m1', 'm:m2']);
+    });
+
+    test('background and peer draft streams stay out of chat', () {
+      final items = buildTimeline(
+        thread: thread(
+          messages: [m1],
+          runs: {
+            'watch': Run.fromJson({
+              ...run('watch', 'running', inputSeq: 1).raw,
+              'trigger': 'watch',
+              'background': true,
+            }),
+            'peer': Run.fromJson({
+              ...run('peer', 'running', inputSeq: 1).raw,
+              'trigger': 'peer',
+            }),
+          },
+          streams: {
+            'watch': liveStream(
+              'watch',
+              'Private market analysis',
+              inputSeq: 1,
+            ),
+            'peer': liveStream('peer', 'Private peer answer', inputSeq: 1),
+          },
+        ),
+      );
+      expect(keys(items), ['m:m1']);
+    });
+
     test('an acknowledged nonce is not drawn twice', () {
       final acked = Message.fromJson({
         ...messageJson(
@@ -300,9 +359,9 @@ void main() {
         createdAt: at(20),
       );
       final older = run('old', 'waiting_input', createdAt: at(5));
-      expect(bannerRun([older, routine], const {})?.id, 'rt');
+      expect(bannerRun([older, routine], const {})?.id, 'old');
       // The transcript draws it with its controls: no banner.
-      expect(bannerRun([older, routine], {'rt'}), isNull);
+      expect(bannerRun([older, routine], {'old'}), isNull);
       // A background failure is news only for model access or quota.
       final quiet = run(
         'bg',

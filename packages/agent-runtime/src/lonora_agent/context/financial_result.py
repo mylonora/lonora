@@ -1,12 +1,21 @@
 """Restrict public completion claims when the server lacks independent evidence."""
 
 import json
+from dataclasses import dataclass
 from typing import Any, cast
 
 from lonora_adapter_kit.types import ModelMessage
 from lonora_contracts.owner_text import say
 
 from ..runtime_notices import is_request
+from ..uncertain_outcome import UNCERTAIN
+
+
+def review_boundary(message: ModelMessage) -> bool:
+    return is_request(message) or (
+        message.context_origin == "runtime_context" and message.content.startswith("<runtime_wake>")
+    )
+
 
 FINANCIAL_CALLS = {"trade_execute", "trade_close_positions"}
 
@@ -81,7 +90,7 @@ def unverified_financial_result(messages: list[ModelMessage], locale: str) -> st
     for message in reversed(messages):
         # Runtime notices, observations and another agent's words (a steered helper
         # outcome) are not a new owner request.
-        if is_request(message):
+        if review_boundary(message):
             break
         if message.role != "tool" or message.tool_call_id not in names:
             continue
@@ -120,12 +129,25 @@ def unverified_financial_result(messages: list[ModelMessage], locale: str) -> st
     return None
 
 
-def unsettled_wait_result(messages: list[ModelMessage], locale: str) -> str | None:
-    """Return known outcome facts for wait prose, without hiding broker failures.
+@dataclass(frozen=True)
+class FinancialNotice:
+    call_id: str
+    text: str
 
-    Only the latest financial result in the current owner request is relevant.
-    This gate leaves ordinary final explanations unchanged. Unknown diagnostic
-    strings are never copied into the public conversation.
+
+def unsettled_wait_result(messages: list[ModelMessage], locale: str) -> str | None:
+    """Known outcome facts can replace premature claims in explicitly selected prose."""
+    notice = financial_notice(messages, locale)
+    return notice.text if notice else None
+
+
+def financial_notice(
+    messages: list[ModelMessage], locale: str, *, automatic: bool = False
+) -> FinancialNotice | None:
+    """Summarize the latest unsettled operation using its actual result and call identity.
+
+    Only an uncertain financial effect warrants automatic disclosure. Definitive
+    failures can be reported in a selected reply if they matter to the owner.
     """
     names = {
         call.id: call.name
@@ -141,25 +163,26 @@ def unsettled_wait_result(messages: list[ModelMessage], locale: str) -> str | No
     for message in reversed(messages):
         # Runtime notices, observations and another agent's words are not a new owner
         # request.
-        if is_request(message):
+        if review_boundary(message):
             break
-        if message.role != "tool" or message.tool_call_id not in names:
+        call_id = message.tool_call_id
+        if message.role != "tool" or call_id is None or call_id not in names:
             continue
         try:
             raw = json.loads(message.content)
         except ValueError:
-            return unknown
+            return FinancialNotice(call_id, unknown)
         if not isinstance(raw, dict):
-            return unknown
+            return FinancialNotice(call_id, unknown)
         data = cast(dict[str, Any], raw)
         rows = data.get("results", [data])
         if not isinstance(rows, list) or not rows:
-            return unknown
+            return FinancialNotice(call_id, unknown)
         rows = cast(list[Any], rows)
         unsettled: list[dict[str, Any]] = []
         for candidate in rows:
             if not isinstance(candidate, dict):
-                return unknown
+                return FinancialNotice(call_id, unknown)
             row = cast(dict[str, Any], candidate)
             details: Any = row.get("details", {})
             verification: Any = (
@@ -174,27 +197,39 @@ def unsettled_wait_result(messages: list[ModelMessage], locale: str) -> str | No
             ):
                 unsettled.append(row)
         if not unsettled:
-            return unknown if data.get("ok") is False else None
+            return FinancialNotice(call_id, unknown) if data.get("ok") is False else None
+        if automatic and not any(
+            str(row.get("status")) in UNCERTAIN | {"confirmed", "pending"}
+            or str(row.get("code")) in UNCERTAIN
+            for row in unsettled
+        ):
+            return None
+        if len(rows) == 1 and unsettled[0].get("status") == "confirmed":
+            text = unverified_financial_result(messages, locale)
+            return FinancialNotice(call_id, text or unknown)
         if len(rows) != 1:
-            return say(
+            text = say(
                 locale,
                 "Not all trading outcomes are confirmed. I will check the account state before any resend.",
                 "لم تتأكد جميع نتائج طلبات التداول؛ سأتحقق من حالة الحساب قبل أي إعادة إرسال.",
             )
+            return FinancialNotice(call_id, text)
         result = unsettled[0]
         status = result.get("status")
-        if status in {"failed", "rejected"}:
+        if status in {"failed", "rejected"} and str(result.get("code")) not in UNCERTAIN:
             reason = _known_financial_failure(result.get("code"), locale)
-            return say(locale, "The request was not executed", "لم يُنفّذ الطلب") + (
+            text = say(locale, "The request was not executed", "لم يُنفّذ الطلب") + (
                 ": " + reason if reason else "."
             )
+            return FinancialNotice(call_id, text)
         if status == "ambiguous":
-            return say(
+            text = say(
                 locale,
                 "The request outcome is uncertain. I will check the broker account before any resend.",
                 "نتيجة الطلب غير محسومة؛ سأتحقق من حساب الوسيط قبل أي إعادة إرسال.",
             )
-        return unknown
+            return FinancialNotice(call_id, text)
+        return FinancialNotice(call_id, unknown)
     return None
 
 

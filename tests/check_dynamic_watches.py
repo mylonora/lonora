@@ -26,6 +26,7 @@ async def main() -> None:
                 {"provider": "simulation", "account_id": uuid4().hex, "enabled": True},
             )
         )["id"]
+        await f.seed_simulation_instruments(connection_id, "US500.cash")
         watch = await f.request(
             "POST",
             "/watches",

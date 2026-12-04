@@ -48,9 +48,9 @@ CONTINUOUS_NUDGE = (
     "This responsibility is continuous. A text answer does not complete it or save "
     "monitoring. Continue useful authorized work, or use task_wait with a real owned "
     "watch, verified broker-recovery source, or a deliberate review timer. Discover "
-    "the capability through tool_environment if needed. Put any concise owner update "
-    "in the same assistant message as task_wait; only a successful saved wait can "
-    "support a promise to follow up. Use wait_for_input only for genuinely missing "
+    "the capability through tool_environment if needed. Save any changed understanding "
+    "with task_review. Use reply_to_owner only for a meaningful update. Only a saved "
+    "wait supports a promise to follow up. Use wait_for_input only for genuinely missing "
     "owner information or authority. Do not invent activity, ask routine trading "
     "questions, or poll the model continuously. The owner can pause or stop this work."
 )

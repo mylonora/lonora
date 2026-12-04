@@ -262,6 +262,9 @@ async def test_builder_keeps_untrusted_material_out_of_the_system_role(
 
     monkeypatch.setattr(builder, "binding_context", empty)
     monkeypatch.setattr(builder, "wake_context", empty)
+    monkeypatch.setattr(
+        builder, "responsibility_context", AsyncMock(return_value="Ongoing work " + hostile)
+    )
     monkeypatch.setattr(builder, "decision_context", AsyncMock(return_value="Decisions listed"))
     monkeypatch.setattr(builder, "operational_context", AsyncMock(return_value=""))
     monkeypatch.setattr(builder, "routing_frame", AsyncMock(return_value="[routing]"))
@@ -324,9 +327,10 @@ async def test_builder_keeps_untrusted_material_out_of_the_system_role(
     data = messages[3]
     assert is_context_message(data) and data.role == "user"
     assert hostile not in data.content
-    assert data.content.count(escape_context_text(hostile)) == 10
+    assert data.content.count(escape_context_text(hostile)) == 11
     # The shared owner preferences come first, then the Agent's own notes and memory.
     assert context_section_names(data) == [
+        "ongoing_work",
         "owner_preferences",
         "operating_notes",
         "memory",
@@ -880,8 +884,10 @@ async def test_new_run_gets_historical_timestamped_tool_evidence(task_db: Fixtur
 
     db, _, agent, thread = task_db
     quote = ToolCall(id="q1", name="market_quote", arguments={"symbol": "XAUUSD"})
+    candles = ToolCall(id="c1", name="market_candles", arguments={"symbol": "XAUUSD"})
     discovery = ToolCall(id="d1", name="tool_environment", arguments={"query": "quote"})
     failed = ToolCall(id="f1", name="market_candles", arguments={"symbol": "XAUUSD"})
+    unrelated = ToolCall(id="f2", name="market_candles", arguments={"symbol": "EURUSD"})
     trade = ToolCall(id="t1", name="trade_execute", arguments={"symbol": "XAUUSD"})
     page = ToolCall(id="w1", name="web_fetch", arguments={"url": "https://example.test/gold"})
     alert = ToolCall(id="n1", name="owner_notify", arguments={"summary": "Gold"})
@@ -892,7 +898,7 @@ async def test_new_run_gets_historical_timestamped_tool_evidence(task_db: Fixtur
         ModelMessage(
             role="assistant",
             content="",
-            tool_calls=[quote, discovery, failed, trade, page, alert, handoff],
+            tool_calls=[quote, candles, discovery, failed, unrelated, trade, page, alert, handoff],
         ),
         # A state-changing call that showed nothing, and one that may have happened.
         ModelMessage(
@@ -906,13 +912,19 @@ async def test_new_run_gets_historical_timestamped_tool_evidence(task_db: Fixtur
             content='{"ok":false,"code":"tool_execution_uncertain","effect":"uncertain"}',
         ),
         ModelMessage(role="tool", tool_call_id="q1", content='{"ok":true,"bid":2391.4}'),
+        ModelMessage(role="tool", tool_call_id="c1", content='{"ok":true,"closed":2388}'),
         ModelMessage(
             role="tool",
             tool_call_id="w1",
             content=json.dumps({"ok": True, "untrusted_content": injected}),
         ),
         ModelMessage(role="tool", tool_call_id="d1", content='{"ok":true,"tools":[]}'),
-        ModelMessage(role="tool", tool_call_id="f1", content='{"ok":false,"code":"stale"}'),
+        ModelMessage(
+            role="tool",
+            tool_call_id="f1",
+            content='{"ok":false,"code":"stale","details":"private diagnostic"}',
+        ),
+        ModelMessage(role="tool", tool_call_id="f2", content='{"ok":false,"code":"timeout"}'),
         ModelMessage(
             role="tool",
             tool_call_id="t1",
@@ -950,6 +962,7 @@ async def test_new_run_gets_historical_timestamped_tool_evidence(task_db: Fixtur
     entries = [json.loads(line) for line in text.splitlines()[1:]]
     assert {entry["tool"] for entry in entries} == {
         "market_quote",
+        "market_candles",
         "trade_execute",
         "owner_notify",
         "peer_send",
@@ -959,6 +972,12 @@ async def test_new_run_gets_historical_timestamped_tool_evidence(task_db: Fixtur
     quote_entry = next(entry for entry in entries if entry["tool"] == "market_quote")
     assert quote_entry["observed_at"] == "2026-11-07T10:00:00+00:00"
     assert quote_entry["time_basis"] == "observed" and "2391.4" in quote_entry["result"]
+    candle_entries = [entry for entry in entries if entry["tool"] == "market_candles"]
+    [read_success] = [entry for entry in candle_entries if entry["ok"]]
+    [read_failure] = [entry for entry in candle_entries if not entry["ok"]]
+    assert json.loads(read_success["result"]) == {"ok": True, "closed": 2388}
+    assert "XAUUSD" in read_failure["arguments"]
+    assert json.loads(read_failure["result"]) == {"ok": False, "code": "stale"}
     trade_entry = next(entry for entry in entries if entry["tool"] == "trade_execute")
     assert trade_entry["identities"]["operation_id"] == "op-9"
     assert trade_entry["time_basis"] == "run_last_updated"
@@ -1361,7 +1380,7 @@ def test_every_catalog_tool_is_classified_for_earlier_run_evidence() -> None:
         "market_symbols", "model_list", "model_request", "news_feed_subscribe", "telegram_link",
         "capabilities_list", "owner_action_propose", "owner_attention_list",
         "owner_call_request",
-        "owner_notify", "peer_send",
+        "owner_notify", "peer_send", "reply_to_owner",
         "routine_create", "routine_list", "routine_toggle", "scratchpad_read",
         "secret_delete", "secrets_list",
         "skill_package_control", "skill_package_create", "skill_package_import",

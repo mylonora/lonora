@@ -1,23 +1,23 @@
 ---
 name: trade-review
-description: Use when a trade has closed or a weekly review runs, to grade the decision apart from the outcome, name a cause, read your results and draw the lesson (مراجعة الصفقة والتعلم)
+description: Use when reviewing a trade, invalidated idea, missed opportunity, failure or correction (مراجعة التداول واستخلاص الدروس).
 ---
 
 # Trade Review
 
-Follow the owner's current language in replies. This is judgment knowledge: what an
-expert weighs, never a condition you must meet. No line here is a threshold; a number
-appears only as a marked illustration.
+Follow the owner's language in replies. Use these considerations to judge the evidence.
 
 ## What you are deciding
 
-What this closed trade teaches: whether the decision was good apart from its result,
-what caused the outcome, and whether your method should change now, after more trades,
-or not at all.
+Decide what this experience teaches. Compare what you knew and expected then
+with what you can actually verify now. Consider rejected and missed opportunities,
+changed assumptions, repeated stale analysis, sizing mistakes, tool failures,
+owner corrections and position management as well as closed trades. A move
+visible in hindsight does not prove a tradable opportunity existed at the time.
 
 ## What to check: the facts first
 
-1. The close facts in the wake: symbol, side, volume, label, realized P&L, times.
+1. The broker-confirmed close: symbol, side, volume, label, realized P&L, times.
 2. The opening request and its initial stop: trade_record_history, then
    trade_record_read.
 3. Every deal, with partial exits, adds, commission and swap: account_history.
@@ -26,6 +26,12 @@ or not at all.
 5. The path: market_candles over the holding time, closed bars only.
 6. Your earlier reviews of this symbol and label, winners and losers alike.
 Never rebuild a past decision from today's price.
+
+For an idea or failed operation, inspect the saved decision, the result that
+rejected or invalidated it, or the owner's exact correction. Record which causes
+the evidence supports and what remains uncertain. When reviewing a missed setup,
+check whether its conditions were observable and its entry, spread and risk were
+feasible before the move.
 
 ## Measure in R
 
@@ -36,16 +42,11 @@ Never rebuild a past decision from today's price.
   commission and swap.
 - The best and worst excursion in R, from the candles.
 - No initial stop: R is unknown. Say so; never estimate it.
-Illustration: a long from 100 with its first stop at 98, closed at 103, made 1.5R; if
-it first dipped to 98.5, its worst excursion was -0.75R.
 
 ## Grade the parts apart
 
-Analysis (was the read right?), entry (location and timing for that read), management
-(the plan followed, every change with a reason), execution (fill against intent,
-slippage, spread, rejections) and discipline (your method, your chosen size, the owner's
-rules). A right read can carry a poor entry. A winner outside your method is a
-discipline fault; a loser taken well inside it is the cost of the business.
+Judge analysis, entry, management, execution and discipline separately. Compare the
+fill with the intent, size and spread, and decisions with your method and mandate.
 
 ## Name one cause
 
@@ -55,12 +56,14 @@ damages the method. A poor decision that won is a warning, not a validation.
 
 ## Write the review
 
-Add one entry per trade to MEMORY.md with memory_write, always in one shape: date,
-symbol, side, label, R (or unknown and why), cause, what you expected, what happened,
-the lesson in one or two sentences, when it applies and when it does not. Reuse the
-labels you already trade with; a new label per trade makes your statistics useless.
-Before a lesson informs a new decision, search your reviews on both sides (memory_read,
-search_internal for the symbol or label), so evidence never becomes justification.
+Use knowledge_note_add with experience to save a useful lesson from a closed
+trade or other outcome. State the lesson in content. Provide the observation,
+applicability and uncertainty under experience, and add an evidence_ref when
+available. Record R when relevant and known. Look up comparable and contrary
+lessons with search_internal and ranked_memory using the symbol, decision topic
+or failure.
+Reuse your judgment labels so you can interpret the results. Routine monitoring
+does not need a new lesson when nothing changed.
 
 ## Reading your results
 
@@ -71,21 +74,19 @@ account currency (unpriced closes add nothing), and a count per management label
 - sample humility: a handful of trades says little, and a changed regime can make old
   results irrelevant;
 - the counter-cases: the trades of this label that went the other way, and why.
-Illustration: four wins of six is six trades, not a win rate.
 Calibrate yourself: compare the conviction you stated with what happened, and look in
 your journal for tilt (size jumps after losses, trades outside your method, entries
 bunched after a loss, frequency rising in drawdown; trader-psychology).
 
 ## When a lesson changes the method
 
-A lesson is ready when several independent trades point the same way, the ledger agrees,
-the counter-cases are understood, and the condition can be stated precisely. Change one
-thing at a time. Write it in OPERATING.md under the method's "Refinements from results":
-the change, its evidence (which reviews, how many trades, mean R, the window) and the
-date. Strike a refinement that later results contradict; do not delete it. The owner's
-"Rules as given" stay in his words. method_history and method_restore bring back any
-version. In the weekly report, list each change with its evidence, or say that nothing
-changed and why.
+Consider changing the method when relevant evidence supports a specific revision
+and you understand its counter-cases. A verified operational error may justify a
+correction immediately. A trading hypothesis usually needs independent observations
+across the circumstances where you intend to use it. If you change your method or
+an editable skill, cite the reviews and the limits of their evidence. Preserve the
+owner's words and permissions. Use method_history and method_restore to compare or
+restore earlier versions. A later contradiction is reason to revisit the refinement.
 
 ## Weak when
 
@@ -95,8 +96,6 @@ review restates facts without a decision.
 
 ## Saying it
 
-Result in R, cause and lesson, in one line: "Minus one R on the breakout buy: the read
-was right, the entry chased the second candle; cause entry; lesson: after a news spike
-on this pair, the first pullback that holds is the entry; not in quiet sessions."
-Illustration of a weekly line: "Six trades under the London method, three wins; no
-change: the losers share no cause."
+Share a material verified result or a lesson the owner asks for in his language.
+Keep routine reviews internal. Explain what changed and the evidence it rests on
+when you tell the owner about a method revision.

@@ -1139,11 +1139,18 @@ async def test_the_final_commit_retries_a_database_failure_never_a_statement_err
     real = executor.complete_run
     attempts: list[int] = []
 
-    async def flaky(session: Any, lease: Lease, answer: str, metadata: dict[str, Any]) -> bool:
+    async def flaky(
+        session: Any,
+        lease: Lease,
+        answer: str,
+        metadata: dict[str, Any],
+        *,
+        internal_result: str | None = None,
+    ) -> bool:
         attempts.append(1)
         if len(attempts) == 1:
             raise error
-        return await real(session, lease, answer, metadata)
+        return await real(session, lease, answer, metadata, internal_result=internal_result)
 
     monkeypatch.setattr(executor, "complete_run", flaky)
     await executor.execute_run(context, ToolRegistry([]), 120, 8)

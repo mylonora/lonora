@@ -316,7 +316,7 @@ class GlobalModelRouter:
                     or account.status != "connected"
                 ):
                     continue
-            if identity in owned and not agent_route_applies(
+            if (identity in owned or capability is Capability.VISION) and not agent_route_applies(
                 capability, route.descriptor(selection)
             ):
                 text_only = text_only or capability is Capability.VISION

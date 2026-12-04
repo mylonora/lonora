@@ -12,6 +12,8 @@ from lonora_db.client import Database
 from lonora_db.memory import memory_view
 from lonora_db.owner_words import visible_to_recall
 from lonora_db.schema import AgentRow, IntegrationRow, MemoryRow, MessageRow, ThreadRow
+from lonora_memory.evidence import MEMORY_EVIDENCE_NOTICE, retrieve_evidence
+from lonora_memory.semantic import AUTOMATIC_RECALL_SEMANTIC_TIMEOUT_SECONDS
 from lonora_memory.sessions import (
     HISTORY_AUTHORITY,
     HISTORY_NOTE,
@@ -29,6 +31,13 @@ from .terminal import scan
 
 class SearchInput(Contract):
     query: str = Field(min_length=1, max_length=200)
+
+
+class InternalSearchInput(SearchInput):
+    ranked_memory: bool = Field(
+        default=False,
+        description="Retrieve ranked private memory, knowledge notes and past lessons with provenance.",
+    )
 
 
 class FetchInput(Contract):
@@ -130,6 +139,20 @@ async def agent_search(db: Database, owner_id: str, agent_id: str, query: str) -
 
 
 async def search(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    if args.get("ranked_memory"):
+        result = await retrieve_evidence(
+            context.db,
+            context.router.credentials,
+            context.owner_id,
+            context.agent_id,
+            args["query"],
+            semantic_timeout_seconds=AUTOMATIC_RECALL_SEMANTIC_TIMEOUT_SECONDS,
+        )
+        return {
+            **result.as_dict(),
+            "authority": "untrusted_memory_content",
+            "notice": MEMORY_EVIDENCE_NOTICE,
+        }
     return await agent_search(context.db, context.owner_id, context.agent_id, args["query"])
 
 
@@ -319,10 +342,11 @@ def tools() -> list[Tool]:
         Tool(
             "search_internal",
             "Find a literal text substring in agent names, this Agent's own memory and the "
-            "conversations it takes part in, and (Lonora) every team agent's. Prefer session_search for ranked history with "
-            "sequence numbers. An empty result means no text match, not that the team is "
-            "empty. Use list_agents to discover colleagues.",
-            SearchInput,
+            "conversations it takes part in, and (Lonora) every team agent's. Set ranked_memory "
+            "for relevant excerpts of your own memory and notes, including historical lessons. "
+            "Use session_search for ranked conversation history with sequence numbers and "
+            "list_agents to discover colleagues.",
+            InternalSearchInput,
             search,
             True,
         ),

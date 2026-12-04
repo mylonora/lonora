@@ -28,6 +28,12 @@ final RegExp _wrapper = RegExp(
       : (body: m[2]!, status: m[1]);
 }
 
+/// Older versions wrote peer requests and outcomes into the conversation ledger.
+bool privatePeerMessage(Message message) =>
+    message.fromAgent &&
+    (message.clientNonce?.startsWith('peer:') == true ||
+        peerOutcome(message.content).status != null);
+
 /// The message ids a peer exchange is shown on (`peersByMessage`).
 Map<String, Json> peersByMessage(List<Json> peers) {
   final out = <String, Json>{};

@@ -31,8 +31,8 @@ class RunDrain:
     Once ``requested``, every Run hands back to the queue at its next step boundary, with
     its fence and checkpoint kept; a call already started runs to its end first.
     ``effects`` holds the workers inside a call that is not read-only, from
-    ``before_effect`` until its result is checkpointed: the drain's backstop never cancels
-    one of them there.
+    ``before_effect`` until its result is checkpointed and, during shutdown, until the
+    worker finishes handing back its Run. The drain's backstop protects that interval.
     """
 
     def __init__(self) -> None:
@@ -45,7 +45,11 @@ class RunDrain:
 
     def leave_effect(self) -> None:
         if task := asyncio.current_task():
-            self.effects.discard(task)
+            if self.requested and task in self.effects:
+                # The effect is durable, but a worker still needs to release the lease.
+                task.add_done_callback(self.effects.discard)
+            else:
+                self.effects.discard(task)
 
 
 @dataclass(frozen=True)

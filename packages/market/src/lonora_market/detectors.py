@@ -64,6 +64,8 @@ def evaluate_detector(
     observed_at: datetime,
     previous: Observation | None = None,
     relationships: dict[str, MarketRelationship] | None = None,
+    price_candle: Candle | None = None,
+    confirmed_candles: list[Candle] | None = None,
 ) -> Observation:
     """Health must be checked by the caller. Insufficient inputs remain pending.
 
@@ -87,6 +89,8 @@ def evaluate_detector(
                 observed_at=observed_at,
                 previous=previous_children.get(child.id),
                 relationships=relationships,
+                price_candle=price_candle,
+                confirmed_candles=confirmed_candles,
             )
             for child in definition.children
         ]
@@ -177,8 +181,31 @@ def evaluate_detector(
             value.valid_until,
         )
     if definition.kind == "candle":
-        return _candle(definition, symbol, timeframe, candles, observed_at, previous)
-    if quote is None:
+        return _candle(
+            definition,
+            symbol,
+            timeframe,
+            candles,
+            observed_at,
+            previous,
+            can_close=confirmed_candles is None
+            or bool(candles and candles[-1] in confirmed_candles),
+        )
+    if price_candle is not None:
+        from .watch_lifecycle import candle_close_time
+
+        price = price_candle.close
+        price_at = (
+            candle_close_time(price_candle.time, timeframe)
+            if confirmed_candles is not None and price_candle in confirmed_candles
+            else price_candle.time
+        )
+        source = "broker_ohlc"
+        price_name = "close"
+    elif quote is not None:
+        price, price_at, source = quote.bid, quote.observed_at, quote.source
+        price_name = "bid"
+    else:
         return _observation(
             definition,
             symbol,
@@ -190,16 +217,16 @@ def evaluate_detector(
         )
     if definition.kind == "zone":
         assert definition.lower is not None and definition.upper is not None
-        matched = definition.lower <= quote.bid <= definition.upper
-        distance = min(abs(quote.bid - definition.lower), abs(quote.bid - definition.upper))
+        matched = definition.lower <= price <= definition.upper
+        distance = min(abs(price - definition.lower), abs(price - definition.upper))
         if previous and previous.state == "confirmed" and definition.exit_tolerance is not None:
             matched = (
                 definition.lower - definition.exit_tolerance
-                <= quote.bid
+                <= price
                 <= definition.upper + definition.exit_tolerance
             )
         values = {
-            "bid": str(quote.bid),
+            price_name: str(price),
             "lower": str(definition.lower),
             "upper": str(definition.upper),
             "distance": str(distance),
@@ -208,23 +235,23 @@ def evaluate_detector(
         level = definition.level
         if definition.kind == "trendline":
             left, right = definition.anchors
-            elapsed = Decimal(str((quote.observed_at - left.time).total_seconds()))
+            elapsed = Decimal(str((price_at - left.time).total_seconds()))
             width = Decimal(str((right.time - left.time).total_seconds()))
             level = left.price + (right.price - left.price) * elapsed / width
         assert level is not None
-        distance = abs(quote.bid - level)
+        distance = abs(price - level)
         tolerance = definition.tolerance
         hold = definition.exit_tolerance if definition.exit_tolerance is not None else tolerance
         prior_confirmed = previous is not None and previous.state == "confirmed"
         matched = (
-            (quote.bid >= level - hold if prior_confirmed else quote.bid > level + tolerance)
+            (price >= level - hold if prior_confirmed else price > level + tolerance)
             if definition.relation == "above"
-            else (quote.bid <= level + hold if prior_confirmed else quote.bid < level - tolerance)
+            else (price <= level + hold if prior_confirmed else price < level - tolerance)
             if definition.relation == "below"
             else distance <= (hold if prior_confirmed else tolerance)
         )
         values: dict[str, Any] = {
-            "bid": str(quote.bid),
+            price_name: str(price),
             "level": str(level),
             "distance": str(distance),
             "relation": definition.relation,
@@ -244,8 +271,8 @@ def evaluate_detector(
         definition,
         symbol,
         timeframe,
-        quote.source,
-        quote.observed_at,
+        source,
+        price_at,
         state,
         {
             **values,
@@ -265,6 +292,8 @@ def _candle(
     candles: list[Candle],
     observed_at: datetime,
     previous: Observation | None,
+    *,
+    can_close: bool,
 ) -> Observation:
     required = 1 if definition.pattern in {"doji", "bullish_pin", "bearish_pin"} else 2
     if len(candles) < required:
@@ -325,7 +354,7 @@ def _candle(
     from .watch_lifecycle import candle_close_time
 
     close_at = candle_close_time(current.time, timeframe)
-    closed = close_at <= observed_at
+    closed = can_close and close_at <= observed_at
     if matched and not closed:
         state = "forming"
     return _observation(

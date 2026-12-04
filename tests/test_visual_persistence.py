@@ -8,7 +8,7 @@ import pytest
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall
 from lonora_adapters.models.anthropic import anthropic_messages
 from lonora_adapters.models.openai_compatible import wire_message
-from lonora_agent.collaboration.outcome_return import return_outcome
+from lonora_agent.collaboration.outcome_return import outcome_receipt, return_outcome
 from lonora_agent.executor import execute_run
 from lonora_agent.loop_outcomes import external_wait_outcome
 from lonora_agent.progress import DELTA_CHUNK_CHARS, progress
@@ -18,12 +18,13 @@ from lonora_contracts.domain import MessageCreate
 from lonora_contracts.model_routing import ModelSelection
 from lonora_contracts.runs import Lease, RunRequest
 from lonora_contracts.tasks import TaskControl, TaskCreate
+from lonora_core.run_state import OUTCOME_THREAD
 from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
 from lonora_db.messages import history, message_data, send_message
 from lonora_db.rich_response import validated_rich_content
 from lonora_db.runs import claim_next, complete_run, create_run
-from lonora_db.schema import AgentRow, EventRow, MessageRow, RunRow, ThreadRow
+from lonora_db.schema import AgentRow, EffectReceiptRow, EventRow, MessageRow, RunRow, ThreadRow
 from lonora_db.streaming import (
     append_rich_partial,
     settle_stream,
@@ -358,16 +359,16 @@ def test_cancelled_stream_drops_previous_visual_data_and_checkpoint_preserves_wa
         role="assistant", content="Review later.", rich_content=RICH, tool_calls=[call]
     )
     restored, _ = restore_execution({"messages": [message.model_dump(mode="json")]})
-    update = wait_update(restored, call.id)
-    assert update["rich_content"] == RICH
+    update = wait_update(restored, call.id, "en")
+    assert update == {"call_id": call.id, "text": ""}
     outcome = external_wait_outcome(
         {"environment": {"wait": {"call_id": call.id}, "wait_update": update}}
     )
-    assert outcome.metadata["rich_content"] == RICH
+    assert "rich_content" not in outcome.metadata
 
 
 @pytest.mark.asyncio
-async def test_admitted_task_wait_publishes_visual_owner_update_atomically(
+async def test_admitted_task_wait_does_not_promote_private_visual_content(
     task_db: tuple[Database, str, str, str],
 ):
     db, _, _, origin = task_db
@@ -378,15 +379,12 @@ async def test_admitted_task_wait_publishes_visual_owner_update_atomically(
         run = await session.get(RunRow, lease.run_id)
         assert run
         run.execution_state = state
-        assert (
-            await settle_task_wait(session, lease, text, "actual-wait", rich_content=RICH)
-            == "settled"
-        )
+        assert await settle_task_wait(session, lease, "", "actual-wait") == "settled"
     async with db.sessions() as session:
         rows = list(await session.scalars(select(MessageRow).where(MessageRow.thread_id == origin)))
-        assert len(rows) == 1 and rows[0].rich_content == RICH
+        assert not rows
         run = await session.get(RunRow, lease.run_id)
-        assert run and (stream_data(run) or {})["rich_content"] == RICH
+        assert run and "rich_content" not in (stream_data(run) or {})
 
 
 @pytest.mark.asyncio
@@ -439,7 +437,7 @@ async def test_owner_control_withdraws_unpublished_visual_update(
 
 
 @pytest.mark.asyncio
-async def test_rich_only_task_result_returns_to_origin_once(
+async def test_rich_only_task_result_settles_without_publishing_to_origin(
     task_db: tuple[Database, str, str, str],
 ):
     db, owner, agent, origin = task_db
@@ -453,8 +451,10 @@ async def test_rich_only_task_result_returns_to_origin_once(
     await return_outcome(db, lease.run_id)
     await return_outcome(db, lease.run_id)
     async with db.sessions() as session:
-        rows = await history(session, owner, origin)
-        assert len(rows) == 1 and rows[0].rich_content == RICH
+        settled = await session.get(RunRow, lease.run_id)
+        assert settled is not None and settled.status == "completed"
+        assert await session.get(EffectReceiptRow, outcome_receipt(lease.run_id, lease.fence))
+        assert not await history(session, owner, origin)
 
 
 @pytest.mark.asyncio
@@ -486,6 +486,11 @@ async def test_peer_return_preserves_validated_visual_content_once(
     await return_outcome(db, child_id)
     await return_outcome(db, child_id)
     async with db.sessions() as session:
-        rows = await history(session, owner, thread)
-        assert len(rows) == 2 and rows[-1].rich_content == RICH
-        assert rows[-1].agent_id == peer.id
+        assert [row.role for row in await history(session, owner, thread)] == ["user"]
+        requester = await session.get(RunRow, parent.run_id)
+        assert requester is not None
+        private_id = requester.model_metadata[OUTCOME_THREAD]
+        assert private_id != thread
+        rows = await history(session, owner, private_id)
+        assert len(rows) == 1 and rows[0].rich_content == RICH
+        assert rows[0].agent_id == peer.id

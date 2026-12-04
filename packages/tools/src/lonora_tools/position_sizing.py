@@ -23,10 +23,12 @@ def tools() -> list[Tool]:
         Tool(
             "market_position_size",
             "Estimate a broker-valid market volume from a risk budget and explicit stop loss "
-            "using fresh exact-symbol broker tick values. Currency must exactly match the "
-            "broker account currency, including cent units; no FX conversion. The estimate "
-            "includes spread but excludes gaps, slippage, commissions, swap and margin "
-            "validation. It is not a maximum-loss guarantee and authorizes no execution.",
+            "using fresh broker tick values or verified contract and currency data. Currency must match the "
+            "broker account currency, including cent units. A risk budget is a ceiling for "
+            "this estimate; you may choose a smaller broker-valid size. Optional take profit "
+            "gives the modeled result at that exit price. Includes spread, and reports "
+            "standalone margin when the broker supplies it. Net exposure, commission, swap, "
+            "gaps and slippage need separate evidence. Authorizes no execution.",
             PositionSizingRequest,
             size,
             read_only=True,

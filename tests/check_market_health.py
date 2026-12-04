@@ -26,6 +26,7 @@ async def main() -> None:
             {"provider": "simulation", "account_id": uuid4().hex, "enabled": True},
         )
         connection_id = connection["id"]
+        await fixture.seed_simulation_instruments(connection_id, symbol)
         watch = await fixture.request(
             "POST",
             "/watches",

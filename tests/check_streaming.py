@@ -22,11 +22,12 @@ from lonora_api.runtime import ApiRuntime
 from lonora_contracts.domain import MessageCreate, utcnow
 from lonora_contracts.model_routing import Capability, ModelSelection
 from lonora_contracts.runs import Lease
+from lonora_core.run_state import OUTCOME_THREAD
 from lonora_core.user_error import LonoraError
 from lonora_db.events import emit, events_after
 from lonora_db.messages import send_message
 from lonora_db.runs import complete_run
-from lonora_db.schema import MessageRow, PeerMessageRow, RunRow, SteeringRow
+from lonora_db.schema import EventRow, MessageRow, PeerMessageRow, RunRow, SteeringRow
 from lonora_db.streaming import MAX_STREAM_CHARS
 from lonora_gateway.runtime import OwnerServices
 from lonora_providers.router import GlobalModelRouter
@@ -45,6 +46,17 @@ def test_settings():
     ):
         raise SystemExit("Set an explicit disposable PostgreSQL *_test, *_verify or *_ci database.")
     return get_settings()
+
+
+def simulation_instrument(symbol: str) -> dict[str, Any]:
+    return {
+        "symbol": symbol,
+        "digits": 2,
+        "tick_size": "0.01",
+        "volume_min": "0.01",
+        "volume_max": "10",
+        "volume_step": "0.01",
+    }
 
 
 class Fixture:
@@ -107,6 +119,20 @@ class Fixture:
 
     async def conversation(self, agent: dict[str, Any]) -> dict[str, Any]:
         return await self.request("POST", f"/agents/{agent['id']}/conversation", {})
+
+    async def seed_simulation_instruments(self, account_id: str, *symbols: str) -> None:
+        await self.request(
+            "POST",
+            f"/trading/connections/{account_id}/simulation",
+            {
+                "snapshot": {
+                    "currency": "USD",
+                    "balance": "10000",
+                    "instruments": [simulation_instrument(symbol) for symbol in symbols],
+                    "quotes": {},
+                }
+            },
+        )
 
     async def run(self, agent: dict[str, Any], thread: dict[str, Any]) -> dict[str, Any]:
         return await self.request(
@@ -338,6 +364,7 @@ async def checks():
             second["thread_id"] == bt["id"],
         )
         async with fixture.runtime.db.sessions() as session:
+            request = await session.get(PeerMessageRow, peers[0]["id"])
             requests = list(
                 await session.scalars(
                     select(MessageRow).where(
@@ -346,7 +373,14 @@ async def checks():
                     )
                 )
             )
-        check("one peer request is visibly persisted once in each conversation", len(requests) == 2)
+        check(
+            "one private peer request is linked to both conversations without a chat message",
+            request is not None
+            and request.payload["task"] == "Find the durable answer"
+            and request.payload["source_thread_id"] == at["id"]
+            and request.payload["target_thread_id"] == bt["id"]
+            and not requests,
+        )
         child_context = await fixture.lease(peers[0])
         peer_context = await build_context(child_context)
         check(
@@ -398,10 +432,10 @@ async def checks():
         check("peer delivery and a recipient owner message do not invert agent/thread locks", True)
         await progress(child_context, "run.reply_started", {"turn_id": "peer-answer"})
         await progress(
-            child_context, "run.delta", {"turn_id": "peer-answer", "text": "Visible peer outcome"}
+            child_context, "run.delta", {"turn_id": "peer-answer", "text": "Private peer outcome"}
         )
         async with fixture.runtime.db.sessions() as session, session.begin():
-            await complete_run(session, child_context.lease, "Visible peer outcome", {})
+            await complete_run(session, child_context.lease, "Private peer outcome", {})
         await asyncio.wait_for(
             asyncio.gather(
                 return_outcome(fixture.runtime.db, peers[0]["id"]),
@@ -411,12 +445,20 @@ async def checks():
         )
         async with fixture.runtime.db.sessions() as session:
             peer = await session.get(PeerMessageRow, peers[0]["id"])
+            host = await session.get(RunRow, parent["id"])
+            assert host is not None and host.model_metadata[OUTCOME_THREAD] != at["id"]
             messages = list(
                 await session.scalars(
                     select(MessageRow).where(
-                        MessageRow.thread_id == at["id"],
-                        MessageRow.content.contains("Visible peer outcome"),
+                        MessageRow.thread_id.in_([at["id"], host.model_metadata[OUTCOME_THREAD]]),
+                        MessageRow.content.contains("Private peer outcome"),
                     )
+                )
+            )
+            streamed = await session.scalar(
+                select(EventRow.cursor).where(
+                    EventRow.run_id == child_context.lease.run_id,
+                    EventRow.kind.in_(["run.reply_started", "run.delta"]),
                 )
             )
             steering = await session.scalar(
@@ -429,6 +471,8 @@ async def checks():
                 peer is not None
                 and peer.payload["status"] == "completed"
                 and len(messages) == 1
+                and messages[0].thread_id == host.model_metadata[OUTCOME_THREAD]
+                and streamed is None
                 and bool(steering),
             )
         async with fixture.runtime.db.sessions() as session, session.begin():

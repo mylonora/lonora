@@ -565,8 +565,10 @@ async def test_a_mention_in_a_direct_chat_invites_guests_into_one_session():
     database()
     from check_streaming import Fixture
     from lonora_agent.collaboration.outcome_return import return_outcome
+    from lonora_core.run_state import OUTCOME_THREAD
     from lonora_db.collaboration import current_session
-    from lonora_db.schema import RunRow
+    from lonora_db.schema import MessageRow, RunRow
+    from sqlalchemy import select
 
     fixture = await Fixture().open()
     try:
@@ -624,8 +626,18 @@ async def test_a_mention_in_a_direct_chat_invites_guests_into_one_session():
         await return_outcome(fixture.runtime.db, guest_run_id)
         items = await page(fixture, thread["id"])
         answer = [item for item in items if item["agent_id"] == guests[1]["id"]]
-        # The guest answers in the host's chat under its own agent id.
-        assert len(answer) == 1 and "رأيي: الذهب صاعد" in answer[0]["content"]
+        assert not answer
+        async with fixture.runtime.db.sessions() as session:
+            parent = await session.get(RunRow, guest_run.parent_run_id)
+            assert parent is not None
+            hidden = parent.model_metadata[OUTCOME_THREAD]
+            assert hidden != thread["id"]
+            reply = await session.scalar(
+                select(MessageRow).where(
+                    MessageRow.thread_id == hidden, MessageRow.agent_id == guests[1]["id"]
+                )
+            )
+            assert reply is not None and "رأيي: الذهب صاعد" in reply.content
     finally:
         await fixture.close()
 

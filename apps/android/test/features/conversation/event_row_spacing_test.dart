@@ -164,22 +164,14 @@ void main() {
       'Second reply.',
       'Third reply.',
     );
-    final tool = gaps(
-      tester,
-      find.byType(ToolResultRow),
-      22,
-      'Third reply.',
-      'Fourth reply.',
-    );
-    // Start rows that call back or open (a call-log row with ›): 15.3 above and 13 below. The row
+    // A row that calls back has 15.3 above and 13 below. The row
     // is 48 dp tall (the touch-target floor), so the gap below is 4.5 more than the 8.5 a 22 dp row
     // would leave.
-    for (final g in [call, tool]) {
-      expect(g.above, closeTo(15.3, 0.5));
-      expect(g.below, 13);
-    }
+    expect(call.above, closeTo(15.3, 0.5));
+    expect(call.below, 13);
     expect(tester.getSize(find.byType(CallLogRow)).height, LnSize.minTouch);
-    expect(tester.getSize(find.byType(ToolResultRow)).height, LnSize.minTouch);
+    expect(find.byType(ToolResultRow), findsNothing);
+    expect(find.text('Fourth reply.'), findsOneWidget);
     // A centred system line is not tappable: it keeps its 36 dp and its gaps.
     expect(tester.getSize(find.byType(SystemRow)).height, 36);
     expect(system.above, 15);
@@ -220,7 +212,7 @@ void main() {
     },
   );
 
-  testWidgets('a tappable activity line keeps the gap of a plain one', (
+  testWidgets('live tool steps do not add a row to the conversation', (
     tester,
   ) async {
     setGoldenViewport(tester);
@@ -241,35 +233,13 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    final line = find.byType(ActivityLine);
-    double above() {
-      final spinner = tester.getRect(
-        find.descendant(of: line, matching: find.byType(LnSpinner)),
-      );
-      final s = Rect.fromCenter(center: spinner.center, width: 22, height: 22);
-      return s.top - bubble(tester, 'Find the levels.').bottom;
-    }
-
-    // A tool step without a call id: the line shows, with nothing to open.
+    final before = bubble(tester, 'Find the levels.');
     feed.emit('tool.started', {'name': 'market.quote'});
     await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.getSize(line).height, 38);
-    final plain = above();
-    // A call to open: the line is a 48 dp button, its content where it was.
-    feed.emit('tool.started', {'call_id': 'c1', 'name': 'market.quote'});
+    feed.emit('tool.completed', {'call_id': 'c1', 'name': 'market.quote'});
     await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.getSize(line).height, LnSize.minTouch);
-    expect(above(), plain);
-    // The change of sender's 16 dp and the row's own 8 dp.
-    expect(plain, 24);
-    // Opened, the call's status follows a dot that keeps to the call's name (Q11).
-    await tester.tap(
-      find.descendant(of: line, matching: find.byType(InlineEventRow)),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      find.textContaining('$dotSeparator${l10n.t('activity_call_running')}'),
-      findsOneWidget,
-    );
+    expect(find.byType(ActivityLine), findsNothing);
+    expect(find.textContaining('market.quote'), findsNothing);
+    expect(bubble(tester, 'Find the levels.'), before);
   });
 }

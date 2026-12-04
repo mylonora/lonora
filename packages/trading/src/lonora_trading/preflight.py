@@ -135,5 +135,10 @@ async def preflight(
         quote = await broker.quote(request.symbol)
         require_exact_symbol(request.symbol, quote.symbol)
     return ExecutionSnapshot(
-        account=account, positions=positions, orders=orders, quote=quote, observed_at=utcnow()
+        account=account,
+        positions=positions,
+        orders=orders,
+        quote=quote,
+        instrument=instrument,
+        observed_at=utcnow(),
     )

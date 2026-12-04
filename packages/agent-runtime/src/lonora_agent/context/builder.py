@@ -33,13 +33,14 @@ from ..context_engine import resolve_limits
 from ..progress import progress
 from ..runtime_notices import is_owner_message, peer_text
 from ..skills.loader import load_constitution, load_prompt
+from ..tasks import responsibility_context
 from .account_symbols import account_symbols_context
 from .attachments import attachment_parts, third_party_attachment
 from .command import command_context
 from .decisions import decision_context
 from .environment import operational_context
 from .governance import govern_context
-from .history import history_context, history_gap
+from .history import history_context, history_gap, private_peer_request
 from .memory import read_memory_context
 from .picture import account_picture
 from .reply import reply_context
@@ -206,13 +207,13 @@ async def build_context(
                 session, thread.id, run.input_seq, thread.summary_seq, context.agent_id, run
             ),
         )
-        # New peer requests already exist as attributed messages in the canonical history.
-        # Appending their task again would duplicate context and override later owner steering.
-        explicit_prompt = (
-            ""
-            if run.trigger == "peer" and run.model_metadata.get("peer_message_id")
-            else run.prompt
-        )
+        request_id = run.model_metadata.get("peer_message_id")
+        explicit_prompt = run.prompt
+        if run.trigger == "peer" and isinstance(request_id, str):
+            explicit_prompt = ""
+            request = await private_peer_request(session, context.owner_id, run, request_id)
+            if request is not None:
+                messages.append(request)
         if explicit_prompt:
             # A Run the owner did not type (a routine, watch, Task, ticket, subagent or
             # webhook) carries a delegated request, often model-written: never his words.
@@ -273,6 +274,13 @@ async def build_context(
                 "agent_authored",
                 RESPONSIBILITY_NOTE + agent.instructions if written_by_agent else "",
                 88,
+            ),
+            ContextSection(
+                "ongoing_work",
+                "durable_tasks",
+                "agent_authored",
+                await timed("ongoing_work", responsibility_context(session, context.owner_id, run)),
+                93,
             ),
             # Owner preferences, the owner's goals and links for this Agent, its operating
             # notes, then its memory.

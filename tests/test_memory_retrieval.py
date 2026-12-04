@@ -143,6 +143,15 @@ def test_duplicate_cannot_displace_current_document_provenance():
     assert len(items) == 1 and items[0].id == "current"
 
 
+def test_experience_recall_keeps_provenance_and_does_not_cut_away_uncertainty():
+    text = "Lesson: Check the feed after a timeout.\nUncertainty: The cause is unknown."
+    candidates = [evidence("current", text, "memory"), evidence("lesson", text, "experience")]
+    items, capped = fuse_evidence(candidates, "timeout", {})
+    assert [item.id for item in items] == ["lesson"] and not capped
+    items, capped = fuse_evidence(candidates, "timeout", {}, maximum_chars=len(text) - 1)
+    assert capped and not items
+
+
 @pytest.mark.asyncio
 async def test_database_failure_is_unavailable_and_sanitized():
     db = MagicMock()

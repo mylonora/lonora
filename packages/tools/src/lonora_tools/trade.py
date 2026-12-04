@@ -38,9 +38,9 @@ from lonora_db.trading_mode import trading_mode
 from lonora_db.transactions import owned_thread
 from lonora_session.idempotency import stable_id
 from lonora_trading.account_authority import available_authority, grant_covers
-from lonora_trading.admission import may_reduce_risk, risk_reducing
+from lonora_trading.admission import may_reduce_risk, require_entry_decision, risk_reducing
 from lonora_trading.agent_permission import acting_agent, require_pause_allows
-from lonora_trading.exposure import direction
+from lonora_trading.exposure import ENTRY_ACTIONS, direction
 from lonora_trading.idempotency import operation_id, trade_fingerprint
 from lonora_trading.journal import record_excerpt
 from lonora_trading.manual_activity import material_state
@@ -542,6 +542,13 @@ async def approved_execution(
                     and await trading_mode(session, context.owner_id, context.agent_id) == "full"
                 ):
                     raise ModeChangedToFull
+                entry_decisions = {
+                    request.operation_id: await require_entry_decision(
+                        session, context.owner_id, current, request
+                    )
+                    for request in requests
+                    if request.action in ENTRY_ACTIONS
+                }
                 created = utcnow()
                 row = TradeApprovalRow(
                     id=approval_id,
@@ -555,6 +562,7 @@ async def approved_execution(
                         **initial_snapshot,
                         "execution_mode": {"value": "live"},
                         "contracts": contracts,
+                        "entry_decisions": entry_decisions,
                     },
                     requests=[r.model_dump(mode="json") for r in requests],
                     status="pending",
@@ -1099,11 +1107,9 @@ def tools() -> list[Tool]:
         ),
         Tool(
             "trade_execute",
-            "Open (buy, sell, pending orders), close, modify or cancel trades. Full or a "
-            "risk-reducing request executes at once; in Ask new risk (outside a signed grant) "
-            "waits for a Trade Approval card, which needs tolerance. Another's ticket: "
-            "ticket_not_owned. Reconcile an ambiguous result before retrying. Bound market: "
-            "omit account_id and symbol.",
+            "Full or a risk-reducing request executes at once. In Ask new risk outside a signed "
+            "grant needs tolerance and a Trade Approval card. Reassess changed decisions. "
+            "Reconcile ambiguous results before retrying. Omit account_id and symbol for a bound market.",
             AnnotatedTradeRequest,
             execute,
             financial=True,
@@ -1111,6 +1117,7 @@ def tools() -> list[Tool]:
             legacy_replay_safe=True,
             eager=eager_for("market"),
             availability=trading_permission_available,
+            search_terms="open trade buy sell positions place order افتح صفقة شراء بيع",
         ),
         Tool(
             "trade_close_positions",

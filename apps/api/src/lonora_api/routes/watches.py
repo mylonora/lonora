@@ -5,12 +5,22 @@ from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import Contract
 from lonora_db.market_watches import MarketWatchRepository, control_watch, extend_watch
 from lonora_db.transactions import resource_data
+from lonora_tools.market_watch import resolve_watch_market
 from pydantic import Field, model_validator
 
 from ..middleware.auth import require_owner, runtime
 from . import resource_router
 
-router = resource_router("/watches", MarketWatchRepository())
+
+async def verified_market(
+    request: Request, owner_id: str, payload: dict[str, Any]
+) -> dict[str, Any]:
+    return await resolve_watch_market(
+        runtime(request).services(owner_id).brokers, owner_id, payload
+    )
+
+
+router = resource_router("/watches", MarketWatchRepository(), prepare_payload=verified_market)
 
 
 class WatchControl(Contract):

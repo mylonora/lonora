@@ -79,13 +79,23 @@ async def main():
                         ),
                     ]
                 )
-            else:
+            elif phase == 5:
                 assert (
-                    phase == 5
-                    and completed.count("first-status") == 1
+                    completed.count("first-status") == 1
                     and completed.count("recovered-status") == 1
                 )
-                reply = ModelReply(text="Verified actual runtime state after recovery.")
+                reply = ModelReply(
+                    tool_calls=[
+                        ToolCall(
+                            id="publish-recovery",
+                            name="reply_to_owner",
+                            arguments={"text": "Verified actual runtime state after recovery."},
+                        )
+                    ]
+                )
+            else:
+                assert phase == 6 and completed.count("publish-recovery") == 1
+                reply = ModelReply(text="")
             return reply, ModelSelection(provider="openai", model="scripted-recovery-fixture")
 
         async def claimed_context():

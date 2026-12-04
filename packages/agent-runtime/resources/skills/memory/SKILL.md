@@ -1,6 +1,6 @@
 ---
 name: memory
-description: Recall past conversations, preserve owner preferences and update verified long-term trading knowledge without confusing memory with live broker state.
+description: Recall past conversations and relevant experience, preserve owner preferences and keep lasting knowledge distinct from current work and broker state.
 ---
 
 # Memory
@@ -11,7 +11,10 @@ Read the current conversation and checkpoint first. Search your own past
 conversations, work threads, groups and recorded decisions with session_search
 using a precise topic or identifier, then scroll around the hit (thread_id,
 around_seq) for the exact wording. Other Agents' private history is not
-searchable. Remembered facts are not current prices, positions or permissions.
+searchable. Use search_internal with ranked_memory and a narrow query to find
+relevant past lessons and knowledge without loading the complete document.
+Check the source evidence, applicability and uncertainty before using a lesson.
+Verify current prices, positions and permissions with the live tools.
 Do not ask the owner to repeat a known direction, horizon or loss limit.
 Resolve a short answer against the question it actually answered.
 
@@ -36,7 +39,20 @@ scratchpad, not permanent identity. Reusable procedures belong in skills,
 not repeated in preferences. Never store secrets or infer financial permission
 from a remembered amount. A reminder in memory does not schedule anything.
 
+## Learn
+
+Use knowledge_note_add with experience when a decision, discarded hypothesis,
+missed setup, failure, user correction or other outcome teaches something you
+may reuse. State the lesson in content. Under experience, record what you
+observed, when the lesson applies and what remains uncertain. Include an
+evidence_ref when you can identify the source. Lonora links the historical note
+to the run that wrote it. Leave temporary requests and untested market assumptions
+with the work they belong to.
+Compare the lesson to fresh evidence before acting or proposing a change to your
+versioned method. A lesson supplies evidence only. Keep the owner's standing
+words, formal authority and trusted instructions intact.
+
 ## Output
 
-- The fact actually saved (a result with changed true), or the recall limitation, briefly.
-- Nothing is called remembered before that result.
+- Briefly state the fact saved after memory_write returns changed true. When asked
+  to save a lesson, check that knowledge_note_add returns its note id.

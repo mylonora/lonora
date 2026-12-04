@@ -13,6 +13,7 @@ from lonora_agent.stop_gates import (
     reset_stop_gate,
 )
 from lonora_agent.tool_block import supersede_wait_siblings, wait_update
+from lonora_core.run_state import FINANCIAL_NOTICE_CALL
 from lonora_core.user_error import LonoraError
 
 
@@ -98,7 +99,7 @@ def test_invalid_stop_budget_is_not_silently_reinitialized(saved: Any) -> None:
         apply_stop_gates({"continuous_stop_gate": saved}, continuous=True)
 
 
-def test_wait_prose_is_bound_to_actual_call_and_does_not_borrow_another_answer() -> None:
+def test_wait_does_not_publish_associated_or_unrelated_prose() -> None:
     messages = [
         ModelMessage(role="assistant", content="I will keep watching forever."),
         ModelMessage(
@@ -109,11 +110,11 @@ def test_wait_prose_is_bound_to_actual_call_and_does_not_borrow_another_answer()
         ModelMessage(role="tool", content='{"status":"waiting"}', tool_call_id="actual-wait"),
         ModelMessage(role="assistant", content="Unrelated later narration."),
     ]
-    assert wait_update(messages, "actual-wait") == {
+    assert wait_update(messages, "actual-wait", "ar") == {
         "call_id": "actual-wait",
-        "text": "سأراجع السوق عند تحقق الشرط.",
+        "text": "",
     }
-    assert wait_update(messages, "missing") == {"call_id": "missing", "text": ""}
+    assert wait_update(messages, "missing", "ar") == {"call_id": "missing", "text": ""}
 
 
 def test_wait_without_associated_prose_never_promotes_earlier_stop_candidate() -> None:
@@ -125,7 +126,7 @@ def test_wait_without_associated_prose_never_promotes_earlier_stop_candidate() -
             tool_calls=[ToolCall(id="real-wait", name="task_wait", arguments={"kind": "timer"})],
         ),
     ]
-    assert wait_update(messages, "real-wait")["text"] == ""
+    assert wait_update(messages, "real-wait", "en")["text"] == ""
 
 
 def test_checkpointed_wait_restores_exact_update_and_keeps_pending_sibling_identity() -> None:
@@ -134,12 +135,16 @@ def test_checkpointed_wait_restores_exact_update_and_keeps_pending_sibling_ident
         "pending": [{"id": "later-effect"}],
         "environment": {
             "wait": {"call_id": "wait-1", "kind": "timer"},
-            "wait_update": {"call_id": "wait-1", "text": "I will review at the saved time."},
+            "wait_update": {
+                "call_id": "wait-1",
+                "text": "The broker result is still uncertain.",
+                FINANCIAL_NOTICE_CALL: "order-call",
+            },
         },
     }
     outcome = external_wait_outcome(json.loads(json.dumps(state)))
     assert outcome.external_wait and not outcome.waiting
-    assert outcome.text == "I will review at the saved time."
+    assert outcome.text == "The broker result is still uncertain."
     assert outcome.metadata == {"model": "scripted", "external_wait_call_id": "wait-1"}
     assert state["pending"] == [{"id": "later-effect"}]
 

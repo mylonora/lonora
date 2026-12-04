@@ -584,9 +584,10 @@ async def test_a_calendar_watch_reads_a_saved_address_through_the_owners_store()
         row = MarketWatchRow(owner_id=fixture.owner, agent_id=None, state={}, payload={})
         brokers = cast(Any, None)
         with patch.object(watchers, "EconomicCalendarAdapter", Calendar):
-            await watchers.observe(
-                fixture.runtime.db, brokers, row, config, read_secret=services.secrets.read
-            )
+            with pytest.raises(watchers.WatchSkipped):
+                await watchers.observe(
+                    fixture.runtime.db, brokers, row, config, read_secret=services.secrets.read
+                )
             assert read == [address]
             with pytest.raises(LonoraError) as unavailable:
                 await watchers.observe(fixture.runtime.db, brokers, row, config)

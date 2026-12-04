@@ -7,12 +7,14 @@ from typing import Any, cast
 
 from lonora_adapter_kit.types import ModelMessage
 from lonora_contracts.owner_text import say
+from lonora_core.run_state import FINANCIAL_NOTICE_CALL
 from lonora_core.user_error import LonoraError
 from lonora_db.runs import OFFER_OBLIGATION
 from lonora_db.tasks import OWNER_ATTENTION
 from lonora_tools.context import ToolContext
 from lonora_tools.registry import ToolRegistry
 
+from .context.financial_result import financial_notice
 from .conversation_gate import choice_left_undone
 from .environment import environment_state
 from .offers import CHOICE_LINE_AR, CHOICE_LINE_EN
@@ -20,7 +22,6 @@ from .runtime_notices import (
     append_notice,
     attention_message,
     attention_notice,
-    is_request,
 )
 from .stop_gates import StopGateVerdict, task_progress, task_stop_gate
 from .uncertain_outcome import append_line, append_uncertain_line
@@ -33,11 +34,19 @@ class LoopOutcome:
     waiting: bool = False
     external_wait: bool = False
     input_request: dict[str, Any] | None = None
+    internal_result: str | None = None
 
 
 def rich_metadata(state: dict[str, Any]) -> dict[str, Any]:
     value = state.get("rich_content")
     return {"rich_content": value} if isinstance(value, dict) else {}
+
+
+def background_reply(messages: list[ModelMessage], locale: str) -> tuple[str, dict[str, Any]]:
+    notice = financial_notice(messages, locale, automatic=True)
+    if notice is None:
+        return "", {}
+    return notice.text, {FINANCIAL_NOTICE_CALL: notice.call_id}
 
 
 def external_wait_outcome(state: dict[str, Any]) -> LoopOutcome:
@@ -48,7 +57,6 @@ def external_wait_outcome(state: dict[str, Any]) -> LoopOutcome:
     update = environment.get("wait_update")
     # Legacy checkpoints never published this narration. Keep them silent rather
     # than promoting old private prose through a newer disclosure boundary.
-    rich_content: dict[str, Any] | None = None
     if update is None:
         text = ""
     elif not isinstance(update, dict):
@@ -57,16 +65,12 @@ def external_wait_outcome(state: dict[str, Any]) -> LoopOutcome:
         saved = cast(dict[str, Any], update)
         if saved.get("call_id") != identifier or not isinstance(saved.get("text"), str):
             raise LonoraError("task_wait_identity_invalid", 409)
-        text = cast(str, saved["text"])
-        raw_rich = saved.get("rich_content")
-        if isinstance(raw_rich, dict):
-            rich_content = cast(dict[str, Any], raw_rich)
+        text = cast(str, saved["text"]) if isinstance(saved.get(FINANCIAL_NOTICE_CALL), str) else ""
     return LoopOutcome(
         text,
         {
             **state.get("selection", {}),
             "external_wait_call_id": identifier,
-            **({"rich_content": rich_content} if rich_content is not None else {}),
         },
         external_wait=True,
     )
@@ -78,7 +82,7 @@ def question_outcome(state: dict[str, Any], question: dict[str, Any]) -> LoopOut
         return attention_outcome(state, question)
     return LoopOutcome(
         str(question["question"]),
-        {**state.get("selection", {}), **rich_metadata(state)},
+        state.get("selection", {}),
         True,
         input_request=question,
     )
@@ -90,7 +94,6 @@ def attention_outcome(state: dict[str, Any], question: dict[str, Any]) -> LoopOu
         str(question["question"]),
         {
             **state.get("selection", {}),
-            **rich_metadata(state),
             "exit_reason": reason,
             OWNER_ATTENTION: reason,
             "reply_outcome": "needs_owner_attention",
@@ -98,16 +101,6 @@ def attention_outcome(state: dict[str, Any], question: dict[str, Any]) -> LoopOu
         True,
         input_request=question,
     )
-
-
-def latest_answer(messages: list[ModelMessage]) -> str:
-    """The best held answer: the newest assistant prose since the owner's request."""
-    for message in reversed(messages):
-        if is_request(message):
-            break
-        if message.role == "assistant" and message.content.strip():
-            return message.content.strip()
-    return ""
 
 
 async def request_owner_attention(
@@ -183,6 +176,7 @@ async def final_answer(
     outcome_line: bool = False,
     conversation_gate: Callable[[], StopGateVerdict] | None = None,
     registry: ToolRegistry | None = None,
+    internal_result: str | None = None,
 ) -> LoopOutcome | None:
     """Apply the bounded stop gates; ``None`` means the turn continues.
 
@@ -199,7 +193,7 @@ async def final_answer(
         return None
     if verdict.exhausted:
         return await request_owner_attention(
-            context, state, messages, verdict.exhausted, text or latest_answer(messages), save
+            context, state, messages, verdict.exhausted, text, save
         )
     if conversation_gate is not None:
         held = conversation_gate()
@@ -216,4 +210,4 @@ async def final_answer(
         elif state.get(OFFER_OBLIGATION) != picked:
             # The picked choice was closed without a line: keep how it ended.
             await save()
-    return LoopOutcome(text, metadata)
+    return LoopOutcome(text, metadata, internal_result=internal_result)

@@ -2,9 +2,10 @@
 
 import json
 
+from lonora_contracts.domain import utcnow
 from lonora_db.schema import TradingOpportunityRow
 from lonora_db.trading_decisions import decision_history, decision_summary
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -17,6 +18,10 @@ async def decision_context(session: AsyncSession, owner_id: str, agent_id: str) 
                 TradingOpportunityRow.owner_id == owner_id,
                 TradingOpportunityRow.agent_id == agent_id,
                 TradingOpportunityRow.status.in_(["forming", "confirmed", "degraded", "acted_on"]),
+                or_(
+                    TradingOpportunityRow.expires_at > utcnow(),
+                    TradingOpportunityRow.status == "acted_on",
+                ),
             )
             .order_by(TradingOpportunityRow.updated_at.desc())
             .limit(3)

@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
@@ -9,7 +10,12 @@ from ..middleware.auth import require_owner, runtime
 
 
 def resource_router(
-    path: str, repository: ResourceRepository, *, omit_catalog_state: tuple[str, ...] = ()
+    path: str,
+    repository: ResourceRepository,
+    *,
+    omit_catalog_state: tuple[str, ...] = (),
+    prepare_payload: Callable[[Request, str, dict[str, Any]], Awaitable[dict[str, Any]]]
+    | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix=path)
 
@@ -36,12 +42,17 @@ def resource_router(
     async def create_resource(
         request: Request, body: ResourceInput, owner: OwnerIdentity = Depends(require_owner)
     ) -> dict[str, Any]:
+        payload = (
+            await prepare_payload(request, owner.id, body.payload)
+            if prepare_payload
+            else body.payload
+        )
         async with runtime(request).db.sessions() as session, session.begin():
             return resource_data(
                 await repository.create(
                     session,
                     owner.id,
-                    body.payload,
+                    payload,
                     agent_id=body.agent_id,
                     thread_id=body.thread_id,
                 )
@@ -61,9 +72,14 @@ def resource_router(
         body: ResourceUpdate,
         owner: OwnerIdentity = Depends(require_owner),
     ) -> dict[str, Any]:
+        payload = (
+            await prepare_payload(request, owner.id, body.payload)
+            if prepare_payload
+            else body.payload
+        )
         async with runtime(request).db.sessions() as session, session.begin():
             return resource_data(
-                await repository.update(session, owner.id, resource_id, body.payload, body.version)
+                await repository.update(session, owner.id, resource_id, payload, body.version)
             )
 
     @router.delete("/{resource_id}")

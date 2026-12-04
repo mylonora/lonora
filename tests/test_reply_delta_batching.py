@@ -11,15 +11,15 @@ import pytest
 from lonora_adapter_kit.types import ModelMessage, ModelReply
 from lonora_agent import model_runtime
 from lonora_agent.progress import DELTA_CHUNK_CHARS, progress
+from lonora_contracts.domain import MessageCreate
 from lonora_contracts.model_routing import Capability, ModelSelection
 from lonora_contracts.runs import Lease
-from lonora_contracts.tasks import TaskCreate
 from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
+from lonora_db.messages import send_message
 from lonora_db.runs import claim_next
 from lonora_db.schema import EventRow, RunRow
 from lonora_db.streaming import MAX_STREAM_CHARS, start_stream, stream_data
-from lonora_db.tasks import create_task
 from lonora_security.secrets import redact
 from lonora_tools.context import ToolContext
 from sqlalchemy import event, select
@@ -95,9 +95,9 @@ async def test_native_fragments_publish_safe_prefix_before_completion_with_bound
 async def stream_context(fixture: tuple[Database, str, str, str]) -> ToolContext:
     db, owner, agent, origin = fixture
     async with db.sessions() as session, session.begin():
-        task = await create_task(session, owner, agent, origin, TaskCreate(title="Reply delivery"))
-        run = await claim_next(session, "batch-writer", 120, "work")
-        assert run and run.id == task.payload["run_id"]
+        sent = await send_message(session, owner, origin, MessageCreate(content="Reply delivery"))
+        run = await claim_next(session, "batch-writer", 120, "conversation")
+        assert run and run.id in sent["run_ids"]
         run.status = "running"
         lease = Lease(run_id=run.id, owner="batch-writer", fence=run.lease_fence)
         start_stream(run, lease, "accepted-turn")

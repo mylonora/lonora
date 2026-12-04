@@ -3,6 +3,7 @@ from typing import Any, cast
 from lonora_core.user_error import LonoraError
 from lonora_db.agent_binding import (
     agent_binding,
+    assert_market_binding,
     assert_payload_binding,
     fixed_market,
     flexible_scope,
@@ -182,12 +183,16 @@ async def prepare_market_arguments(
         aligned = args if flexible_scope(agent) else align_payload(agent, args)
         if not isinstance(aligned, dict):
             return args, note
+        payload = cast(dict[str, Any], aligned)
         fields = set(model.model_fields)
+        if name == "chart_snapshot" and payload.get("chart_id"):
+            # A saved chart already identifies its broker and timeframe.
+            fields.difference_update({"account_id", "symbol"})
         if name == "trade_close_positions":
             # A close-all is not narrowed to the focus symbol (3.1.2, 6.9). Its operation
             # ids are per ticket and its set frozen per call, so no replayed id changes.
             fields.discard("symbol")
-        filled = fill_bound_fields(agent, cast(dict[str, Any], aligned), fields)
+        filled = fill_bound_fields(agent, payload, fields)
         return filled, note
 
 
@@ -222,6 +227,11 @@ async def guard_market_tool(
             return args
         if name == "watch_create" and not args.get("symbol"):
             args = {**args, "symbol": agent.trading_symbol}
+        if name == "watch_create" and args.get("kind") in {"price", "indicator", "dynamic"}:
+            # A market watch verifies the supplied name against the broker before
+            # enforcing the binding on the resolved symbol in its write transaction.
+            assert_market_binding(agent, args.get("account_id") or None)
+            return args
         assert_payload_binding(agent, args)
         if args.get("chart_id"):
             chart = await session.get(CloudChartRow, args["chart_id"])

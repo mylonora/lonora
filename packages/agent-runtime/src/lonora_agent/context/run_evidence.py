@@ -3,7 +3,7 @@
 A new Run otherwise starts from the prose of earlier replies only, so a
 follow-up re-fetches what was just observed or trusts its own paraphrase. This
 projection reads the checkpoints of the Agent's most recent Runs in the same
-thread and keeps the most relevant successful observations and every effect
+thread and keeps relevant observations, read failure codes and effect
 identity, labelled historical: what was known then, never live broker truth.
 Results of tools that return third-party or other-model content (web pages,
 search excerpts, MCP servers, repositories, stored files, calendar feeds,
@@ -41,6 +41,7 @@ SKIPPED_TOOLS = frozenset(
         "skill_view",
         "wait_for_input",
         "task_wait",
+        "task_review",
         "runtime_status",
         "memory_read",
         "memory_write",
@@ -122,7 +123,7 @@ class RunEvidence:
 
 @dataclass(frozen=True)
 class _Entry:
-    key: str
+    key: tuple[str, str, str | None]
     observed_at: str
     matched: bool
     payload: dict[str, Any]
@@ -182,21 +183,31 @@ def _entries(run: RunRow, terms: set[str]) -> list[_Entry]:
         if not isinstance(decoded, dict):
             continue
         result = cast(dict[str, Any], decoded)
-        # Failed reads carry nothing to reuse; every effect outcome keeps its identity, and
-        # so does a state-changing call that failed or may have happened (tool_dispatch).
-        effect = name in EFFECT_TOOLS or result.get("effect") in {"failed", "uncertain"}
-        if result.get("ok") is not True and not effect:
+        # Every effect outcome keeps its identity, including a state-changing call that
+        # failed or may have happened (tool_dispatch). Read failures keep only their code.
+        effect = name in EFFECT_TOOLS or result.get("effect") in ("failed", "uncertain")
+        ok = result.get("ok") is True
+        read_failure_code = None
+        if not ok and not effect:
+            code = result.get("code")
+            if result.get("ok") is not False or not isinstance(code, str):
+                continue
+            read_failure_code = code
+            result = {"ok": False, "code": code}
+        argument_text = json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)
+        haystack = (name + " " + argument_text + " " + _preview(result)).casefold()
+        matched = effect or any(term in haystack for term in terms)
+        if not ok and not matched:
             continue
         found: dict[str, str] = {}
         collect_identities(result, found)
-        argument_text = json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)
         stamp = observed.get(identifier)
         payload: dict[str, Any] = {
             "tool": name,
             "observed_at": stamp if isinstance(stamp, str) else run.updated_at.isoformat(),
             "time_basis": "observed" if isinstance(stamp, str) else "run_last_updated",
             "run_id": run.id,
-            "ok": result.get("ok") is True,
+            "ok": ok,
         }
         if found:
             payload["identities"] = {
@@ -206,12 +217,11 @@ def _entries(run: RunRow, terms: set[str]) -> list[_Entry]:
             payload["effect"] = "uncertain: check before any repeat"
         if isinstance(result.get("result_ref"), str):
             payload["result_ref"] = result["result_ref"]
-        haystack = (name + " " + argument_text + " " + _preview(result)).casefold()
         entries.append(
             _Entry(
-                name + ":" + argument_text,
+                (name, argument_text, read_failure_code),
                 str(payload["observed_at"]),
-                effect or any(term in haystack for term in terms),
+                matched,
                 payload,
                 argument_text,
                 result,
@@ -261,10 +271,10 @@ async def recent_tool_evidence(
         )
     ).all()
     terms = _terms(query)
-    newest: dict[str, _Entry] = {}
+    newest: dict[tuple[str, str, str | None], _Entry] = {}
     for run in runs:
         for entry in _entries(run, terms):
-            # The newest observation of the same call supersedes older ones.
+            # Keep the latest successful read and relevant failures for the same query.
             if entry.key not in newest or entry.observed_at > newest[entry.key].observed_at:
                 newest[entry.key] = entry
     if not newest:

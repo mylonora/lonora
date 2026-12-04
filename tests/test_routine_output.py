@@ -1,8 +1,8 @@
 """Routine output goes to the agent's own conversation (VISION 11.6).
 
 A routine, and a watch set up outside any chat, works in a hidden work thread of its own
-(its memory) whose origin is its Agent's own conversation. A non-empty result is copied
-there; the work thread never appears in the chat list. Migration 0090 converts the
+(its memory) whose origin is its Agent's own conversation. An explicitly selected report
+goes there; the work thread never appears in the chat list. Migration 0090 converts the
 routine chats of earlier releases the same way.
 """
 
@@ -40,6 +40,14 @@ async def finish(fixture: Any, run_id: str, result: str) -> None:
         assert run is not None
         run.status, run.result = "completed", result
     await return_outcome(fixture.runtime.db, run_id)
+
+
+async def announce(fixture: Any, run: Any, text: str) -> None:
+    context = await fixture.lease(
+        {"id": run.id, "agent_id": run.agent_id, "thread_id": run.thread_id}
+    )
+    assert (await call(context, "reply_to_owner", text=text))["posted"] is True
+    await finish(fixture, run.id, "Private work record.")
 
 
 async def messages(fixture: Any, thread_id: str) -> list[str]:
@@ -116,10 +124,9 @@ async def test_a_routine_reports_in_its_agents_own_conversation():
             sub_ticket = await session.get(TicketRow, sub_task["id"])
             assert sub_ticket is not None
             assert sub_ticket.state["task"]["origin_thread_id"] == task_run.thread_id
-        await finish(fixture, run.id, "Gold 2,412: no setup yet, next check at 10:00.")
-        assert await messages(fixture, conversation["id"]) == [
-            "Gold 2,412: no setup yet, next check at 10:00."
-        ]
+        report = "Gold crossed the level we discussed. No order has been sent."
+        await announce(fixture, run, report)
+        assert await messages(fixture, conversation["id"]) == [report]
         # The owner's chat list still shows only the Agent's own conversation.
         listed_threads = await fixture.client.get(f"/api/threads?agent_id={agent['id']}")
         assert listed_threads.is_success
@@ -185,7 +192,7 @@ async def test_a_routines_follow_up_reports_in_its_agents_own_conversation():
             )
             assert follow_up is not None and follow_up.thread_id == work.id
             assert follow_up.model_metadata["origin_thread_id"] == conversation["id"]
-        await finish(fixture, follow_up.id, "Holding gold through CPI at 13:30.")
+        await announce(fixture, follow_up, "Holding gold through CPI at 13:30.")
         assert await messages(fixture, conversation["id"]) == ["Holding gold through CPI at 13:30."]
         # The follow-up is the routine's continuation: it starts no further follow-up.
         async with fixture.runtime.db.sessions() as session:
@@ -353,7 +360,7 @@ async def test_a_routines_collaboration_synthesis_reports_in_its_agents_own_conv
             synthesis = await session.get(RunRow, synthesis_id)
             assert synthesis is not None and synthesis.thread_id == work.id
             assert synthesis.model_metadata["origin_thread_id"] == conversation["id"]
-        await finish(fixture, synthesis_id, "Team view: hold gold through CPI.")
+        await announce(fixture, synthesis, "Team view: hold gold through CPI.")
         assert await messages(fixture, conversation["id"]) == ["Team view: hold gold through CPI."]
     finally:
         await fixture.close()

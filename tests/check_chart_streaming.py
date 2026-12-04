@@ -8,7 +8,7 @@ from typing import Any
 from unittest.mock import patch
 from uuid import uuid4
 
-from check_streaming import Fixture
+from check_streaming import Fixture, simulation_instrument
 from lonora_charts.runtime import publish_stream_update, refresh_chart
 from lonora_charts.state import inspect_chart
 from lonora_contracts.domain import utcnow
@@ -74,7 +74,15 @@ async def main() -> None:
             "POST",
             f"/trading/connections/{connection_id}/simulation",
             {
-                "snapshot": {"balance": "10000", "currency": "USD", "candles": imported},
+                "snapshot": {
+                    "balance": "10000",
+                    "currency": "USD",
+                    "instruments": [
+                        simulation_instrument(symbol)
+                        for symbol in dict.fromkeys(symbol for symbol, _, _ in pairs)
+                    ],
+                    "candles": imported,
+                },
             },
         )
         services = fixture.runtime.services(fixture.owner)

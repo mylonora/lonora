@@ -9,7 +9,7 @@ import '../rich/rich_parts.dart';
 import 'cards_actions.dart';
 import 'execution_receipt_card.dart';
 import 'owner_action_card.dart';
-import 'peer_card.dart' show peersByMessage;
+import 'peer_card.dart' show peersByMessage, privatePeerMessage;
 import 'trade_approval_card.dart';
 
 /// A fixed card placed in the conversation timeline (owner action, trade approval,
@@ -151,6 +151,9 @@ Set<String> undrawnMessages(ThreadState thread) => {
       if (request.choices.isNotEmpty) ?request.messageId,
 };
 
+Iterable<Message> conversationMessages(ThreadState thread) => thread.messages
+    .where((message) => message.role != 'tool' && !privatePeerMessage(message));
+
 /// Cards of a conversation, built from `ThreadState.side` reads. Each card reads its live
 /// record from the store, so a decision anywhere redraws it in place.
 List<TimelineCard> threadCards(BuildContext context, ThreadState thread) {
@@ -161,7 +164,9 @@ List<TimelineCard> threadCards(BuildContext context, ThreadState thread) {
   if (cached != null && setEquals(cached.$1, undrawn)) {
     slots = cached.$2;
   } else {
-    slots = drawnSlots(messages.where((m) => !undrawn.contains(m.id)));
+    slots = drawnSlots(
+      conversationMessages(thread).where((m) => !undrawn.contains(m.id)),
+    );
     _slotCache[messages] = (undrawn, slots);
   }
   final anchors = cardAnchors(

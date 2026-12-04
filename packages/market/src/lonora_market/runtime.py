@@ -12,6 +12,7 @@ from lonora_adapters.brokers.base import BrokerManager
 from lonora_contracts.domain import utcnow
 from lonora_contracts.market import Candle, Instrument, Quote
 from lonora_contracts.market_health import HealthSnapshot
+from lonora_contracts.market_watch import Watch
 from lonora_core.chart_controller import validate_timeframe
 from lonora_core.error_logging import safe_exception_message
 from lonora_core.trading_run_market import require_exact_symbol
@@ -19,11 +20,20 @@ from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
 from lonora_db.events import emit
 from lonora_db.market_snapshots import save_snapshot, snapshot_id
-from lonora_db.schema import BrokerSessionRow, CloudChartRow, MarketSnapshotRow, MarketWatchRow
+from lonora_db.market_watches import watch_active
+from lonora_db.schema import (
+    AgentRow,
+    BrokerSessionRow,
+    CloudChartRow,
+    MarketSnapshotRow,
+    MarketWatchRow,
+)
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from .candle_store import merge_candle, merge_history
 from .candles import validate_candle_series
+from .detectors import detector_inputs
 from .health import (
     assess_candles,
     assess_quote,
@@ -31,6 +41,7 @@ from .health import (
     record_market_health,
     timeframe_age_seconds,
 )
+from .watch_lifecycle import CANDLE_MODES, candle_close_time
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +135,13 @@ class MarketRuntime:
             return quote
 
     async def candles(
-        self, connection_id: str, symbol: str, timeframe: str, limit: int = 500
+        self,
+        connection_id: str,
+        symbol: str,
+        timeframe: str,
+        limit: int = 500,
+        *,
+        confirm_closure: bool = False,
     ) -> list[Candle]:
         validate_timeframe(timeframe)
         cached = await self.cached(connection_id, symbol, timeframe, 60)
@@ -135,7 +152,16 @@ class MarketRuntime:
             and datetime.fromisoformat(cached["history_updated_at"])
             > utcnow() - timedelta(seconds=60)
         ):
-            return [Candle.model_validate(value) for value in cached["candles"]][-limit:]
+            series = [Candle.model_validate(value) for value in cached["candles"]]
+            if not confirm_closure or not series:
+                return series[-limit:]
+            boundary = candle_close_time(series[-1].time, timeframe)
+            verified_at = cached.get("history_requested_at")
+            if boundary > utcnow() or (
+                verified_at and datetime.fromisoformat(verified_at) >= boundary
+            ):
+                return series[-limit:]
+            limit = max(limit, int(cached["limit"]))
         async with self.fetch_slots:
             broker = await self.brokers.get(self.owner_id, connection_id)
             version = self.brokers.connections[connection_id][0]
@@ -419,27 +445,43 @@ class MarketRuntime:
                     select(CloudChartRow.payload).where(CloudChartRow.owner_id == self.owner_id)
                 )
             ).all()
-            watch_payloads = (
+            watches = (
                 await session.scalars(
-                    select(MarketWatchRow.payload).where(MarketWatchRow.owner_id == self.owner_id)
+                    select(MarketWatchRow)
+                    .join(AgentRow, AgentRow.id == MarketWatchRow.agent_id)
+                    .where(MarketWatchRow.owner_id == self.owner_id, AgentRow.paused.is_(False))
                 )
             ).all()
         targets = {(str(value["account_id"]), str(value["symbol"])) for value in chart_payloads}
-        targets.update(
-            (str(value["account_id"]), str(value["symbol"]))
-            for value in watch_payloads
-            if value.get("enabled", True) and value.get("kind", "price") in {"price", "indicator"}
-        )
-        await self.synchronize(targets)
         candle_targets = {
             (str(value["account_id"]), str(value["symbol"]), str(value.get("timeframe", "1h")))
             for value in chart_payloads
         }
-        candle_targets.update(
-            (str(value["account_id"]), str(value["symbol"]), str(value.get("timeframe", "1h")))
-            for value in watch_payloads
-            if value.get("enabled", True) and value.get("kind") == "indicator"
-        )
+        for row in watches:
+            if not watch_active(row) or row.payload.get("kind", "price") not in {
+                "price",
+                "indicator",
+                "dynamic",
+            }:
+                continue
+            try:
+                watch = Watch.model_validate(row.payload)
+                validate_timeframe(watch.timeframe)
+            except (ValidationError, LonoraError):
+                continue
+            if watch.evaluation_mode == "scheduled":
+                continue
+            inputs = detector_inputs(watch.detector) if watch.detector else set[str]()
+            if watch.kind != "dynamic" or inputs & {"quote", "candles"}:
+                targets.add((watch.account_id, watch.symbol))
+            if (
+                watch.evaluation_mode in CANDLE_MODES
+                or watch.kind == "indicator"
+                or "candles" in inputs
+            ):
+                targets.add((watch.account_id, watch.symbol))
+                candle_targets.add((watch.account_id, watch.symbol, watch.timeframe))
+        await self.synchronize(targets)
         await self.synchronize_candles(candle_targets)
 
     async def close(self) -> None:

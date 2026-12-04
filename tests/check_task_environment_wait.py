@@ -37,11 +37,7 @@ async def main() -> None:
                 {"provider": "simulation", "account_id": "wait-source", "enabled": True},
             )
         )["id"]
-        await f.request(
-            "POST",
-            f"/trading/connections/{account}/simulation",
-            {"snapshot": {"currency": "USD", "balance": "10000", "instruments": [], "quotes": {}}},
-        )
+        await f.seed_simulation_instruments(account, "US500.cash")
         for kind in ("watch", "timer", "broker_recovery"):
             async with f.runtime.db.sessions() as session, session.begin():
                 task = await create_task(
@@ -116,6 +112,10 @@ async def main() -> None:
                         current
                         and current.status == "waiting_takeover"
                         and state["status"] == "waiting"
+                    ), (
+                        current.status if current else None,
+                        current.error_code if current else None,
+                        state,
                     )
                     assert state["waiting_reason"] == "external_" + kind
                     # The status line says what the work waits on: its own watch is

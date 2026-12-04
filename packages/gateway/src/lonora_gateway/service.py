@@ -319,7 +319,9 @@ class Gateway:
 
     async def watches(self) -> None:
         await self.for_each_owner(
-            lambda service: dispatch_market_wakes(self.db, service.brokers, service.secrets.read)
+            lambda service: dispatch_market_wakes(
+                self.db, service.brokers, service.owner_id, service.secrets.read
+            )
         )
 
     async def approval_drift(self) -> None:

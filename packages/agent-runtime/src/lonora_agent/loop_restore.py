@@ -177,9 +177,10 @@ def consume_wake(
     messages.append(
         ModelMessage(
             role="user",
+            context_origin="runtime_context",
             content="<runtime_wake>"
             + json.dumps(wake, ensure_ascii=False).replace("<", "\\u003c")
-            + "</runtime_wake>",
+            + "</runtime_wake>\nReassess the saved responsibility using these observations and other relevant evidence.",
         )
     )
     environment["consumed_wake"] = wake

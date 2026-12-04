@@ -8,7 +8,7 @@ from lonora_adapter_kit.types import ModelMessage
 from lonora_core.message_preview import model_content
 from lonora_db.genui_submit import NEVER_RAN_NOTE, never_ran, submit_status
 from lonora_db.owner_words import submit_hidden
-from lonora_db.schema import AgentRow, MessageRow, RunRow
+from lonora_db.schema import AgentRow, MessageRow, PeerMessageRow, RunRow
 from lonora_db.threads import asks_in
 from lonora_tools.runtime_control import WaitInput
 from pydantic import ValidationError
@@ -46,6 +46,29 @@ def peer_content(name: str, text: str) -> str:
         + context_data(
             [ContextSection("peer_message", "peer_agent", "peer_untrusted", text or "(empty)")]
         )
+    )
+
+
+async def private_peer_request(
+    session: AsyncSession, owner_id: str, run: RunRow, request_id: str
+) -> ModelMessage | None:
+    row = await session.scalar(
+        select(PeerMessageRow).where(
+            PeerMessageRow.id == request_id,
+            PeerMessageRow.owner_id == owner_id,
+            PeerMessageRow.agent_id == run.agent_id,
+            PeerMessageRow.thread_id == run.thread_id,
+            PeerMessageRow.payload["run_id"].as_string() == run.id,
+        )
+    )
+    # Older peer requests already have an attributed message in history.
+    if row is None or row.payload.get("target_message_id"):
+        return None
+    name = row.payload.get("source_agent_name") or row.payload["source_agent_id"]
+    return ModelMessage(
+        role="user",
+        context_origin="runtime_context",
+        content=peer_content(name, row.payload["task"]),
     )
 
 

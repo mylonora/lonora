@@ -54,6 +54,7 @@ from lonora_db.schema import (
     MessageRow,
     OwnerActionRow,
     RunRow,
+    ThreadRow,
     TradeApprovalRow,
     TradingAccountRow,
     TradingJournalRow,
@@ -1295,6 +1296,14 @@ class Acceptance:
             "Analysts expect gold bid into CPI",
             "سأراجع خطة الذهب قبل بيانات التضخم.",
         )
+
+        def summarize(turn: Turn) -> ModelReply:
+            assert any("سأراجع خطة الذهب" in message.content for message in turn.messages)
+            return ModelReply(text="أطلعني وكيل الذهب على خطته لمراجعة الصفقة قبل بيانات التضخم.")
+
+        self.model.script(
+            "Use the returned peer outcomes to complete the owner's request.", summarize
+        )
         for agent_id in (gold_id, news_id):
             for queued in [
                 r
@@ -1723,17 +1732,17 @@ class Acceptance:
             lines = list(
                 await session.scalars(
                     select(MessageRow.content)
-                    .join(RunRow, RunRow.thread_id == MessageRow.thread_id, isouter=True)
-                    .where(MessageRow.role == "assistant")
+                    .join(ThreadRow, ThreadRow.id == MessageRow.thread_id)
+                    .where(
+                        ThreadRow.owner_id == self.owner,
+                        ThreadRow.purpose != "work",
+                        MessageRow.role == "assistant",
+                    )
                     .distinct()
                 )
             )
-        # A colleague's result is stored inside its machine wrapper; Web and Mobile show
-        # only the result (``peerOutcome`` in @lonora/core), so the check reads it so too.
-        wrapper = re.compile(r"^<peer_outcome\b[^>]*>\n([\s\S]*)\n</peer_outcome>$")
-        for stored in lines:
-            matched = wrapper.match(stored)
-            line = matched.group(1) if matched else stored
+        for line in lines:
+            assert not line.startswith("<peer_outcome")
             assert not identifier.search(line) and '{"' not in line, line
         print(f"PASS {len(lines)} conversation lines carry no raw ids or JSON")
 

@@ -55,6 +55,8 @@ BACKGROUND_KEY = "background"
 # Set when the owner's words reach a Run: by admission in its metadata (server-only),
 # and in its execution state when they are merged into its transcript.
 OWNER_SPOKE = "owner_spoke"
+# Only the runtime can mark an automatic reply as an outstanding financial disclosure.
+FINANCIAL_NOTICE_CALL = "financial_notice_call_id"
 # The hidden work thread of a background Run in a conversation that holds its helpers'
 # outcomes (11.5). Only ``outcome_thread`` sets it, on that Run; a caller never can.
 OUTCOME_THREAD = "outcome_thread_id"
@@ -84,6 +86,17 @@ def is_background(trigger: str, metadata: Mapping[str, Any] | None) -> bool:
 def may_end_silent(background: bool, state: Mapping[str, Any]) -> bool:
     """Once the owner writes to a background run, the rest of it answers them."""
     return background and state.get(OWNER_SPOKE) is not True
+
+
+def private_helper_result(
+    trigger: str, metadata: Mapping[str, Any], state: Mapping[str, Any]
+) -> bool:
+    """A delegated result is for the requester unless the owner spoke to this Run."""
+    return (
+        trigger in {"peer", "subagent"}
+        and metadata.get(OWNER_SPOKE) is not True
+        and state.get(OWNER_SPOKE) is not True
+    )
 
 
 def next_fence(fence: int) -> int:

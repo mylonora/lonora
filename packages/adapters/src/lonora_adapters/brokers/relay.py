@@ -8,7 +8,8 @@ execution, never as a send (``ExecutionService.execute`` runs in the Gateway).
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime
-from typing import Any
+from decimal import Decimal
+from typing import Any, Literal
 
 from lonora_contracts.account import AccountState, Order, Position
 from lonora_contracts.market import Candle, Instrument, Quote, TradingHours
@@ -29,6 +30,7 @@ READS: dict[str, tuple[tuple[str, ...], TypeAdapter[Any]]] = {
     "symbols": ((), TypeAdapter(list[str])),
     "instruments": ((), TypeAdapter(list[Instrument])),
     "instrument": (("symbol",), TypeAdapter(Instrument)),
+    "required_margin": (("symbol", "side", "volume", "price"), TypeAdapter(Decimal | None)),
     "trading_hours": (("symbol",), TypeAdapter(TradingHours)),
     "quote": (("symbol",), TypeAdapter(Quote)),
     "candles": (("symbol", "timeframe", "limit"), TypeAdapter(list[Candle])),
@@ -39,6 +41,8 @@ async def perform(broker: Any, kind: str, arguments: dict[str, Any]) -> Any:
     """The Gateway's side of a relayed read: call its own adapter, answer in JSON."""
     names, result = READS[kind]
     values = [arguments[name] for name in names]
+    if kind == "required_margin":
+        values[2:] = [Decimal(value) for value in values[2:]]
     return result.dump_python(await getattr(broker, kind)(*values), mode="json")
 
 
@@ -72,6 +76,11 @@ class RelayedBroker:
 
     async def instrument(self, symbol: str) -> Instrument:
         return await self._read("instrument", symbol)
+
+    async def required_margin(
+        self, symbol: str, side: Literal["buy", "sell"], volume: Decimal, price: Decimal
+    ) -> Decimal | None:
+        return await self._read("required_margin", symbol, side, str(volume), str(price))
 
     async def trading_hours(self, symbol: str) -> TradingHours:
         return await self._read("trading_hours", symbol)

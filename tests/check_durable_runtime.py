@@ -51,6 +51,7 @@ from lonora_db.schema import (
     MessageRow,
     RunRow,
     SecretRow,
+    SteeringRow,
     ThreadRow,
     UsageRow,
 )
@@ -536,9 +537,22 @@ async def verify_persistence() -> None:
                     )
                 ).all()
             )
+            outcomes = list(
+                await session.scalars(
+                    select(MessageRow)
+                    .join(SteeringRow, SteeringRow.message_id == MessageRow.id)
+                    .where(
+                        SteeringRow.run_id == parent.lease.run_id, MessageRow.role == "assistant"
+                    )
+                )
+            )
         check(
             "a child outcome and fresh parent message cannot deadlock",
-            any("child outcome" in m.content for m in messages),
+            len(outcomes) == 1
+            and outcomes[0].thread_id != parent.thread_id
+            and "child outcome" in outcomes[0].content
+            and any(m.content == "new parent instruction" for m in messages)
+            and all("child outcome" not in m.content for m in messages),
         )
         await finish(parent)
 

@@ -338,6 +338,24 @@ async def approved_targets(
     if not target_id:
         return []
     key = request.account_id + (":position:" if request.position_id else ":order:") + target_id
+    snapshots = await approved_snapshots(session, owner_id, run_id, request.operation_id)
+    return [snapshot[key] for snapshot in snapshots if key in snapshot]
+
+
+async def approved_entry_decisions(
+    session: AsyncSession, owner_id: str, run_id: str, operation_id: str
+) -> list[str | None]:
+    snapshots = await approved_snapshots(session, owner_id, run_id, operation_id)
+    return [
+        captures[operation_id]
+        for snapshot in snapshots
+        if operation_id in (captures := snapshot.get("entry_decisions", {}))
+    ]
+
+
+async def approved_snapshots(
+    session: AsyncSession, owner_id: str, run_id: str, operation_id: str
+) -> list[dict[str, Any]]:
     approvals = await session.scalars(
         select(TradeApprovalRow).where(
             TradeApprovalRow.owner_id == owner_id,
@@ -346,8 +364,7 @@ async def approved_targets(
         )
     )
     return [
-        approval.broker_snapshot[key]
+        approval.broker_snapshot
         for approval in approvals
-        if any(item.get("operation_id") == request.operation_id for item in approval.requests)
-        and key in approval.broker_snapshot
+        if any(item.get("operation_id") == operation_id for item in approval.requests)
     ]

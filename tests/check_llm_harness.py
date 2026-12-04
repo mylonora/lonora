@@ -372,18 +372,21 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
             assert saved["readiness"]["entry_readiness"]["state"] == "AWAITING_REASSESSMENT"
             return inspect("discover-wait", "task_wait")
         if phase == 4:
+            return response(call("announce-condition", "reply_to_owner", text=initial_update))
+        if phase == 5:
+            assert observation(messages, "announce-condition")["posted"] is True
             return response(
                 call("review-later", "task_wait", kind="timer", seconds=30),
-                text=initial_update,
+                text="Keep this preliminary review in the work record.",
             )
         assert any("<runtime_wake>" in message.content for message in messages)
-        if phase == 5:
+        if phase == 6:
             # task_wait is native in Task Runs, beside the market working set.
             assert {"task_wait", "market_decision_record"} <= names
             return inspect("discover-live-quote", "market_quote")
-        if phase == 6:
-            return response(call("fresh-quote", "market_quote", account_id=account, symbol=symbol))
         if phase == 7:
+            return response(call("fresh-quote", "market_quote", account_id=account, symbol=symbol))
+        if phase == 8:
             fresh = observation(messages, "fresh-quote")
             assert fresh["ok"]
             # Scripted decisions are fixture outcomes, not a production trading rule.
@@ -391,25 +394,21 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
             decided = "BUY" if Decimal(str(quote["bid"])) > 102 else "WAIT"
             assert decided == ("BUY" if valid else "WAIT")
             return response(call("reassessed", "market_decision_record", **params, action=decided))
-        if phase == 8:
+        if phase == 9:
             reassessed = observation(messages, "reassessed")
             assert reassessed["action"] == decided and not reassessed["execution_authorized"]
             if not valid:
-                return response(text=result_update)
+                return response(call("announce-result", "reply_to_owner", text=result_update))
             assert reassessed["readiness"]["market_assessment"]["bias"] == "BULLISH"
             assert reassessed["readiness"]["entry_readiness"]["state"] == "MODEL_SELECTED"
             assert (
                 reassessed["readiness"]["execution_readiness"]["state"] == "REVALIDATION_REQUIRED"
             )
             return inspect("discover-trade", "trade_execute")
-        if phase == 9:
+        if phase == 10:
             if not valid:
-                # A substantive answer is an update, not the end of account management.
-                assert any("task_wait" in message.content for message in tail(messages))
-                return response(
-                    call("continue-management", "task_wait", kind="timer", seconds=60),
-                    text=result_update,
-                )
+                assert observation(messages, "announce-result")["posted"] is True
+                return response(call("continue-management", "task_wait", kind="timer", seconds=60))
             # The active signed grant makes trading available natively. The entry
             # still goes through the bridge: same grant, journal, broker
             # verification and receipt path as a direct call.
@@ -426,18 +425,15 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
                     take_profit="110",
                 )
             )
-        if phase == 10:
+        if phase == 11:
             result = observation(messages, "entry")
             assert result["status"] == "confirmed", result
             assert result["details"]["verification"]["status"] == "verified"
             verified = True
-            return response(text=result_update)
-        assert phase == 11 and valid
-        assert any("task_wait" in message.content for message in tail(messages))
-        return response(
-            call("continue-management", "task_wait", kind="timer", seconds=60),
-            text=result_update,
-        )
+            return response(call("announce-result", "reply_to_owner", text=result_update))
+        assert phase == 12 and valid
+        assert observation(messages, "announce-result")["posted"] is True
+        return response(call("continue-management", "task_wait", kind="timer", seconds=60))
 
     crashed = False
 
@@ -451,8 +447,8 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
         await original_persist(context, state, messages, pending)
         if valid and not crashed and state.get("environment", {}).get("wait"):
             crashed = True
-            # The wait intent and accepted prose are durable, but no owner
-            # update or worker release has committed yet.
+            # The explicit report has committed. The checkpoint must resume
+            # the durable wait without asking the model or sending it again.
             raise asyncio.CancelledError()
 
     with patch.object(ctx.router, "complete", model):
@@ -475,11 +471,11 @@ async def conditional_mission(f: Fixture, valid: bool) -> None:
                             MessageRow.content == initial_update,
                         )
                     )
-                    == 0
+                    == 1
                 )
             ctx = await f.lease(run)
             await execute_run(ctx, registry, 120, 16)
-    assert phase == 4 and not await broker.positions()
+    assert phase == 5 and not await broker.positions()
     async with f.runtime.db.sessions() as session:
         row = await session.get(RunRow, run["id"])
         assert row and row.status == "waiting_takeover"
@@ -635,11 +631,11 @@ async def wait_supersedes_proposed_mutation(f: Fixture) -> None:
             return response(
                 call("revalidated-quote", "market_quote", account_id=account, symbol=symbol)
             )
-        assert phase == 5 and observation(messages, "revalidated-quote")["ok"]
-        return response(
-            call("continue-after-review", "task_wait", kind="timer", seconds=60),
-            text=safe_update,
-        )
+        if phase == 5:
+            assert observation(messages, "revalidated-quote")["ok"]
+            return response(call("publish-review", "reply_to_owner", text=safe_update))
+        assert phase == 6 and observation(messages, "publish-review")["posted"] is True
+        return response(call("continue-after-review", "task_wait", kind="timer", seconds=60))
 
     with patch.object(context.router, "complete", model):
         await execute_run(context, load_tools(), 120, 12)

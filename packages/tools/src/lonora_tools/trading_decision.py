@@ -19,6 +19,7 @@ from lonora_core.chart_controller import validate_timeframe
 from lonora_core.runtime_failure import TRANSIENT_READ_CODES
 from lonora_core.user_error import LonoraError
 from lonora_db.agent_binding import agent_binding, assert_market_binding
+from lonora_db.authority_lock import authority_lock
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.relationships import read_relationship
 from lonora_db.runs import require_lease
@@ -38,7 +39,7 @@ from lonora_trading.decision_readiness import decision_readiness
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .base import Tool, eager_for
+from .base import Tool, eager_for, run_scope
 from .context import ToolContext
 
 
@@ -91,7 +92,6 @@ async def record(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
                                 )[-100:]
                             elif kind == "account":
                                 evidence.account = await broker.account()
-                                evidence.account.id = params.account_id
                             elif kind == "positions":
                                 positions = await broker.positions()
                                 evidence.positions = positions[:1000]
@@ -190,9 +190,23 @@ async def record(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         readiness=readiness,
     )
     async with context.db.sessions() as session, session.begin():
-        await require_lease(session, context.lease, lock=True)
+        await authority_lock(session, context.agent_id)
+        run = await require_lease(session, context.lease, lock=True)
+        if run.agent_id != context.agent_id:
+            raise LonoraError("agent_run_mismatch", 409)
+        operational = (
+            run_scope(run.trigger, run.model_metadata) in {"full", "device"}
+            and run.model_metadata.get("execution_mode", "live") == "live"
+        )
         return decision_excerpt(
-            await store_decision(session, decision, thread_id=context.thread_id, intent=intent)
+            await store_decision(
+                session,
+                decision,
+                thread_id=context.thread_id,
+                intent=intent,
+                run=run,
+                operational=operational,
+            )
         )
 
 
@@ -275,7 +289,9 @@ def tools() -> list[Tool]:
         ),
         Tool(
             "market_decision_record",
-            "Record your BUY, SELL or CONDITIONAL_ENTRY decision with current broker evidence and rationale; WAIT remains explicit abstention. Optional detector observations assist your analysis, never choose the side. Conditional entry stores your condition, invalidation and review instruction; create a durable Task watch/wait separately before claiming monitoring. Operational failures remain separate from your decision. This never authorizes or executes a trade.",
+            "Record BUY, SELL, CONDITIONAL_ENTRY or WAIT with current evidence and rationale. "
+            "Save the review condition and invalidation for conditional entry. Use a separate "
+            "watch for monitoring. Recording neither grants authority nor executes an order.",
             DecisionRequest,
             record,
             eager=eager_for("market"),

@@ -1,8 +1,7 @@
 """Knowledge notes from chat (mandate 13.1, P5).
 
-The owner gives an agent a note in conversation; the agent adds, lists or removes it. An
-agent manages its own notes; Lonora, the lead, manages any agent's (3.1.6, 3.2.4). Notes reach
-recall as untrusted memory content, like every other note.
+Agents can save a note from the owner or a lesson from their own run. An agent manages its
+own notes, and Lonora can manage team notes (3.1.6, 3.2.4). Recall labels notes as untrusted.
 """
 
 from typing import Any
@@ -13,7 +12,7 @@ from lonora_db.events import emit
 from lonora_db.knowledge import knowledge_items
 from lonora_db.schema import AgentRow, SemanticMemoryRow
 from lonora_db.transactions import owned_agent
-from lonora_memory.semantic import index_note
+from lonora_memory.semantic import MAX_EXPERIENCE_LESSON_CHARS, Experience, index_note
 from pydantic import Field
 
 from .base import Tool
@@ -29,6 +28,13 @@ class NoteAdd(Contract):
         default=None, max_length=64, description="A note id this text replaces (an edit)."
     )
     agent_id: str | None = AGENT
+    experience: Experience | None = Field(
+        default=None,
+        description=(
+            "For a reusable lesson from your own run. Put the lesson in content (at most "
+            f"{MAX_EXPERIENCE_LESSON_CHARS} characters) and give its evidence, scope and uncertainty here."
+        ),
+    )
 
 
 class NoteList(Contract):
@@ -75,8 +81,12 @@ async def add(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
             params.title,
             replaces=params.replaces,
             written_by=author(context),
+            experience=params.experience,
+            lease=context.lease,
         )
     except LonoraError as error:
+        if error.code == "stale_lease":
+            raise
         return refused(error)
     return {"ok": True, **saved}
 
@@ -123,7 +133,9 @@ def tools() -> list[Tool]:
         Tool(
             "knowledge_note_add",
             "Save a knowledge note the owner gives in chat (a rule, a fact, a reference). "
-            "Found later by its words; an embedding model, when set, also ranks it by meaning. "
+            "With experience, record a selected lesson from your own run as historical evidence. "
+            "Find it with search_internal using ranked_memory. Ordinary notes may also be "
+            "ranked by meaning when an embedding model is set. "
             "Saving the same text again changes nothing; replaces edits an existing note.",
             NoteAdd,
             add,

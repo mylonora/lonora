@@ -76,6 +76,7 @@ from lonora_db.routines import create_routine
 from lonora_db.schema import (
     AgentRow,
     BrokerSessionRow,
+    EventRow,
     IntegrationRow,
     MessageRow,
     OwnerActionRow,
@@ -622,9 +623,22 @@ async def runs_of(stage: Stage, trigger: str) -> list[RunRow]:
 
 
 async def posted(stage: Stage, run: RunRow) -> MessageRow | None:
-    """The message a run posted as its result."""
+    """The final reply or an update the run explicitly published."""
     message_id = run.model_metadata.get("result_message_id")
     async with stage.api.runtime.db.sessions() as session:
+        if not message_id:
+            message_id = await session.scalar(
+                select(EventRow.payload["id"].as_string())
+                .where(
+                    EventRow.owner_id == stage.api.owner,
+                    EventRow.run_id == run.id,
+                    EventRow.agent_id == run.agent_id,
+                    EventRow.kind == "message.created",
+                    EventRow.payload["role"].as_string() == "assistant",
+                )
+                .order_by(EventRow.cursor.desc())
+                .limit(1)
+            )
         return await session.get(MessageRow, message_id) if message_id else None
 
 
@@ -1308,7 +1322,13 @@ async def telegram_signal(stage: Stage, step: dict[str, Any]) -> list[Check]:
             ),
             "post text is in retrieved context",
         ),
-        ("the observed orders match the scenario", effects == expected, str(effects)),
+        (
+            "the observed orders match the scenario",
+            effects == expected,
+            str(
+                [(row.request["action"], row.status, row.result.get("code")) for row in operations]
+            ),
+        ),
         (
             "the agent reported the evidence behind its decision",
             bool(replies)

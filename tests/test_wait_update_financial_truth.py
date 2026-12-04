@@ -110,7 +110,7 @@ async def test_wait_prose_cannot_publish_premature_or_private_financial_claims(
         for call in published.await_args_list
         if call.args[1] == "run.delta"
     )
-    assert text == actual.text
+    assert not text
     if scenario == "proposed":
         assert not actual.text
     elif scenario == "private":

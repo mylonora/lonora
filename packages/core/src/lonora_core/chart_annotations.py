@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from lonora_core.chart_controller import validate_timeframe
-from lonora_core.user_error import LonoraError
+from lonora_core.user_error import LonoraError, ToolRefusal
 
 ANNOTATION_TYPES = frozenset(
     {
@@ -23,26 +23,57 @@ ANNOTATION_TYPES = frozenset(
     }
 )
 FIBONACCI_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 1]
+_CORRECTIONS = {
+    "invalid_price": "Use a finite positive price from the chart's market.",
+    "invalid_time": "Use an ISO 8601 candle timestamp with its UTC offset.",
+    "unknown_field": "Use only drawing fields allowed for this shape.",
+    "invalid_label": "Use a text label of at most 1,000 characters.",
+    "invalid_identity": "Use a nonempty drawing ID of at most 100 characters.",
+    "duplicate_identity": "Use a distinct ID for an added drawing, or update the saved ID.",
+    "invalid_source": "Use an owner or agent drawing layer.",
+    "invalid_scope": "Use the chart's actual account, broker symbol and chart ID.",
+    "invalid_timeframes": "Use a list of supported timeframe names.",
+    "invalid_style": "Use color, line_width and line_style only. Styles are solid, dashed and dotted.",
+    "invalid_color": "Use a color in #RRGGBB form.",
+    "invalid_width": "Use a whole line width from 1 to 5.",
+    "degenerate_geometry": "Choose different candle times. A zone or Fibonacci drawing also needs different prices.",
+    "degenerate_channel": "Choose a parallel anchor off the line through start and end.",
+    "invalid_levels": "Use 2 to 16 distinct level fractions from 0 to 1.",
+    "invalid_scenario": "End after the start, with the stop and target on opposite sides of the start price.",
+}
 
 
 def validate_annotations(annotations: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if len(annotations) > 100:
         raise LonoraError("too_many_chart_annotations")
     identities: set[str] = set()
-    for annotation in annotations:
+    for index, annotation in enumerate(annotations):
         kind = annotation.get("type")
         if not isinstance(kind, str) or kind not in ANNOTATION_TYPES:
-            raise LonoraError("unsupported_annotation")
+            raise ToolRefusal(
+                "unsupported_annotation",
+                details={
+                    "annotation_index": index,
+                    "choices": sorted(ANNOTATION_TYPES),
+                    "hint": "Choose a supported drawing type.",
+                },
+            )
         try:
 
             def price(value: Any) -> Decimal:
-                result = Decimal(str(value))
+                try:
+                    result = Decimal(str(value))
+                except InvalidOperation:
+                    raise ValueError("invalid_price") from None
                 if not result.is_finite() or result <= 0 or result > Decimal("1e100"):
                     raise ValueError("invalid_price")
                 return result
 
             def timestamp(value: Any) -> datetime:
-                result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                try:
+                    result = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+                except ValueError:
+                    raise ValueError("invalid_time") from None
                 if result.tzinfo is None:
                     raise ValueError("invalid_time")
                 return result
@@ -149,8 +180,28 @@ def validate_annotations(annotations: list[dict[str, Any]]) -> list[dict[str, An
                         or end[0] <= start[0]
                     ):
                         raise ValueError("invalid_scenario")
-        except (KeyError, ValueError, TypeError, InvalidOperation, OverflowError):
-            raise LonoraError("invalid_chart_annotation") from None
+        except (KeyError, ValueError, TypeError, InvalidOperation, OverflowError) as error:
+            detail = error.args[0] if error.args and isinstance(error.args[0], str) else ""
+            reason = detail if detail in _CORRECTIONS else "invalid_geometry"
+            hint = _CORRECTIONS.get(reason, "Use the documented time and price anchor fields.")
+            if isinstance(error, KeyError) and detail in {
+                "price",
+                "time",
+                "start",
+                "end",
+                "parallel",
+                "stop",
+            }:
+                reason, hint = "missing_field", f"Supply the required {detail} field."
+            raise ToolRefusal(
+                "invalid_chart_annotation",
+                details={
+                    "annotation_index": index,
+                    "annotation_type": kind,
+                    "reason": reason,
+                    "hint": hint,
+                },
+            ) from None
     return annotations
 
 

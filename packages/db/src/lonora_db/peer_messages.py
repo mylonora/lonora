@@ -6,7 +6,7 @@ from .transactions import ResourceRepository, owned_thread
 
 
 class PeerMessageRepository(ResourceRepository):
-    """Owner-scoped exchanges visible in both their sender and recipient conversations."""
+    """Owner-scoped records of internal exchanges, associated with both conversations."""
 
     row_type = PeerMessageRow
     kind = "peer_messages"

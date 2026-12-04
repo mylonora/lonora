@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "manual_sha256": "2364ab6a933803a1ecb10677390b1aa2c4b3631fd1be0b7ee20f9615c56ba2a2",
+  "manual_sha256": "690a928fed9c81e34eab15ece23efc92312baf4a5ef712b0fedbdb8407fa4562",
   "bootstrap_sha256": {
     "AGENTS.md": "e49bf686b452d5a1102586f7120509166697304688c6d4c65ab37c781e25d686",
     "SOUL.md": "09b6c5e0a1e70545e6a9a2d1133752c1f3d6c1268ecb1fc7d054db0e61152929"
@@ -124,8 +124,10 @@
     "ticket_start": "tasks",
     "runtime_status": "tasks",
     "wait_for_input": "tasks",
+    "reply_to_owner": "tasks",
     "group_silence": "tasks",
     "task_wait": "tasks",
+    "task_review": "tasks",
     "task_step_update": "tasks",
     "task_start": "tasks",
     "task_inspect": "tasks",

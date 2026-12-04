@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 from urllib.parse import unquote
 from uuid import UUID
 
@@ -32,7 +33,7 @@ async def pending_generated_artifacts(
     )
 
 
-def link_generated_artifacts(message: MessageRow, artifacts: list[ArtifactRow]) -> None:
+def link_generated_artifacts(message: MessageRow, artifacts: Sequence[ArtifactRow]) -> None:
     """Message attachment IDs and delivery receipts commit in the same transaction."""
     attachment_ids: list[str] = list(message.attachment_ids or [])
     attachment_ids.extend(row.id for row in artifacts)
@@ -43,14 +44,14 @@ def link_generated_artifacts(message: MessageRow, artifacts: list[ArtifactRow]) 
 
 
 async def resolve_reply_artifacts(
-    session: AsyncSession, owner_id: str, run: RunRow, answer: str
+    session: AsyncSession, owner_id: str, run: RunRow, answer: str, *, include_pending: bool = True
 ) -> tuple[str, list[ArtifactRow]]:
     """Resolve known local image references, never arbitrary paths or remote URLs.
 
     Re-sending a prior image is a new message attachment, not a new producer effect.
     Keep the first delivery receipt for replay and audit.
     """
-    artifacts = await pending_generated_artifacts(session, owner_id, run)
+    artifacts = await pending_generated_artifacts(session, owner_id, run) if include_pending else []
     by_id = {artifact.id: artifact for artifact in artifacts}
     # Literal code remains literal; only actual Markdown image references are delivery intent.
     blocks = re.split(r"(```[\s\S]*?```|`[^`\n]*`)", answer)

@@ -17,6 +17,7 @@ class PositionSizingRequest(Contract):
     risk_budget: Decimal = Field(gt=0)
     currency: str = Field(min_length=1, max_length=80)
     stop_loss: Decimal = Field(gt=0)
+    take_profit: Decimal | None = Field(default=None, gt=0)
 
 
 class PositionSizingResult(Contract):
@@ -27,11 +28,17 @@ class PositionSizingResult(Contract):
     risk_budget: Decimal = Field(gt=0)
     entry: Decimal = Field(gt=0)
     stop_loss: Decimal = Field(gt=0)
+    take_profit: Decimal | None = None
     volume: Decimal = Field(gt=0)
     modeled_stop_loss: Decimal = Field(gt=0)
     per_lot_stop_loss: Decimal = Field(gt=0)
     tick_size: Decimal = Field(gt=0)
     loss_tick_value: Decimal = Field(gt=0)
+    profit_tick_value: Decimal | None = Field(default=None, gt=0)
+    modeled_take_profit: Decimal | None = None
+    required_margin: Decimal | None = None
+    free_margin: Decimal | None = None
+    unallocated_risk_budget: Decimal | None = None
     tick_value_basis: Literal["account_currency_per_lot"] = "account_currency_per_lot"
     quote_at: datetime
     account_at: datetime

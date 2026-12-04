@@ -21,7 +21,8 @@ from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.client import Database
 from lonora_db.runs import require_lease
 from lonora_db.schema import RunRow, TicketRow, TradingJournalRow
-from lonora_db.trade_approvals import approved_targets
+from lonora_db.trade_approvals import approved_entry_decisions, approved_targets
+from lonora_db.trading_decisions import current_decision
 from lonora_db.trading_journal import anchor_operation, persist_result, reserve_operation
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,11 +31,18 @@ from .account_authority import require_account_execution
 from .admission import (
     AdmissionBlocked,
     may_reduce_risk,
+    require_entry_decision,
     require_operation_scope,
     risk_reducing,
 )
 from .agent_permission import acting_agent, require_operation_permission
-from .execution_quality import actual_execution, evaluate_execution, execution_policy
+from .execution_quality import (
+    actual_execution,
+    evaluate_execution,
+    execution_policy,
+    order_economics,
+)
+from .exposure import ENTRY_ACTIONS
 from .idempotency import trade_fingerprint
 from .journal import execution_evidence
 from .manual_activity import material_state
@@ -71,46 +79,65 @@ async def require_goal_lineage(
     owner_id: str | None = None,
     *,
     reducing: bool = False,
-) -> None:
+    lock: bool = False,
+) -> RunRow:
     """Run integrity (6.9): the lease, the run's Task authority, no research subagent and
-    no observe-only wake, for the run and every ancestor. ``reducing`` is the door's
-    classification of the request, which a paused Task still lets through (4.7)."""
-    origin_run = await require_lease(session, lease)
-    if owner_id is not None:
-        # The owner's agent, whatever its role or bound market (6.9): the door never binds
-        # an agent to an account or symbol (3.1.2).
-        await acting_agent(session, owner_id, origin_run.agent_id)
-    if (
-        origin_run.trigger == "subagent"
-        or origin_run.model_metadata.get("authority") == "observe_only"
-    ):
-        raise LonoraError("observe_only_execution_forbidden", 403)
-    await require_task_authority(session, origin_run, reducing=reducing)
-    ancestor = origin_run
-    seen = {origin_run.id}
-    for _ in range(16):
-        if not ancestor.parent_run_id:
-            break
-        if ancestor.parent_run_id in seen:
+    no observe-only wake, for the run and the work that started it."""
+    origin = ancestor = await require_lease(session, lease)
+    lineage: list[tuple[RunRow, bool]] = []
+    seen: set[str] = set()
+    separate_work = False
+    for _ in range(17):
+        if ancestor.id in seen:
             raise LonoraError("goal_run_ancestry_invalid", 409)
-        seen.add(ancestor.parent_run_id)
-        ancestor = await session.get(RunRow, ancestor.parent_run_id)
-        if ancestor is None:
-            raise LonoraError("goal_run_ancestry_invalid", 409)
+        seen.add(ancestor.id)
+        if owner_id is not None:
+            await acting_agent(session, owner_id, ancestor.agent_id)
         if (
             ancestor.trigger == "subagent"
             or ancestor.model_metadata.get("authority") == "observe_only"
         ):
             raise LonoraError("observe_only_execution_forbidden", 403)
-        await require_task_authority(session, ancestor, reducing=reducing)
-        if owner_id is not None:
-            await acting_agent(session, owner_id, ancestor.agent_id)
+        lineage.append((ancestor, separate_work))
+        linked_parent = ancestor.parent_run_id
+        starter = ancestor.model_metadata.get("started_by_run_id")
+        identifier = linked_parent or (starter if isinstance(starter, str) else None)
+        if identifier is None:
+            break
+        parent = await session.get(RunRow, identifier, populate_existing=True)
+        if parent is None:
+            if linked_parent is None:
+                # Deleting an earlier conversation does not remove a standalone Task.
+                break
+            raise LonoraError("goal_run_ancestry_invalid", 409)
+        separate_work |= linked_parent is None
+        ancestor = parent
     else:
         raise LonoraError("goal_run_ancestry_invalid", 409)
 
+    # Owner controls take a Task's Run before its own Task and stop descendant
+    # work afterwards. Lock ancestor Tasks before acquiring the child Run so a
+    # cancellation can advance even while a child is revalidating its send.
+    origin_task_id = origin.model_metadata.get("task_id")
+    for ancestor, allow_finished in reversed(lineage[1:]):
+        if origin_task_id and ancestor.model_metadata.get("task_id") == origin_task_id:
+            continue
+        await require_task_authority(
+            session, ancestor, reducing=reducing, allow_finished=allow_finished, lock=lock
+        )
+    if lock:
+        origin = await require_lease(session, lease, lock=True)
+    await require_task_authority(session, origin, reducing=reducing, lock=lock)
+    return origin
+
 
 async def require_task_authority(
-    session: AsyncSession, run: RunRow, *, reducing: bool = False
+    session: AsyncSession,
+    run: RunRow,
+    *,
+    reducing: bool = False,
+    allow_finished: bool = False,
+    lock: bool = False,
 ) -> None:
     # Shadow trading is removed (Q57); a Run started in it still never sends.
     if run.model_metadata.get("execution_mode", "live") != "live":
@@ -118,7 +145,7 @@ async def require_task_authority(
     task_id = run.model_metadata.get("task_id")
     if not task_id:
         return
-    row = await session.get(TicketRow, task_id)
+    row = await session.get(TicketRow, task_id, with_for_update=lock, populate_existing=True)
     if row is None or row.agent_id != run.agent_id or row.thread_id != run.thread_id:
         raise LonoraError("task_run_mismatch", 409)
     state = TaskState.model_validate(row.state.get("task"))
@@ -129,7 +156,12 @@ async def require_task_authority(
         and (state.status == "paused" or state.control_requested == "pause")
     ):
         return  # Paused work still reduces its risk (4.7, 6.9).
-    if state.control_requested or state.status in {"paused", "cancelled", "completed", "failed"}:
+    if (
+        state.control_requested
+        or state.status in {"paused", "cancelled"}
+        or state.completed_by_owner
+        or (not allow_finished and state.status in {"completed", "failed"})
+    ):
         raise LonoraError("task_execution_stopped", 409)
 
 
@@ -149,6 +181,7 @@ class ExecutionService:
         owner_message_id: str | None = None,
         annotation: TradeAnnotation | None = None,
     ) -> TradeResult:
+        planned_decision_id = None
         async with self.db.sessions() as session:
             if lease:
                 await require_goal_lineage(
@@ -166,6 +199,11 @@ class ExecutionService:
                 await require_operation_permission(
                     session, owner_id, origin, request, account_authority_id
                 )
+                if request.action in ENTRY_ACTIONS:
+                    decision = await current_decision(
+                        session, owner_id, origin, request.account_id, request.symbol
+                    )
+                    planned_decision_id = decision.id if decision else None
             connection = await BrokerSessionRepository().get(session, owner_id, request.account_id)
             connection_version = connection.version
         if authorization:
@@ -305,14 +343,33 @@ class ExecutionService:
                 await authorization()
             snapshot = await preflight(broker, request)
             before_snapshot = snapshot
-            reducing = risk_reducing(
-                request, management_target(snapshot, request), positions=snapshot.positions
-            )
+            target = management_target(snapshot, request)
+            reducing = risk_reducing(request, target, positions=snapshot.positions)
             policy = await execution_policy(self.db, owner_id, request.account_id)
-            quality = evaluate_execution(
-                request, snapshot, policy, planned_quote=planned_snapshot.quote
-            )
             observed = execution_evidence(snapshot, request, phase="before_send", policy=policy)
+            try:
+                economics = (
+                    await order_economics(
+                        broker,
+                        request,
+                        snapshot,
+                        target,
+                        validate_live=configuration.provider != "simulation",
+                    )
+                    if lease and not reducing
+                    else None
+                )
+            except AdmissionBlocked as blocked:
+                await record_block({"admission_block": blocked.evidence}, before_send=observed)
+                raise
+            quality = evaluate_execution(
+                request,
+                snapshot,
+                policy,
+                planned_quote=planned_snapshot.quote,
+                now=utcnow(),
+                economics=economics,
+            )
             if quality.state != "executable":
                 # Persist the actual failed gate; no broker mutation is authorized.
                 await record_block(
@@ -335,6 +392,7 @@ class ExecutionService:
         ) -> None:
             """The decisive checks and the reserved -> submitted transition, in one commit."""
             async with self.db.sessions() as session, session.begin():
+                decision_id = None
                 if lease:
                     # Match owner downgrade/signature lock ordering: authority
                     # first, then Run/approval rows. No network call runs
@@ -370,8 +428,22 @@ class ExecutionService:
                     send_locked=True,
                 )
                 if lease:
-                    await require_lease(session, lease, lock=True)
-                    await require_goal_lineage(session, lease, owner_id, reducing=reducing)
+                    leased = await require_goal_lineage(
+                        session, lease, owner_id, reducing=reducing, lock=True
+                    )
+                    if request.action in ENTRY_ACTIONS:
+                        decision_id = await require_entry_decision(
+                            session,
+                            owner_id,
+                            leased,
+                            request,
+                            expected=[
+                                planned_decision_id,
+                                *await approved_entry_decisions(
+                                    session, owner_id, leased.id, request.operation_id
+                                ),
+                            ],
+                        )
                     if request.position_id or request.order_id:
                         # The one stale-target check (6.6), for every close or modify an
                         # agent sends, in either mode, with a card, a grant or neither: the
@@ -418,6 +490,7 @@ class ExecutionService:
                             **row.result.get("details", {}).get("execution", {}),
                             "send_authorized": True,
                             "risk_reducing": reducing,
+                            **({"decision_id": decision_id} if decision_id else {}),
                         },
                         "execution_quality": quality.model_dump(mode="json"),
                         "execution_evidence": {

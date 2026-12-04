@@ -326,12 +326,6 @@ Future<void> showChatPrefsSheet(BuildContext context) {
           child: LnSection(
             footer: l10n.t('chatPrefsIntro'),
             children: [
-              row('prefSteps', prefs.steps, (v) => prefs.copyWith(steps: v)),
-              row(
-                'prefStepsOpen',
-                prefs.stepsOpen,
-                (v) => prefs.copyWith(stepsOpen: v),
-              ),
               row(
                 'prefAgentStatus',
                 prefs.detailedStatus,

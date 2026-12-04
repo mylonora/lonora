@@ -3,9 +3,13 @@ import json
 from decimal import Decimal
 from typing import Any
 
+from lonora_adapters.brokers.base import BrokerManager
 from lonora_contracts.domain import Contract, utcnow
+from lonora_contracts.market_intelligence import DetectorDefinition
 from lonora_contracts.market_watch import Watch
+from lonora_core.chart_controller import validate_timeframe
 from lonora_core.user_error import ToolRefusal
+from lonora_db.agent_binding import agent_binding, assert_payload_binding
 from lonora_db.market_watches import (
     MarketWatchRepository,
     WatchAction,
@@ -18,7 +22,7 @@ from lonora_db.runs import require_lease
 from lonora_db.schema import EventRow, MarketWatchRow, RunRow
 from lonora_db.threads import report_thread
 from lonora_db.transactions import resource_data
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,17 +32,92 @@ from .memory import Empty
 from .profile_taint import mark_from
 from .provenance import owner_message_id
 from .resolve import Option, resolve, stating
+from .symbols import read_symbol
+
+
+async def resolve_watch_market(
+    brokers: BrokerManager, owner_id: str, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Verify a watch's broker symbols before committing or replacing its configuration."""
+    kind = payload.get("kind", "price")
+    if not isinstance(kind, str) or kind not in {"price", "indicator", "dynamic"}:
+        return payload
+    timeframe = payload.get("timeframe", "1h")
+    if isinstance(timeframe, str):
+        validate_timeframe(timeframe)
+    if (
+        kind == "price"
+        and payload.get("condition") == "closed"
+        and payload.get("evaluation_mode") != "candle_close"
+    ):
+        raise ToolRefusal(
+            "watch_candle_close_required",
+            422,
+            details={
+                "hint": "Use evaluation_mode=candle_close and the timeframe you want to monitor."
+            },
+        )
+    account_id, requested = payload.get("account_id"), payload.get("symbol")
+    if not isinstance(account_id, str) or not isinstance(requested, str) or not requested:
+        # The repository supplies a bound agent's default or reports missing fields.
+        return payload
+    watch = Watch.model_validate(payload)
+    broker = await brokers.get(owner_id, account_id)
+
+    async def exact(symbol: str) -> str:
+        verified, result = await read_symbol(broker, symbol, require_exists=True)
+        match = result.get("symbol_resolution", {})
+        if match.get("other_matches"):
+            raise ToolRefusal(
+                "symbol_ambiguous",
+                409,
+                details={
+                    "requested_symbol": symbol,
+                    "candidates": [{"symbol": verified}, *match["other_matches"]],
+                    "hint": "Choose the exact contract to monitor on this account.",
+                },
+            )
+        return verified
+
+    async def normalize_detector(node: DetectorDefinition) -> DetectorDefinition:
+        return node.model_copy(
+            update={
+                "related_symbol": await exact(node.related_symbol) if node.related_symbol else None,
+                "children": [await normalize_detector(child) for child in node.children],
+            }
+        )
+
+    return watch.model_copy(
+        update={
+            "symbol": await exact(requested),
+            "detector": await normalize_detector(watch.detector) if watch.detector else None,
+        }
+    ).model_dump(mode="json")
+
+
+def same_watch(saved: dict[str, Any], requested: dict[str, Any]) -> bool:
+    try:
+        return Watch.model_validate(saved).model_dump(mode="json") == requested
+    except ValidationError:
+        return False
 
 
 async def keyed_watch(
-    session: AsyncSession, context: ToolContext, key: str
+    session: AsyncSession, context: ToolContext, key: str, *, task_thread: str | None = None
 ) -> MarketWatchRow | None:
-    """This Agent's live watch for a dedupe key, serialized per Agent and key."""
+    """The live watch for a key within this Task or the Agent's conversations."""
     if session.get_bind().dialect.name == "postgresql":
+        scope = context.agent_id + (":" + task_thread if task_thread else "")
         await session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": "watch-dedupe:" + context.agent_id + ":" + key},
+            {"key": "watch-dedupe:" + scope + ":" + key},
         )
+    same_work = (
+        MarketWatchRow.thread_id == task_thread
+        if task_thread
+        else MarketWatchRow.state["task_run_id"].as_string().is_(None)
+        & MarketWatchRow.state["task_id"].as_string().is_(None)
+    )
     row = await session.scalar(
         select(MarketWatchRow)
         .where(
@@ -46,6 +125,7 @@ async def keyed_watch(
             MarketWatchRow.agent_id == context.agent_id,
             MarketWatchRow.payload["dedupe_key"].as_string() == key,
             MarketWatchRow.payload["enabled"].as_boolean().is_(True),
+            same_work,
         )
         .order_by(MarketWatchRow.created_at.desc())
         .limit(1)
@@ -85,7 +165,14 @@ async def identical_watch(
         .limit(50)
         .with_for_update()
     ):
-        if row.payload == stored and row.state.get("task_id") == task_id and watch_active(row):
+        if (
+            same_watch(row.payload, stored)
+            and (
+                row.state.get("task_id") == task_id
+                or bool(task_id and row.state.get("task_run_id"))
+            )
+            and watch_active(row)
+        ):
             return row
     return None
 
@@ -105,13 +192,22 @@ def created_to_run(kind: str, stop: str) -> ToolRefusal:
 
 
 async def create(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    async with context.db.sessions() as session:
+        await require_lease(session, context.lease)
+        row = await session.get(MarketWatchRepository.row_type, context.resource_id)
+        if row is not None:
+            return resource_data(row)
+    if args.get("enabled") is False:
+        raise created_to_run("watch", "watch_pause")
+    args = await resolve_watch_market(context.brokers, context.owner_id, args)
     async with context.db.sessions() as session, session.begin():
         run = await require_lease(session, context.lease, lock=True)
         row = await session.get(MarketWatchRepository.row_type, context.resource_id)
         if row is not None:
             return resource_data(row)
-        if args.get("enabled") is False:
-            raise created_to_run("watch", "watch_pause")
+        assert_payload_binding(
+            await agent_binding(session, context.owner_id, context.agent_id), args
+        )
         # A wake's watch belongs to the Agent's conversation, like one set up in chat;
         # a Task's watch stays with the Task's own work.
         thread_id = (
@@ -124,12 +220,18 @@ async def create(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
             same = await identical_watch(session, context, run, thread_id, args)
             if same is not None:
                 return {**resource_data(same), "deduplicated": True}
-        existing = await keyed_watch(session, context, key) if isinstance(key, str) else None
+        task_thread = thread_id if run.model_metadata.get("task_id") else None
+        existing = (
+            await keyed_watch(session, context, key, task_thread=task_thread)
+            if isinstance(key, str)
+            else None
+        )
         if existing is not None:
             # Compare what would be stored, server-filled fields included.
-            if existing.payload == await MarketWatchRepository().stored_payload(
+            stored = await MarketWatchRepository().stored_payload(
                 session, context.owner_id, context.agent_id, args
-            ):
+            )
+            if same_watch(existing.payload, stored):
                 return {**resource_data(existing), "deduplicated": True}
             # A changed condition replaces the live watch for this key, never adds one.
             stop_watch(existing, "watch_replaced")
@@ -292,7 +394,9 @@ def tools() -> list[Tool]:
     return [
         Tool(
             "watch_create",
-            "Persist a server-side price, indicator, position, account, calendar or composite dynamic watch, or a telegram_channel watch (channel_id from telegram_channels, condition changed) woken by each new or edited post. A dynamic relationship detector compares this exact symbol with related_symbol on the same account, using closed-bar relationship_window evidence and relationship_states. It wakes this agent to reassess and never trades. One live watch per dedupe_key.",
+            "Persist a watch for your next review. In candle_close mode, closed follows each bar "
+            "close and price levels use its close price. Tick mode uses live bid. Reuse dedupe_key "
+            "within the Task to update a watch.",
             Watch,
             create,
             replay_safe=True,

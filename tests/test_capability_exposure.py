@@ -246,7 +246,7 @@ async def test_a_tool_less_turn_reads_bridged_financial_proposals_with_or_withou
 
 
 @pytest.mark.asyncio
-async def test_unresolved_nonfinancial_bridge_calls_keep_their_prose(
+async def test_unresolved_nonfinancial_bridge_calls_keep_their_prose_private(
     monkeypatch: pytest.MonkeyPatch,
 ):
     catalog = load_tools()
@@ -263,7 +263,7 @@ async def test_unresolved_nonfinancial_bridge_calls_keep_their_prose(
     )
     assert proposed_names(lookup) == {BRIDGE, "market_quote"}
     assert reply.text == "Checking the latest quote."
-    assert published_text(progress) == reply.text
+    assert not published_text(progress)
 
 
 # --------------------------------------------------------- tool loop path

@@ -4,10 +4,9 @@ from lonora_contracts.runs import RunRequest
 from lonora_core.run_state import TERMINAL
 from lonora_core.user_error import LonoraError
 from lonora_db.events import emit
-from lonora_db.messages import message_data
 from lonora_db.peer_messages import PeerMessageRepository
 from lonora_db.runs import create_run, require_lease, run_data
-from lonora_db.schema import MessageRow, RunRow, ThreadRow
+from lonora_db.schema import RunRow, ThreadRow
 from lonora_db.threads import conversation_thread
 from lonora_db.transactions import owned_agent
 from lonora_security.collaboration import require_collaboration
@@ -45,9 +44,7 @@ async def delegate_peer(context: ToolContext, agent_id: str, task: str) -> dict[
         target = await owned_agent(session, context.owner_id, agent_id)
         require_collaboration(context.owner_id, target.owner_id, max(context.depth, len(seen) - 1))
         thread = await conversation_thread(session, context.owner_id, agent_id)
-        # Requests write both conversations. Always lock their rows in one global order,
-        # then fence the parent run, so reciprocal independent requests cannot deadlock.
-        locked: dict[str, ThreadRow] = {}
+        # Fence the request and its target Run in a consistent thread order.
         for thread_id in sorted({context.thread_id, thread.id}):
             row = await session.scalar(
                 select(ThreadRow)
@@ -57,7 +54,6 @@ async def delegate_peer(context: ToolContext, agent_id: str, task: str) -> dict[
             )
             if row is None:
                 raise LonoraError("thread_not_found", 404)
-            locked[thread_id] = row
         await require_lease(session, context.lease, lock=True)
         existing = await session.get(RunRow, context.resource_id, populate_existing=True)
         if existing:
@@ -87,29 +83,6 @@ async def delegate_peer(context: ToolContext, agent_id: str, task: str) -> dict[
         if duplicate:
             return {**run_data(duplicate), "duplicate": True}
         source = await owned_agent(session, context.owner_id, context.agent_id)
-        request_messages: dict[str, MessageRow] = {}
-        for side, thread_id in (("source", context.thread_id), ("target", thread.id)):
-            conversation = locked[thread_id]
-            message = MessageRow(
-                thread_id=thread_id,
-                agent_id=context.agent_id,
-                role="assistant",
-                seq=conversation.next_seq,
-                content=task,
-                client_nonce=f"peer:{context.resource_id}:{side}",
-            )
-            conversation.next_seq += 1
-            session.add(message)
-            await session.flush()
-            request_messages[side] = message
-            emit(
-                session,
-                context.owner_id,
-                "message.created",
-                thread_id=thread_id,
-                agent_id=context.agent_id,
-                payload=message_data(message),
-            )
         run = await create_run(
             session,
             context.owner_id,
@@ -141,8 +114,6 @@ async def delegate_peer(context: ToolContext, agent_id: str, task: str) -> dict[
                 "target_agent_name": target.name,
                 "source_thread_id": context.thread_id,
                 "target_thread_id": thread.id,
-                "source_message_id": request_messages["source"].id,
-                "target_message_id": request_messages["target"].id,
                 "status": "queued",
             },
             agent_id=agent_id,
