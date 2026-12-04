@@ -41,17 +41,29 @@ async def local_server() -> tuple[web.AppRunner, str]:
 async def reconnect_after_disconnect(url: str) -> None:
     client = websocket_module.socketio.AsyncClient(reconnection=False)
     await client.connect(url, socketio_path="ws")
-    sessions = {id(client.eio.http)}
+    # Keep the sessions alive while comparing their identities. Python can reuse
+    # the memory address of a session after it is released.
+    sessions = [client.eio.http]
     for _ in range(8):
         # MetaApiWebsocketClient._reconnect: disconnect, then connect again immediately.
         await client.disconnect()
         await asyncio.wait_for(client.connect(url, socketio_path="ws"), 10)
         assert client.connected
-        sessions.add(id(client.eio.http))
-    previous = client.eio.http
-    await client.disconnect()
-    await asyncio.sleep(0.05)
-    assert previous.closed and len(sessions) == 9
+        sessions.append(client.eio.http)
+    assert len({id(session) for session in sessions}) == 9
+    # Engine.IO closes the HTTP session in a background task.
+    last = sessions[-1]
+    close = last.close
+    closed = asyncio.Event()
+
+    async def close_and_signal() -> None:
+        await close()
+        closed.set()
+
+    with patch.object(last, "close", close_and_signal):
+        await client.disconnect()
+        await asyncio.wait_for(closed.wait(), 5)
+    assert all(session.closed for session in sessions)
     print("PASS each SDK socket connection uses its own HTTP session; immediate reconnects succeed")
 
 
