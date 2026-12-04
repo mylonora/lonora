@@ -43,6 +43,10 @@
     "packages/db/migrations/versions/0204_run_orchestration.py": {
       "name": "Expand run orchestration",
       "description": "Adds v2 run pins, attempts, fenced lease notifications, steering and thread event sequences alongside the v1 runtime."
+    },
+    "packages/db/migrations/versions/0205_approvals_effects.py": {
+      "name": "Expand approval rules and effects",
+      "description": "Adds the scoped approval settings and fenced effect ledger. Legacy delegation is absent from the new tables."
     }
   }
 }
