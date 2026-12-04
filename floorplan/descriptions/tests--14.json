@@ -47,6 +47,10 @@
     "tests/check_run_orchestration_migration.py": {
       "name": "Expand run orchestration check",
       "description": "Checks the migration on a fresh PostgreSQL installation."
+    },
+    "tests/check_billing_schema_migration.py": {
+      "name": "Expand installation billing check",
+      "description": "Checks the migration on a fresh PostgreSQL installation."
     }
   }
 }
