@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 CHECKS = (
     "check_tenancy_migration.py",
     "check_run_orchestration_migration.py",
+    "check_billing_schema_migration.py",
     "check_model_context.py",
     "check_event_query_plans.py",
     "check_input_requests.py",
