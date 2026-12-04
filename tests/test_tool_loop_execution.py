@@ -186,12 +186,16 @@ async def test_mutations_are_barriers_with_single_intent_markers(
     log: list[str] = []
     holder: list[ToolContext] = []
     marker: dict[str, Any] = {}
+    started = {number: asyncio.Event() for number in range(1, 5)}
+    partner = {1: 2, 2: 1, 3: 4, 4: 3}
 
     async def read(_: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-        log.append(f"start:{args['n']}")
-        await asyncio.sleep(0.03)
-        log.append(f"end:{args['n']}")
-        return {"n": args["n"]}
+        number = int(args["n"])
+        log.append(f"start:{number}")
+        started[number].set()
+        await asyncio.wait_for(started[partner[number]].wait(), 10)
+        log.append(f"end:{number}")
+        return {"n": number}
 
     async def write(_: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         log.append("start:write")
