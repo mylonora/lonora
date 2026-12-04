@@ -1,6 +1,18 @@
 {
-  "updatedAt": "2026-12-04T19:19:33Z",
+  "updatedAt": "2026-12-04T19:22:34Z",
   "tasks": [
+    {
+      "title": "Expand memory, skills and scratchpad",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.6",
+      "summary": "Adds independent memory and skill records and builds the history index concurrently.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0208_memory_skills.py",
+          "change": "new",
+          "note": "Adds independent memory and skill records and builds the history index concurrently."
+        }
+      ]
+    },
     {
       "title": "Expand agent and message records",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.5",
