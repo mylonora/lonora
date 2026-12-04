@@ -1,6 +1,18 @@
 {
-  "updatedAt": "2026-12-04T19:16:05Z",
+  "updatedAt": "2026-12-04T19:16:08Z",
   "tasks": [
+    {
+      "title": "Expand owner trading limits",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.4",
+      "summary": "Adds the optional limits table. The owner-configured values remain separate from approvals and the journal.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0206_trading_limits.py",
+          "change": "new",
+          "note": "Adds the optional limits table. The owner-configured values remain separate from approvals and the journal."
+        }
+      ]
+    },
     {
       "title": "Expand approval rules and effects",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.3",
