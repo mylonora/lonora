@@ -330,6 +330,7 @@ async def test_actual_context_builder_resolver_and_fenced_diagnostics(
         "read_memory_context",
         "scratchpad_context",
         "reply_context",
+        "responsibility_context",
         "decision_context",
         "operational_context",
         "routing_frame",

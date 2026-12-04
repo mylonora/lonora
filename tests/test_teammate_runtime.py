@@ -289,7 +289,7 @@ async def test_all_actual_catalog_names_are_answered_unchanged_with_one_model_ca
     assert reply.provider_metadata["public_rewrite"] is False
     assert reply.provider_metadata["privacy_redacted"] is False
     visible = "".join(data["text"] for kind, data in published if kind == "run.delta")
-    assert visible == answer
+    assert not visible
 
 
 @pytest.mark.asyncio

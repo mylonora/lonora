@@ -28,9 +28,9 @@ from lonora_tools.registry import ToolRegistry
 from lonora_tools.terminal import run_scan
 from pydantic import TypeAdapter, ValidationError
 
-from .progress import progress
+from .context.image_observations import requested_observations
 from .workspace_driver import EFFORT_ENV, FAST_ENV, RESUME_ENV, image_block
-from .workspace_mcp import REPLY_TOOL, WorkspaceMcp, workspace_mcp
+from .workspace_mcp import WorkspaceMcp, workspace_mcp
 from .workspace_mcp_stdio import SOCKET_ENV, TOKEN_ENV
 
 RUN_SECONDS = 480
@@ -113,6 +113,7 @@ class WorkspaceAdapter:
         self.scan: SecretScan | None = None
         self.token_scan: SecretScan | None = None
         self.account_revision: int | None = None
+        self.tool_results: list[ModelMessage] = []
 
     async def discover(self) -> list[ModelDescriptor]:
         return await read_catalog(
@@ -188,22 +189,30 @@ class WorkspaceAdapter:
 
     def settle(self, messages: list[ModelMessage], prepared: list[ModelMessage]) -> None:
         if self.bridge is not None:
+            requested = {call_id for _, call_id, _ in requested_observations(messages)}
             observations = {
-                message.observation_call_id: [
-                    block for uri in message.images if (block := image_block(uri)) is not None
-                ]
+                message.observation_call_id: message
                 for message in prepared
                 if message.role == "user"
                 and message.context_origin == "tool_observation"
                 and message.observation_call_id
-                and message.images
             }
             for message in messages:
                 if message.role == "tool" and message.tool_call_id:
+                    evidence = observations.get(message.tool_call_id)
+                    images = [
+                        block
+                        for uri in (evidence.images if evidence else [])
+                        if (block := image_block(uri)) is not None
+                    ]
+                    note = evidence.content if evidence else None
+                    if note is None and message.tool_call_id in requested:
+                        note = "No pixels for this artifact were supplied in this model request. The tool result only identifies the saved artifact."
                     self.bridge.settle(
                         message.tool_call_id,
                         message.content,
-                        observations.get(message.tool_call_id),
+                        images,
+                        observation=note,
                     )
 
     async def session_hint(self, saved: str | None = None) -> str | None:
@@ -253,6 +262,9 @@ class WorkspaceAdapter:
             if self.bridge is None:
                 await self.start(messages, tools)
             assert self.bridge is not None
+            # Only the selected provider gets tool results, with the pixels its
+            # request actually admitted. A benched provider can remain blocked.
+            self.settle(self.tool_results, messages)
             self.bridge.expose(tools)
             return await self._turn(self.bridge, on_delta)
         except LonoraError as error:
@@ -277,15 +289,7 @@ class WorkspaceAdapter:
                     (self.next_output, calls), return_when=asyncio.FIRST_COMPLETED
                 )
                 if calls in completed:
-                    call = calls.result()
-                    if call.name == REPLY_TOOL:
-                        payload = {"name": call.name, "call_id": call.id}
-                        await progress(self.context, "tool.started", payload)
-                        text = call.arguments["text"]
-                        await progress(self.context, "tool.completed", {**payload, "ok": True})
-                        bridge.settle(call.id, '{"ok":true}')
-                    else:
-                        reply.tool_calls = [call]
+                    reply.tool_calls = [calls.result()]
                     break
                 reading = self.next_output
                 self.next_output = None
@@ -357,17 +361,17 @@ class WorkspacePrograms:
         self.scope: ToolScope = scope
         self.active: dict[tuple[str, str, str | None], WorkspaceAdapter] = {}
 
-    def adapter(self, selection: ModelSelection) -> WorkspaceAdapter:
+    def adapter(
+        self, selection: ModelSelection, *, results: list[ModelMessage]
+    ) -> WorkspaceAdapter:
         identity = selection.identity()
         if identity not in self.active:
             self.active[identity] = WorkspaceAdapter(
                 self.context, self.registry, self.scope, selection
             )
-        return self.active[identity]
-
-    def settle(self, messages: list[ModelMessage], prepared: list[ModelMessage]) -> None:
-        for adapter in self.active.values():
-            adapter.settle(messages, prepared)
+        adapter = self.active[identity]
+        adapter.tool_results = results
+        return adapter
 
     async def stop(self) -> None:
         await asyncio.gather(*(adapter.stop() for adapter in self.active.values()))

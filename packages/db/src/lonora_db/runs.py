@@ -12,15 +12,18 @@ from lonora_contracts.runs import (
 )
 from lonora_core.run_state import (
     BACKGROUND_KEY,
+    FINANCIAL_NOTICE_CALL,
     HELD_OUTCOMES,
     OUTCOME_THREAD,
     OWNER_SPOKE,
     assert_transition,
     is_background,
     may_end_silent,
+    private_helper_result,
 )
 from lonora_core.runtime_failure import failure_family, retry_after_seconds
 from lonora_core.user_error import LonoraError
+from lonora_session.idempotency import stable_id
 from sqlalchemy import ColumnElement, and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -30,7 +33,7 @@ from .events import emit
 from .generated_artifacts import link_generated_artifacts, resolve_reply_artifacts
 from .pauses import claimable_while_paused, runs_while_paused
 from .rich_response import validated_rich_content
-from .schema import AgentRow, GroupRow, MessageRow, RunRow, SteeringRow, ThreadRow
+from .schema import AgentRow, EffectReceiptRow, GroupRow, MessageRow, RunRow, SteeringRow, ThreadRow
 from .streaming import STREAM_KEY, settle_stream, stream_data, stream_identity
 from .transactions import owned_agent, owned_thread
 
@@ -131,6 +134,8 @@ def run_data(row: RunRow) -> dict[str, Any]:
         "background": may_end_silent(
             is_background(row.trigger, row.model_metadata), row.execution_state
         ),
+        "owner_spoke": row.model_metadata.get(OWNER_SPOKE) is True
+        or row.execution_state.get(OWNER_SPOKE) is True,
         "input_seq": row.input_seq,
         "error_code": row.error_code,
         "failure": failure_data(row),
@@ -270,6 +275,7 @@ async def create_run(
                 # only admission marks the owner's words reaching it.
                 BACKGROUND_KEY,
                 OWNER_SPOKE,
+                FINANCIAL_NOTICE_CALL,
                 # Only ``outcome_thread`` names the hidden thread of a Run's helpers,
                 # and only ``return_outcome`` holds their outcomes.
                 OUTCOME_THREAD,
@@ -500,8 +506,22 @@ async def suggested_reply(
     return value.strip()
 
 
+async def reserve_financial_notice(session: AsyncSession, run: RunRow, call_id: str) -> bool:
+    """Deduplicate an uncertainty disclosure across reporting paths under the Run lock."""
+    key = "financial-notice:" + stable_id(run.id, call_id)
+    if await session.get(EffectReceiptRow, key):
+        return False
+    session.add(EffectReceiptRow(key=key, result={"run_id": run.id, "call_id": call_id}))
+    return True
+
+
 async def complete_run(
-    session: AsyncSession, lease: Lease, answer: str, metadata: dict[str, Any]
+    session: AsyncSession,
+    lease: Lease,
+    answer: str,
+    metadata: dict[str, Any],
+    *,
+    internal_result: str | None = None,
 ) -> bool:
     row, thread = await locked_run_thread(session, lease)
     outstanding = await session.scalar(
@@ -517,9 +537,27 @@ async def complete_run(
     assert_transition(row.status, "completed")
     final_message_id: str | None = None
     final_message: MessageRow | None = None
-    answer, artifacts = await resolve_reply_artifacts(session, thread.owner_id, row, answer)
     rich_content = validated_rich_content(metadata.get("rich_content"))
-    if (answer or artifacts or rich_content) and row.trigger != "tickets":
+    background = may_end_silent(is_background(row.trigger, row.model_metadata), row.execution_state)
+    helper = private_helper_result(row.trigger, row.model_metadata, row.execution_state)
+    if background:
+        # A Run result cannot make a background turn public. A selected notification
+        # posts separately, and the runtime can disclose an outstanding trade outcome.
+        call_id = metadata.get(FINANCIAL_NOTICE_CALL)
+        if not (
+            answer
+            and isinstance(call_id, str)
+            and await reserve_financial_notice(session, row, call_id)
+        ):
+            answer = ""
+            metadata = {k: v for k, v in metadata.items() if k != FINANCIAL_NOTICE_CALL}
+        rich_content = None
+        artifacts = []
+    elif helper or row.trigger == "tickets":
+        artifacts = []
+    else:
+        answer, artifacts = await resolve_reply_artifacts(session, thread.owner_id, row, answer)
+    if (answer or artifacts or rich_content) and row.trigger != "tickets" and not helper:
         message = MessageRow(
             thread_id=thread.id,
             agent_id=row.agent_id,
@@ -565,7 +603,7 @@ async def complete_run(
             payload=message_data(final_message),
         )
     row.status = "completed"
-    row.result = answer
+    row.result = internal_result if internal_result is not None and not answer else answer
     row.model_metadata = {
         **row.model_metadata,
         **{

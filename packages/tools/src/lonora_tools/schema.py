@@ -6,9 +6,11 @@ from pydantic import BaseModel, ValidationError
 
 
 def compact_input_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    """Omit redundant labels without changing property names or validation rules."""
+    """Omit redundant annotations without changing property names or validation rules."""
     result = dict(schema)
     result.pop("title", None)
+    if result.get("default") is None:
+        result.pop("default", None)
     for keyword in ("properties", "$defs", "definitions", "patternProperties", "dependentSchemas"):
         if isinstance(result.get(keyword), dict):
             result[keyword] = {

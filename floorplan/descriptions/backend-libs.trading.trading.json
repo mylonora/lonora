@@ -60,6 +60,10 @@
       "name": "Account delegation check",
       "description": "Refuses an action on an account the agent is not allowed to act on."
     },
+    "packages/trading/src/lonora_trading/economics.py": {
+      "name": "Broker economics",
+      "description": "Resolves account-currency tick values, modeled profit and loss, and broker margin for the exact order."
+    },
     "packages/trading/src/lonora_trading/execution.py": {
       "name": "Execution service",
       "description": "The one place a trade is actually sent, after every authority, risk and run-integrity check passes, recording a receipt."

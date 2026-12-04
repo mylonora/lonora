@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any, cast
 
 from lonora_contracts.domain import MessageCommand, MessageCreate
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .cancellation import cancel_run
 from .client import Database
 from .events import emit
+from .generated_artifacts import link_generated_artifacts
 from .item_failures import ItemGuard, blocked
 from .reactions import reactions_by_message
 from .rich_response import server_rich_content
@@ -1085,12 +1087,19 @@ async def supersede(
 
 
 async def post_agent_message(
-    session: AsyncSession, owner_id: str, agent_id: str, content: str
+    session: AsyncSession,
+    owner_id: str,
+    agent_id: str,
+    content: str,
+    *,
+    thread_id: str | None = None,
+    run_id: str | None = None,
+    artifacts: Sequence[ArtifactRow] = (),
 ) -> MessageRow:
-    """Post ``content`` in the agent's own conversation as that agent's message
-    (``lonora notify``, 7.3.8). It raises no attention item and sends no push (11.4)."""
-    thread = await conversation_thread(session, owner_id, agent_id)
-    thread = await owned_thread(session, owner_id, thread.id, lock=True)
+    """Post an explicitly selected message with the agent's identity."""
+    if thread_id is None:
+        thread_id = (await conversation_thread(session, owner_id, agent_id)).id
+    thread = await owned_thread(session, owner_id, thread_id, lock=True)
     message = MessageRow(
         thread_id=thread.id,
         agent_id=agent_id,
@@ -1101,12 +1110,15 @@ async def post_agent_message(
     thread.next_seq += 1
     session.add(message)
     await session.flush()
+    if artifacts:
+        link_generated_artifacts(message, artifacts)
     emit(
         session,
         owner_id,
         "message.created",
         thread_id=thread.id,
         agent_id=agent_id,
+        run_id=run_id,
         payload=message_data(message),
     )
     return message

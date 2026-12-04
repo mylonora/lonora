@@ -17,7 +17,6 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from lonora_adapter_kit.types import ToolCall
 from lonora_agent.skills.loader import resources_root
 from lonora_agent.workspace_mcp import (
-    REPLY_TOOL,
     describe_tools,
     dispatch_rpc,
     rpc_error,
@@ -38,7 +37,9 @@ from lonora_db.transactions import owned_agent, owned_thread
 from lonora_security.secrets import SecretScan
 from lonora_session.idempotency import stable_id
 from lonora_tools.loader import load_tools
+from lonora_tools.runtime_control import REPLY_TOOL, OwnerReply
 from lonora_tools.terminal import owner_scan
+from pydantic import ValidationError
 from sqlalchemy import delete, select
 
 from ..cli.app import bearer
@@ -347,7 +348,13 @@ async def call_result(request: Request, run_id: str, call: ToolCall) -> dict[str
                 for message in reversed(row.execution_state.get("messages", [])):
                     if message["role"] == "tool" and message.get("tool_call_id") == call.id:
                         return cast(dict[str, Any], json.loads(message["content"]))
-                return {"ok": True, "posted": call.name == REPLY_TOOL, "run_id": run_id}
+                # Legacy device replies predate checkpointed tool results.
+                return {
+                    "ok": True,
+                    "posted": call.name == REPLY_TOOL
+                    and bool(row.model_metadata.get("result_message_id")),
+                    "run_id": run_id,
+                }
             if row.status in {"failed", "cancelled"}:
                 return {"ok": False, "code": row.error_code or "run_cancelled", "run_id": run_id}
             if row.status == "waiting_input":
@@ -398,14 +405,13 @@ async def mcp(request: Request, agent_id: str) -> Response:
         if not isinstance(name, str) or not isinstance(arguments, dict):
             return rpc_error(identity, -32602, "Invalid tool call")
         arguments = cast(dict[str, Any], arguments)
-        if name != REPLY_TOOL and name not in allowed:
+        if name not in allowed:
             return rpc_error(identity, -32602, "Tool unavailable on this device")
-        if name == REPLY_TOOL and (
-            set(arguments) != {"text"}
-            or not isinstance(arguments["text"], str)
-            or not 1 <= len(arguments["text"].strip()) <= 30000
-        ):
-            return rpc_error(identity, -32602, "A reply requires text")
+        if name == REPLY_TOOL:
+            try:
+                OwnerReply.model_validate(arguments)
+            except ValidationError:
+                return rpc_error(identity, -32602, "A reply requires text")
         if session_header is None:
             return rpc_error(identity, -32600, "Initialize the MCP session first")
         assert owner_id is not None and access is not None

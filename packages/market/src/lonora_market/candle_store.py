@@ -10,6 +10,8 @@ from lonora_db.market_snapshots import save_snapshot, snapshot_id
 from lonora_db.schema import MarketSnapshotRow
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .watch_lifecycle import candle_close_time
+
 
 async def merge_candle(
     session: AsyncSession,
@@ -84,11 +86,17 @@ async def merge_history(
     }
     existing = previous.get("candles", [])
     # Historical reads reconcile completed bars. Preserve the newest official
-    # streamed bar, which historical endpoints commonly deliver one packet behind.
+    # streamed forming bar, which historical endpoints can deliver one packet behind.
     if previous.get("stream_updated_at") and existing:
         latest = max(existing, key=lambda value: datetime.fromisoformat(value["time"]))
-        if not values or datetime.fromisoformat(latest["time"]) >= max(
-            datetime.fromisoformat(key) for key in values
+        latest_time = datetime.fromisoformat(latest["time"])
+        if (
+            not values
+            or latest_time > max(datetime.fromisoformat(key) for key in values)
+            or (
+                latest["time"] in values
+                and candle_close_time(latest_time, timeframe) > requested_at
+            )
         ):
             values[latest["time"]] = latest
     for value in existing:
@@ -98,6 +106,14 @@ async def merge_history(
     merged = sorted(values.values(), key=lambda value: datetime.fromisoformat(value["time"]))[
         -max(limit, 1) :
     ]
+    history_closed_through = max(
+        (
+            candle_close_time(value.time, timeframe)
+            for value in candles
+            if candle_close_time(value.time, timeframe) <= requested_at
+        ),
+        default=None,
+    )
     await save_snapshot(
         session,
         owner_id,
@@ -109,6 +125,10 @@ async def merge_history(
             "candles": merged,
             "limit": limit,
             "history_updated_at": utcnow().isoformat(),
+            "history_requested_at": requested_at.isoformat(),
+            "history_closed_through": history_closed_through.isoformat()
+            if history_closed_through
+            else None,
         },
         version,
     )

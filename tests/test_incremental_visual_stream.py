@@ -210,7 +210,7 @@ async def test_cancelled_publication_cannot_write_after_a_new_generation():
 
 
 @pytest.mark.asyncio
-async def test_advertised_financial_tools_do_not_suppress_an_ordinary_live_answer(
+async def test_a_turn_with_tools_holds_prose_until_it_returns_an_answer(
     model_boundary: tuple[list[tuple[str, dict[str, Any]]], AsyncMock],
 ):
     published, _ = model_boundary
@@ -233,12 +233,9 @@ async def test_advertised_financial_tools_do_not_suppress_an_ordinary_live_answe
     )
     try:
         await asyncio.wait_for(early.wait(), 1)
-        for _ in range(50):
-            if any(kind == "run.delta" for kind, _ in published):
-                break
-            await asyncio.sleep(0.01)
         assert not work.done()
-        assert "".join(data["text"] for kind, data in published if kind == "run.delta") == answer
+        assert not any(kind in {"run.delta", "run.rich_partial"} for kind, _ in published)
     finally:
         finish.set()
-        await work
+        reply, _ = await work
+    assert reply.text == answer

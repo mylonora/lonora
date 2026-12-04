@@ -4,6 +4,7 @@ from lonora_contracts.domain import ThreadCreate, utcnow
 from lonora_contracts.runs import RunRequest
 from lonora_core.run_state import (
     ACTIVE,
+    FINANCIAL_NOTICE_CALL,
     HELD_OUTCOMES,
     OUTCOME_THREAD,
     TERMINAL,
@@ -12,6 +13,7 @@ from lonora_core.run_state import (
 )
 from lonora_db.client import Database
 from lonora_db.events import emit
+from lonora_db.generated_artifacts import link_generated_artifacts, resolve_reply_artifacts
 from lonora_db.item_failures import ItemGuard, blocked
 from lonora_db.messages import message_data
 from lonora_db.rich_response import validated_rich_content
@@ -59,6 +61,12 @@ async def return_outcome(db: Database, run_id: str) -> None:
         if child is None or child.status not in {"completed", "failed", "cancelled"}:
             return
         rich_content = validated_rich_content(child.model_metadata.get("rich_content"))
+        background = may_end_silent(
+            is_background(child.trigger, child.model_metadata), child.execution_state
+        )
+        publish_result = not background or isinstance(
+            child.model_metadata.get(FINANCIAL_NOTICE_CALL), str
+        )
         # A Run stopped at its work limit completed with a report, but its work did not:
         # every consumer below reads "limited", never "completed".
         status = outcome_status(child)
@@ -148,49 +156,51 @@ async def return_outcome(db: Database, run_id: str) -> None:
                         origin
                         and origin.owner_id == ticket.owner_id
                         and origin.agent_id == child.agent_id
-                        and (child.result or rich_content)
+                        and publish_result
                     ):
-                        final = MessageRow(
-                            thread_id=origin.id,
-                            agent_id=child.agent_id,
-                            role="assistant",
-                            seq=origin.next_seq,
-                            content=child.result or "",
-                            rich_content=rich_content,
-                        )
-                        origin.next_seq += 1
-                        session.add(final)
-                        await session.flush()
-                        emit(
-                            session,
-                            ticket.owner_id,
-                            "message.created",
-                            thread_id=origin.id,
-                            agent_id=child.agent_id,
-                            run_id=child.id,
-                            payload=message_data(final),
-                        )
+                        answer, artifacts = child.result or "", []
+                        if not background:
+                            answer, artifacts = await resolve_reply_artifacts(
+                                session, ticket.owner_id, child, answer
+                            )
+                        if answer or rich_content or artifacts:
+                            final = MessageRow(
+                                thread_id=origin.id,
+                                agent_id=child.agent_id,
+                                role="assistant",
+                                seq=origin.next_seq,
+                                content=answer,
+                                rich_content=rich_content if not background else None,
+                            )
+                            origin.next_seq += 1
+                            session.add(final)
+                            await session.flush()
+                            link_generated_artifacts(final, artifacts)
+                            emit(
+                                session,
+                                ticket.owner_id,
+                                "message.created",
+                                thread_id=origin.id,
+                                agent_id=child.agent_id,
+                                run_id=child.id,
+                                payload=message_data(final),
+                            )
         returned_message: MessageRow | None = None
         await report_to_origin(session, child, rich_content)
-        # VISION 11.5: background work that may end silent in a conversation reads its
-        # helpers' outcomes out of the owner's sight: the card goes to a hidden thread of
-        # that work and reaches it only by steering, and its own reply, if any, is the
-        # owner's news. Nothing acts on an outcome of ended work that failed or was
-        # cancelled, nor on a helper that brought nothing back; a helper's failure is the
-        # work's to finish or report. A work thread keeps every outcome (it is the work's
-        # memory) and a collaboration collects every return for its synthesis.
-        hidden = bool(
+        # A helper answers its requester through steering. A work thread already
+        # serves as private execution memory; a conversation needs a separate work lane.
+        hidden = bool(parent and thread and thread.purpose != "work")
+        parent_background = bool(
             parent
-            and thread
-            and thread.purpose != "work"
             and may_end_silent(
                 is_background(parent.trigger, parent.model_metadata), parent.execution_state
             )
-            and not child.model_metadata.get("collaboration_session_id")
         )
         quiet = bool(
             hidden
             and parent
+            and parent_background
+            and not child.model_metadata.get("collaboration_session_id")
             and parent.status in TERMINAL
             and (
                 parent.status != "completed"
@@ -214,14 +224,6 @@ async def return_outcome(db: Database, run_id: str) -> None:
             session.add(message)
             await session.flush()
             returned_message = message
-            emit(
-                session,
-                thread.owner_id,
-                "message.created",
-                thread_id=target.id,
-                agent_id=child.agent_id,
-                payload=message_data(message),
-            )
             if (
                 not attach_outcome(session, parent, message, hidden)
                 and parent.status == "completed"
@@ -373,9 +375,9 @@ async def release_held_outcomes(session: AsyncSession, thread: ThreadRow, parent
             },
         ),
     )
-    if background and thread.purpose != "work":
-        # The cards are in the work's hidden thread (11.5): read before its first turn.
-        for message_id in held:
+    for message_id in held:
+        message = await session.get(MessageRow, message_id)
+        if message is not None and message.thread_id != thread.id:
             session.add(SteeringRow(run_id=continuation.id, message_id=message_id))
     parent.model_metadata = {
         key: value for key, value in parent.model_metadata.items() if key != HELD_OUTCOMES
@@ -401,8 +403,7 @@ async def live_follow_up(session: AsyncSession, parent: RunRow) -> RunRow | None
 
 
 async def outcome_thread(session: AsyncSession, parent: RunRow) -> ThreadRow:
-    """The hidden thread where background work in a conversation receives its helpers'
-    outcomes (11.5): one per Run, created when its first helper returns."""
+    """The private thread for one conversation Run's helper outcomes."""
     stored = parent.model_metadata.get(OUTCOME_THREAD)
     if isinstance(stored, str):
         found = await session.get(ThreadRow, stored, with_for_update=True)
@@ -420,7 +421,14 @@ async def outcome_thread(session: AsyncSession, parent: RunRow) -> ThreadRow:
 async def report_to_origin(
     session: AsyncSession, child: RunRow, rich_content: dict[str, Any] | None
 ) -> None:
-    """Copy a wake's non-empty result into the conversation its work thread reports to."""
+    """Deliver a reply owed to the owner in the conversation where the work started."""
+    background = may_end_silent(
+        is_background(child.trigger, child.model_metadata), child.execution_state
+    )
+    if background:
+        if not isinstance(child.model_metadata.get(FINANCIAL_NOTICE_CALL), str):
+            return
+        rich_content = None
     activation_ack = (
         await session.get(
             EffectReceiptRow,
@@ -469,6 +477,11 @@ async def report_to_origin(
                 content=public_result,
                 rich_content=rich_content if activation_ack is None else None,
             )
+            message_id = child.model_metadata.get("result_message_id")
+            if activation_ack is None and isinstance(message_id, str):
+                original = await session.get(MessageRow, message_id)
+                if original is not None and original.thread_id == source.id:
+                    final.attachment_ids = original.attachment_ids
             origin.next_seq += 1
             session.add(final)
             await session.flush()

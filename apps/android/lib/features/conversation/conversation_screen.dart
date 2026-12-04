@@ -135,8 +135,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   Store<AppState>? _store;
   StreamSubscription<LonoraEvent>? _sub;
 
-  /// This conversation's recent run and tool events, for the activity line and the avatar.
-  final _events = ValueNotifier<List<Map<String, Object?>>>(const []);
   Timer? _sideTimer;
   Timer? _filesTimer;
   Timer? _flashTimer;
@@ -248,7 +246,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     _backTimer?.cancel();
     _hide();
     _safety?.dispose();
-    _events.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -445,15 +442,9 @@ class _ConversationScreenState extends State<ConversationScreen>
   void _onEvent(LonoraEvent e) {
     if (e.threadId != _threadId || !mounted) return;
     final kind = e.kind;
-    if (kind.startsWith('run.') || kind.startsWith('tool.')) {
-      if (kind != 'run.delta') {
-        final events = [..._events.value, eventJson(e)];
-        _events.value = events.length > 250
-            ? events.sublist(events.length - 250)
-            : events;
-      }
-    }
     if (e.isStreamChunk ||
+        kind.startsWith('tool.') ||
+        kind == 'run.context_started' ||
         kind == 'run.delta' ||
         kind == 'message.reaction_updated' ||
         kind == 'thread.read' ||
@@ -833,7 +824,11 @@ class _ConversationScreenState extends State<ConversationScreen>
         group?.name ??
         (model?.title.isNotEmpty == true ? model!.title : l10n.t('inbox'));
     final threadRuns = view.runs.values
-        .where((r) => r.threadId.isEmpty || r.threadId == _threadId)
+        .where(
+          (r) =>
+              conversationRun(r) &&
+              (r.threadId.isEmpty || r.threadId == _threadId),
+        )
         .toList();
     final running = threadRuns.any((r) => r.isActive);
     final unavailable = view.error == 'thread_not_found';
@@ -937,65 +932,61 @@ class _ConversationScreenState extends State<ConversationScreen>
                       left: 0,
                       right: 0,
                       top: 0,
-                      child: ValueListenableBuilder(
-                        valueListenable: _events,
-                        builder: (context, events, _) => ConversationHeader(
-                          threadId: _threadId,
-                          title: title,
-                          agent: agent,
-                          group: group,
-                          members: members,
-                          avatarState: _avatarState(
-                            agent,
-                            threadRuns,
-                            t,
-                            view.connection,
-                            events,
-                          ),
-                          callable:
-                              agent != null && !agent.paused && !unavailable,
-                          home: widget.home,
-                          providerUsage: safety != null
-                              ? ListenableBuilder(
-                                  listenable: safety,
-                                  builder: (context, _) {
-                                    final state = safety.state;
-                                    final limit = asJson(
-                                      state?['provider_limit'],
-                                    );
-                                    final model = limit.isEmpty
-                                        ? asJson(state?['current_model'])
-                                        : limit;
-                                    final provider = asStr(model['provider']);
-                                    final account =
-                                        asString(model['account_id']) ??
-                                        (provider == chatgptProvider
-                                            ? legacyProviderAccount
-                                            : null);
-                                    if (account == null) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final backup = asJson(limit['using']);
-                                    return AccountUsageView(
-                                      provider: provider,
-                                      account: account,
-                                      agentId: agent?.id,
-                                      backup: asString(backup['model']),
-                                      ring: true,
-                                    );
-                                  },
-                                )
-                              : null,
-                          safety: safety != null && _safetyShown
-                              ? SafetyPill(
-                                  controller: safety,
-                                  onTap: () => _openSafety(agent),
-                                )
-                              : null,
-                          status: safety != null && _statusShown
-                              ? AgentStatusLine(controller: safety)
-                              : null,
+                      child: ConversationHeader(
+                        threadId: _threadId,
+                        title: title,
+                        agent: agent,
+                        group: group,
+                        members: members,
+                        avatarState: _avatarState(
+                          agent,
+                          threadRuns,
+                          t,
+                          view.connection,
                         ),
+                        callable:
+                            agent != null && !agent.paused && !unavailable,
+                        home: widget.home,
+                        providerUsage: safety != null
+                            ? ListenableBuilder(
+                                listenable: safety,
+                                builder: (context, _) {
+                                  final state = safety.state;
+                                  final limit = asJson(
+                                    state?['provider_limit'],
+                                  );
+                                  final model = limit.isEmpty
+                                      ? asJson(state?['current_model'])
+                                      : limit;
+                                  final provider = asStr(model['provider']);
+                                  final account =
+                                      asString(model['account_id']) ??
+                                      (provider == chatgptProvider
+                                          ? legacyProviderAccount
+                                          : null);
+                                  if (account == null) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  final backup = asJson(limit['using']);
+                                  return AccountUsageView(
+                                    provider: provider,
+                                    account: account,
+                                    agentId: agent?.id,
+                                    backup: asString(backup['model']),
+                                    ring: true,
+                                  );
+                                },
+                              )
+                            : null,
+                        safety: safety != null && _safetyShown
+                            ? SafetyPill(
+                                controller: safety,
+                                onTap: () => _openSafety(agent),
+                              )
+                            : null,
+                        status: safety != null && _statusShown
+                            ? AgentStatusLine(controller: safety)
+                            : null,
                       ),
                     ),
                     // The transcript fades into the canvas over the 18 dp above the composer.
@@ -1110,7 +1101,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     List<Run> runs,
     ThreadState t,
     StreamStatus connection,
-    List<Map<String, Object?>> events,
   ) {
     final active = runs.where((r) => r.isActive).toList()
       ..sort(
@@ -1123,11 +1113,9 @@ class _ConversationScreenState extends State<ConversationScreen>
         return LonoraAvatarState.connecting;
       }
       final run = active.first;
-      final phase = turnActivity(
-        runJsonFor(run, t.streams[run.id]),
-        events,
-      ).phase;
-      return activityPhaseAvatar[phase] ?? LonoraAvatarState.working;
+      return streamHasContent(t.streams[run.id])
+          ? LonoraAvatarState.writing
+          : LonoraAvatarState.thinking;
     }
     if (agent?.paused ?? false) return LonoraAvatarState.sleeping;
     return LonoraAvatarState.idle;
@@ -1479,7 +1467,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       }
       return SystemRow(text: message.content);
     }
-    if (message.role == 'tool') return ToolResultRow(message: message);
     final question = questions[message.id];
     if (question != null && question.choices.isNotEmpty) {
       return Align(
@@ -1535,8 +1522,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   /// A reply being written: the live stream (replaced by the canonical message once it is
-  /// committed), the typing bubble before any text, and the run's activity line when there is
-  /// something to say beyond "writing" (tool steps, waiting, reconnecting, an end). [run] and
+  /// committed), a typing bubble before any text, and controls when the owner can act. [run] and
   /// [stream] are the store's current ones ([_LivePreview]). [gap] is the space above it.
   Widget _preview(
     BuildContext context,
@@ -1580,58 +1566,36 @@ class _ConversationScreenState extends State<ConversationScreen>
           ? content
           : MessageBubble(sender: BubbleSender.agent, child: content);
     }
-    return ValueListenableBuilder(
-      valueListenable: _events,
-      builder: (context, events, _) {
-        final activity = turnActivity(runJsonFor(run, stream), events);
-        const quiet = {'queued', 'preparing', 'thinking', 'writing'};
-        final showLine =
-            waiting ||
-            reconnecting ||
-            !quiet.contains(activity.phase) ||
-            (view.chatPrefs.steps && activity.calls.isNotEmpty);
-        // No words yet: the agent's avatar at work, saying the phase unless the line above
-        // already does.
-        final phaseLabel = l10n.t('activity_${activity.phase}');
-        final typing = reply == null && run.isActive
-            ? WorkingRow(
-                agent: view.agents[run.agentId],
-                agentId: run.agentId,
-                state:
-                    activityPhaseAvatar[activity.phase] ??
-                    LonoraAvatarState.working,
-                label: showLine ? null : phaseLabel,
-                semanticLabel: phaseLabel,
-              )
-            : null;
-        // A line with steps to open stands 48 dp around its 38 dp content, like the
-        // transcript's tappable event rows: the gap above gives those 5 dp back.
-        final tappableLine =
-            showLine && view.chatPrefs.steps && activity.calls.isNotEmpty;
-        return Padding(
-          padding: EdgeInsets.only(
-            top: tappableLine ? math.max(0, gap - 5) : gap,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showLine)
-                ActivityLine(
-                  run: run,
-                  stream: stream,
-                  events: events,
-                  connection: view.connection,
-                  steps: view.chatPrefs.steps,
-                  stepsOpen: view.chatPrefs.stepsOpen,
-                  actions: actions,
-                ),
-              ?reply,
-              ?typing,
-            ],
-          ),
-        );
-      },
+    final showLine = waiting || reconnecting;
+    final queued = run.status == 'queued';
+    final phaseLabel = l10n.t(
+      queued ? 'activity_queued' : 'activity_preparing',
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showLine)
+            ActivityLine(
+              run: run,
+              connection: view.connection,
+              actions: actions,
+            ),
+          ?reply,
+          if (reply == null && run.isActive)
+            WorkingRow(
+              agent: view.agents[run.agentId],
+              agentId: run.agentId,
+              state: queued
+                  ? LonoraAvatarState.waiting
+                  : LonoraAvatarState.thinking,
+              label: showLine ? null : phaseLabel,
+              semanticLabel: phaseLabel,
+            ),
+        ],
+      ),
     );
   }
 

@@ -22,6 +22,7 @@ from lonora_contracts.domain import MessageCreate
 from lonora_contracts.model_routing import ModelSelection
 from lonora_contracts.runs import Lease, RunRequest
 from lonora_contracts.tasks import TaskCreate, TaskStep
+from lonora_core.run_state import OUTCOME_THREAD
 from lonora_core.user_error import ToolRefusal
 from lonora_db.boards import BoardRepository
 from lonora_db.client import Database
@@ -31,8 +32,10 @@ from lonora_db.schema import EventRow, MessageRow, OwnerProfileRow, RunRow, Tick
 from lonora_db.tasks import create_task, get_task, snapshot
 from lonora_db.tickets import TicketRepository
 from lonora_gateway.attention import candidate
+from lonora_security.secrets import SecretScan
 from lonora_tools.base import Tool
 from lonora_tools.context import ToolContext
+from lonora_tools.loader import load_tools
 from lonora_tools.registry import ToolRegistry
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -186,12 +189,16 @@ async def test_mutations_are_barriers_with_single_intent_markers(
     log: list[str] = []
     holder: list[ToolContext] = []
     marker: dict[str, Any] = {}
+    read_started = {n: asyncio.Event() for n in range(1, 5)}
 
     async def read(_: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-        log.append(f"start:{args['n']}")
-        await asyncio.sleep(0.03)
-        log.append(f"end:{args['n']}")
-        return {"n": args["n"]}
+        n = args["n"]
+        log.append(f"start:{n}")
+        read_started[n].set()
+        companion = n + 1 if n in {1, 3} else n - 1
+        await asyncio.wait_for(read_started[companion].wait(), timeout=10)
+        log.append(f"end:{n}")
+        return {"n": n}
 
     async def write(_: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         log.append("start:write")
@@ -479,6 +486,7 @@ async def test_limited_ticket_and_peer_work_is_never_projected_as_completed(
             RunRequest(thread_id=thread, agent_id=agent, trigger="user", prompt="Delegate"),
         )
         parent.status = "running"
+        parent_id = parent.id
         child = await session.get(RunRow, started["id"])
         assert child is not None
         child.parent_run_id = parent.id
@@ -515,27 +523,27 @@ async def test_limited_ticket_and_peer_work_is_never_projected_as_completed(
         assert row.payload["status"] == "waiting"
         assert row.state["exit_reason"] == "tool_round_limit"
         assert row.state["result"] == "I reconciled 3 of 40 accounts before stopping."
+        parent = await session.get(RunRow, parent_id)
+        assert parent is not None
+        outcome_thread_id = parent.model_metadata[OUTCOME_THREAD]
+        assert outcome_thread_id != thread
         returned = await session.scalar(
             select(MessageRow).where(
-                MessageRow.thread_id == thread, MessageRow.content.like("<peer_outcome%")
+                MessageRow.thread_id == outcome_thread_id,
+                MessageRow.content.like("<peer_outcome%"),
             )
         )
         assert returned is not None and "status='limited'" in returned.content
-        # What the owner sees is filtered where it is written (it replaced the unused
-        # history_visibility helper): a ticket run posts no answer to its thread, and no
-        # tool result becomes a message.
-        roles = (
+        visible = (
             await session.scalars(
-                select(MessageRow.role).where(MessageRow.thread_id.in_([ticket_thread, thread]))
+                select(MessageRow).where(MessageRow.thread_id.in_([ticket_thread, thread]))
             )
         ).all()
-        assert "tool" not in roles
-        posted = await session.scalar(
-            select(MessageRow.id).where(
-                MessageRow.thread_id == ticket_thread, MessageRow.role == "assistant"
-            )
+        assert all(message.role != "tool" for message in visible)
+        assert all(not message.content.startswith("<peer_outcome") for message in visible)
+        assert all(
+            message.role != "assistant" for message in visible if message.thread_id == ticket_thread
         )
-        assert posted is None
     # Starting the ticket again is possible: it is not left "working".
     assert (await start_ticket(db, owner, ticket_id))["trigger"] == "tickets"
 
@@ -671,6 +679,50 @@ async def task_run(fixture: Fixture, request: TaskCreate) -> tuple[ToolContext, 
 
 
 @pytest.mark.asyncio
+async def test_background_review_posts_only_the_selected_update_once(
+    task_db: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, owner, _, origin = task_db
+    context, _ = await task_run(
+        task_db, TaskCreate(title="Keep this responsibility", completion_mode="continuous")
+    )
+    context.scans["owner"] = SecretScan({})
+    update = "The earlier plan no longer fits. I am reviewing other opportunities."
+    model = Script(
+        *[
+            ModelReply(
+                text="Analysis for my own use.",
+                tool_calls=[
+                    ToolCall(
+                        id=identifier,
+                        name="reply_to_owner",
+                        arguments={"text": update, "dedupe_key": "plan-superseded"},
+                    )
+                ],
+            )
+            for identifier in ("publish", "repeat")
+        ],
+        ModelReply(
+            text="Private scheduling discussion.",
+            tool_calls=[
+                ToolCall(
+                    id="review",
+                    name="task_wait",
+                    arguments={"kind": "timer", "seconds": 90},
+                )
+            ],
+        ),
+    )
+    monkeypatch.setattr("lonora_agent.tool_loop.model_turn", model)
+    tools = load_tools().tools
+    await execute_run(context, ToolRegistry([tools["reply_to_owner"], tools["task_wait"]]), 120, 8)
+    assert (await saved_run(context)).status == "waiting_takeover"
+    async with db.sessions() as session:
+        visible = await history(session, owner, origin)
+        assert [row.content for row in visible if row.role == "assistant"] == [update]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("request_body", "reason", "truth"),
     [
@@ -708,7 +760,7 @@ async def test_unfinished_task_gets_bounded_nudges_then_owner_attention_not_fail
     question = run.execution_state["input_requests"][-1]
     # The runtime's known truth leads; the held completion claim is only a report.
     assert question["status"] == "pending" and question["question"].startswith(truth)
-    assert question["question"].endswith("Latest report: I looked at gold and it is done.")
+    assert "I looked at gold and it is done." not in question["question"]
     async with db.sessions() as session:
         task = await get_task(session, owner, task_id)
         projected = await snapshot(session, task)

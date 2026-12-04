@@ -3,7 +3,10 @@
 from datetime import datetime, timedelta
 from typing import Any
 
+from lonora_contracts.market import Candle
 from lonora_contracts.market_watch import Watch
+
+CANDLE_MODES = frozenset({"candle_update", "candle_close"})
 
 
 def candle_close_time(opened_at: datetime, timeframe: str) -> datetime:
@@ -14,6 +17,25 @@ def candle_close_time(opened_at: datetime, timeframe: str) -> datetime:
     from .health import timeframe_age_seconds
 
     return opened_at + timedelta(seconds=timeframe_age_seconds(timeframe) / 2)
+
+
+def closed_watch_candles(
+    candles: list[Candle],
+    timeframe: str,
+    now: datetime,
+    history_closed_through: datetime | None = None,
+) -> list[Candle]:
+    if not candles:
+        return []
+    # A cached forming packet does not become final as the worker's clock advances.
+    # A successor bar or a direct broker history read after the boundary proves closure.
+    available_at = max(
+        (bar.time for bar in candles if bar.time <= now),
+        default=min(candles[-1].time, now),
+    )
+    if history_closed_through is not None:
+        available_at = max(available_at, min(history_closed_through, now))
+    return [bar for bar in candles if candle_close_time(bar.time, timeframe) <= available_at]
 
 
 def advance_watch(

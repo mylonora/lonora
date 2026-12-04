@@ -7,6 +7,7 @@ from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall, ToolDef
 from lonora_contracts.domain import new_id
 from lonora_contracts.model_routing import Capability, ModelSelection
 from lonora_core.public_reply import redact_private_reply
+from lonora_core.user_error import LonoraError
 from lonora_llm_usage.models import UsageRecord
 from lonora_llm_usage.store import save_usage
 from lonora_tools.context import ToolContext
@@ -18,7 +19,7 @@ from .context.financial_result import (
     unsettled_wait_result,
     unverified_financial_result,
 )
-from .context.image_observations import prepare_image_observations
+from .context.image_observations import prepare_image_observations, without_optional_pixels
 from .context.team import clock_block, refresh_routing_context
 from .failure_view import failure_view
 from .progress import progress
@@ -42,6 +43,7 @@ async def model_turn(
     context_view: Callable[[list[ModelMessage]], list[ModelMessage]] | None = None,
     input_scale: float = 1.0,
     quiet: bool = False,
+    private_result: bool = False,
 ) -> tuple[ModelReply, ModelSelection]:
     """One model request. ``resolve_calls`` turns stable bridge calls into the
     real calls before the financial-truth gates below and before the loop sees
@@ -51,9 +53,9 @@ async def model_turn(
     only; every gate below still reads the complete canonical ``messages``.
     The router tries the Run's chosen model, then this Agent's own model choice;
     ``input_scale`` is the Run's admission scale after a provider-proven context
-    overflow. A ``quiet`` turn belongs to background work that may end silent
-    (VISION 11.5): its reply is never streamed as a preview, so it exists only as its
-    final Message, and the provider may end it with an empty reply.
+    overflow. A ``quiet`` turn belongs to background work and may end without
+    output. Preview only a tool-free public report: text beside possible calls
+    is private until the runtime accepts a final answer or an explicit update.
     """
     preparation_started = monotonic()
     stage_started = preparation_started
@@ -105,6 +107,7 @@ async def model_turn(
         context, request_messages
     )
     prepared("image_observations")
+    requested_capability = capability
     if any(message.images for message in request_messages):
         capability = Capability.VISION
     turn_id = new_id()
@@ -115,6 +118,7 @@ async def model_turn(
     incremental_allowed = not unverified_financial_result(
         messages, context.locale
     ) and not unsettled_wait_result(messages, context.locale)
+    preview = not quiet and not private_result and not tools and incremental_allowed
     streaming = PublicStream(set(), public_ids, enabled=incremental_allowed)
     projector = VisualReplyProjector(context, messages)
     request_started = monotonic()
@@ -163,7 +167,7 @@ async def model_turn(
         nonlocal first_text_ms
         if chunk and first_text_ms is None:
             first_text_ms = round((monotonic() - request_started) * 1000, 2)
-        if not quiet:
+        if preview:
             await publication.offer(chunk)
 
     async def attempt(selection: ModelSelection) -> None:
@@ -172,12 +176,14 @@ async def model_turn(
         turn_id = new_id()
         streaming = PublicStream(set(), public_ids, enabled=incremental_allowed)
         projector = VisualReplyProjector(context, messages)
-        await progress(
-            context,
-            "run.reply_started",
-            {"turn_id": turn_id, "provider": selection.provider, "model": selection.model},
-        )
-        stream_started = True
+        stream_started = False
+        if preview:
+            await progress(
+                context,
+                "run.reply_started",
+                {"turn_id": turn_id, "provider": selection.provider, "model": selection.model},
+            )
+            stream_started = True
         publication = publication_for(turn_id, streaming, projector)
 
     try:
@@ -186,22 +192,40 @@ async def model_turn(
             complete = partial(complete, run_preference=profile)
         programs = getattr(context, "workspace_programs", None)
         if programs is not None:
-            programs.settle(messages, request_messages)
-            complete = partial(complete, workspace_adapter=programs.adapter)
-        reply, selection = await complete(
-            capability,
-            # Failures in words: the canonical ``messages`` keep their codes for the gates.
-            failure_view(request_messages),
-            tools,
-            on_delta=delta,
-            on_attempt=attempt,
-            owner_id=context.owner_id,
-            agent_id=context.agent_id,
-            input_scale=input_scale,
-            # A subagent started on a chosen model asks it first.
-            run_choice=getattr(context, "run_model", None),
-            allow_empty=quiet,
-        )
+            complete = partial(
+                complete, workspace_adapter=partial(programs.adapter, results=messages)
+            )
+
+        async def route_turn() -> tuple[ModelReply, ModelSelection]:
+            return await complete(
+                capability,
+                # Failures in words: the canonical ``messages`` keep their codes for the gates.
+                failure_view(request_messages),
+                tools,
+                on_delta=delta,
+                on_attempt=attempt,
+                owner_id=context.owner_id,
+                agent_id=context.agent_id,
+                input_scale=input_scale,
+                # A subagent started on a chosen model asks it first.
+                run_choice=getattr(context, "run_model", None),
+                allow_empty=quiet,
+            )
+
+        try:
+            reply, selection = await route_turn()
+        except LonoraError as error:
+            if (
+                requested_capability is Capability.VISION
+                or capability is not Capability.VISION
+                or error.code not in {"model_lacks_vision", "model_not_configured"}
+                or (text_request := without_optional_pixels(request_messages)) is None
+            ):
+                raise
+            request_messages, capability = text_request, requested_capability
+            image_diagnostics["not_supplied"] = image_diagnostics["available"]
+            image_diagnostics.update(available=0, bytes=0)
+            reply, selection = await route_turn()
         provider_total_ms = round((monotonic() - request_started) * 1000, 2)
         await publication.finish()
     except BaseException:
@@ -239,7 +263,7 @@ async def model_turn(
     # The gates read every proposed target, including a bridge call that did
     # not resolve (it fails without dispatching) and calls in a tool-less turn.
     proposed = set[str]().union(*(proposed_names(call) for call in reply.tool_calls))
-    if reply.tool_calls or unverified or proposed:
+    if quiet or private_result or reply.tool_calls or unverified or proposed:
         # A suggestion belongs to a final conversational answer only.
         suggested_reply = None
     if proposed & FINANCIAL_CALLS:
@@ -307,7 +331,7 @@ async def model_turn(
         stream_started = True
         streaming.sent = ""
     remaining = reply.text[len(streaming.sent) :]
-    if remaining and not quiet:
+    if remaining and preview and not reply.tool_calls:
         await ensure_stream()
         await progress(context, "run.delta", {"turn_id": turn_id, "text": remaining})
     return reply, selection

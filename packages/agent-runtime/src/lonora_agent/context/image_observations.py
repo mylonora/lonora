@@ -25,7 +25,7 @@ def requested_observations(
             call = calls.get(result.tool_call_id or "")
             if (
                 call is None
-                or call.name != "artifact_read"
+                or call.name not in {"artifact_read", "chart_snapshot"}
                 or call.arguments.get("view_image") is not True
             ):
                 continue
@@ -40,7 +40,12 @@ def requested_observations(
             if body.get("ok") is not True or not isinstance(descriptor, dict):
                 continue
             descriptor = cast(dict[str, Any], descriptor)
-            if descriptor.get("artifact_id") != call.arguments.get("artifact_id"):
+            artifact_id = (
+                call.arguments.get("artifact_id")
+                if call.name == "artifact_read"
+                else body.get("id")
+            )
+            if descriptor.get("artifact_id") != artifact_id:
                 continue
             if not isinstance(descriptor.get("artifact_id"), str) or not isinstance(
                 descriptor.get("sha256"), str
@@ -64,6 +69,26 @@ def requested_observations(
         seen.add(identity)
         selected.append((index, call_id, descriptor))
     return list(reversed(selected))
+
+
+def without_optional_pixels(messages: list[ModelMessage]) -> list[ModelMessage] | None:
+    """Keep the evidence labels when a tool requested pixels and no vision route exists."""
+    images = [message for message in messages if message.images]
+    if not images or any(message.context_origin != "tool_observation" for message in images):
+        return None  # The owner's own image is still required by this request.
+    return [
+        message.model_copy(
+            update={
+                "images": [],
+                "content": "Image inspection is unavailable for this request. "
+                "Use any structured evidence supplied by the tool.\n"
+                + message.content.replace('"status": "available"', '"status": "unavailable"'),
+            }
+        )
+        if message.images
+        else message
+        for message in messages
+    ]
 
 
 async def prepare_image_observations(

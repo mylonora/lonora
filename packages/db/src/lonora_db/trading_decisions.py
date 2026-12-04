@@ -8,23 +8,38 @@ from typing import Any
 
 from lonora_contracts.trading_decision import TradingDecision
 from lonora_core.user_error import LonoraError
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .events import emit
-from .schema import EffectReceiptRow, EventRow
+from .schema import EffectReceiptRow, EventRow, RunRow
 
 DECISION_KIND = "trading.decision_recorded"
 
 
 async def store_decision(
-    session: AsyncSession, decision: TradingDecision, *, thread_id: str, intent: str
+    session: AsyncSession,
+    decision: TradingDecision,
+    *,
+    thread_id: str,
+    intent: str,
+    run: RunRow | None = None,
+    operational: bool = False,
 ) -> TradingDecision:
     receipt = await session.get(EffectReceiptRow, "decision:" + decision.id)
     if receipt:
         if receipt.result.get("intent") != intent:
             raise LonoraError("decision_intent_conflict", 409)
         return TradingDecision.model_validate(receipt.result["decision"])
+    prior = (
+        await current_decision(
+            session, decision.owner_id, run, decision.account_id, decision.symbol
+        )
+        if run is not None and operational
+        else None
+    )
+    if prior:
+        decision = decision.model_copy(update={"supersedes_id": prior.id})
     data = decision.model_dump(mode="json")
     emit(
         session,
@@ -33,12 +48,43 @@ async def store_decision(
         thread_id=thread_id,
         agent_id=decision.agent_id,
         run_id=decision.run_id,
-        payload={"decision": data},
+        payload={
+            "decision": data,
+            "operational": operational,
+            "task_id": run.model_metadata.get("task_id") if operational and run else None,
+        },
     )
     session.add(
         EffectReceiptRow(key="decision:" + decision.id, result={"intent": intent, "decision": data})
     )
     return decision
+
+
+async def current_decision(
+    session: AsyncSession, owner_id: str, run: RunRow, account_id: str, symbol: str
+) -> TradingDecision | None:
+    """The latest decision in this Run, its durable Task, or overlapping agent work."""
+    related = [EventRow.created_at >= run.created_at]
+    task_id = run.model_metadata.get("task_id")
+    if isinstance(task_id, str) and task_id:
+        related.append(EventRow.payload["task_id"].as_string() == task_id)
+    row = await session.scalar(
+        select(EventRow)
+        .where(
+            EventRow.owner_id == owner_id,
+            EventRow.kind == DECISION_KIND,
+            EventRow.agent_id == run.agent_id,
+            EventRow.payload["decision"]["account_id"].as_string() == account_id,
+            EventRow.payload["decision"]["symbol"].as_string() == symbol,
+            or_(
+                EventRow.run_id == run.id,
+                and_(EventRow.payload["operational"].as_boolean().is_(True), or_(*related)),
+            ),
+        )
+        .order_by(EventRow.cursor.desc())
+        .limit(1)
+    )
+    return TradingDecision.model_validate(row.payload["decision"]) if row else None
 
 
 async def read_decision(session: AsyncSession, owner_id: str, decision_id: str) -> TradingDecision:
@@ -133,6 +179,7 @@ def decision_summary(decision: TradingDecision) -> dict[str, Any]:
             "timeframe",
             "action",
             "requested_action",
+            "supersedes_id",
             "summary",
             "gate_codes",
         )

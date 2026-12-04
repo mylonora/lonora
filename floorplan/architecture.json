@@ -26,7 +26,7 @@
     { "id": "backend-libs", "label": "Server building blocks", "kind": "library", "summary": "The shared Python pieces the server and worker are built from, grouped by what they do." },
 
     { "id": "backend-libs.agent", "parent": "backend-libs", "label": "Agent engine", "kind": "library", "summary": "Runs each agent: its reasoning loop, its memory and its scheduled routines." },
-    { "id": "backend-libs.agent.runtime", "parent": "backend-libs.agent", "label": "Agent runner", "kind": "library", "summary": "Runs an agent's reasoning loop, supplies its built-in skills and carries out what it decides.", "paths": ["packages/agent-runtime"] },
+    { "id": "backend-libs.agent.runtime", "parent": "backend-libs.agent", "label": "Agent runner", "kind": "library", "summary": "Runs the agent's reasoning loop, restores its ongoing work and publishes the owner updates it selects.", "paths": ["packages/agent-runtime"] },
     { "id": "backend-libs.agent.memory", "parent": "backend-libs.agent", "label": "Memory", "kind": "library", "summary": "What each agent remembers between conversations.", "paths": ["packages/memory"] },
     { "id": "backend-libs.agent.automation", "parent": "backend-libs.agent", "label": "Scheduled routines", "kind": "library", "summary": "Work agents do on a schedule, without being asked each time.", "paths": ["packages/automation"] },
 
@@ -39,7 +39,7 @@
     { "id": "backend-libs.voice", "parent": "backend-libs", "label": "Voice", "kind": "library", "summary": "Live spoken conversations with an agent.", "paths": ["packages/voice"] },
 
     { "id": "backend-libs.trading", "parent": "backend-libs", "label": "Trading & markets", "kind": "library", "summary": "Places and reconciles trades, reads market data, and draws the charts." },
-    { "id": "backend-libs.trading.trading", "parent": "backend-libs.trading", "label": "Trading", "kind": "library", "summary": "Places and reconciles trades, with the on/off and emergency-stop controls.", "paths": ["packages/trading"] },
+    { "id": "backend-libs.trading.trading", "parent": "backend-libs.trading", "label": "Trading", "kind": "library", "summary": "Checks broker economics and permissions, submits authorized orders and reconciles their results.", "paths": ["packages/trading"] },
     { "id": "backend-libs.trading.market", "parent": "backend-libs.trading", "label": "Market data", "kind": "library", "summary": "Reads prices and market information.", "paths": ["packages/market"] },
     { "id": "backend-libs.trading.charts", "parent": "backend-libs.trading", "label": "Charts", "kind": "library", "summary": "Draws the market and trading charts.", "paths": ["packages/charts"] },
 

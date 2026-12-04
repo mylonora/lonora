@@ -5,10 +5,11 @@ import asyncio
 from check_streaming import Fixture
 from lonora_agent.collaboration.outcome_return import return_outcome
 from lonora_contracts.domain import AgentUpdate, MessageCreate
+from lonora_core.run_state import OUTCOME_THREAD
 from lonora_db.agents import update_agent
 from lonora_db.collaboration import current_session
 from lonora_db.messages import send_message
-from lonora_db.schema import CollaborationSessionRow, RunRow
+from lonora_db.schema import CollaborationSessionRow, MessageRow, RunRow
 
 
 async def main():
@@ -49,11 +50,15 @@ async def main():
             await return_outcome(fixture.runtime.db, identifier)
         messages = (await fixture.client.get(f"/api/threads/{thread['id']}/messages")).json()
         guest = [m for m in messages if m["agent_id"] == first["id"]]
-        assert len(guest) == 1 and "Actual peer evidence" in guest[0]["content"]
+        assert not guest
         async with fixture.runtime.db.sessions() as session, session.begin():
             row = await session.get(CollaborationSessionRow, session_id)
             assert row and row.state["status"] == "synthesizing"
-            assert row.state["participants"][0]["source_message_id"] == guest[0]["id"]
+            parent = await session.get(RunRow, sent["run_ids"][0])
+            assert parent is not None
+            guest = await session.get(MessageRow, row.state["participants"][0]["source_message_id"])
+            assert guest is not None and guest.thread_id == parent.model_metadata[OUTCOME_THREAD]
+            assert guest.agent_id == first["id"] and "Actual peer evidence" in guest.content
             assert row.state["participants"][1]["result"] == ""
             all_message = await send_message(
                 session,

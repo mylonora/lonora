@@ -26,6 +26,64 @@ async def same_call(context: Any, identity: str, name: str, **arguments: Any) ->
 
 
 @pytest.mark.asyncio
+async def test_entry_records_follow_the_current_decision_without_blocking_exits() -> None:
+    database()
+    from check_streaming import Fixture
+    from lonora_core.user_error import LonoraError
+    from lonora_db.trading_mode import set_trading_mode
+
+    fixture = await Fixture().open()
+    connection = ""
+    try:
+        connection = await simulation(fixture, [])
+        agent = await fixture.agent("Decision coherence", supervised=True)
+        context = await fixture.lease(await fixture.run(agent, await fixture.conversation(agent)))
+        market = {"account_id": connection, "symbol": "XAUUSD"}
+        entry = {
+            **market,
+            "action": "buy",
+            "volume": "0.1",
+            "tolerance": "0.25",
+            "reason": "A fixture decision",
+        }
+
+        async def record(choice: str) -> dict[str, Any]:
+            return await call(
+                context,
+                "market_decision_record",
+                **market,
+                timeframe="5m",
+                action=choice,
+                summary="A fixture decision",
+            )
+
+        wait = await record("WAIT")
+        with pytest.raises(LonoraError, match="trade_decision_conflict"):
+            await call(context, "trade_execute", **entry)
+
+        async with fixture.runtime.db.sessions() as session, session.begin():
+            await set_trading_mode(session, fixture.owner, agent["id"], "full", by="owner_tap")
+        blocked = await same_call(context, "entry-before-review", "trade_execute", **entry)
+        assert blocked["status"] == "failed" and blocked["code"] == "trade_decision_conflict"
+        assert blocked["details"]["send_state"] == "not_sent"
+        assert blocked["details"]["admission_block"]["decision_id"] == wait["id"]
+
+        buy = await record("BUY")
+        assert buy["supersedes_id"] == wait["id"]
+        assert await same_call(context, "entry-before-review", "trade_execute", **entry) == blocked
+        opened = await call(context, "trade_execute", **entry, key="revised-entry")
+        assert opened["status"] == "confirmed"
+        assert opened["details"]["execution"]["decision_id"] == buy["id"]
+
+        await record("WAIT")
+        closed = await call(context, "trade_close_positions", **market)
+        assert [result["status"] for result in closed["results"]] == ["confirmed"]
+    finally:
+        await retire(fixture, connection)
+        await fixture.close()
+
+
+@pytest.mark.asyncio
 async def test_full_closes_its_own_positions_without_a_card_and_never_extends_a_replay() -> None:
     database()
     from check_streaming import Fixture

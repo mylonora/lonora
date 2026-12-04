@@ -49,11 +49,12 @@ from typing import Any
 from lonora_contracts.account import Order, Position
 from lonora_contracts.trading import UNRESOLVED_STATUSES, TradeRequest
 from lonora_core.user_error import LonoraError
-from lonora_db.schema import TradingJournalRow
+from lonora_db.schema import RunRow, TradingJournalRow
+from lonora_db.trading_decisions import current_decision
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .exposure import direction
+from .exposure import ENTRY_ACTIONS, direction
 
 
 class AdmissionBlocked(LonoraError):
@@ -76,6 +77,33 @@ LOCK_FREE_BLOCKING = frozenset({"ambiguous"})
 def may_reduce_risk(request: TradeRequest) -> bool:
     """Cheap pre-read test; the decision itself needs the current broker target."""
     return request.action in REDUCING_ACTIONS
+
+
+async def require_entry_decision(
+    session: AsyncSession,
+    owner_id: str,
+    run: RunRow,
+    request: TradeRequest,
+    *,
+    expected: list[str | None] | None = None,
+) -> str | None:
+    """An entry cannot contradict the agent's own current decision for this market."""
+    if request.action not in ENTRY_ACTIONS:
+        return None
+    decision = await current_decision(session, owner_id, run, request.account_id, request.symbol)
+    if decision and decision.requested_action != direction(request.action).upper():
+        raise AdmissionBlocked(
+            "trade_decision_conflict",
+            {"decision_id": decision.id, "recorded_action": decision.requested_action},
+        )
+    decision_id = decision.id if decision else None
+    if (decision is not None and decision.run_id != run.id) or (
+        expected and any(decision_id != prior for prior in expected)
+    ):
+        raise AdmissionBlocked(
+            "trade_decision_superseded", {"decision_id": decision_id, "expected": expected}
+        )
+    return decision_id  # Without a record, the exact request expresses the choice.
 
 
 def net_position_volume(positions: Iterable[Position], symbol: str) -> Decimal | None:

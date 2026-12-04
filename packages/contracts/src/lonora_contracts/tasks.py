@@ -62,11 +62,27 @@ class TaskCreate(Contract):
         return self
 
 
+class TaskReview(Contract):
+    plan_revision: int = Field(ge=1)
+    understanding: str = Field(min_length=1, max_length=4000)
+    plan: str = Field(default="", max_length=4000)
+    reassess_when: str = Field(default="", max_length=1600)
+    evidence_call_ids: list[str] = Field(default_factory=list[str], max_length=16)
+
+
+class RecordedTaskReview(TaskReview):
+    run_id: str
+    call_id: str
+    reviewed_at: str
+
+
 class TaskState(Contract):
     schema_version: Literal[1] = 1
     origin_thread_id: str
+    origin_message_id: str | None = None
     completion_mode: TaskCompletionMode = "finite"
     status: TaskStatus = "queued"
+    completed_by_owner: bool = False
     phase: str = "queued"
     waiting_reason: str | None = None
     steps: list[TaskStep] = Field(default_factory=list[TaskStep], max_length=50)
@@ -79,6 +95,7 @@ class TaskState(Contract):
     failure: TaskFailure | None = None
     due_at: str | None = None
     completion_criteria: str = Field(default="", max_length=2000)
+    review: RecordedTaskReview | None = None
 
 
 class TaskInspect(Contract):
@@ -109,10 +126,27 @@ class TaskStepUpdate(Contract):
 class TaskWait(Contract):
     kind: Literal["watch", "broker_recovery", "timer"]
     source_id: str | None = Field(default=None, min_length=1, max_length=80)
+    source_ids: list[str] = Field(
+        default_factory=list[str],
+        max_length=16,
+        description="Additional owned market watches that can wake the same work.",
+    )
     seconds: int = Field(default=60, ge=5, le=604800)
+    reassess_after_seconds: int | None = Field(
+        default=None,
+        ge=5,
+        le=604800,
+        description="Optional timed reassessment even if the selected source has not fired.",
+    )
 
     @model_validator(mode="after")
     def source_required(self) -> "TaskWait":
-        if self.kind != "timer" and not self.source_id:
+        if self.source_ids and self.kind != "watch":
+            raise ValueError("task_wait_sources_require_watch")
+        if self.kind != "timer" and not (self.source_id or self.source_ids):
             raise ValueError("task_wait_source_required")
+        if any(not identifier or len(identifier) > 80 for identifier in self.source_ids):
+            raise ValueError("task_wait_source_invalid")
+        if self.kind == "timer" and self.reassess_after_seconds is not None:
+            raise ValueError("task_wait_timer_uses_seconds")
         return self

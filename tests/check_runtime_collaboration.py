@@ -25,6 +25,7 @@ from lonora_db.schema import (
     CollaborationSessionRow,
     EventRow,
     MessageRow,
+    PeerMessageRow,
     RunRow,
     SteeringRow,
     TradingJournalRow,
@@ -242,7 +243,18 @@ async def fan_in() -> None:
                 .select_from(MessageRow)
                 .where(MessageRow.thread_id == thread["id"], MessageRow.content == "Read source A")
             )
-        assert asked == 5 and written == 1
+            requests = list(
+                await session.scalars(
+                    select(PeerMessageRow).where(
+                        PeerMessageRow.owner_id == f.owner,
+                        PeerMessageRow.payload["requester_run_id"].as_string() == parent["id"],
+                    )
+                )
+            )
+        assert asked == 5 and written == 0
+        assert sorted(row.payload["task"] for row in requests) == [
+            "Read source " + source for source in "ABCDE"
+        ]
         # The requester ends its turn before any helper answers.
         async with f.runtime.db.sessions() as session, session.begin():
             assert await complete_run(session, context.lease, "Asked A to E.", {})

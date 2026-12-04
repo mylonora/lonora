@@ -313,6 +313,18 @@ class FakeTerminal:
         self.called("get_positions")
         return [self.priced(position) for position in self.positions]
 
+    async def calculate_margin(self, order: dict[str, Any]) -> dict[str, float]:
+        self.called("calculate_margin")
+        symbol = order["symbol"]
+        _, _, contract, _, _, base, _ = self.market(symbol)
+        units = Decimal(str(order["volume"])) * contract
+        notional = (
+            units
+            if base == "USD"
+            else self.to_account(symbol, units * Decimal(str(order["openPrice"])))
+        )
+        return {"margin": float(notional / 200)}
+
     async def get_orders(self) -> list[dict[str, Any]]:
         self.called("get_orders")
         return [dict(order) for order in self.orders]

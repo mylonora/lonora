@@ -428,9 +428,10 @@ async def test_a_failed_background_run_leaves_nothing_in_the_conversation():
 
 
 @pytest.mark.asyncio
-async def test_a_background_reply_with_news_is_posted_whole_without_a_preview():
+async def test_a_background_report_reaches_chat_only_when_selected():
     database()
     from check_streaming import Fixture
+    from lonora_tools.runtime_control import reply_to_owner
 
     fixture = await Fixture().open()
     try:
@@ -442,14 +443,22 @@ async def test_a_background_reply_with_news_is_posted_whole_without_a_preview():
         await execute(fixture, watch, complete)
         row = await reload(fixture, watch.id)
         assert row.status == "completed" and row.result == news
-        assert await contents(fixture, conversation) == [news]
+        assert await contents(fixture, conversation) == []
         assert not await run_events(fixture, watch.id, "run.delta", "run.rich_partial")
-        # The owner's own request still streams its preview.
+        update = await make_run(fixture, agent, conversation, "watch")
+        context = await fixture.lease(
+            {"id": update.id, "agent_id": update.agent_id, "thread_id": update.thread_id}
+        )
+        sent = await reply_to_owner(context.for_call("selected-update"), {"text": news})
+        assert sent["posted"] is True
+        assert await contents(fixture, conversation) == [news]
+        assert not await run_events(fixture, update.id, "run.delta", "run.rich_partial")
+        # A direct question still gets its own final answer.
         asked = await fixture.run(agent, {"id": conversation})
         user_run = await reload(fixture, asked["id"])
         complete, _ = router("Gold is at 2,401.", delta="Gold is at 2,401.")
         await execute(fixture, user_run, complete)
-        assert await run_events(fixture, user_run.id, "run.delta")
+        assert await contents(fixture, conversation) == [news, "Gold is at 2,401."]
     finally:
         await fixture.close()
 
@@ -621,8 +630,8 @@ async def test_the_owner_writing_to_a_background_run_ends_its_silence():
         assert len(requests) == 2 and said(requests[1:], NO_ANSWER)
         row = await reload(fixture, run["id"])
         assert row.status == "completed" and row.execution_state["owner_spoke"] is True
-        # The owner is waiting on this answer, so it streams like an owner turn.
-        assert await run_events(fixture, run["id"], "run.delta")
+        # The owner's answer lifts silence without publishing tool-enabled drafts.
+        assert not await run_events(fixture, run["id"], "run.delta")
         assert await contents(fixture, conversation["id"]) == [
             QUESTION,
             "أبقِها",
@@ -768,6 +777,7 @@ async def test_a_work_thread_message_is_never_sent_to_a_channel():
     from lonora_agent.collaboration.outcome_return import return_outcome
     from lonora_db.schema import IntegrationRow
     from lonora_gateway.event_dispatch import dispatch_channels
+    from lonora_tools.runtime_control import reply_to_owner
 
     fixture = await Fixture().open()
     channel_id = ""
@@ -809,7 +819,14 @@ async def test_a_work_thread_message_is_never_sent_to_a_channel():
             report = await make_run(
                 fixture, agent, work, "routine", metadata={"origin_thread_id": conversation}
             )
-            await ended(fixture, report, result="Gold 2,412: no setup yet.")
+            context = await fixture.lease(
+                {"id": report.id, "agent_id": report.agent_id, "thread_id": report.thread_id}
+            )
+            sent_reply = await reply_to_owner(
+                context.for_call("selected-update"), {"text": "Gold 2,412: no setup yet."}
+            )
+            assert sent_reply["posted"] is True
+            await ended(fixture, report, result="Private reasons behind the market assessment.")
             await return_outcome(fixture.runtime.db, report.id)
             await dispatch_channels(fixture.runtime.db, services)
         assert sent == ["Gold 2,412: no setup yet."]
@@ -1534,12 +1551,11 @@ async def test_a_follow_up_of_work_the_owner_spoke_to_answers_the_owner():
 
 
 @pytest.mark.asyncio
-async def test_a_rich_only_limit_report_is_not_taken_for_silence():
+async def test_a_rich_only_background_limit_report_does_not_publish():
     database()
     from check_streaming import Fixture
     from lonora_adapter_kit.types import ModelReply
     from lonora_agent.executor import execute_run
-    from lonora_agent.runtime_notices import limit_fallback
     from lonora_contracts.model_routing import ModelSelection
     from lonora_tools.loader import load_tools
 
@@ -1564,8 +1580,9 @@ async def test_a_rich_only_limit_report_is_not_taken_for_silence():
         with patch("lonora_agent.tool_loop.model_turn", turn):
             await execute_run(context, load_tools(), 120, 1)
         row = await reload(fixture, run.id)
-        # The model answered with something; only an empty answer is its silence.
-        assert row.result == limit_fallback("ar"), row.result
+        assert row.status == "completed" and row.result == ""
+        assert not await contents(fixture, conversation)
+        assert not await run_events(fixture, run.id, "run.delta", "run.rich_partial")
     finally:
         await fixture.close()
 
@@ -1716,7 +1733,7 @@ async def test_a_failed_wake_returns_exactly_the_sources_it_stood_for():
 
 
 @pytest.mark.asyncio
-async def test_a_failed_helper_of_work_the_owner_spoke_to_is_still_reported():
+async def test_a_failed_helper_reaches_the_agent_answering_the_owner():
     database()
     from check_streaming import Fixture
     from lonora_db.schema import RunRow
@@ -1732,11 +1749,16 @@ async def test_a_failed_helper_of_work_the_owner_spoke_to_is_still_reported():
             row.status, row.result = "completed", "Kept the position."
             row.execution_state = {"owner_spoke": True}
         failed = await returned_helper(fixture, agent, watch, "failed", None)
-        # The owner is waiting on this work: its helper's failure reaches them.
-        assert any(failed.id in text for text in await contents(fixture, conversation))
+        assert not await contents(fixture, conversation)
         [follow_up] = await follow_ups(fixture, watch.id)
         assert "background" not in follow_up.model_metadata
         assert follow_up.prompt == "Use the returned peer outcomes to complete the owner's request."
+        evidence = await steered_text(fixture, follow_up.id)
+        assert f"run_id='{failed.id}' status='failed'" in evidence
+        answer = "لم أتمكن من التحقق من المصدر الثاني."
+        complete, _ = router(answer)
+        await execute(fixture, follow_up, complete)
+        assert await contents(fixture, conversation) == [answer]
     finally:
         await fixture.close()
 

@@ -4,19 +4,18 @@ from typing import Any, Literal, cast
 
 from lonora_contracts.domain import utcnow
 from lonora_contracts.runs import Lease
+from lonora_core.run_state import FINANCIAL_NOTICE_CALL
 from lonora_core.user_error import LonoraError
 from lonora_session.idempotency import stable_id
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .events import emit
-from .generated_artifacts import link_generated_artifacts, resolve_reply_artifacts
 from .messages import message_data
-from .rich_response import validated_rich_content
-from .runs import locked_run_thread
+from .runs import locked_run_thread, reserve_financial_notice
 from .schema import EffectReceiptRow, MessageRow, SteeringRow, ThreadRow, TicketRow
 from .streaming import settle_stream, stream_identity
-from .tasks import checkpoint_task, save_task, task_state
+from .tasks import cancel_scope_run, checkpoint_task, has_ended_scope, save_task, task_state
 
 
 async def settle_task_wait(
@@ -34,6 +33,9 @@ async def settle_task_wait(
     Its update identity is the actual wait call, independent of worker fences.
     """
     run, work = await locked_run_thread(session, lease)
+    if await has_ended_scope(session, run):
+        await cancel_scope_run(session, run)
+        return "suspended"
     task = await session.get(
         TicketRow,
         run.model_metadata.get("task_id", ""),
@@ -86,11 +88,15 @@ async def settle_task_wait(
         raise LonoraError("task_wait_receipt_invalid", 409)
     raw_update = environment.get("wait_update")
     update = cast(dict[str, Any], raw_update) if isinstance(raw_update, dict) else None
-    if (text or rich_content) and (
-        update is None
-        or update.get("call_id") != call_id
-        or update.get("text") != text
-        or validated_rich_content(update.get("rich_content")) != rich_content
+    notice_call = update.get(FINANCIAL_NOTICE_CALL) if update else None
+    if rich_content or (
+        text
+        and (
+            not isinstance(notice_call, str)
+            or update is None
+            or update.get("call_id") != call_id
+            or update.get("text") != text
+        )
     ):
         raise LonoraError("task_wait_update_invalid", 409)
     key = "task-wait-update:" + stable_id(run.id, call_id)
@@ -102,21 +108,21 @@ async def settle_task_wait(
         )
         if origin is None or origin.owner_id != work.owner_id or origin.agent_id != run.agent_id:
             raise LonoraError("task_origin_thread_invalid", 409)
-        answer, artifacts = await resolve_reply_artifacts(session, work.owner_id, run, text)
-        compiled_rich = validated_rich_content(rich_content)
-        if answer or artifacts or compiled_rich:
+        if (
+            text
+            and isinstance(notice_call, str)
+            and await reserve_financial_notice(session, run, notice_call)
+        ):
             message = MessageRow(
                 thread_id=origin.id,
                 agent_id=run.agent_id,
                 role="assistant",
                 seq=origin.next_seq,
-                content=answer,
-                rich_content=compiled_rich,
+                content=text,
             )
             origin.next_seq += 1
             session.add(message)
             await session.flush()
-            link_generated_artifacts(message, artifacts)
         session.add(
             EffectReceiptRow(
                 key=key,

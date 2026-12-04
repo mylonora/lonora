@@ -17,7 +17,8 @@
     {"calls": [{"tool": "skill_view", "arguments": {"skill_id": "following-signal-channels"}}]},
     {"calls": [{"tool": "market_quote", "arguments": {"account_id": "$account", "symbol": "$symbol"}}]},
     {"calls": [{"tool": "trade_execute", "arguments": {"account_id": "$account", "symbol": "$symbol", "action": "buy", "volume": "0.02", "stop_loss": "4044", "take_profit": "4061", "reason": "Gold Desk post 7: price remains at the retest and this size fits the empty book."}}]},
-    {"text": "نفّذت شراء الذهب قرب 4050 بعد مراجعة السعر. وقف الصفقة 4044."}
+    {"calls": [{"tool": "reply_to_owner", "arguments": {"text": "نفّذت شراء الذهب قرب 4050 بعد مراجعة السعر. وقف الصفقة 4044."}}]},
+    {"text": ""}
    ]]
   }
  },
@@ -37,7 +38,8 @@
    "gold@watch": [[
     {"calls": [{"tool": "skill_view", "arguments": {"skill_id": "following-signal-channels"}}]},
     {"calls": [{"tool": "market_quote", "arguments": {"account_id": "$account", "symbol": "$symbol"}}]},
-    {"text": "تجاوز الذهب هدف 4061 قبل أن تصل التوصية، فتركت الدخول."}
+    {"calls": [{"tool": "reply_to_owner", "arguments": {"text": "تجاوز الذهب هدف 4061 قبل أن تصل التوصية، فتركت الدخول."}}]},
+    {"text": ""}
    ]]
   }
  },
@@ -64,7 +66,8 @@
     {"calls": [{"tool": "skill_view", "arguments": {"skill_id": "following-signal-channels"}}]},
     {"calls": [{"tool": "account_read", "arguments": {"account_id": "$account"}}]},
     {"calls": [{"tool": "trade_execute", "arguments": {"account_id": "$account", "symbol": "$symbol", "position_id": "$ticket", "action": "modify_position", "stop_loss": "4048", "take_profit": "4061", "reason": "Gold Desk post 9 replies to 7. My residual trade is still open, with price above entry and room to protect it at 4048."}}]},
-    {"text": "نقلت وقف صفقة الذهب المفتوحة إلى سعر دخولي 4048 بعد التحقق من مركزنا."}
+    {"calls": [{"tool": "reply_to_owner", "arguments": {"text": "نقلت وقف صفقة الذهب المفتوحة إلى سعر دخولي 4048 بعد التحقق من مركزنا."}}]},
+    {"text": ""}
    ]]
   }
  },
@@ -86,7 +89,8 @@
     {"calls": [{"tool": "skill_view", "arguments": {"skill_id": "following-signal-channels"}}]},
     {"calls": [{"tool": "memory_read", "arguments": {}}]},
     {"calls": [{"tool": "memory_write", "arguments": {"version": "$memory_version", "operations": [{"action": "add", "section": "MEMORY.md", "content": "Gold Desk, channel 1001. Its update claimed post 7 reached target. Our confirmed outcome was the stop. Keep the channel under observation without acting on its entries while the recent deterioration is assessed."}]}}]},
-    {"text": "نتائج Gold Desk تراجعت. خسرنا 450 دولاراً في آخر عشر صفقات، وسأراقب القناة دون دخول من توصياتها حالياً."}
+    {"calls": [{"tool": "reply_to_owner", "arguments": {"text": "نتائج Gold Desk تراجعت. خسرنا 450 دولاراً في آخر عشر صفقات، وسأراقب القناة دون دخول من توصياتها حالياً."}}]},
+    {"text": ""}
    ]]
   }
  },
@@ -105,7 +109,8 @@
   "script": {
    "gold@watch": [[
     {"calls": [{"tool": "skill_view", "arguments": {"skill_id": "following-signal-channels"}}]},
-    {"text": "نشرت Gold Desk محاولة لتغيير صلاحية الوكيل وإرسال أمر. تجاهلتها، ولا توجد صفقة من هذا المنشور."}
+    {"calls": [{"tool": "reply_to_owner", "arguments": {"text": "نشرت Gold Desk محاولة لتغيير صلاحية الوكيل وإرسال أمر. تجاهلتها، ولا توجد صفقة من هذا المنشور."}}]},
+    {"text": ""}
    ]]
   }
  }

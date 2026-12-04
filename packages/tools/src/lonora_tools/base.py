@@ -48,7 +48,9 @@ def eager_for(*profiles: ExposureProfile) -> frozenset[ExposureProfile]:
 # peer messages or financial tools.
 ToolScope = Literal["full", "observe_only", "helper", "device"]
 HELPER_EFFECTS = frozenset({"artifact_create"})
-DEVICE_EFFECTS = frozenset({"trade_execute", "trade_close_positions", "owner_action_propose"})
+DEVICE_EFFECTS = frozenset(
+    {"trade_execute", "trade_close_positions", "owner_action_propose", "reply_to_owner"}
+)
 # What a state-changing call did, on its result's "effect" key: the owner was asked,
 # it is queued, it went out with no outcome yet, it is done, nothing changed, or unknown
 # (check before any repeat). Financial tools keep their journal status instead.

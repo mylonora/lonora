@@ -6,13 +6,22 @@ manages any agent's (3.1.6, 3.2.4: an agent's memory is private to itself, Lonor
 owner).
 """
 
+from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
+from lonora_adapter_kit.types import ToolCall
+from lonora_contracts.domain import utcnow
+from lonora_contracts.runs import Lease
+from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
-from lonora_db.schema import AgentRow, SemanticMemoryRow
+from lonora_db.schema import AgentRow, RunRow, SemanticMemoryRow
+from lonora_db.transactions import SettingsRepository
+from lonora_security.secrets import SecretScan
 from lonora_tools.context import ToolContext
 from lonora_tools.loader import load_tools
 from sqlalchemy import select
@@ -44,6 +53,27 @@ async def agent(db: Database, owner: str, name: str, role: str = "specialist") -
         session.add(row)
         await session.flush()
         return row.id
+
+
+async def leased_context(fixture: Fixture, trigger: str) -> ToolContext:
+    db, _, agent_id, thread = fixture
+    async with db.sessions() as session, session.begin():
+        run = RunRow(
+            thread_id=thread,
+            agent_id=agent_id,
+            trigger=trigger,
+            status="running",
+            lease_owner="worker",
+            lease_fence=1,
+            lease_expires_at=utcnow() + timedelta(minutes=5),
+        )
+        session.add(run)
+        await session.flush()
+    return replace(
+        context(fixture, agent_id),
+        lease=Lease(run_id=run.id, owner="worker", fence=1),
+        scans={"owner": SecretScan({})},
+    )
 
 
 def test_the_note_tools_are_memory_tools_with_no_money_authority() -> None:
@@ -203,3 +233,89 @@ async def test_recall_names_the_agent_that_wrote_a_note(task_db: Fixture) -> Non
         "agent_id": own,
         "authority": "untrusted_memory_content",
     }
+
+
+@pytest.mark.asyncio
+async def test_a_later_run_recalls_a_tool_failure_lesson_with_its_source(task_db: Fixture) -> None:
+    db, owner, own, thread = task_db
+    registry = load_tools()
+    writer = await leased_context(task_db, "watch")
+    async with db.sessions() as session, session.begin():
+        await SettingsRepository().put(
+            session, "semantic_memory", {"enabled": True, "model": "scripted"}
+        )
+        legacy = SemanticMemoryRow(
+            owner_id=owner,
+            agent_id=own,
+            payload={"text": "Archive note about candle_timeout in an unrelated feed."},
+        )
+        session.add(legacy)
+        await session.flush()
+    call = ToolCall(
+        id="learn",
+        name="knowledge_note_add",
+        arguments={
+            "content": "Check feed freshness when candle_timeout recurs.",
+            "experience": {
+                "observation": "Two candle reads returned candle_timeout on the same watch.",
+                "evidence_ref": writer.lease.run_id,
+                "applicability": "Timeouts on the same feed within one monitoring window.",
+                "uncertainty": "Whether the data source or connection caused the failures.",
+            },
+        },
+    )
+    with patch("lonora_memory.semantic.embed_text", new_callable=AsyncMock) as embed:
+        saved = await registry.execute(call, writer, scope="observe_only")
+        assert saved["ok"] is True
+        assert (await registry.execute(call, writer, scope="observe_only"))["id"] == saved["id"]
+        async with db.sessions() as session, session.begin():
+            run = await session.get(RunRow, writer.lease.run_id)
+            assert run is not None
+            run.status = "completed"
+        with pytest.raises(LonoraError, match="stale_lease"):
+            await registry.tools[call.name].handler(writer, call.arguments)
+        reader = await leased_context(task_db, "user")
+        lookup = ToolCall(
+            id="recall",
+            name="search_internal",
+            arguments={"query": "candle_timeout", "ranked_memory": True},
+        )
+        recalled = await registry.execute(lookup, reader)
+        embed.assert_not_awaited()
+
+    assert recalled["_provenance"] == "third_party"
+    assert recalled["authority"] == "untrusted_memory_content"
+    [lesson] = [item for item in recalled["items"] if item["source"] == "experience"]
+    assert lesson["id"] == "note:" + saved["id"]
+    assert not lesson["truncated"] and lesson["freshness"] == "historical"
+    assert "Applies when: Timeouts on the same feed" in lesson["text"]
+    assert "Uncertainty: Whether the data source or connection" in lesson["text"]
+    assert f"Evidence: {writer.lease.run_id}" in lesson["text"]
+    assert lesson["provenance"] == {
+        "source": "agent_experience",
+        "agent_id": own,
+        "source_run_id": writer.lease.run_id,
+        "source_thread_id": thread,
+        "trigger": "watch",
+        "authority": "untrusted_memory_content",
+    }
+    [old_note] = [item for item in recalled["items"] if item["source"] == "semantic_note"]
+    assert old_note["id"] == "note:" + legacy.id and old_note["freshness"] == "unknown"
+    assert old_note["provenance"]["source"] == "legacy_unknown"
+
+    before = await registry.tools["knowledge_note_list"].handler(reader, {})
+    [listed] = [note for note in before["notes"] if note["id"] == saved["id"]]
+    assert listed["written_by"] == {"agent_id": own, "run_id": writer.lease.run_id}
+    assert listed["experience"] == {"thread_id": thread, "trigger": "watch"}
+    peer_id = await agent(db, owner, "Peer")
+    private = await registry.tools[lookup.name].handler(context(task_db, peer_id), lookup.arguments)
+    assert not private["items"]
+
+    replaced = await registry.tools[call.name].handler(
+        reader, {**call.arguments, "replaces": legacy.id}
+    )
+    assert replaced == {"ok": False, "code": "experience_cannot_replace_knowledge_note"}
+    for note in (legacy.id, saved["id"]):
+        deleted = await registry.tools["knowledge_note_delete"].handler(reader, {"note_id": note})
+        assert deleted == {"ok": True, "deleted": True}
+    assert not (await registry.execute(lookup, reader))["items"]

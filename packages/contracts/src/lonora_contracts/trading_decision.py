@@ -155,6 +155,7 @@ class TradingDecision(Contract):
     evidence: DecisionEvidence
     readiness: DecisionReadiness | None = None
     conditional_entry: ConditionalEntryPlan | None = None
+    supersedes_id: str | None = None
     execution_authorized: Literal[False] = False
     logic_version: Literal["market-evidence-v1", "market-evidence-v2"] = "market-evidence-v2"
 

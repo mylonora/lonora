@@ -1,6 +1,7 @@
 from typing import Any
 
 from lonora_contracts.domain import utcnow
+from lonora_core.run_state import is_background, may_end_silent, private_helper_result
 from lonora_db.events import emit
 from lonora_db.rich_response import validated_rich_content
 from lonora_db.runs import require_lease
@@ -9,17 +10,21 @@ from lonora_security.secrets import redact
 from lonora_tools.context import ToolContext
 
 DELTA_CHUNK_CHARS = 1024
+PREVIEW_EVENTS = frozenset({"run.reply_started", "run.delta", "run.rich_partial"})
 
 
 async def progress(context: ToolContext, kind: str, payload: dict[str, Any]) -> None:
     async with context.db.sessions() as session, session.begin():
         row = await require_lease(session, context.lease, lock=True)
+        if kind in PREVIEW_EVENTS and (
+            may_end_silent(is_background(row.trigger, row.model_metadata), row.execution_state)
+            or private_helper_result(row.trigger, row.model_metadata, row.execution_state)
+        ):
+            return
         payload = redact(payload)
         if kind in {
             "run.context_started",
-            "run.reply_started",
-            "run.delta",
-            "run.rich_partial",
+            *PREVIEW_EVENTS,
             "tool.started",
             "tool.completed",
             "tool.failed",

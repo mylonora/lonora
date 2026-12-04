@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .events import emit
 from .peer_messages import PeerMessageRepository
 from .runs import create_run, inherited_authority, outcome_status
-from .schema import CollaborationSessionRow, MessageRow, RunRow, ThreadRow
+from .schema import CollaborationSessionRow, MessageRow, RunRow, SteeringRow, ThreadRow
 from .threads import conversation_thread, wake_origin
 from .transactions import ResourceRepository, owned_agent, owned_thread, resource_data
 
@@ -146,17 +146,6 @@ async def invite(
             if getattr(error.orig, "sqlstate", None) == "55P03":
                 raise LonoraError("collaboration_participant_busy", 409) from None
             raise
-        request_message = MessageRow(
-            thread_id=target_thread.id,
-            agent_id=thread.agent_id,
-            role="assistant",
-            seq=target_thread.next_seq,
-            content=subject,
-            client_nonce="peer:" + run_id + ":target",
-        )
-        target_thread.next_seq += 1
-        session.add(request_message)
-        await session.flush()
         await create_run(
             session,
             owner_id,
@@ -192,7 +181,6 @@ async def invite(
                 "source_thread_id": thread.id,
                 "target_thread_id": target_thread.id,
                 "source_message_id": message_id,
-                "target_message_id": request_message.id,
                 "status": "queued",
                 "collaboration_session_id": row.id,
             },
@@ -308,17 +296,16 @@ async def schedule_synthesis(
     participants = list(
         await session.scalars(select(RunRow).where(RunRow.id.in_(round.participant_run_ids)))
     )
-    # Terminal state alone is insufficient: every outcome must have been delivered
-    # into this host thread, including when several children complete concurrently.
-    delivered = all(
-        [
-            await session.get(
-                MessageRow, run.model_metadata.get("collaboration_return_message_id", "")
-            )
-            for run in participants
-        ]
-    )
-    if not participants or len(participants) != len(round.participant_run_ids) or not delivered:
+    # Every outcome must be available to the host before synthesis starts.
+    delivered = [
+        await session.get(MessageRow, run.model_metadata.get("collaboration_return_message_id", ""))
+        for run in participants
+    ]
+    if (
+        not participants
+        or len(participants) != len(round.participant_run_ids)
+        or not all(delivered)
+    ):
         return
     if any(run.status not in {"completed", "failed", "cancelled"} for run in participants):
         return
@@ -348,6 +335,9 @@ async def schedule_synthesis(
                 ),
                 run_id,
             )
+            for message in delivered:
+                if message is not None and message.thread_id != thread.id:
+                    session.add(SteeringRow(run_id=run_id, message_id=message.id))
         round.synthesis_run_id = run_id
     else:
         return

@@ -366,8 +366,12 @@ void main() {
     await pumpSettings(tester);
     await tapAndSettle(tester, find.text('Chat experience'));
     expect(find.text('Chat experience'), findsNWidgets(2));
-    // The sheet's four, and the app lock's on the page behind it.
-    expect(find.byType(LnSwitch), findsNWidgets(5));
+    expect(find.text('Detailed agent status'), findsOneWidget);
+    expect(find.text('@ suggestions'), findsOneWidget);
+    expect(find.text("The agent's work steps"), findsNothing);
+    expect(find.text('Open the steps automatically'), findsNothing);
+    // The two conversation settings and the app lock on the page behind them.
+    expect(find.byType(LnSwitch), findsNWidgets(3));
   });
 
   testWidgets('clear cache asks first and keeps the outbox', (tester) async {

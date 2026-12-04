@@ -5,15 +5,24 @@ from typing import Any, cast
 
 from lonora_contracts.domain import ThreadCreate, utcnow
 from lonora_contracts.runs import Lease, RunRequest
-from lonora_contracts.tasks import TaskControl, TaskCreate, TaskState, TaskStatus, TaskStepUpdate
+from lonora_contracts.tasks import (
+    RecordedTaskReview,
+    TaskControl,
+    TaskCreate,
+    TaskReview,
+    TaskState,
+    TaskStatus,
+    TaskStepUpdate,
+)
 from lonora_core.user_error import LonoraError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .cancellation import cancel_one_locked
 from .events import emit
 from .market_watches import settle_task_watches
 from .runs import create_run, inherited_authority, require_lease
-from .schema import BoardRow, EventRow, RunRow, TicketRow, TradeApprovalRow
+from .schema import BoardRow, EventRow, RunRow, ThreadRow, TicketRow, TradeApprovalRow
 from .threads import create_thread
 from .transactions import owned_agent, owned_thread
 
@@ -153,6 +162,7 @@ async def create_task(
     task_id: str | None = None,
     *,
     starter: RunRow | None = None,
+    origin_message_id: str | None = None,
 ) -> TicketRow:
     await owned_agent(session, owner_id, agent_id)
     origin = await owned_thread(session, owner_id, origin_thread_id)
@@ -194,6 +204,7 @@ async def create_task(
         state={
             "task": TaskState(
                 origin_thread_id=origin_thread_id,
+                origin_message_id=origin_message_id,
                 completion_mode=request.completion_mode,
                 steps=request.steps,
                 retry_policy=request.retry_policy,
@@ -396,6 +407,88 @@ async def snapshot(session: AsyncSession, row: TicketRow) -> dict[str, Any]:
     }
 
 
+def alive_scope(state: TaskState) -> bool:
+    return (
+        state.status != "cancelled"
+        and not state.completed_by_owner
+        and state.control_requested not in {"cancel", "complete"}
+    )
+
+
+def upstream_runs(run: RunRow) -> set[str]:
+    return {
+        identifier
+        for identifier in (run.parent_run_id, run.model_metadata.get("started_by_run_id"))
+        if isinstance(identifier, str) and identifier
+    }
+
+
+async def has_ended_scope(session: AsyncSession, run: RunRow) -> bool:
+    seen = {run.id}
+    pending = upstream_runs(run) - seen
+    while pending:
+        seen.update(pending)
+        next_ids: set[str] = set()
+        for parent in await session.scalars(select(RunRow).where(RunRow.id.in_(pending))):
+            identifier = parent.model_metadata.get("task_id")
+            task = (
+                await session.get(TicketRow, identifier, populate_existing=True)
+                if identifier
+                else None
+            )
+            if task is not None and task.state.get("task") and not alive_scope(task_state(task)):
+                return True
+            next_ids.update(upstream_runs(parent))
+        pending = next_ids - seen
+    return False
+
+
+async def cancel_scope_run(session: AsyncSession, run: RunRow) -> None:
+    parked = run.status in {"queued", "waiting_input", "waiting_takeover"}
+    identifier = run.model_metadata.get("task_id")
+    if identifier:
+        task = await session.get(
+            TicketRow, identifier, with_for_update=True, populate_existing=True
+        )
+        if task is not None and task.payload.get("run_id") == run.id and task.state.get("task"):
+            state = task_state(task)
+            if state.status not in {"completed", "cancelled", "failed"}:
+                state.status, state.phase = "cancelled", "cancelled"
+                state.waiting_reason, state.control_requested = None, None
+                save_task(session, task, state)
+                await settle_task_watches(session, task)
+    thread = await session.get(ThreadRow, run.thread_id)
+    if thread is None:
+        raise LonoraError("thread_not_found", 404)
+    await cancel_one_locked(session, thread.owner_id, run)
+    await cancel_task_approvals(session, run.id, include_approved=parked)
+
+
+async def settle_control(session: AsyncSession, task: TicketRow, *, end_scope: bool) -> None:
+    await settle_task_watches(session, task)
+    if not end_scope:
+        return
+    from .run_retry import descendants
+
+    child_ids: set[str] = set()
+    for attempt in await task_runs(session, task):
+        child_ids.update(await descendants(session, attempt.id))
+    if not child_ids:
+        return
+    # Do not wait on a worker's in-flight operation. Its next safe checkpoint sees the ended scope.
+    children = await session.scalars(
+        select(RunRow)
+        .where(
+            RunRow.id.in_(child_ids),
+            RunRow.status.in_(["queued", "waiting_input", "waiting_takeover"]),
+        )
+        .order_by(RunRow.id)
+        .with_for_update(skip_locked=True)
+    )
+    for child in children:
+        await cancel_scope_run(session, child)
+
+
 async def control_task(
     session: AsyncSession,
     owner_id: str,
@@ -471,7 +564,7 @@ async def control_task(
             if request.action == "cancel":
                 await cancel_task_approvals(session, failed_run.id)
         save_task(session, row, owner_completed(state) if complete else state)
-        await settle_task_watches(session, row)
+        await settle_control(session, row, end_scope=request.action == "cancel")
         return row
     if state.status == "failed" and request.action == "cancel":
         row = await get_task(session, owner_id, row.id, lock=True)
@@ -482,7 +575,7 @@ async def control_task(
         if state.failure:
             state.failure.next_retry_at = None
         save_task(session, row, state)
-        await settle_task_watches(session, row)
+        await settle_control(session, row, end_scope=True)
         return row
     if state.status in {"completed", "failed", "cancelled"}:
         raise LonoraError("task_terminal", 409)
@@ -559,11 +652,12 @@ async def control_task(
                 approval.status = "cancelled"
                 approval_event(session, approval)
     save_task(session, row, owner_completed(state) if complete else state)
-    await settle_task_watches(session, row)
+    await settle_control(session, row, end_scope=request.action == "cancel")
     return row
 
 
 def owner_completed(state: TaskState) -> TaskState:
+    state.completed_by_owner = True
     if state.status == "cancelled":
         state.status, state.phase = "completed", "completed"
     elif state.control_requested == "cancel":
@@ -597,6 +691,7 @@ async def complete_task(
             raise LonoraError("version_conflict", 409)
         state = task_state(row)
         state.status, state.phase = "completed", "completed"
+        state.completed_by_owner = True
         state.control_requested, state.waiting_reason = None, None
         if state.failure:
             state.failure.next_retry_at = None
@@ -604,7 +699,7 @@ async def complete_task(
         for run in await task_runs(session, row):
             await cancel_task_approvals(session, run.id)
         save_task(session, row, state)
-        await settle_task_watches(session, row)
+        await settle_control(session, row, end_scope=True)
         return row
     return await control_task(
         session,
@@ -651,6 +746,9 @@ def revise_task(state: TaskState, request: TaskControl) -> None:
 
 async def checkpoint_task(session: AsyncSession, lease: Lease) -> bool:
     run = await require_lease(session, lease, lock=True)
+    if await has_ended_scope(session, run):
+        await cancel_scope_run(session, run)
+        return True
     task_id = run.model_metadata.get("task_id")
     if not task_id:
         return False
@@ -689,6 +787,49 @@ async def checkpoint_task(session: AsyncSession, lease: Lease) -> bool:
         row.state = {**row.state, "task": state.model_dump(mode="json")}
         row.updated_at = utcnow()
     return False
+
+
+async def record_task_review(
+    session: AsyncSession, lease: Lease, call_id: str, review: TaskReview
+) -> RecordedTaskReview:
+    run = await require_lease(session, lease, lock=True)
+    row = await session.get(TicketRow, run.model_metadata.get("task_id", ""), with_for_update=True)
+    if (
+        row is None
+        or row.agent_id != run.agent_id
+        or row.thread_id != run.thread_id
+        or row.payload.get("run_id") != run.id
+    ):
+        raise LonoraError("task_run_mismatch", 409)
+    state = task_state(row)
+    if state.control_requested or state.status != "running":
+        raise LonoraError("task_not_running", 409)
+    if state.plan_revision != review.plan_revision:
+        raise LonoraError("task_plan_changed", 409)
+    if state.review and (state.review.run_id, state.review.call_id) == (run.id, call_id):
+        if state.review.model_dump(include=set(TaskReview.model_fields)) != review.model_dump():
+            raise LonoraError("operation_id_conflict", 409)
+        return state.review
+    if review.evidence_call_ids:
+        call = EventRow.payload["call_id"].as_string()
+        found = await session.scalars(
+            select(call).where(
+                EventRow.owner_id == row.owner_id,
+                EventRow.agent_id == row.agent_id,
+                EventRow.run_id.in_([attempt.id for attempt in await task_runs(session, row)]),
+                EventRow.kind == "tool.completed",
+                EventRow.payload["ok"].as_boolean().is_(True),
+                call.in_(review.evidence_call_ids),
+            )
+        )
+        if not set(review.evidence_call_ids).issubset(found):
+            raise LonoraError("task_review_evidence_invalid", 409)
+    recorded = RecordedTaskReview(
+        **review.model_dump(), run_id=run.id, call_id=call_id, reviewed_at=utcnow().isoformat()
+    )
+    state.review = recorded
+    save_task(session, row, state)
+    return recorded
 
 
 def carries_operation(value: Any) -> bool:
@@ -871,13 +1012,17 @@ async def require_completed_task_steps(session: AsyncSession, run: RunRow) -> No
         raise LonoraError("task_steps_incomplete", 409)
 
 
-async def cancel_task_approvals(session: AsyncSession, run_id: str) -> None:
+async def cancel_task_approvals(
+    session: AsyncSession, run_id: str, *, include_approved: bool = True
+) -> None:
     from .trade_approvals import approval_event
 
     rows = await session.scalars(
         select(TradeApprovalRow).where(
             TradeApprovalRow.run_id == run_id,
-            TradeApprovalRow.status.in_(["pending", "approved"]),
+            TradeApprovalRow.status.in_(
+                ["pending", "approved"] if include_approved else ["pending"]
+            ),
         )
     )
     for approval in rows:

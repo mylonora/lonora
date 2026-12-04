@@ -13,7 +13,6 @@ from lonora_tools.context import ToolContext
 from lonora_tools.registry import ToolRegistry
 from lonora_tools.tool_results import store_result
 
-from .context.financial_result import unverified_financial_result
 from .context.skills import assert_skill_authority
 from .context_engine import FENCE_CODES, record_observed
 from .environment import (
@@ -25,10 +24,10 @@ from .environment import (
 )
 from .loop_outcomes import (
     LoopOutcome,
+    background_reply,
     external_wait_outcome,
     final_answer,
     question_outcome,
-    rich_metadata,
 )
 from .progress import progress
 from .runtime_notices import attach_notice
@@ -126,24 +125,10 @@ def supersede_wait_siblings(messages: list[ModelMessage], pending: list[ToolCall
     close_unexecuted(messages, pending, "task_wait_requires_fresh_analysis_after_wake")
 
 
-def wait_update(messages: list[ModelMessage], call_id: str) -> dict[str, Any]:
-    """Only display content attached to this exact accepted wait describes it."""
-    message = next(
-        (
-            message
-            for message in reversed(messages)
-            if message.role == "assistant"
-            and any(call.id == call_id for call in message.tool_calls)
-        ),
-        None,
-    )
-    result: dict[str, Any] = {
-        "call_id": call_id,
-        "text": message.content.strip() if message else "",
-    }
-    if message and message.rich_content is not None:
-        result["rich_content"] = message.rich_content
-    return result
+def wait_update(messages: list[ModelMessage], call_id: str, locale: str) -> dict[str, Any]:
+    """Only a financial outcome owed to the owner goes along with a suspension."""
+    text, disclosure = background_reply(messages, locale)
+    return {"call_id": call_id, "text": text, **disclosure}
 
 
 def started_payload(call: ToolCall, tool: Tool | None) -> dict[str, Any]:
@@ -368,7 +353,7 @@ async def run_and_record_segment(
         superseded: list[ToolCall] = []
         if result.get("_runtime_external_wait"):
             environment["wait"] = result["_runtime_external_wait"]
-            environment["wait_update"] = wait_update(messages, call.id)
+            environment["wait_update"] = wait_update(messages, call.id, context.locale)
             environment["phase"] = "waiting"
             superseded = list(pending)
             clear_inflight(environment, {later.id for later in superseded})
@@ -399,13 +384,7 @@ async def run_and_record_segment(
         if result.get("_runtime_wait"):
             return question_outcome(state, state["pending_input_request"])
         if result.get("_runtime_silence") and not pending:
-            prose = next(
-                (message.content for message in reversed(messages) if message.role == "assistant"),
-                "",
-            ).strip()
-            # 5.3.3, 6.4: ending silent never hides an order the broker acknowledged and
-            # nothing verified; the run reports it as model_turn's gate would.
-            prose = unverified_financial_result(messages, context.locale) or prose
+            prose, disclosure = background_reply(messages, context.locale)
             outcome = await final_answer(
                 context,
                 state,
@@ -413,8 +392,8 @@ async def run_and_record_segment(
                 prose,
                 {
                     **state.get("selection", {}),
-                    "reply_outcome": "answered" if prose or rich_metadata(state) else "silent",
-                    **rich_metadata(state),
+                    **disclosure,
+                    "reply_outcome": "answered" if prose else "silent",
                 },
                 save,
             )

@@ -22,6 +22,7 @@ class Instrument(Contract):
     contract_size: Decimal | None = Field(default=None, gt=0)
     base_currency: str | None = Field(default=None, min_length=1, max_length=80)
     profit_currency: str | None = Field(default=None, min_length=1, max_length=80)
+    price_calculation_mode: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 class Quote(Contract):

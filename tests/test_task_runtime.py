@@ -9,15 +9,27 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from lonora_adapter_kit.types import ModelMessage
+from lonora_agent.tasks import responsibility_context
 from lonora_contracts.domain import MessageCreate, utcnow
 from lonora_contracts.runs import Lease
-from lonora_contracts.tasks import TaskControl, TaskCreate, TaskStep
+from lonora_contracts.tasks import TaskControl, TaskCreate, TaskReview, TaskStep, TaskWait
 from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
+from lonora_db.events import emit
 from lonora_db.messages import send_message
 from lonora_db.runs import claim_next, require_lease
-from lonora_db.schema import AgentRow, Base, OwnerRow, RunRow, ThreadRow
-from lonora_db.tasks import checkpoint_task, control_task, create_task, get_task, snapshot
+from lonora_db.schema import AgentRow, Base, MarketWatchRow, OwnerRow, RunRow, ThreadRow
+from lonora_db.task_wait import prepare_wait, resume_ready_waits
+from lonora_db.task_wait_settlement import settle_task_wait
+from lonora_db.tasks import (
+    checkpoint_task,
+    complete_task,
+    control_task,
+    create_task,
+    get_task,
+    record_task_review,
+    snapshot,
+)
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -60,6 +72,216 @@ async def task_db() -> AsyncGenerator[tuple[Database, str, str, str]]:
         async with db.engine.begin() as connection:
             await connection.execute(text('DROP SCHEMA "' + schema + '" CASCADE'))
     await db.close()
+
+
+@pytest.mark.asyncio
+async def test_continuous_objective_and_review_survive_a_renewed_run(
+    task_db: tuple[Database, str, str, str],
+) -> None:
+    db, owner, agent, thread = task_db
+    async with db.sessions() as session, session.begin():
+        objective = "Keep monitoring both markets and compare new opportunities."
+        sent = await send_message(session, owner, thread, MessageCreate(content=objective))
+        task = await create_task(
+            session,
+            owner,
+            agent,
+            thread,
+            TaskCreate(
+                title="Market responsibility", description=objective, completion_mode="continuous"
+            ),
+            origin_message_id=sent["message"]["id"],
+        )
+        run = await claim_next(session, "reviewer", 60, "work")
+        assert run is not None and run.id == task.payload["run_id"]
+        run.status = "running"
+        lease = Lease(run_id=run.id, owner="reviewer", fence=run.lease_fence)
+        assert not await checkpoint_task(session, lease)
+        emit(
+            session,
+            owner,
+            "tool.completed",
+            agent_id=agent,
+            run_id=run.id,
+            payload={
+                "call_id": "new-closed-bars",
+                "name": "market_candles",
+                "ok": True,
+            },
+        )
+        await session.flush()
+        review = TaskReview(
+            plan_revision=1,
+            understanding="The latest closed bars invalidate the first hypothesis.",
+            plan="Compare alternatives before proposing any action.",
+            evidence_call_ids=["new-closed-bars"],
+        )
+        recorded = await record_task_review(session, lease, "review", review)
+        assert await record_task_review(session, lease, "review", review) == recorded
+        with pytest.raises(LonoraError, match="task_review_evidence_invalid"):
+            await record_task_review(
+                session,
+                lease,
+                "invented",
+                review.model_copy(
+                    update={"evidence_call_ids": ["not-observed"]},
+                ),
+            )
+        run.lease_expires_at = utcnow() - timedelta(seconds=1)
+    async with db.sessions() as session, session.begin():
+        recovered = await claim_next(session, "new-worker", 60, "work")
+        assert recovered and recovered.id == lease.run_id and recovered.lease_fence > lease.fence
+        context = await responsibility_context(session, owner, recovered)
+        assert objective in context and review.understanding in context and review.plan in context
+        assert "new-closed-bars" in context
+
+
+@pytest.mark.asyncio
+async def test_multiple_observations_share_one_review_with_a_timed_fallback(
+    task_db: tuple[Database, str, str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, owner, agent, thread = task_db
+    async with db.sessions() as session, session.begin():
+        task = await create_task(
+            session,
+            owner,
+            agent,
+            thread,
+            TaskCreate(title="Reassess", completion_mode="continuous"),
+        )
+        run = await claim_next(session, "work", 60, "work")
+        assert run is not None and run.id == task.payload["run_id"]
+        run.status = "running"
+        first = Lease(run_id=run.id, owner="work", fence=run.lease_fence)
+        watches = [
+            MarketWatchRow(
+                owner_id=owner,
+                agent_id=agent,
+                thread_id=run.thread_id,
+                payload={"symbol": symbol, "enabled": True},
+                state={"task_id": task.id},
+            )
+            for symbol in ("XAUUSDm", "EURUSDm")
+        ]
+        session.add_all(watches)
+        await session.flush()
+        request = TaskWait(
+            kind="watch",
+            source_id=watches[0].id,
+            source_ids=[watches[1].id],
+            reassess_after_seconds=300,
+        )
+        wait = await prepare_wait(session, first, request, "watch-and-review")
+        run.execution_state = {"environment": {"wait": wait}}
+        assert await settle_task_wait(session, first, "", "watch-and-review") == "settled"
+        for watch in watches:
+            stamp = utcnow().isoformat()
+            watch.state = {
+                **watch.state,
+                "last_triggered": stamp,
+                "trigger_observation": {
+                    "observation_id": watch.id + "-closed-bar",
+                    "observed_at": stamp,
+                },
+            }
+    assert await resume_ready_waits(db) == 1
+    async with db.sessions() as session, session.begin():
+        active = await claim_next(session, "reassessment", 60, "work")
+        assert active is not None and active.id == first.run_id
+        recent = active.execution_state["environment"]["last_wake"]
+        assert {event["symbol"] for event in recent["observations"]} == {"XAUUSDm", "EURUSDm"}
+        active.status = "running"
+        second = Lease(run_id=active.id, owner="reassessment", fence=active.lease_fence)
+        wait = await prepare_wait(session, second, request, "watch-fallback")
+        active.execution_state = {"environment": {"wait": wait}}
+        assert await settle_task_wait(session, second, "", "watch-fallback") == "settled"
+    assert await resume_ready_waits(db) == 0  # Previously consumed observations are not new work.
+    now = utcnow() + timedelta(minutes=6)
+    monkeypatch.setattr("lonora_db.task_wait.utcnow", lambda: now)
+    assert await resume_ready_waits(db) == 1
+    async with db.sessions() as session, session.begin():
+        run = await session.get(RunRow, first.run_id)
+        assert (
+            run is not None and run.execution_state["environment"]["last_wake"]["kind"] == "timer"
+        )
+        row = await get_task(session, owner, task.id)
+        await control_task(
+            session,
+            owner,
+            TaskControl(task_id=row.id, action="cancel", expected_version=row.version),
+        )
+    assert await resume_ready_waits(db) == 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("complete", [False, True])
+async def test_ending_a_responsibility_fences_its_related_work(
+    task_db: tuple[Database, str, str, str], complete: bool
+) -> None:
+    db, owner, agent, thread = task_db
+    async with db.sessions() as session, session.begin():
+        parent = await create_task(
+            session,
+            owner,
+            agent,
+            thread,
+            TaskCreate(title="Review markets", completion_mode="continuous"),
+        )
+        source = await claim_next(session, "parent", 60, "work")
+        assert source is not None and source.id == parent.payload["run_id"]
+        source.status = "running"
+        active = await create_task(
+            session,
+            owner,
+            agent,
+            source.thread_id,
+            TaskCreate(title="Inspect liquidity"),
+            starter=source,
+        )
+        active_run = await session.get(RunRow, active.payload["run_id"])
+        assert active_run is not None
+        active_run.status, active_run.lease_owner = "running", "child"
+        active_run.lease_fence += 1
+        active_run.lease_expires_at = utcnow() + timedelta(seconds=60)
+        lease = Lease(run_id=active_run.id, owner="child", fence=active_run.lease_fence)
+        queued = await create_task(
+            session,
+            owner,
+            agent,
+            source.thread_id,
+            TaskCreate(title="Check another timeframe"),
+            starter=source,
+        )
+        watch = MarketWatchRow(
+            owner_id=owner,
+            agent_id=agent,
+            thread_id=queued.thread_id,
+            payload={"enabled": True},
+            state={"task_id": queued.id},
+        )
+        session.add(watch)
+        independent = await create_task(
+            session, owner, agent, thread, TaskCreate(title="Unrelated work")
+        )
+    async with db.sessions() as session, session.begin():
+        if complete:
+            await complete_task(session, owner, parent.id, parent.version)
+        else:
+            await control_task(
+                session,
+                owner,
+                TaskControl(task_id=parent.id, action="cancel", expected_version=parent.version),
+            )
+    async with db.sessions() as session, session.begin():
+        child = await get_task(session, owner, queued.id)
+        assert (await snapshot(session, child))["status"] == "cancelled"
+        stopped_watch = await session.get(MarketWatchRow, watch.id)
+        assert stopped_watch is not None and stopped_watch.payload["enabled"] is False
+        untouched = await get_task(session, owner, independent.id)
+        assert (await snapshot(session, untouched))["status"] == "queued"
+        assert await checkpoint_task(session, lease)
+        interrupted = await get_task(session, owner, active.id)
+        assert (await snapshot(session, interrupted))["status"] == "cancelled"
 
 
 @pytest.mark.asyncio

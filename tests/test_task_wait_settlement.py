@@ -6,6 +6,7 @@ import pytest
 from lonora_adapter_kit.types import ModelMessage, ToolCall
 from lonora_contracts.runs import Lease
 from lonora_contracts.tasks import TaskControl, TaskCreate, TaskWait
+from lonora_core.run_state import FINANCIAL_NOTICE_CALL
 from lonora_core.user_error import LonoraError
 from lonora_db.client import Database
 from lonora_db.runs import checkpoint, claim_next
@@ -25,9 +26,11 @@ from lonora_session.idempotency import stable_id
 from sqlalchemy import func, select
 from test_task_runtime import task_db as task_db
 
+FINANCIAL_UPDATE = "The broker result is uncertain. I will check it before retrying."
+
 
 async def admitted(
-    fixture: tuple[Database, str, str, str], *, update: str = "I will review after the next close."
+    fixture: tuple[Database, str, str, str], *, update: str = FINANCIAL_UPDATE
 ) -> tuple[Lease, str, dict[str, Any]]:
     db, owner, agent, thread = fixture
     async with db.sessions() as session, session.begin():
@@ -41,7 +44,15 @@ async def admitted(
         state: dict[str, Any] = {
             "environment": {
                 "wait": wait,
-                "wait_update": {"call_id": "actual-wait", "text": update},
+                "wait_update": {
+                    "call_id": "actual-wait",
+                    "text": update,
+                    **(
+                        {FINANCIAL_NOTICE_CALL: "uncertain-order"}
+                        if update == FINANCIAL_UPDATE
+                        else {}
+                    ),
+                },
             },
             "messages": [
                 ModelMessage(
@@ -73,14 +84,9 @@ async def test_settlement_commits_real_wait_and_update_together(
     db, _, _, origin = task_db
     lease, task_id, _ = await admitted(task_db)
     async with db.sessions() as session, session.begin():
-        assert (
-            await settle_task_wait(
-                session, lease, "I will review after the next close.", "actual-wait"
-            )
-            == "settled"
-        )
+        assert await settle_task_wait(session, lease, FINANCIAL_UPDATE, "actual-wait") == "settled"
     messages = await delivered(db, origin)
-    assert len(messages) == 1 and messages[0].content == "I will review after the next close."
+    assert len(messages) == 1 and messages[0].content == FINANCIAL_UPDATE
     async with db.sessions() as session:
         run = await session.get(RunRow, lease.run_id)
         task = await get_task(session, task_db[1], task_id)
@@ -118,13 +124,11 @@ async def test_rollback_and_resume_redeliver_once(task_db: tuple[Database, str, 
     lease, task_id, _ = await admitted(task_db)
     with pytest.raises(RuntimeError, match="crash"):
         async with db.sessions() as session, session.begin():
-            await settle_task_wait(
-                session, lease, "I will review after the next close.", "actual-wait"
-            )
+            await settle_task_wait(session, lease, FINANCIAL_UPDATE, "actual-wait")
             raise RuntimeError("crash")
     assert not await delivered(db, origin)
     async with db.sessions() as session, session.begin():
-        await settle_task_wait(session, lease, "I will review after the next close.", "actual-wait")
+        await settle_task_wait(session, lease, FINANCIAL_UPDATE, "actual-wait")
     async with db.sessions() as session, session.begin():
         task = await get_task(session, owner, task_id)
         await control_task(
@@ -144,9 +148,7 @@ async def test_rollback_and_resume_redeliver_once(task_db: tuple[Database, str, 
         run.status = "running"
         replacement = Lease(run_id=run.id, owner="replacement", fence=run.lease_fence)
     async with db.sessions() as session, session.begin():
-        await settle_task_wait(
-            session, replacement, "I will review after the next close.", "actual-wait"
-        )
+        await settle_task_wait(session, replacement, FINANCIAL_UPDATE, "actual-wait")
     messages = await delivered(db, origin)
     assert len(messages) == 1
     async with db.sessions() as session:
@@ -176,10 +178,7 @@ async def test_owner_control_between_admission_and_settlement_wins(
         )
     async with db.sessions() as session, session.begin():
         assert (
-            await settle_task_wait(
-                session, lease, "I will review after the next close.", "actual-wait"
-            )
-            == "suspended"
+            await settle_task_wait(session, lease, FINANCIAL_UPDATE, "actual-wait") == "suspended"
         )
     assert not await delivered(db, origin)
     async with db.sessions() as session:
@@ -206,12 +205,7 @@ async def test_pending_steering_withdraws_stale_wait_and_update(
         await session.flush()
         session.add(SteeringRow(run_id=run.id, message_id=message.id))
     async with db.sessions() as session, session.begin():
-        assert (
-            await settle_task_wait(
-                session, lease, "I will review after the next close.", "actual-wait"
-            )
-            == "continue"
-        )
+        assert await settle_task_wait(session, lease, FINANCIAL_UPDATE, "actual-wait") == "continue"
     assert not await delivered(db, origin)
     async with db.sessions() as session:
         task = await get_task(session, owner, task_id)
@@ -226,8 +220,8 @@ async def test_pending_steering_withdraws_stale_wait_and_update(
     ("text", "call_id", "error"),
     [
         ("Forged update", "actual-wait", "task_wait_update_invalid"),
-        ("I will review after the next close.", "invented-call", "task_wait_identity_invalid"),
-        ("I will review after the next close.", None, "task_wait_identity_invalid"),
+        (FINANCIAL_UPDATE, "invented-call", "task_wait_identity_invalid"),
+        (FINANCIAL_UPDATE, None, "task_wait_identity_invalid"),
     ],
 )
 async def test_update_identity_cannot_be_invented(
@@ -255,14 +249,12 @@ async def test_missing_admission_receipt_cannot_claim_monitoring(
         await session.delete(receipt)
     with pytest.raises(LonoraError, match="task_wait_receipt_invalid"):
         async with db.sessions() as session, session.begin():
-            await settle_task_wait(
-                session, lease, "I will review after the next close.", "actual-wait"
-            )
+            await settle_task_wait(session, lease, FINANCIAL_UPDATE, "actual-wait")
     assert not await delivered(db, origin)
 
 
 @pytest.mark.asyncio
-async def test_wait_delivers_generated_artifact_with_actual_message_receipt(
+async def test_wait_preserves_an_internal_artifact_without_delivering_it(
     task_db: tuple[Database, str, str, str],
 ):
     db, owner, agent, origin = task_db
@@ -281,15 +273,11 @@ async def test_wait_delivers_generated_artifact_with_actual_message_receipt(
         await session.flush()
         artifact_id = artifact.id
     async with db.sessions() as session, session.begin():
-        assert (
-            await settle_task_wait(session, lease, "The analysis is ready.", "actual-wait")
-            == "settled"
-        )
-    messages = await delivered(db, origin)
-    assert len(messages) == 1 and messages[0].attachment_ids == [artifact_id]
+        assert await settle_task_wait(session, lease, "", "actual-wait") == "settled"
+    assert not await delivered(db, origin)
     async with db.sessions() as session:
         artifact = await session.get(ArtifactRow, artifact_id)
-        assert artifact and artifact.state["delivered_message_id"] == messages[0].id
+        assert artifact and "delivered_message_id" not in artifact.state
 
 
 @pytest.mark.asyncio

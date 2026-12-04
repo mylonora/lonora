@@ -8,7 +8,7 @@ from pydantic import AwareDatetime, Field
 
 from .account import AccountState, Order, Position
 from .domain import Contract
-from .market import Quote
+from .market import Instrument, Quote
 from .market_health import HealthSnapshot
 
 
@@ -46,7 +46,28 @@ class ExecutionSnapshot(Contract):
     positions: list[Position]
     orders: list[Order]
     quote: Quote | None = None
+    instrument: Instrument | None = None
     observed_at: datetime
+
+
+class StopExposure(Contract):
+    currency: str
+    observed_at: datetime
+    open_positions: Decimal | None
+    pending_orders: Decimal | None
+    gross_stop_loss: Decimal | None
+    unpriced_positions: int
+    unpriced_orders: int
+
+
+class OrderEconomics(Contract):
+    currency: str
+    entry_price: Decimal
+    modeled_stop_loss: Decimal | None = None
+    modeled_take_profit: Decimal | None = None
+    immediate_spread_cost: Decimal | None = None
+    standalone_required_margin: Decimal | None = None
+    free_margin: Decimal
 
 
 class ExecutionQuality(Contract):
@@ -62,6 +83,7 @@ class ExecutionQuality(Contract):
     adverse_price_drift: Decimal | None = None
     quote_observed_at: datetime | None = None
     exposure: ExposureSnapshot
+    order_economics: OrderEconomics | None = None
 
 
 class PerformanceRead(Contract):

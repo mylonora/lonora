@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-01T16:45:49Z",
+  "updatedAt": "2026-12-04T13:41:01Z",
   "tasks": [
+    {
+      "title": "Persistent responsibilities and private agent work",
+      "request": "Owner architecture specification in هندسة.md",
+      "summary": "Durable Tasks retain their objective and assessment. The same worker resumes from market observations and sends selected owner updates.",
+      "items": [
+        {
+          "ref": "packages/db/src/lonora_db/tasks.py",
+          "change": "changed",
+          "note": "Stores current assessments with evidence and fences related work when the responsibility ends."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/task_wait.py",
+          "change": "changed",
+          "note": "Resumes the same work with observations from several watches or a selected time."
+        },
+        {
+          "ref": "packages/tools/src/lonora_tools/runtime_control.py",
+          "change": "changed",
+          "note": "Delivers explicit owner messages separately from model output."
+        },
+        {
+          "ref": "packages/trading/src/lonora_trading/economics.py",
+          "change": "new",
+          "note": "Shares verified instrument economics between sizing and order admission."
+        }
+      ]
+    },
     {
       "title": "Provider program transport for Lonora agents",
       "request": "Steps 5.2–5.4 of docs/plans/lonora-plan.md",

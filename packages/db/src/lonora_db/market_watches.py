@@ -6,11 +6,11 @@ from lonora_contracts.domain import ThreadCreate, utcnow
 from lonora_contracts.market_watch import Watch
 from lonora_core.user_error import LonoraError
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .events import emit
-from .schema import IntegrationRow, MarketWatchRow, TicketRow
+from .schema import IntegrationRow, MarketWatchRow, RunRow, TicketRow
 from .threads import create_thread
 from .transactions import ResourceRepository, ResourceRow, owned_agent
 
@@ -197,7 +197,7 @@ async def control_watch(
     expires = row.payload.get("expires_at")
     if expires and datetime.fromisoformat(str(expires)) <= utcnow():
         raise LonoraError("watch_expired", 409)
-    task = await session.get(TicketRow, row.state.get("task_id") or "")
+    task = await watch_task(session, row)
     if task is not None and task_ended(task):
         # It could only poll: its Task is over, so it would stop itself when it fired.
         raise LonoraError("watch_task_ended", 409)
@@ -220,6 +220,24 @@ def task_ended(task: TicketRow) -> bool:
     }
 
 
+async def watch_task(session: AsyncSession, row: MarketWatchRow) -> TicketRow | None:
+    """Resolve the Task itself, including watches saved before the Task ID was recorded."""
+    task_id = row.state.get("task_id")
+    if not task_id and (run_id := row.state.get("task_run_id")):
+        run = await session.get(RunRow, run_id)
+        if run and run.agent_id == row.agent_id and run.thread_id == row.thread_id:
+            task_id = run.model_metadata.get("task_id")
+    task = await session.get(TicketRow, task_id) if task_id else None
+    if (
+        task
+        and task.owner_id == row.owner_id
+        and task.agent_id == row.agent_id
+        and task.thread_id == row.thread_id
+    ):
+        return task
+    return None
+
+
 async def settle_task_watches(session: AsyncSession, task: TicketRow) -> None:
     """Stop the watches a Task's Runs created once the Task is cancelled or completed.
 
@@ -236,7 +254,20 @@ async def settle_task_watches(session: AsyncSession, task: TicketRow) -> None:
         select(MarketWatchRow)
         .where(
             MarketWatchRow.owner_id == task.owner_id,
-            MarketWatchRow.state["task_id"].as_string() == task.id,
+            MarketWatchRow.agent_id == task.agent_id,
+            MarketWatchRow.thread_id == task.thread_id,
+            or_(
+                MarketWatchRow.state["task_id"].as_string() == task.id,
+                MarketWatchRow.state["task_run_id"]
+                .as_string()
+                .in_(
+                    select(RunRow.id).where(
+                        RunRow.agent_id == task.agent_id,
+                        RunRow.thread_id == task.thread_id,
+                        RunRow.model_metadata["task_id"].as_string() == task.id,
+                    )
+                ),
+            ),
         )
         .order_by(MarketWatchRow.id)
         .with_for_update()

@@ -17,7 +17,11 @@ class Watch(Contract):
     confirmation_ttl_seconds: int | None = Field(default=None, ge=1, le=31536000)
     required_observations: int = Field(default=1, ge=1, le=1000)
     debounce_seconds: int = Field(default=0, ge=0, le=86400)
-    evaluation_mode: Literal["tick", "candle_update", "candle_close", "scheduled"] = "tick"
+    evaluation_mode: Literal["tick", "candle_update", "candle_close", "scheduled"] = Field(
+        default="tick",
+        description="Use candle_close when a decision depends on a completed bar. "
+        "Quotes and forming bars cannot satisfy it.",
+    )
     account_id: str = ""
     symbol: str = ""
     condition: Literal[
@@ -27,6 +31,11 @@ class Watch(Contract):
     prompt: str = Field(min_length=1, max_length=8000)
     enabled: bool = True
     cooldown_seconds: int = Field(default=300, ge=30)
+    repeat_while_true: bool = Field(
+        default=False,
+        description="Repeat on distinct observations after the cooldown while a level "
+        "condition is still true. By default it wakes once until the condition clears.",
+    )
     interval_seconds: int = Field(default=30, ge=5)
     timeframe: str = "1h"
     indicator: Literal["sma", "ema", "rsi", "macd", "atr", "bollinger"] = "rsi"
@@ -69,7 +78,11 @@ class Watch(Contract):
             raise ValueError("watch_account_required")
         if self.kind in {"price", "indicator", "dynamic"} and not self.symbol:
             raise ValueError("watch_symbol_required")
-        if self.kind == "price" and self.level <= 0:
+        if (
+            self.kind == "price"
+            and self.level <= 0
+            and not (self.condition == "closed" and self.evaluation_mode == "candle_close")
+        ):
             raise ValueError("watch_price_required")
         if self.kind == "calendar" and (not self.integration_id or self.condition != "due"):
             raise ValueError("watch_calendar_required")

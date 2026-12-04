@@ -2,14 +2,15 @@ from typing import Any
 
 from lonora_contracts.domain import Contract
 from lonora_contracts.routines import RoutineCreate
-from lonora_core.user_error import LonoraError
+from lonora_core.user_error import LonoraError, ToolRefusal
 from lonora_db.lead import reaches
 from lonora_db.owner_actions import lock_owner_actions
 from lonora_db.pauses import refuse_held
 from lonora_db.routines import create_routine, owned_routine, routine_data
 from lonora_db.runs import locked_run_thread, require_lease
-from lonora_db.schema import RoutineRow
+from lonora_db.schema import RoutineRow, TicketRow
 from lonora_db.supervision import control_work
+from lonora_db.tasks import is_continuous_task, task_state
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,11 +31,24 @@ class RoutineToggle(Contract):
 async def create(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     async with context.db.sessions() as session, session.begin():
         run, _thread = await locked_run_thread(session, context.lease)
-        if (
-            args.get("enabled") is False
-            and await session.get(RoutineRow, context.resource_id) is None
-        ):
+        existing = await session.get(RoutineRow, context.resource_id)
+        if args.get("enabled") is False and existing is None:
             raise created_to_run("routine", "routine_toggle")
+        if existing is None and (identifier := run.model_metadata.get("task_id")):
+            task = await session.get(TicketRow, identifier)
+            if (
+                task is not None
+                and task.state.get("task")
+                and is_continuous_task(task_state(task), run)
+            ):
+                raise ToolRefusal(
+                    "task_schedule_requires_wait",
+                    409,
+                    details={
+                        "hint": "Use task_wait for this responsibility's next review so its schedule ends with the Task.",
+                        "retryable": False,
+                    },
+                )
         row = await create_routine(
             session,
             context.owner_id,
@@ -148,7 +162,7 @@ def tools() -> list[Tool]:
     return [
         Tool(
             "routine_create",
-            "Schedule this same agent with either a cron expression/timezone or an interval; work continues with the browser closed. A run with nothing new for the owner posts nothing.",
+            "Create independent scheduled work for this agent using a time, cron or interval. To schedule the next review of your current continuous Task, use task_wait.",
             RoutineCreate,
             create,
         ),

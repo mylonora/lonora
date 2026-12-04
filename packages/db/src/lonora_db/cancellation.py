@@ -33,26 +33,7 @@ async def cancel_locked(
     its lease is fenced off, clients are told (``run.cancelled``) and a card send it never
     started is marked so. An agent's cancel is recorded on the Run
     (``model_metadata.cancelled_by``) and in the event; none is the owner's own Stop."""
-    if row.status not in TERMINAL:
-        row.status = "cancelled"
-        settle_stream(row, "cancelled")
-        row.lease_fence += 1
-        row.lease_expires_at = None
-        row.updated_at = utcnow()
-        if by is not None:
-            row.model_metadata = {**row.model_metadata, "cancelled_by": by}
-        emit(
-            session,
-            owner_id,
-            "run.cancelled",
-            thread_id=row.thread_id,
-            agent_id=row.agent_id,
-            run_id=row.id,
-            payload={"cancelled_by": by} if by is not None else None,
-        )
-        from .genui_submit import settle_unstarted
-
-        await settle_unstarted(session, row)
+    await cancel_one_locked(session, owner_id, row, by=by)
     children = list(
         (
             await session.scalars(
@@ -67,3 +48,30 @@ async def cancel_locked(
         settle_stream(child, "cancelled")
         child.lease_fence += 1
         child.lease_expires_at = None
+
+
+async def cancel_one_locked(
+    session: AsyncSession, owner_id: str, row: RunRow, *, by: str | None = None
+) -> None:
+    """Settle a locked Run without interrupting any in-flight descendant."""
+    if row.status in TERMINAL:
+        return
+    row.status = "cancelled"
+    settle_stream(row, "cancelled")
+    row.lease_fence += 1
+    row.lease_expires_at = None
+    row.updated_at = utcnow()
+    if by is not None:
+        row.model_metadata = {**row.model_metadata, "cancelled_by": by}
+    emit(
+        session,
+        owner_id,
+        "run.cancelled",
+        thread_id=row.thread_id,
+        agent_id=row.agent_id,
+        run_id=row.id,
+        payload={"cancelled_by": by} if by is not None else None,
+    )
+    from .genui_submit import settle_unstarted
+
+    await settle_unstarted(session, row)

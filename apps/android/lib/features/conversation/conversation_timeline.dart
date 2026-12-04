@@ -96,13 +96,18 @@ bool streamHasContent(LiveReplyStream? s) =>
     s != null &&
     (s.text.isNotEmpty || asJsonList(s.richContent?['parts']).isNotEmpty);
 
+bool conversationRun(Run run) =>
+    !run.background &&
+    (!const {'peer', 'subagent', 'device_connector'}.contains(run.trigger) ||
+        run.raw['owner_spoke'] == true);
+
 /// Orders everything the conversation shows (oldest first).
 List<TimelineItem> buildTimeline({
   required ThreadState thread,
   List<OutgoingMessage> outbox = const [],
   List<TimelineCard> cards = const [],
 }) {
-  final canonical = thread.messages;
+  final canonical = conversationMessages(thread).toList();
   final items = <TimelineItem>[for (final m in canonical) MessageItem(m)];
   final last = canonical.isEmpty ? 0 : canonical.last.seq;
   final minimum = canonical.isEmpty ? 0 : canonical.first.seq;
@@ -130,6 +135,7 @@ List<TimelineItem> buildTimeline({
     final active = _activeOrWaiting.contains(run.status);
     if (stream?.phase == 'committed' && canonical.isEmpty) continue;
     final visible =
+        conversationRun(run) &&
         stream != null &&
         _drawnPhases.contains(stream.phase) &&
         streamHasContent(stream);
@@ -184,7 +190,8 @@ List<TimelineItem> buildTimeline({
 /// quota failure is news the owner can act on); a stopped one when it answered the owner.
 bool _reportsEnd(Run run, bool ownersReply) {
   if (run.status == 'failed') {
-    if (!run.background) return true;
+    if (conversationRun(run)) return true;
+    if (!run.background) return false;
     final family = runFailure(run).family;
     return family == 'model' || family == 'quota';
   }
@@ -457,12 +464,12 @@ Run? bannerRun(Iterable<Run> runs, Set<String> drawn) {
 }
 
 bool _bannerWorthy(Run r) {
-  if (r.status == 'waiting_input' || r.status == 'waiting_takeover') {
-    return true;
-  }
+  if (r.status == 'waiting_input') return true;
+  if (r.status == 'waiting_takeover') return conversationRun(r);
   if (r.status != 'failed') return false;
   final family = runFailure(r).family;
-  return !r.background || family == 'model' || family == 'quota';
+  return conversationRun(r) ||
+      (r.background && (family == 'model' || family == 'quota'));
 }
 
 /// Stop cancels every cancellable run of the thread (a queued card submit included).

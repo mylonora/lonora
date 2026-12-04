@@ -7,20 +7,22 @@ description: Persist event-driven market monitoring and resume analysis on meani
 
 ## Steps
 
-1. Recover the same objective and exact market; inspect watch_list before
-   creating duplicate monitoring.
-2. Derive a meaningful condition from current evidence or the owner's explicit
-   threshold. Persist it with watch_create, actual account/symbol, expiry and
-   continuation objective. Never invent a threshold just to fill a schema.
-3. A trigger wakes analysis, never execution directly. Read fresh market, account,
-   positions and objective before deciding the next step.
-4. Use continuous work for ongoing monitoring. Before yielding, use task_wait
-   on the actual watch, recovery or justified timer; a reply does not finish
-   that responsibility. Include a brief useful result with the wait when
-   warranted. Use an existing routine for a requested time/interval. Memory
-   entries are not schedules.
-5. Respect cancellation and health suspension. Do not poll the model or promise
-   uninterrupted monitoring. On a wake with nothing new, end with an empty reply.
+Keep the delegated objective in a continuous Task when the responsibility is ongoing.
+Use the broker's exact account and symbol. Inspect watch_list before adding a watch.
+Choose a meaningful condition from your analysis or the owner's request. When a
+condition depends on a close, select candle-close evaluation for that timeframe.
+A price touch and a forming candle are different observations.
+
+A trigger brings evidence to your next review. Decide what to re-read, whether the
+current plan still fits, and whether fresh opportunities deserve attention. Replace
+obsolete monitoring as your plan changes. Save the current reasoning in task_review,
+with relevant evidence and reasons to reassess.
+
+Choose the next activation with task_wait based on the responsibility. Select one or
+more relevant watches, broker recovery or a deliberate review time. An optional timed
+review can back up a watch. The observer handles market updates between reviews.
+Choose reply_to_owner only when the owner needs an update and use the accepted tool
+result when confirming what was saved. Respect cancellations and health suspension.
 
 ## Output
 

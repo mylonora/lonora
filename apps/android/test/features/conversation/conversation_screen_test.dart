@@ -1005,7 +1005,7 @@ void main() {
       expect(find.textContaining('Tap to call back'), findsOneWidget);
     });
 
-    testWidgets('the run banner resumes a waiting background run once', (
+    testWidgets('a parked background run leaves the conversation quiet', (
       tester,
     ) async {
       final base = mixedState('en');
@@ -1021,7 +1021,18 @@ void main() {
             .thread(threadId)
             .copyWith(runs: {...base.thread(threadId).runs, 'rt': routine}),
       );
-      final store = Store<AppState>(initialState: state);
+      await pumpScreen(tester, Store<AppState>(initialState: state));
+      expect(find.textContaining('Waiting to resume'), findsNothing);
+      expect(tappable('Resume'), findsNothing);
+    });
+
+    testWidgets('the run banner resumes a waiting conversation reply once', (
+      tester,
+    ) async {
+      final waiting = run('rt', 'waiting_takeover', createdAt: at(12));
+      final store = Store<AppState>(
+        initialState: conversationState(runs: {'rt': waiting}),
+      );
       final answer = Completer<Object?>();
       fake.answers['POST /runs/rt/resume'] = (_) => answer.future;
       await pumpScreen(tester, store);
@@ -1035,7 +1046,7 @@ void main() {
         fake.calls.where((c) => c.path == '/runs/rt/resume'),
         hasLength(1),
       );
-      answer.complete({...routine.raw, 'status': 'queued'});
+      answer.complete({...waiting.raw, 'status': 'queued'});
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.textContaining('Waiting to resume'), findsNothing);
       expect(store.state.thread(threadId).runs['rt']!.status, 'queued');

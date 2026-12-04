@@ -439,7 +439,11 @@ async def execute_run(
                     outcome.metadata.get("model"),
                 )
                 complete = await complete_run(
-                    session, context.lease, outcome.text, outcome.metadata
+                    session,
+                    context.lease,
+                    outcome.text,
+                    outcome.metadata,
+                    internal_result=outcome.internal_result,
                 )
                 return "completed" if complete else "again"
 

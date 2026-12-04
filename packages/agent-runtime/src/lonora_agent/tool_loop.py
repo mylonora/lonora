@@ -45,7 +45,7 @@ from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall, ToolDef
 from lonora_contracts.domain import utcnow
 from lonora_contracts.model_routing import Capability, ModelSelection
 from lonora_contracts.runs import DEVICE_CONNECTOR, DEVICE_TOOL_CALL, WORK_TRIGGERS
-from lonora_core.run_state import is_background, may_end_silent
+from lonora_core.run_state import is_background, may_end_silent, private_helper_result
 from lonora_core.runtime_failure import DRAIN_REASON
 from lonora_core.user_error import LonoraError
 from lonora_db.runs import checkpoint, require_lease
@@ -55,7 +55,6 @@ from lonora_session.idempotency import stable_id
 from lonora_tools.base import run_scope
 from lonora_tools.context import ToolContext
 from lonora_tools.registry import ToolRegistry
-from lonora_tools.terminal import run_scan
 
 from .cancellation import cancellation_checkpoint
 from .context.financial_result import unverified_financial_result
@@ -73,6 +72,7 @@ from .environment import ToolRetryScheduled, environment_state, retry_pending
 from .loop_outcomes import (
     LoopOutcome,
     attention_outcome,
+    background_reply,
     closing_lines,
     external_wait_outcome,
     final_answer,
@@ -99,7 +99,6 @@ from .model_recovery import (
     record_success,
 )
 from .model_runtime import model_turn
-from .progress import progress
 from .recovery import restore_execution
 from .runtime_notices import (
     NO_ANSWER,
@@ -122,7 +121,6 @@ from .tool_block import (
 from .tool_exposure import inventory, native_definitions
 from .tool_guardrails import halt_reason
 from .tool_intent import start_budget_epoch
-from .workspace_mcp import REPLY_TOOL
 from .workspace_program import WorkspacePrograms
 
 log = logging.getLogger("lonora.tool_loop")
@@ -314,6 +312,7 @@ async def finish_turn(
     reason: str,
     task_run: bool,
     background: bool,
+    private_result: bool,
 ) -> LoopOutcome:
     """One final tool-less model call instead of failing the Run at a limit.
 
@@ -322,12 +321,24 @@ async def finish_turn(
     commits the same text instead of making another model call. A background Run
     with nothing new ends with an empty report and no fallback text (VISION 11.5).
     """
+    quiet = may_end_silent(background, state)
+    disclosure_text, disclosure = background_reply(messages, context.locale) if quiet else ("", {})
+    internal_result: str | None = None
     saved = state.get("limit_exit")
     if isinstance(saved, dict) and isinstance(cast(dict[str, Any], saved).get("text"), str):
         text = cast(str, cast(dict[str, Any], saved)["text"])
+        if quiet:
+            internal_result = str(cast(dict[str, Any], saved).get("internal_result") or text)
+            state.pop("rich_content", None)
+            text = closing_lines(
+                state,
+                messages,
+                disclosure_text,
+                registry,
+                context.locale,
+            )
     else:
         halt = halt_reason(state) or {}
-        quiet = may_end_silent(background, state)
         closed, uncertain = await close_pending(
             context, registry, state, messages, pending, reason, "tool_call_not_executed"
         )
@@ -356,6 +367,7 @@ async def finish_turn(
                 resolve_calls=registry.resolve_calls,
                 context_view=view,
                 quiet=quiet,
+                private_result=private_result,
             )
         except LonoraError as error:
             if error.code in FENCE_CODES:
@@ -368,18 +380,15 @@ async def finish_turn(
             # No tools were offered. A provider that still proposes calls gets
             # none executed; financial prose was already withheld upstream.
             log.info("finish_turn_ignored_tool_calls count=%s", len(reply.tool_calls))
-        text = reply.text.strip()
-        chose_silence = (
-            quiet and selection is not None and not reply.tool_calls and reply.rich_content is None
-        )
-        if not text and not chose_silence:
-            # Only the model chooses silence, by an empty answer: a failed final call, a
-            # turn of calls or a card without text leaves the fixed report, and an order
-            # nothing verified is that report (5.3.3).
+        text = "" if quiet or reply.tool_calls else reply.text.strip()
+        if quiet:
+            internal_result = "" if reply.tool_calls else reply.text.strip()
+            text = disclosure_text
+        elif not text and (reply.rich_content is None or reply.tool_calls):
             text = unverified_financial_result(messages, context.locale) or limit_fallback(
                 context.locale
             )
-        if reply.rich_content is None or not reply.text.strip():
+        if quiet or reply.tool_calls or reply.rich_content is None:
             state.pop("rich_content", None)
         else:
             state["rich_content"] = reply.rich_content
@@ -394,10 +403,10 @@ async def finish_turn(
         )
         # The round-limit and guardrail report gets the runtime's fixed lines too.
         text = closing_lines(state, messages, text, registry, context.locale)
-        if not text:
+        if not text and not rich_metadata(state):
             # An empty assistant turn never enters a checkpoint a Task may resume.
             messages.pop()
-        state["limit_exit"] = {"reason": reason, "text": text}
+        state["limit_exit"] = {"reason": reason, "text": text, "internal_result": internal_result}
         await save()
     if task_run:
         question = state.get("pending_input_request")
@@ -416,9 +425,11 @@ async def finish_turn(
         {
             **state.get("selection", {}),
             **rich_metadata(state),
+            **disclosure,
             "exit_reason": reason,
             "reply_outcome": "answered" if task_run else "limited",
         },
+        internal_result=internal_result,
     )
 
 
@@ -456,12 +467,6 @@ async def execute_device_call(
 
     await cancellation_checkpoint(context)
     await hand_back_if_draining(context, state, save)
-    if call.name == REPLY_TOOL:
-        answer = (await run_scan(context)).text(call.arguments["text"])
-        payload = {"name": call.name, "call_id": call.id}
-        await progress(context, "tool.started", payload)
-        await progress(context, "tool.completed", {**payload, "ok": True})
-        return LoopOutcome(answer, {"reply_outcome": "answered"})
     if not messages:
         messages.append(ModelMessage(role="assistant", content="", tool_calls=[call]))
         pending.append(call)
@@ -617,6 +622,7 @@ async def _execute_loop(
                 reason=reason,
                 task_run=task_run,
                 background=background,
+                private_result=private_helper_result(run.trigger, run.model_metadata, state),
             )
         # The pending tool block, one segment at a time. New user input follows
         # the complete tool-result block, never splits it.
@@ -674,6 +680,7 @@ async def _execute_loop(
                 reason="tool_round_limit",
                 task_run=task_run,
                 background=background,
+                private_result=private_helper_result(run.trigger, run.model_metadata, state),
             )
         # A trade this Run closed is read only while a round can still act on it; on
         # the last round the notice stays unread and its own Run follows.
@@ -708,8 +715,8 @@ async def _execute_loop(
                 policy_tools=policy_tools,
                 context_view=view,
                 input_scale=input_scale(state),
-                # Background work streams and answers once the owner writes to it.
                 quiet=may_end_silent(background, state),
+                private_result=private_helper_result(run.trigger, run.model_metadata, state),
             )
         except LonoraError as error:
             if error.code in FENCE_CODES:
@@ -768,7 +775,8 @@ async def _execute_loop(
                     )
             raise
         record_success(state)
-        if reply.rich_content is None:
+        quiet = may_end_silent(background, state)
+        if quiet or reply.tool_calls or reply.rich_content is None:
             state.pop("rich_content", None)
         else:
             state["rich_content"] = reply.rich_content
@@ -814,17 +822,17 @@ async def _execute_loop(
         if await merge_steering(context, state, messages):
             await refresh_after_steering()
             continue
+        text, disclosure = background_reply(messages, context.locale) if quiet else (reply.text, {})
         outcome = await final_answer(
             context,
             state,
             messages,
-            reply.text,
+            text,
             {
                 **state["selection"],
                 **rich_metadata(state),
-                "reply_outcome": "answered"
-                if reply.text.strip() or reply.rich_content
-                else "silent",
+                **disclosure,
+                "reply_outcome": "answered" if text.strip() or rich_metadata(state) else "silent",
             },
             save,
             outcome_line=True,
@@ -836,6 +844,7 @@ async def _execute_loop(
             if final_limit - int(state["rounds"]) - 1 > 0
             else None,
             registry=registry,
+            internal_result=reply.text if quiet else None,
         )
         if outcome is not None:
             return outcome
