@@ -23,17 +23,25 @@ from lonora_contracts.agent_runtime import (
     RuntimeEvent,
     SteeredEvent,
     TextEvent,
+    ThinkingEvent,
     ToolEvent,
     TurnCheckpoint,
     TurnEvent,
     YieldedEvent,
 )
-from lonora_contracts.model_stream import StreamDelta, StreamFn
+from lonora_contracts.model_stream import (
+    AssistantMessageEvent,
+    LlmContext,
+    ModelInfo,
+    StreamDelta,
+    StreamFn,
+    StreamOptions,
+)
 from lonora_session.idempotency import stable_id
 
 from ..engine.agent import Agent
 from ..engine.events import AgentEvent, MessageEnd, MessageStart, MessageUpdate, ToolExecutionEnd
-from ..engine.loop import AgentState, ContextUpdate, FinishTurn, GetApiKey, Turn
+from ..engine.loop import AgentState, ContextUpdate, FinishTurn, Turn
 from ..engine.messages import now_ms
 from ..engine.tools import AgentTool, AgentToolResult, ToolArgs, ToolUpdate, validate_tool_arguments
 from ..prompts.history_prompt import CONVERSATION_START, speaker_prompt
@@ -47,6 +55,12 @@ from ..prompts.runtime_prompt import (
 from .checkpoint import restore_turn_checkpoint
 from .history import TranscriptPrompt, capture_turn_transcript, to_history
 from .port import AgentRunRequest, RuntimeDescriptor, ToolRoute
+from .stream.fallback import FallbackStream, ResolveKey
+from .stream.frames import open_stream
+from .stream.observed import observed_stream
+from .stream.reliable import reliable_model_stream
+from .stream.thinking_activity import with_thinking_activity
+from .stream.unique_ids import RunToolCallIds, unique_tool_call_id_stream
 
 _ANSWERED_ON_RESUME = frozenset({"ask_user", "request_takeover"})
 
@@ -83,7 +97,7 @@ class _ActiveRun:
 
 
 class PiAgentRuntime:
-    def __init__(self, stream_fn: StreamFn, *, get_api_key: GetApiKey | None = None) -> None:
+    def __init__(self, stream_fn: StreamFn, *, get_api_key: ResolveKey | None = None) -> None:
         self._stream_fn = stream_fn
         self._get_api_key = get_api_key
         self._runs: dict[str, _ActiveRun] = {}
@@ -152,7 +166,7 @@ class _TurnExecution:
         request: AgentRunRequest,
         queue: _EventQueue,
         stream_fn: StreamFn,
-        get_api_key: GetApiKey | None,
+        get_api_key: ResolveKey | None,
     ) -> None:
         self.request = request
         self.queue = queue
@@ -165,13 +179,25 @@ class _TurnExecution:
         self.terminate = False
         self.responses = 0
         self.call_count = request.turn_checkpoint.tool_call_count if request.turn_checkpoint else 0
+        self._wire = stream_fn
+        self._thinking = False
+        self._tool_ids = RunToolCallIds(
+            request.turn_checkpoint.messages if request.turn_checkpoint else ()
+        )
+        self._fallback = FallbackStream(
+            request.model,
+            self._attempt,
+            backups=request.fallback_models,
+            resolve=request.resolve_fallback_model,
+            get_key=get_api_key,
+            on_change=self._change_model,
+        )
         self.agent = Agent(
             session_id=stable_id(
                 "conversation",
                 json.dumps([request.thread_id, request.agent_id, request.agent_namespace]),
             ),
-            stream_fn=stream_fn,
-            get_api_key=get_api_key,
+            stream_fn=self._stream,
             prepare_next_turn=self._next_turn,
             finish_turn=self._finish_turn,
             initial_state=AgentState(
@@ -182,6 +208,48 @@ class _TurnExecution:
             ),
         )
         self.agent.subscribe(self._observe)
+
+    async def _change_model(self, provider: str, model: str) -> None:
+        self.agent.state.model = self._fallback.target
+        if self.request.on_model_change:
+            await self.request.on_model_change(provider, model)
+
+    def _set_thinking(self, active: bool) -> None:
+        if active != self._thinking:
+            self._thinking = active
+            self.queue.push(ThinkingEvent(active=active))
+
+    def _observed(
+        self, model: ModelInfo, context: LlmContext, options: StreamOptions
+    ) -> AsyncIterator[AssistantMessageEvent]:
+        request = self.request
+        return observed_stream(
+            self._wire,
+            model,
+            context,
+            options,
+            run_id=request.run_id,
+            namespace=request.agent_namespace,
+            kind=request.usage_operation_kind,
+            observer=request.call_observer,
+        )
+
+    async def _attempt(
+        self, model: ModelInfo, context: LlmContext, options: StreamOptions
+    ) -> AsyncIterator[AssistantMessageEvent]:
+        events = with_thinking_activity(
+            reliable_model_stream(self._observed, model, context, options), self._set_thinking
+        )
+        async with open_stream(events):
+            async for event in events:
+                yield event
+
+    def _stream(
+        self, model: ModelInfo, context: LlmContext, options: StreamOptions
+    ) -> AsyncIterator[AssistantMessageEvent]:
+        return unique_tool_call_id_stream(
+            self._fallback.stream(model, context, options), self._tool_ids
+        )
 
     async def _steering(self) -> list[UserMessage]:
         if self.request.claim_steering is None:
@@ -471,6 +539,7 @@ class _TurnExecution:
                     history.insert(0, UserMessage(content=CONVERSATION_START, timestamp=0))
                 history_count = len(history)
                 self.agent.state.messages = history
+                self._tool_ids = RunToolCallIds(history)
                 if steering:
                     lines = [item.content for item in steering if isinstance(item.content, str)]
                     prompt += "\n\n" + ADDITIONAL_USER_CONTEXT + "\n" + "\n".join(lines)
@@ -483,7 +552,7 @@ class _TurnExecution:
         if self.yielded:
             return
         if self.latest is not None and self.latest.stop_reason in ("error", "aborted"):
-            raise ModelError(self.latest.error_message or STOPPED)
+            raise self._fallback.failure or ModelError(self.latest.error_message or STOPPED)
         final = "\n\n".join(self.replies)
         if final and request.on_transcript and not restored and not self.terminate:
             messages = self.agent.state.messages[history_count:]
