@@ -1,6 +1,9 @@
+@AGENTS.md
+
 # CLAUDE.md
 
-Behavioral guidelines to reduce common LLM coding mistakes. The repository workflow in `AGENTS.md` also applies and takes precedence where they overlap.
+Behavioral guidelines to reduce common coding mistakes. `AGENTS.md` (imported above) takes
+precedence where they overlap.
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
@@ -36,11 +39,15 @@ When editing existing code:
 - Match existing style, even if you'd do it differently.
 - If you notice unrelated dead code, mention it - don't delete it.
 
+Exception: during the transformation, deleting what
+`docs/transformation/12_REMOVAL_AND_REPLACEMENT_MAP.md` marks DELETED, in the phase it names,
+is part of the task.
+
 When your changes create orphans:
 - Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
+- Don't remove pre-existing dead code unless asked or listed in the removal map.
 
-The test: Every changed line should trace directly to the user's request.
+The test: Every changed line should trace directly to the task.
 
 ## 4. Goal-Driven Execution
 
@@ -58,16 +65,28 @@ For multi-step tasks, state a brief plan:
 3. [Step] → verify: [check]
 ```
 
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+Strong success criteria let you loop independently. Weak criteria ("make it work") require
+constant clarification.
 
 ## 5. Working in This Repository
 
-- **The plan:** `docs/plans/lonora-plan.md` holds the owner's approved work, with Progress, Decisions and the Owner checklist at its end. After a context reset, read it and continue from the first unticked step.
-- **Setup:** `scripts/session_setup.sh` runs at every session start (`.claude/settings.json`). Run `bash scripts/session_setup.sh android` before Android work (Flutter 3.47.9).
-- **Floorplan first:** before any search, read `floorplan/architecture.json`, pick the area, read its `floorplan/descriptions/<node-id>*.json`, then open the files. Use grep only when the map has no answer, and confirm in the code: the map can lag. When you add, move or delete files, update the map in the same commit (the node, the file's description and `floorplan/recent-work.json`); the folder ignores everything, so add new map files with `git add -f`.
-- **Ponytail:** run the `ponytail` skill (`.claude/skills/ponytail`) at level `full` from the first step.
+- **The plan:** `docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md` holds the phases and
+  steps; `docs/transformation/00_MASTER_IMPLEMENTATION_DIRECTIVE.md` holds the decisions.
+  After a context reset, read `00`, then continue from the first unfinished step of `14`.
+  Before editing a file the package references, compare it with the pinned commit
+  (`git diff daee8817 -- <path>`) and continue from its current equivalent.
+- **Setup:** `scripts/session_setup.sh` runs at every session start (`.claude/settings.json`).
+  Run `bash scripts/session_setup.sh android` before Android work (Flutter 3.47.9).
+- **Floorplan:** `floorplan/architecture.json` is a navigation aid, not an authority: read it
+  to find an area, then confirm in the code. When you add, move or delete files, update the
+  map in the same commit (the node, the file's description and `floorplan/recent-work.json`);
+  the folder ignores everything, so add new map files with `git add -f`.
+- **Ponytail:** run the `ponytail` skill (`.claude/skills/ponytail`) at level `full` from the
+  first step.
 - **Design:** `DESIGN.md` binds all UI work. The design does not change without the owner.
 
 ---
 
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to
+overcomplication, and clarifying questions come before implementation rather than after
+mistakes.

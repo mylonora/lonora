@@ -1,12 +1,10 @@
-Superseded by VISION.md
-
 # Design tokens
 
 `@lonora/ui-tokens` is the single source of design tokens. It holds two sets:
 
 | Set | TypeScript | CSS (generated) | Used by |
 | --- | --- | --- | --- |
-| Reference (canonical) | `src/reference.ts` → `reference` | `src/reference.css` (`@lonora/ui-tokens/reference.css`) | the UI ported from `docs/ui-reference/Lonora-Desktop-37.html` |
+| Reference (canonical) | `src/reference.ts` → `reference` | `src/reference.css` (`@lonora/ui-tokens/reference.css`) | the reference tokens described in [DESIGN.md](../../DESIGN.md) |
 | Legacy (shadcn names) | `src/appearance.ts` → `appearance` | `src/tokens.css` (`@lonora/ui-tokens/tokens.css`, `/css`) | the current Web screens (Tailwind `@theme` in `packages/ui-web/src/styles.css`) and `apps/mobile` |
 
 Both CSS files are written by `pnpm --filter @lonora/ui-tokens generate` (`src/generate-css.ts`) and

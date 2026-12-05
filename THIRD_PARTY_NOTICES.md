@@ -196,7 +196,7 @@ The request-budget estimator uses `tiktoken` 0.12.0 (MIT License, Copyright (c) 
 
 ## Telegram channel reading
 
-The owner's own Telegram account (VISION Amendment 6) is read through Telethon
+The v1 Telegram channel reader uses Telethon
 1.45.0 (MIT License, Copyright (c) 2016-Present LonamiWebs), with its
 dependencies pyaes 1.6.1 (MIT), rsa 4.9.1 (Apache-2.0) and pyasn1 0.6.5
 (BSD-2-Clause), all distributed as dependencies with their licenses. Lonora uses
@@ -278,7 +278,7 @@ THE SOFTWARE.
 ## Model list (@earendil-works/pi-ai)
 
 Source: the npm package `@earendil-works/pi-ai` 1.6.0 (https://github.com/earendil-works/pi,
-`packages/ai`), the model data Rakazo pins (VISION Amendment 4).
+`packages/ai`), the model data Rakazo pins for the v1 model catalog.
 License: MIT (the package's `license`). Copyright (c) Mario Zechner, the package's
 `author`; the package states no copyright line or year of its own. The npm package
 ships no licence file; the MIT permission notice is reproduced below.
@@ -314,9 +314,58 @@ Source: https://github.com/nvstly/icons ("Ticker Logos (Stocks, Cryptocurrencies
 gathered, cropped, edited and compiled by the team at NVSTly (https://nvstly.com) and
 contributors. Used: eleven marks, the country flags for USD, EUR, GBP, JPY, CHF, AUD, CAD and
 NZD, gold (XAU), silver (XAG) and Bitcoin (BTC), reduced to 64x64 PNG and embedded as data URIs in
-packages/ui-web/src/icons/pair-images.ts, as embedded in docs/ui-reference/Lonora-Desktop-37.html.
+packages/ui-web/src/icons/pair-images.ts, as embedded in docs/archive/ui-reference/Lonora-Desktop-37.html.
 Licence: as of 2026-11-09 the upstream repository publishes no licence file (LICENSE, LICENSE.md,
 LICENSE.txt, LICENCE, COPYING and License are absent on main) and its README states no licence
 terms, so no licence is claimed here; this attribution is kept, and the terms of use are an open
 owner question recorded in packages/ui-tokens/TOKENS.md. National flags are generally not subject
 to copyright; the gold, silver and Bitcoin marks and the crops are NVSTly's compilation.
+
+## Rakazo (architecture and prompt port)
+
+Lonora's agent engine, run orchestration, prompts, approvals, memory, skills, autonomy,
+multi-agent tools, computer lifecycle, communication model and Pages are derived from Rakazo,
+https://github.com/elie222/rakazo, revision a66c7260ea706b1342096a2a7c30850c1cdcad68.
+Copyright the Rakazo authors. Licensed under the Apache License, Version 2.0, included in
+LICENSE. The engine re-implements in Python the loop semantics of
+@earendil-works/pi-agent-core 1.7.0, which Rakazo uses; no Pi package is shipped.
+
+Changes: re-implemented in Python; "bot" renamed "agent" and "Rakazo" renamed "Lonora" in
+ported prompt text; trading connector, financial execution door, trading limits and
+MetaTrader integration added; Pages rendered in the Android app; web, desktop, messaging
+channels, purchases, email and user computers not ported. Each file that contains prompt text or logic ported from Rakazo
+starts with the line `# Derived from Rakazo (Apache-2.0): <rakazo path>`.
+
+Rakazo's NOTICE file reads:
+
+```text
+Rakazo includes third-party code under the notices below.
+
+Importing a Grok Bot (packages/core/src/agent-import/grok-bot.ts) adapts the
+export prompt, reply repairs and export reading of
+OpenMausBot's shared/grok-import.ts, https://github.com/milind-soni/OpenMausBot,
+Copyright 2026 Milind Soni and OpenMausBot contributors, used under the Apache
+License, Version 2.0.
+
+That code in turn adapts the agent-importers plugin in hermes-official-plugins,
+https://github.com/NousResearch/hermes-official-plugins, Copyright (c) 2026
+Nous Research, used under the MIT License:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+```

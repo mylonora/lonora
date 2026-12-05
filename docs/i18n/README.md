@@ -1,6 +1,6 @@
 # Lonora's languages
 
-Fifteen languages, Arabic first (VISION 17): `ar`, `en`, `de`, `es`, `fr`, `he`, `it`, `ja`,
+Fifteen languages, Arabic first: `ar`, `en`, `de`, `es`, `fr`, `he`, `it`, `ja`,
 `ko`, `nl`, `pl`, `pt-BR`, `ru`, `tr`, `zh-Hans`. Arabic and Hebrew read right to left. Every
 added language uses the fixed words of [glossary.md](glossary.md).
 

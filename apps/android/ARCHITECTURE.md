@@ -1,5 +1,6 @@
 # Lonora Android — architecture
 
+Contracts change in Phase 8; see [11_COMMUNICATION_AND_MOBILE.md](../../docs/transformation/11_COMMUNICATION_AND_MOBILE.md).
 Native Android client of the Lonora server, written in Flutter. Its visual and interaction
 language lives in `lib/design` (tokens, theme, components); every capability and every byte of
 data comes from the real Lonora backend. The app never runs agents, never stores provider keys,

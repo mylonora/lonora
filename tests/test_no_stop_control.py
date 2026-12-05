@@ -30,9 +30,9 @@ EXCLUDED = (
     "VISION.md",
     "packages/db/migrations/",
     "tests/",
-    "docs/ui-reference/",
-    # The old website draft (v03) kept as reference; the shipped site is cloud/site (v04).
-    "docs/cloud/website/",
+    # Historical documents and the v2 spec include descriptions of deleted controls.
+    "docs/archive/",
+    "docs/transformation/",
     "pnpm-lock.yaml",
 )
 

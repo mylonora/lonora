@@ -1,9 +1,6 @@
-Superseded by VISION.md
-
 # Market analysis evidence tools
 
-Mandate section 5 leaves market interpretation to the model. These tools give it
-better evidence without choosing for it: every result is measured from broker data,
+These tools give the model evidence without choosing for it: every result is measured from broker data,
 configured sources or the IANA time-zone database, carries timestamps, and reports
 `execution_authorized: false` or no authority at all. None of them produces a
 signal, a ranking or an order. They live in `packages/tools/src/lonora_tools/market_analysis.py`
@@ -112,7 +109,7 @@ time zone are rejected and counted rather than guessed.
 
 Writes the bars of one symbol and timeframe (latest `limit` bars, optional `start` /
 `end`, closed bars only unless `include_forming`) as a CSV file in the owner's persistent
-workspace (VISION.md 7.1) and returns only the path, row counts, time range and freshness,
+workspace and returns only the path, row counts, time range and freshness,
 for analysis with `workspace_run`. Columns: `time, close_time, open, high, low, close,
 volume, closed`, with exact broker decimals. The default path is
 `market/<symbol>_<timeframe>.csv` in the agent's home; an absolute path such as
@@ -120,36 +117,6 @@ volume, closed`, with exact broker decimals. The default path is
 ordinary run of the agent (not a helper or an observe-only wake). The file is written
 through the workspace supervisor as the agent's own Unix user; a call made again writes
 the broker's current bars.
-
-## Readable and executable scope of fixed-market agents
-
-Mandate section 4 separates the default instrument (focus), readable scope and
-executable scope; correction 1 opens reading. A fixed-market (bound) agent reads every
-owned account and symbol like any other agent: every read-only tool in the registry
-(`guard_market_tool(..., read=tool.read_only)` in `lonora_tools/market_binding.py`),
-plus `market_candles_to_workspace`, which copies market reads into the owner's
-workspace. `list_accounts`, `account_read`, `account_history` and `account_activity`
-are no longer filtered to the bound account or symbol; trade records, decision
-history, opportunity reads, performance reads, position sizing and
-relationship reads drop their binding checks. Orders are not bound either (mandate
-3.1.2, 6.9): the trade tools and the execution door no longer assert the binding, and
-the catalog and account reads carry a `focus_pair` note naming the pair. Omitted
-arguments default to the focus account and symbol (a close-all keeps every symbol),
-but the focus
-symbol is never copied onto another explicitly named account (`fill_bound_fields`),
-so `trade_record_history(account_id=<other>)` returns that account's records for every
-symbol, as for flexible agents. `BINDING_POLICY` reads: focus pair; reading is open;
-executing follows your grant.
-
-Mutations keep the binding (`agent_trading_account_mismatch` and
-`agent_trading_symbol_mismatch` now come only from mutation paths). Charts, watches
-(including watches on a foreign position ticket), decisions, opportunity
-records, relationship records and every financial `trade_` tool
-keep the bound account and symbol through the guard and their own handler checks.
-The financial executor independently asserts the binding of every leased request,
-and preflight requires a position's or order's symbol to equal the request's symbol,
-so reading another account or symbol cannot widen execution. Signed grants and
-approvals are untouched.
 
 ## Instrument resolution
 
@@ -174,15 +141,14 @@ symbol a request names is decided by code, never by the model:
   uses the first (shortest name) and lists the others with a note that an order needs
   the owner's choice. The catalogue is cached per account (per broker adapter, five
   minutes) and read again on a miss.
-- **Orders, closes, sizing and grants** (`trade_execute`,
-  `trade_close_positions`, `market_position_size`, grant drafts) name a symbol the
+- **Orders, closes and sizing** (`trade_execute`,
+  `trade_close_positions`, `market_position_size`) name a symbol the
   catalogue lists exactly, letter case aside (`order_symbol`,
   `canonical_broker_symbol`). They are
   never resolved to another symbol (an exit or a change to an existing ticket is not
   checked against the catalogue at all: preflight requires the ticket's own symbol, and
-  a failed or shortened listing never holds back a close), so resolution cannot move an order to another
-  instrument or widen what a grant or an agent's binding covers: those
-  still compare the exact symbol.
+  a failed or shortened listing never holds back a close). Resolution cannot move an order to another
+  instrument.
 - **A request that is not listed** fails with `symbol_not_found` (no match, or exactly
   one: `hint` names it and tells the model to repeat the call) or `symbol_ambiguous`
   (several contracts: `hint` tells the model to ask the owner which, in plain words).
@@ -190,10 +156,7 @@ symbol a request names is decided by code, never by the model:
   description, category path, contract size, currencies and minimum volume; when
   nothing matches, the account's nearest names, each marked `similar`), and `hint`. `tool_dispatch` forwards these
   beside the code, so the model continues in the same run.
-- The approval card's data carries `contracts` (the broker's specification of each
-  requested symbol, read when the card is made) and the grant card's facts carry
-  `grant.contracts` (kept in the account's state when the grant is drafted). Both are
-  additive fields.
+- The approval ask includes the broker's contract specification for each requested symbol.
 - MetaApi: a 404 from a symbol read on a connected account is `symbol_not_found`; only
   a message about the account itself is `broker_account_not_found`.
 
@@ -218,13 +181,8 @@ symbol a request names is decided by code, never by the model:
   structure labels, mid-rank volatility regime, unavailable/invalid/stale/future
   inputs, level distances, quote fallback, CSV encoding and calendar filtering.
 - `tests/check_market_analysis.py` (disposable PostgreSQL, real registry, simulation
-  broker): all four tools end to end, receipt replay after the bars changed, revision
-  conflict, path rejection, file-count quota, observe-only refusal, and a bound gold
-  agent reading a related symbol and account-wide exposure while trades, closes,
-  watches, charts, sizing and central execution stay refused for that symbol with no
-  journal row created; the bound agent's default `market_sessions` call still returns
-  the clock with broker hours `unknown` / `broker_disabled` while its broker is
-  disabled.
+  broker): tools end to end, receipt replay after the bars change, revision conflicts,
+  path rejection, file-count quotas and session clocks when broker hours are unavailable.
 - `tests/check_agent_binding.py`, `tests/check_market_structure.py` and
   `tests/check_flexible_agents.py` were updated from "cross-symbol reads are refused" to
   "related reads on the bound account are allowed; cross-account reads and every

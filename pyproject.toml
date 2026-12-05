@@ -8,10 +8,11 @@ version = "0.2.0"
 description = "Persistent agents with a resident Python gateway"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["alembic>=1.14,<2", "asyncpg>=0.30,<1", "fastapi>=0.115,<1", "httpx>=0.27,<1", "pydantic>=2.10,<3", "pydantic-settings>=2.6,<3", "pypdf>=6.21,<7", "sqlalchemy[asyncio]>=2.0.36,<3", "uvicorn[standard]>=0.30,<1", "PyJWT>=2.10,<3", "pwdlib[argon2]>=0.2,<1", "cryptography>=44,<48", "webauthn>=2.7,<2.8", "python-multipart>=0.0.20,<1", "croniter>=6,<7", "websockets>=14,<17", "metaapi-cloud-sdk==29.1.1", "numpy>=2,<3", "python-dotenv>=1,<2", "Pillow>=11,<13", "tiktoken==0.12.0", "playwright==1.58.0", "PyYAML>=6,<7", "jsonschema==4.25.1", "telethon==1.45.0"]
+# FastAPI still passes positional logger arguments removed in OpenTelemetry 1.46.
+dependencies = ["alembic>=1.14,<2", "asyncpg>=0.30,<1", "fastapi>=0.115,<1", "opentelemetry-api>=1.44,<1.46", "httpx>=0.27,<1", "pydantic>=2.10,<3", "pydantic-settings>=2.6,<3", "pypdf>=6.21,<7", "sqlalchemy[asyncio]>=2.0.36,<3", "uvicorn[standard]>=0.30,<1", "PyJWT>=2.10,<3", "pwdlib[argon2]>=0.2,<1", "cryptography>=44,<48", "webauthn>=2.7,<2.8", "python-multipart>=0.0.20,<1", "croniter>=6,<7", "websockets>=14,<17", "metaapi-cloud-sdk==29.1.1", "numpy>=2,<3", "python-dotenv>=1,<2", "Pillow>=11,<13", "tiktoken==0.12.0", "playwright==1.58.0", "PyYAML>=6,<7", "jsonschema==4.25.1", "telethon==1.45.0"]
 
 [project.optional-dependencies]
-dev = ["setuptools>=75", "wheel", "aiosqlite>=0.20", "pytest>=8.3,<9", "pytest-asyncio>=0.25,<2", "ruff>=0.11,<1", "pyright>=1.1.406,<2", "types-jsonschema>=4.25,<5"]
+dev = ["setuptools>=75", "wheel", "aiosqlite>=0.20", "pytest>=8.3,<9", "pytest-asyncio>=0.25,<2", "ruff>=0.11,<1", "pyright>=1.1.406,<2", "types-jsonschema>=4.25,<5", "import-linter>=2.11,<3"]
 
 [project.scripts]
 lonora-api = "lonora_api.server:main"
@@ -22,9 +23,15 @@ target-version = "py312"
 line-length = 100
 extend-exclude = [".claude"]
 
+[tool.pytest.ini_options]
+markers = ["financial: protected trading, broker, and market regression coverage"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
 ignore = ["E501", "B008"]
+
+[tool.ruff.format]
+exclude = ["docs/transformation/**"] # Preserve the approved source package byte for byte.
 
 [tool.pyright]
 typeCheckingMode = "strict"
@@ -116,3 +123,40 @@ packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api
 "share/lonora/skills/trade-planning" = ["packages/agent-runtime/resources/skills/trade-planning/SKILL.md", "packages/agent-runtime/resources/skills/trade-planning/skill.json"]
 "share/lonora/skills/trade-review" = ["packages/agent-runtime/resources/skills/trade-review/SKILL.md", "packages/agent-runtime/resources/skills/trade-review/skill.json"]
 "share/lonora/skills/trader-psychology" = ["packages/agent-runtime/resources/skills/trader-psychology/SKILL.md", "packages/agent-runtime/resources/skills/trader-psychology/skill.json"]
+
+[tool.importlinter]
+root_packages = ["lonora_agent", "lonora_api", "lonora_worker", "lonora_contracts", "lonora_core", "lonora_trading", "lonora_market", "lonora_charts", "lonora_adapters", "lonora_adapter_kit", "lonora_automation", "lonora_auth", "lonora_bus", "lonora_channels", "lonora_db", "lonora_gateway", "lonora_llm_usage", "lonora_logging", "lonora_memory", "lonora_providers", "lonora_security", "lonora_session", "lonora_tools", "lonora_voice", "lonora_workspace"]
+include_external_packages = true
+contract_types = ["staged: infra.lint.boundary.StagedBoundary"]
+
+[[tool.importlinter.contracts]]
+name = "Financial packages cannot depend on the agent"
+type = "forbidden"
+source_modules = ["lonora_trading", "lonora_market", "lonora_charts"]
+forbidden_modules = ["lonora_agent"]
+
+[[tool.importlinter.contracts]]
+name = "The engine depends on contracts and external libraries only"
+type = "staged"
+source_modules = ["lonora_agent.engine"]
+allowed_packages = ["lonora_agent.engine", "lonora_contracts"]
+
+[[tool.importlinter.contracts]]
+name = "Models cannot depend on the engine"
+type = "staged"
+source_modules = ["lonora_agent.models"]
+forbidden_modules = ["lonora_agent.engine"]
+indirect = true
+
+[[tool.importlinter.contracts]]
+name = "Pages cannot reach trading"
+type = "staged"
+source_modules = ["lonora_agent.pages", "lonora_api.routes.pages"]
+forbidden_modules = ["lonora_trading"]
+indirect = true
+
+[[tool.importlinter.contracts]]
+name = "V2 cannot import retired modules"
+type = "staged"
+source_modules = ["lonora_agent.engine", "lonora_agent.runtime", "lonora_agent.runs", "lonora_agent.prompts", "lonora_agent.approvals", "lonora_agent.memory", "lonora_agent.skills", "lonora_agent.autonomy", "lonora_agent.agents", "lonora_agent.models", "lonora_agent.pages", "lonora_agent.tools", "lonora_agent.computer", "lonora_agent.notifications", "lonora_agent.voice"]
+legacy_file = "infra/lint/v1_modules.txt"

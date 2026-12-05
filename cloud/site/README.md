@@ -1,15 +1,15 @@
 # Lonora Cloud website: registration, approval and activation
 
-The company website, the customer's portal account and the staff admin panel (docs/cloud/DECISIONS.md D46). Since D48 everything runs on **one server**: the website, the admin panel, the build of each release and every customer's own installation.
+The company website, the customer's portal account and the staff admin panel (docs/cloud/DECISIONS.md D46). Billing follows D55–D61. Since D48 everything runs on **one server**: the website, the admin panel, the build of each release and every customer's own installation.
 
 - `cloud/site/`: the pages (`public/`), the handlers (`functions/`), the database tables (`schema.sql`) and the tests.
 - `cloud/host/`: what runs them on the server. `server.mjs` (the website), `compose.yml` (shared: Caddy with automatic TLS, PostgreSQL, SearXNG), `customer.yml` (one customer's Lonora), `customer.sh` (create, update, remove, release), `Caddyfile`, `lonora-site.service`.
 
-The Cloud site runs from this repository. The Lonora image excludes `cloud/` (VISION Amendment 3 §7).
+The Cloud site runs from this repository. The Lonora image excludes `cloud/` (`VISION.md`, A hosted service).
 
 ## بالعربية
 
-**ما يفعله:** الزائر ينشئ حساباً (الاسم، البريد، كلمة المرور، الدولة، اللغة، والموافقة على الشروط وإفصاح المخاطر) فيبقى «بانتظار الموافقة». من لوحة الإدارة توافق أو ترفض بسبب يراه العميل. زر **«تفعيل بضغطة واحدة»** ينشئ نسخة Lonora الخاصة بالعميل على الخادم نفسه في أقل من دقيقة: قاعدة بيانات ودور خاصان به، ومفتاح تشفير خاص به، وخادم Lonora وعامله، وعنوانه `اسمه.lonora.app` بشهادة TLS تلقائية. ويصبح حساب الموقع مالك نسخته بكلمة المرور التي سجّل بها (D7)، فيرى العميل «افتح في التطبيق» ويدخل بنفس البريد وكلمة المرور، دون تسجيل ثانٍ. كل قرار يُسجَّل باسم الموظف. الشركة لا تدخل إلى نسخة العميل، ومفاتيح النماذج يضعها العميل بنفسه داخلها (BYOK).
+**ما يفعله:** الزائر ينشئ حساباً (الاسم، البريد، كلمة المرور، الدولة، اللغة، والموافقة على الشروط وإفصاح المخاطر) فيبقى «بانتظار الموافقة». من لوحة الإدارة توافق أو ترفض بسبب يراه العميل. زر **«تفعيل بضغطة واحدة»** ينشئ نسخة Lonora الخاصة بالعميل على الخادم نفسه في أقل من دقيقة: قاعدة بيانات ودور خاصان به، ومفتاح تشفير خاص به، وخادم Lonora وعامله، وعنوانه `اسمه.lonora.app` بشهادة TLS تلقائية. ويصبح حساب الموقع مالك نسخته بكلمة المرور التي سجّل بها (D7)، فيرى العميل «افتح في التطبيق» ويدخل بنفس البريد وكلمة المرور، دون تسجيل ثانٍ. كل قرار يُسجَّل باسم الموظف. الشركة لا تدخل إلى نسخة العميل. وتدير الشركة نماذج الذكاء الاصطناعي ومزوّديها ومفاتيحها مركزياً من لوحة الإدارة، ولا يضع العميل أي مفتاح.
 
 ### مرة واحدة: تجهيز الخادم (Hostinger KVM 4، Ubuntu 24.04)
 
@@ -70,13 +70,13 @@ The Arabic steps above, in short: A records for `lonora.app` and `*.lonora.app`;
 
 Every key and identifier the company supplies is pasted in the admin panel only, under **«مفاتيح المشغّل»**, never by a customer. A secret one is sealed with `SETTINGS_KEY` and never shown again; the panel shows only whether it is set and when, and the audit names the setting, never its value.
 
-- **The company MetaApi token** (`metaapi_token`): with it, customers connect an MT5 account in chat with the account number, server and password only (VISION Amendment 3 item 10). The broker service (`functions/api/broker.js`) is its only reader: each installation calls it with its own key (`customer.sh` writes the key into the installation's `.env` and its SHA-256 into `/srv/lonora/broker-keys/<handle>`) to create, deploy, undeploy, update and remove its own MetaApi accounts, and gets back a token narrowed to them (14 days, renewed every 3 days). The password passes once, in memory, to MetaApi; every call is audited (time, installation, operation, account, result) and the owner sees the list in the app. `customer.sh update <handle>` gives an older installation its key; one whose owner entered their own MetaApi token keeps using it.
+- **The company MetaApi token** (`metaapi_token`): with it, customers connect an MT5 account in chat with the account number, server and password only (`VISION.md`, Standing owner decisions). The broker service (`functions/api/broker.js`) is its only reader: each installation calls it with its own key (`customer.sh` writes the key into the installation's `.env` and its SHA-256 into `/srv/lonora/broker-keys/<handle>`) to create, deploy, undeploy, update and remove its own MetaApi accounts, and gets back a token narrowed to them (14 days, renewed every 3 days). The password passes once, in memory, to MetaApi; every call is audited (time, installation, operation, account, result) and the owner sees the list in the app. `customer.sh update <handle>` gives an older installation its key; one whose owner entered their own MetaApi token keeps using it.
 
-### Sign-in with Google and Telegram (VISION Amendment 8)
+### Sign-in with Google and Telegram
 
 The app carries the site's address (`customer.sh app-release` builds it with `LONORA_CLOUD_URL`), so sign-in asks for no server. `/api/app/locate` answers the account's state and, once active, its installation's address, after an email and password, a Google ID token or Telegram Mini App data; the installation then checks the sign-in itself. The website's own sign-up and sign-in offer the same three ways. Settings in the admin panel: `google_client_id` (public; delivered to installations as `LONORA_GOOGLE_CLIENT_ID` and published by `/api/config`), `telegram_bot_token` (secret, this site only; installations get only the bot's public id, `LONORA_TELEGRAM_LOGIN_BOT_ID`) and `telegram_bot_username` (public). Saving a delivered setting writes `/srv/lonora/site/operator.env` and runs `customer.sh settings`, which merges only those names into every customer's `.env` and restarts it. The bot's Mini App (BotFather) is `https://<SITE_DOMAIN>/telegram/`; its domain for the login widget is the site's. An installation keeps its owner's website account in step through `/api/installation` (a new password as the site's own hash, a sign-in way added or removed), with its own key.
 
-### The owner's own Telegram account (VISION Amendment 6)
+### The owner's own Telegram account
 
 Each owner may link their own Telegram account in the app (Settings → Integrations → Telegram account) so their agents can read and watch the broadcast channels they choose. The application identity comes from my.telegram.org (API development tools): `telegram_api_id` (public) and `telegram_api_hash` (secret) in the admin panel, delivered to every installation as `LONORA_TELEGRAM_API_ID` and `LONORA_TELEGRAM_API_HASH` by `customer.sh settings`. They identify the application, not an owner; the owner's Telegram session stays in their own installation's vault.
 

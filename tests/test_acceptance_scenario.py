@@ -29,7 +29,7 @@ STEPS = {step["id"]: step for step in SCENARIO["steps"]}
 
 
 def section_16() -> str:
-    text = (ROOT / "VISION.md").read_text()
+    text = (ROOT / "docs/archive/VISION.md").read_text()
     start = text.index("## 16. Acceptance scenario")
     return text[start : text.index("## 17.", start)]
 
@@ -40,7 +40,7 @@ def flat(text: str) -> str:
 
 def test_every_clause_is_quoted_to_the_letter():
     section = flat(section_16())
-    plan = (ROOT / "docs/plans/lonora-plan.md").read_text()
+    plan = (ROOT / "docs/archive/plans/lonora-plan.md").read_text()
     telegram = flat(
         plan.split("3.8 **The Telegram agent thinks.**", 1)[1].split(
             "**Tests that must exist**", 1
@@ -65,7 +65,7 @@ def test_every_sentence_of_section_16_is_a_step():
 
 
 def test_step_6_is_void_by_amendment_1():
-    vision = (ROOT / "VISION.md").read_text()
+    vision = (ROOT / "docs/archive/VISION.md").read_text()
     assert "- step 6 of section 16." in vision
     assert set(STEPS["6"]) == {"id", "title", "void", "needs"}
     assert "Amendment 1" in STEPS["6"]["void"]

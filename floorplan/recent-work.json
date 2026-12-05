@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-01T16:45:49Z",
+  "updatedAt": "2026-12-04T18:55:38Z",
   "tasks": [
+    {
+      "title": "Rakazo-based Lonora transformation, Phase 0",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, Phase 0",
+      "summary": "Establish the v2 architecture and protect the trading behavior of currently deployed v1 installations.",
+      "items": [
+        {
+          "ref": "docs/ARCHITECTURE.md",
+          "change": "new",
+          "note": "The architecture and protected guarantees."
+        },
+        {
+          "ref": "docs/archive/README.md",
+          "change": "new",
+          "note": "Historical documentation and the v1 runbook."
+        },
+        {
+          "ref": "tests/golden/trading_idempotency_vectors.json",
+          "change": "new",
+          "note": "Trade identity vectors from the pinned v1 revision."
+        },
+        {
+          "ref": "tests/test_financial_foundation.py",
+          "change": "new",
+          "note": "Runs financial integrations against isolated databases."
+        },
+        {
+          "ref": "infra/lint/boundary.py",
+          "change": "new",
+          "note": "Enforces v2 import boundaries as the new packages land."
+        }
+      ]
+    },
     {
       "title": "Provider program transport for Lonora agents",
       "request": "Steps 5.2–5.4 of docs/plans/lonora-plan.md",

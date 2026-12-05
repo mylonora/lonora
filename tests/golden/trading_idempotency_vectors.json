@@ -1,0 +1,533 @@
+{
+  "source_revision": "daee88175241ae10913f83d3a55612e4241145ee",
+  "stable_id": [
+    {
+      "input": [
+        "owner-A",
+        "0"
+      ],
+      "expected": "2f8468c8-7a8d-57e7-b86b-466f51970a29"
+    },
+    {
+      "input": [
+        "agent-2",
+        ""
+      ],
+      "expected": "f874a159-1edf-5e3c-8ab1-17cffaa90fc3"
+    },
+    {
+      "input": [
+        "x:y",
+        "z"
+      ],
+      "expected": "5e138221-27ef-5447-9a91-afbedff0b4b7"
+    },
+    {
+      "input": [
+        "space",
+        "طلب-١"
+      ],
+      "expected": "e87c606f-e8d6-533f-b441-0ed9e87a52a3"
+    },
+    {
+      "input": [
+        "☃",
+        "é"
+      ],
+      "expected": "5a9e0223-bebb-5405-80ac-29c9f728b85c"
+    }
+  ],
+  "request_hash": [
+    {
+      "input": {},
+      "expected": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "input": {
+        "action": "buy_limit",
+        "volume": "0.10",
+        "price": "1.08000",
+        "symbol": "EURUSD.m"
+      },
+      "expected": "830ca1a6841f5257ecc2dde21b1dc0f5bd48ae4dbe66bdf77ae1e215d22d71f9"
+    },
+    {
+      "input": {
+        "symbol": "EURUSD.m",
+        "price": "1.08000",
+        "volume": "0.10",
+        "action": "buy_limit"
+      },
+      "expected": "830ca1a6841f5257ecc2dde21b1dc0f5bd48ae4dbe66bdf77ae1e215d22d71f9"
+    },
+    {
+      "input": {
+        "q": [
+          1,
+          {
+            "€": [
+              "0.10",
+              "عربي",
+              null
+            ]
+          }
+        ],
+        "flag": true
+      },
+      "expected": "3965da08f2818fdcd8e6435b9c541f95b9a5167baed55925fded630abc0eebb1"
+    },
+    {
+      "input": {
+        "flag": true,
+        "q": [
+          1,
+          {
+            "€": [
+              "0.10",
+              "عربي",
+              null
+            ]
+          }
+        ]
+      },
+      "expected": "3965da08f2818fdcd8e6435b9c541f95b9a5167baed55925fded630abc0eebb1"
+    },
+    {
+      "input": {
+        "decimal": "1.00",
+        "c": [
+          false,
+          {},
+          []
+        ]
+      },
+      "expected": "f0a96e8beb3eaf8ef70578729a290aa1e488cdcfb215a4a1082beeff4c9dfbcc"
+    },
+    {
+      "input": {
+        "decimal": "1.0",
+        "c": [
+          false,
+          {},
+          []
+        ]
+      },
+      "expected": "d7019872b3e8c439de63105369d6226f5b2db2948ef10999649bd3c627b65fc7"
+    }
+  ],
+  "trade_fingerprint": [
+    {
+      "name": "buy-scaled",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "buy",
+        "volume": "0.10"
+      },
+      "expected": "6ef8b43fefe2e41011b07ce2eda0907f076814650590155a9a77b49fe63191ff"
+    },
+    {
+      "name": "buy-short",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "buy",
+        "volume": "0.1"
+      },
+      "expected": "2213d21c1cbd3fb3b83ba496a965d429443c3e76c3ed9cbfd81c95be9ba8cfcb"
+    },
+    {
+      "name": "sell",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "sell",
+        "volume": "2.0",
+        "stop_loss": "1.12500"
+      },
+      "expected": "79d5ba0eeb318996ace436af6ebc573bf8a264c13ad460d7b7f6f597a7f84895"
+    },
+    {
+      "name": "buy-limit",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "buy_limit",
+        "volume": "1",
+        "price": "1.06500"
+      },
+      "expected": "4204c2c30b49cc71c6128a6beb85e67ef7247f694bdd855fd7ccdfa9db6bc6e7"
+    },
+    {
+      "name": "sell-limit",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "sell_limit",
+        "volume": "1",
+        "price": "1.2050"
+      },
+      "expected": "f252e30d39ff65e40556261d6c92e07b55da7424e37d4f38d95f9b40e3e9d2d9"
+    },
+    {
+      "name": "buy-stop",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "buy_stop",
+        "volume": "2",
+        "price": "1.20001"
+      },
+      "expected": "bdb95df0ef8f5d41f3e1c6f896a1960c40330ff752f313fc6d916da4cf54f2c1"
+    },
+    {
+      "name": "sell-stop",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "sell_stop",
+        "volume": "2",
+        "price": "1.08800"
+      },
+      "expected": "7bc512df5abb4a70994091292ee27f5ecb81518db8518d856fa87cfe68876b10"
+    },
+    {
+      "name": "close",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "close_position",
+        "position_id": "2718"
+      },
+      "expected": "b1a1ffbf1a5a3dcf71d8fdfcd737f80de381d998af3b0823619cef899a06b290"
+    },
+    {
+      "name": "close-partial",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "close_position",
+        "position_id": "2718",
+        "volume": "0.20"
+      },
+      "expected": "ccdd0fcdab8eb9f6e2e64192a8c6ab21e5303ebe295cc3bc94f7e5900cf11f44"
+    },
+    {
+      "name": "modify-position",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "modify_position",
+        "position_id": "2718",
+        "stop_loss": "1.09500",
+        "clear_take_profit": false
+      },
+      "expected": "2e262028b3a8cba0fd5a063409ab56fdce807fda651c11f9830466dbeb0458e6"
+    },
+    {
+      "name": "clear-stop",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "modify_position",
+        "position_id": "2718",
+        "clear_stop_loss": true
+      },
+      "expected": "effaa0f51a3c11cf1fe51c6143e62e465f5488b4e7dc872536f9c4ae05bff499"
+    },
+    {
+      "name": "clear-take",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "modify_order",
+        "order_id": "314",
+        "clear_take_profit": true
+      },
+      "expected": "8fc541b959ef51f02aa760a6e85d200bb7348b45fabc35f2c531835ba4d40ba9"
+    },
+    {
+      "name": "modify-order",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "modify_order",
+        "order_id": "314",
+        "price": "1.0990"
+      },
+      "expected": "ee2de002f272b88140aec70ee23adbdea8ed9ac173a420cc3a5e60caea6524b6"
+    },
+    {
+      "name": "cancel",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "cancel_order",
+        "order_id": "314"
+      },
+      "expected": "3e456200b5c67c0cf91984c9f91868bf23a5a9c8e0e273c436698e6e531baed8"
+    },
+    {
+      "name": "thesis-null",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "buy",
+        "volume": "0.10",
+        "thesis_id": null
+      },
+      "expected": "6ef8b43fefe2e41011b07ce2eda0907f076814650590155a9a77b49fe63191ff"
+    },
+    {
+      "name": "thesis-empty",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "buy",
+        "volume": "0.10",
+        "thesis_id": ""
+      },
+      "expected": "6ef8b43fefe2e41011b07ce2eda0907f076814650590155a9a77b49fe63191ff"
+    },
+    {
+      "name": "thesis-set",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "EURUSD.m",
+        "action": "buy",
+        "volume": "0.10",
+        "thesis_id": "thesis-fixture"
+      },
+      "expected": "09d706658828c0e582df5514d14420a40e5c2fe7306ad3dffd5551078ed46f9d"
+    },
+    {
+      "name": "unicode",
+      "input": {
+        "account_id": "paper-fixture",
+        "operation_id": "fixture-operation",
+        "symbol": "ذهب.m",
+        "action": "sell",
+        "volume": "0.10"
+      },
+      "expected": "731cc141dbea6bb489b00035fdd7c8f3dedfe4e7328db086a4b7664eeb0c2851"
+    }
+  ],
+  "operation_id": [
+    {
+      "input": [
+        "run-1",
+        "agent-1",
+        {
+          "action": "buy_limit",
+          "volume": "0.10",
+          "price": "1.08000",
+          "symbol": "EURUSD.m"
+        },
+        null
+      ],
+      "expected": "48669764-8056-5b6b-8030-8ad0101fbe18"
+    },
+    {
+      "input": [
+        "run-2",
+        "agent-1",
+        {
+          "action": "buy_limit",
+          "volume": "0.10",
+          "price": "1.08000",
+          "symbol": "EURUSD.m"
+        },
+        null
+      ],
+      "expected": "5ed0789b-48be-5654-a87a-5a470d69ec16"
+    },
+    {
+      "input": [
+        "run-1",
+        "agent-1",
+        {
+          "symbol": "EURUSD.m",
+          "price": "1.08000",
+          "volume": "0.10",
+          "action": "buy_limit"
+        },
+        null
+      ],
+      "expected": "48669764-8056-5b6b-8030-8ad0101fbe18"
+    },
+    {
+      "input": [
+        "run-1",
+        "agent-1",
+        {
+          "action": "buy_limit",
+          "volume": "0.10",
+          "price": "1.08000",
+          "symbol": "EURUSD.m"
+        },
+        ""
+      ],
+      "expected": "995a576d-a923-52cb-8a3b-c109855da03d"
+    },
+    {
+      "input": [
+        "run-1",
+        "agent-1",
+        {
+          "action": "buy_limit",
+          "volume": "0.10",
+          "price": "1.08000",
+          "symbol": "EURUSD.m"
+        },
+        "entry-١"
+      ],
+      "expected": "7ba86fe3-a16a-5e3d-9dcc-94a4511f7461"
+    },
+    {
+      "input": [
+        "run-2",
+        "agent-1",
+        {
+          "action": "buy_limit",
+          "volume": "0.10",
+          "price": "1.08000",
+          "symbol": "EURUSD.m"
+        },
+        "entry-١"
+      ],
+      "expected": "7ba86fe3-a16a-5e3d-9dcc-94a4511f7461"
+    },
+    {
+      "input": [
+        "run-1",
+        "agent-2",
+        {
+          "action": "buy_limit",
+          "volume": "0.10",
+          "price": "1.08000",
+          "symbol": "EURUSD.m"
+        },
+        "entry-١"
+      ],
+      "expected": "370c50b7-261b-5f96-af3c-b8931d227264"
+    },
+    {
+      "input": [
+        "run-1",
+        "agent-1",
+        {
+          "action": "buy_limit",
+          "volume": "0.1",
+          "price": "1.08000",
+          "symbol": "EURUSD.m"
+        },
+        null
+      ],
+      "expected": "4f652a47-f536-5c73-8ce1-0a8d4bbadcfb"
+    }
+  ],
+  "broker_operation_tag": [
+    {
+      "input": "2f8468c8-7a8d-57e7-b86b-466f51970a29",
+      "expected": "LN_602b6bdaa73b_134edae23ce8"
+    },
+    {
+      "input": "f874a159-1edf-5e3c-8ab1-17cffaa90fc3",
+      "expected": "LN_b979a0090dfd_832fd13f1b86"
+    },
+    {
+      "input": "5e138221-27ef-5447-9a91-afbedff0b4b7",
+      "expected": "LN_f4a41c5f297b_89ce7510c99a"
+    },
+    {
+      "input": "e87c606f-e8d6-533f-b441-0ed9e87a52a3",
+      "expected": "LN_8cf6aa8a3f42_aff73f01858f"
+    },
+    {
+      "input": "5a9e0223-bebb-5405-80ac-29c9f728b85c",
+      "expected": "LN_c17dcd58e3d6_bb5befc2f8ad"
+    }
+  ],
+  "journal": [
+    {
+      "status": "reserved",
+      "operation_id": "2c5967a4-a937-5d37-a71a-9c29bdef1a32",
+      "request": {
+        "thesis_id": null,
+        "account_id": "paper-fixture",
+        "operation_id": "2c5967a4-a937-5d37-a71a-9c29bdef1a32",
+        "action": "buy_limit",
+        "symbol": "EURUSD.m",
+        "volume": "1",
+        "price": "1.06500",
+        "stop_loss": null,
+        "take_profit": null,
+        "clear_stop_loss": false,
+        "clear_take_profit": false,
+        "position_id": null,
+        "order_id": null
+      },
+      "request_hash": "14ac7b236c869107546bfe8f479990222126c66fb09c0f9cc8453a4ec7e0da1b",
+      "broker_tag": "LN_983105f9c1f1_6574cc61943f"
+    },
+    {
+      "status": "submitted",
+      "operation_id": "6b6c450e-3cb0-599d-bf95-f41e6c9eae21",
+      "request": {
+        "thesis_id": null,
+        "account_id": "paper-fixture",
+        "operation_id": "6b6c450e-3cb0-599d-bf95-f41e6c9eae21",
+        "action": "modify_position",
+        "symbol": "EURUSD.m",
+        "volume": null,
+        "price": null,
+        "stop_loss": null,
+        "take_profit": null,
+        "clear_stop_loss": true,
+        "clear_take_profit": false,
+        "position_id": "2718",
+        "order_id": null
+      },
+      "request_hash": "e3376e6f3390f538e7ae8d68b609a4d887dfa627a87a79d3e533e6cc727a2b76",
+      "broker_tag": "LN_caf46c85ab90_deda7e92890b"
+    },
+    {
+      "status": "ambiguous",
+      "operation_id": "0e708250-90da-526a-b3fa-c7d6d0682cdf",
+      "request": {
+        "thesis_id": "thesis-fixture",
+        "account_id": "paper-fixture",
+        "operation_id": "0e708250-90da-526a-b3fa-c7d6d0682cdf",
+        "action": "buy",
+        "symbol": "EURUSD.m",
+        "volume": "0.10",
+        "price": null,
+        "stop_loss": null,
+        "take_profit": null,
+        "clear_stop_loss": false,
+        "clear_take_profit": false,
+        "position_id": null,
+        "order_id": null
+      },
+      "request_hash": "d76b3a511233ba78e07dccf6fb3b0ee5bd41457843d3635dd6b62adcdcc7f5e9",
+      "broker_tag": "LN_89ba373f4719_ad33d64b9aa6"
+    }
+  ]
+}

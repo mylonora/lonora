@@ -1,5 +1,3 @@
-Superseded by VISION.md
-
 # Chart Use integration and verification
 
 This documents the implemented chart capability, not completion of the full Agent-environment program.
@@ -28,7 +26,7 @@ A ready scene is reused; actual failed-source codes are preserved. Gateway marke
 
 `artifact_read(artifact_id=..., view_image=true)`
 → scoped/hash-verified raster
-→ actual pixels in the same Run's global VISION request.
+→ actual pixels in the model's vision request for the same run.
 
 Default snapshot renderer remains `semantic`; its PNG/SVG comes from backend scene drawing and must not be labeled a TradingView screenshot. Snapshot replay returns original bytes/provenance even after later chart edits. Saved, model-inspected, attached and client-rendered are separate facts.
 
