@@ -58,9 +58,12 @@ CREATE TABLE IF NOT EXISTS provision_jobs (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS provision_jobs_account ON provision_jobs (account_id, created_at);
--- Paying in USDT on TRON (owner, 2026-11-27): staff set the wallet address and the price in the admin
--- panel (settings); a customer waiting for activation sends the id of the transfer (payments); staff
--- check it on tronscan.org and activate the account as before. A transfer pays for one account only.
+-- Paying in USDT on TRON (owner, 2026-11-27; billing, 07 §4.10): staff set the wallet in the admin
+-- panel (settings) and every price in the billing config (settings key billing_config, one row of
+-- billing_config_versions per saved version). A customer pays the monthly subscription or a balance
+-- top-up and sends the transfer's id (payments); staff check it on tronscan.org and verify or reject
+-- it. A transfer pays once. The ledger lives in each installation: it pulls verified top-ups and
+-- adjustments with billing_sync (api/installation.js) and reports its balance (installation_billing).
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
@@ -68,9 +71,56 @@ CREATE TABLE IF NOT EXISTS settings (
   updated_by TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS payments (
-  account_id TEXT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('subscription', 'balance')),
+  option_id TEXT,
+  price_usd TEXT NOT NULL,
+  credit_micros INTEGER,
+  months INTEGER,
   tx TEXT NOT NULL UNIQUE,
-  submitted_at TEXT NOT NULL
+  status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'verified', 'rejected')),
+  reason TEXT,
+  submitted_at TEXT NOT NULL,
+  decided_at TEXT,
+  decided_by TEXT,
+  CHECK ((kind = 'balance' AND option_id IS NOT NULL AND credit_micros > 0 AND months IS NULL)
+      OR (kind = 'subscription' AND credit_micros IS NULL AND months = 1)),
+  CHECK ((status = 'submitted') = (decided_at IS NULL))
+);
+CREATE INDEX IF NOT EXISTS payments_account ON payments (account_id, submitted_at);
+CREATE INDEX IF NOT EXISTS payments_status ON payments (status, submitted_at);
+CREATE INDEX IF NOT EXISTS payments_feed ON payments (account_id, decided_at, id)
+  WHERE kind = 'balance' AND status = 'verified';
+CREATE TABLE IF NOT EXISTS subscriptions (
+  account_id TEXT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('active', 'expired', 'cancelled')),
+  current_period_end TEXT,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS balance_adjustments (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+  micros INTEGER NOT NULL CHECK (micros <> 0),
+  reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 500),
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS balance_adjustments_feed ON balance_adjustments (account_id, created_at, id);
+CREATE TABLE IF NOT EXISTS installation_billing (
+  account_id TEXT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+  balance_micros INTEGER NOT NULL,
+  held_micros INTEGER NOT NULL,
+  hold_reason TEXT CHECK (hold_reason IN ('balance', 'subscription')),
+  config_version INTEGER NOT NULL,
+  reported_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS billing_config_versions (
+  version INTEGER PRIMARY KEY CHECK (version >= 1),
+  config TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL
 );
 -- Broker connections through the company's MetaApi account (VISION Amendment 3 item 10, api/broker.js):
 -- which installation each MetaApi account belongs to (nothing else of the account is kept), and one audit
