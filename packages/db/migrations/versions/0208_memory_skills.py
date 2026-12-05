@@ -94,8 +94,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    with op.get_context().autocommit_block():
-        op.execute("DROP INDEX CONCURRENTLY IF EXISTS ln_messages_search")
+    # Keep the downgrade atomic if a later revision refuses to discard owner data.
+    op.execute("DROP INDEX IF EXISTS ln_messages_search")
     op.drop_table("ln_scratchpad_items")
     op.drop_table("ln_agent_skills")
     op.drop_table("ln_memory_document_revisions")
