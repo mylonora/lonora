@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T13:33:23Z",
+  "updatedAt": "2026-12-05T13:43:23Z",
   "tasks": [
+    {
+      "title": "Claim and recover v2 runs with fenced leases",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.2",
+      "summary": "Recover durable runs through exclusive claims, lease revocation, per-lane wakeups, and safe expiry of stuck work.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/claim.py",
+          "change": "new",
+          "note": "CAS claims, attempt recovery, revocation and fencing of older workers."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/recovery.py",
+          "change": "new",
+          "note": "Local starts, worker signals, lane scans and a leader reconciler."
+        },
+        {
+          "ref": "tests/check_v2_run_claim.py",
+          "change": "new",
+          "note": "Prove exclusive claims, uncertain effects, crash cap, stuck work and wake recovery on PostgreSQL."
+        }
+      ]
+    },
     {
       "title": "Create and wake v2 runs durably",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.1",
