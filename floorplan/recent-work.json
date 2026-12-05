@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T01:10:49Z",
+  "updatedAt": "2026-12-05T12:24:43Z",
   "tasks": [
+    {
+      "title": "Add v2 hosted model provider transports",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.7",
+      "summary": "Connect the isolated runtime to hosted model streams with offering-scoped operator credentials and offline fake models.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/providers/registry.py",
+          "change": "new",
+          "note": "Resolve the configured provider wire and operator credential for each offering."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/providers",
+          "change": "new",
+          "note": "Translate Anthropic Messages, OpenAI Responses and Chat Completions streams into shared runtime events."
+        },
+        {
+          "ref": "tests/test_v2_model_providers.py",
+          "change": "new",
+          "note": "Exercise all wire formats, preserve private thinking and redacted errors, and run the runtime with the fake model."
+        }
+      ]
+    },
     {
       "title": "Prepare stable v2 context and meter compaction",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.6",
