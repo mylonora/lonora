@@ -31,7 +31,7 @@ class ToolResultRecovery:
     def __init__(self, secrets: tuple[str, ...] = ()) -> None:
         self._results: dict[str, str] = {}
         # Match both the literal value and its spelling inside a JSON string.
-        self._secrets = tuple(
+        self._redacted_values = tuple(
             dict.fromkeys(
                 form for secret in secrets if secret for form in (secret, result_json(secret)[1:-1])
             )
@@ -39,7 +39,7 @@ class ToolResultRecovery:
         self._bytes = 0
 
     def redact(self, text: str) -> str:
-        for secret in self._secrets:
+        for secret in self._redacted_values:
             text = text.replace(secret, "[redacted]")
         return sanitize_sensitive_text(text)
 
