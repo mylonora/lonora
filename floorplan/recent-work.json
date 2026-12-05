@@ -1,6 +1,287 @@
 {
-  "updatedAt": "2026-12-04T19:26:13Z",
+  "updatedAt": "2026-12-05T14:00:47Z",
   "tasks": [
+    {
+      "title": "Enforce read-only tool dispatch in the v2 path",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.4",
+      "summary": "Scope tool resolution to the run registry, validate arguments and check the lease before dispatching reads.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/tool_execution.py",
+          "change": "new",
+          "note": "Resolve owned definitions and refuse every external mutation before dispatch."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "Bind the executor to the tool boundary and keep read checkpoints in memory until a hand-back."
+        },
+        {
+          "ref": "tests/test_v2_read_only_dispatch.py",
+          "change": "new",
+          "note": "Cover valid reads, unknown or mismatched routes and both kinds of consequential calls."
+        }
+      ]
+    },
+    {
+      "title": "Persist v2 turns, questions and replies",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.3",
+      "summary": "Fence runtime writes, seal pending answers and tool history, and finalize each message once.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "new",
+          "note": "Translate runtime events into durable replies, tool activity and run outcomes."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/pause.py",
+          "change": "new",
+          "note": "Persist questions and owner answers against the exact saved call."
+        },
+        {
+          "ref": "tests/check_v2_run_executor.py",
+          "change": "new",
+          "note": "Exercise ask resume, interrupted reads, steering recovery and lease fencing."
+        }
+      ]
+    },
+    {
+      "title": "Claim and recover v2 runs with fenced leases",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.2",
+      "summary": "Recover durable runs through exclusive claims, lease revocation, per-lane wakeups, and safe expiry of stuck work.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/claim.py",
+          "change": "new",
+          "note": "CAS claims, attempt recovery, revocation and fencing of older workers."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/recovery.py",
+          "change": "new",
+          "note": "Local starts, worker signals, lane scans and a leader reconciler."
+        },
+        {
+          "ref": "tests/check_v2_run_claim.py",
+          "change": "new",
+          "note": "Prove exclusive claims, uncertain effects, crash cap, stuck work and wake recovery on PostgreSQL."
+        }
+      ]
+    },
+    {
+      "title": "Create and wake v2 runs durably",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.1",
+      "summary": "Scope and deduplicate queued runs, supersede older conversation work and wake an executor after commit.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/service.py",
+          "change": "new",
+          "note": "Run creation and replay, queued superseding, billing-hold history and post-commit wake."
+        },
+        {
+          "ref": "packages/bus/src/lonora_bus/event_store.py",
+          "change": "new",
+          "note": "Persist cancellations alongside a sequenced thread event."
+        },
+        {
+          "ref": "tests/check_v2_run_creation.py",
+          "change": "new",
+          "note": "Exercise committed wakes, membership, concurrent nonce replay and terminal history on PostgreSQL."
+        }
+      ]
+    },
+    {
+      "title": "Add v2 hosted model provider transports",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.7",
+      "summary": "Connect the isolated runtime to hosted model streams with offering-scoped operator credentials and offline fake models.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/providers/registry.py",
+          "change": "new",
+          "note": "Resolve the configured provider wire and operator credential for each offering."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/providers",
+          "change": "new",
+          "note": "Translate Anthropic Messages, OpenAI Responses and Chat Completions streams into shared runtime events."
+        },
+        {
+          "ref": "tests/test_v2_model_providers.py",
+          "change": "new",
+          "note": "Exercise all wire formats, preserve private thinking and redacted errors, and run the runtime with the fake model."
+        }
+      ]
+    },
+    {
+      "title": "Prepare stable v2 context and meter compaction",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.6",
+      "summary": "Reuse the prior model context prefix, protect active exchanges and save compaction through the same metered runtime.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/context_policy.py",
+          "change": "new",
+          "note": "Per-call context selection, cache accounting and signed reasoning boundaries."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/compaction.py",
+          "change": "new",
+          "note": "Bounded metered history summaries and versioned writes."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/thinking_activity.py",
+          "change": "changed",
+          "note": "Keep fragmented leading think tags in private provider frames."
+        }
+      ]
+    },
+    {
+      "title": "Apply tool and reply policies in the v2 runtime",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.5",
+      "summary": "Local pause tools, viewable bounded results, one dispatch callback, and cut or silent reply continuation.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/tool_wrapper.py",
+          "change": "new",
+          "note": "Bounded tool dispatch, lookup, outcome handling and audit."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/tool_results.py",
+          "change": "new",
+          "note": "Attempt-local paging for truncated output."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/replies.py",
+          "change": "new",
+          "note": "Join cut replies and omit silent sentinels."
+        }
+      ]
+    },
+    {
+      "title": "Compose model stream recovery and observation",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.4",
+      "summary": "Recover model attempts before publication and observe each attempt with stable call, stream and tool identities.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/fallback.py",
+          "change": "new",
+          "note": "Per-attempt buffering, recovery and configured fallback."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/reliable.py",
+          "change": "new",
+          "note": "Separate response and idle deadlines."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/observed.py",
+          "change": "new",
+          "note": "Reserve, identify and settle each attempt through the meter port."
+        }
+      ]
+    },
+    {
+      "title": "Bridge the engine to the v2 runtime port",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.3",
+      "summary": "Projects visible events, replays typed history and binds restored calls to their durable execution identities.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/port.py",
+          "change": "new",
+          "note": "The shared run request and cancellation interface."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/pi_runtime.py",
+          "change": "new",
+          "note": "Typed event stream with producer cleanup and checkpoint acknowledgments."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/checkpoint.py",
+          "change": "new",
+          "note": "Encrypted state and the safe restore plan."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/history.py",
+          "change": "new",
+          "note": "Replay for typed history and saved turn transcripts."
+        }
+      ]
+    },
+    {
+      "title": "Port the Pi agent loop",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.2",
+      "summary": "A disconnected v2 engine with ordered events, steering, parallel tools and model-compatible history.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/agent.py",
+          "change": "new",
+          "note": "Per-run lifecycle and message queues."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/loop.py",
+          "change": "new",
+          "note": "Model streams, tool steps, steering and follow-ups."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/tools.py",
+          "change": "new",
+          "note": "Validated tool execution with ordered results."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/messages.py",
+          "change": "new",
+          "note": "History transformation across model transports."
+        }
+      ]
+    },
+    {
+      "title": "Define the v2 runtime contracts",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.1",
+      "summary": "Introduce typed messages, runtime events, usage, tool definitions and model errors for the future engine.",
+      "items": [
+        {
+          "ref": "packages/contracts/src/lonora_contracts/agent_messages.py",
+          "change": "new",
+          "note": "Typed model messages and content parts for the v2 engine."
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/agent_errors.py",
+          "change": "new",
+          "note": "Sanitized model and fenced-history errors."
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/agent_runtime.py",
+          "change": "new",
+          "note": "The internal v2 runtime event, usage, checkpoint and connector tool contracts."
+        }
+      ]
+    },
+    {
+      "title": "Expand push and notification preferences",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.10",
+      "summary": "Adds push registration fields and scoped preferences. The round-trip check preserves populated v1 records through all ten expansions.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0212_push.py",
+          "change": "new",
+          "note": "Adds push registration fields and scoped preferences. The round-trip check preserves populated v1 records through all ten expansions."
+        },
+        {
+          "ref": "tests/check_v2_schema_roundtrip.py",
+          "change": "new",
+          "note": "Tests the expanded schema with disposable data."
+        }
+      ]
+    },
+    {
+      "title": "Expand integrations and computers",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.9",
+      "summary": "Adds scoped MCP, integration, computer and artifact storage. Legacy secret ciphertext stays intact.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0211_tools_computer.py",
+          "change": "new",
+          "note": "Adds scoped MCP, integration, computer and artifact storage. Legacy secret ciphertext stays intact."
+        }
+      ]
+    },
     {
       "title": "Expand installation billing",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.8",

@@ -1,3 +1,5 @@
+"""compat-shim(after v0.3.0): the v1 run entry point during the schema transition."""
+
 from lonora_tools.context import ToolContext
 from lonora_tools.registry import ToolRegistry
 

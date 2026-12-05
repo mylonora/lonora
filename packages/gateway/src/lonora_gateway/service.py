@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from lonora_agent.collaboration.outcome_return import return_pending_outcomes
-from lonora_agent.runtime import AgentRuntime
+from lonora_agent.v1_runtime import AgentRuntime
 from lonora_automation.runner import dispatch_routines
 from lonora_charts.runtime import chart_runtime_tick
 from lonora_charts.visual import ChartVisualRuntime
