@@ -37,20 +37,27 @@ async def test_a_cancelled_read_fetches_no_feed_after_it_ends(
     async def listed(_: Any) -> list[Any]:
         return rows
 
+    # Events, not sleeps: a busy runner can wake the fetches with the cancel.
+    paced_full = asyncio.Event()
+    release = asyncio.Event()
+
     async def fetch(url: str, limit: int) -> dict[str, Any]:
         started.append(url)
-        await asyncio.sleep(0.2)
+        if len(started) == feeds.FEED_CONCURRENCY:
+            paced_full.set()
+        await release.wait()
         finished.append(url)
         return {"status": "ok", "items": []}
 
     monkeypatch.setattr(feeds, "subscribed", listed)
     monkeypatch.setattr(feeds, "one_feed", fetch)
     read = asyncio.create_task(feeds.read(CONTEXT, {}))
-    await asyncio.sleep(0.1)
+    await asyncio.wait_for(paced_full.wait(), 5)
     read.cancel()
     with pytest.raises(asyncio.CancelledError):
         await read
-    await asyncio.sleep(0.5)
+    release.set()
+    await asyncio.sleep(0.1)
     assert len(started) == feeds.FEED_CONCURRENCY
     assert finished == []
 
