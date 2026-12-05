@@ -7,6 +7,7 @@ from typing import Any, cast
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from lonora_auth.sessions import read_session
 from lonora_bus.durable_events import stream_events
+from lonora_bus.v2_events import current_v2_cursor, stream_v2_events
 from lonora_core.user_error import LonoraError
 from lonora_db.events import current_event_cursor
 
@@ -77,6 +78,11 @@ async def events(socket: WebSocket) -> None:
         token = auth.get("token") or socket.cookies.get("lonora_session")
         if token is not None and not isinstance(token, str):
             raise LonoraError("websocket_auth_invalid", 403)
+        protocol = auth.get("protocol", 1)
+        if type(protocol) is not int or protocol not in (1, 2):
+            raise LonoraError("websocket_protocol_invalid", 400)
+        if protocol == 2 and rt.settings.engine != "v2":
+            raise LonoraError("websocket_protocol_unavailable", 403)
         cursor = auth.get("cursor", 0)
         if not isinstance(cursor, int) or isinstance(cursor, bool) or not 0 <= cursor <= MAX_CURSOR:
             raise LonoraError("websocket_cursor_invalid", 400)
@@ -87,11 +93,19 @@ async def events(socket: WebSocket) -> None:
             # are covered by either that snapshot or this durable subscription.
             # A nonzero resume cursor must never jump to the present.
             if auth.get("live") is True and cursor == 0:
-                cursor = await current_event_cursor(session, owner.id)
+                if protocol == 2:
+                    cursor = await current_v2_cursor(session, owner.id)
+                else:
+                    cursor = await current_event_cursor(session, owner.id)
 
         async def send() -> None:
-            await socket.send_json({"type": "ready", "cursor": cursor})
-            iterator = stream_events(rt.db, owner.id, cursor)
+            ready = {"type": "ready", "cursor": cursor}
+            if protocol == 2:
+                ready["protocol"] = 2
+                iterator = stream_v2_events(rt.db, rt.signals, owner.id, cursor)
+            else:
+                iterator = stream_events(rt.db, owner.id, cursor)
+            await socket.send_json(ready)
             pending = asyncio.create_task(anext(iterator))
             next_ping = monotonic() + PING_SECONDS
             try:
