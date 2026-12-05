@@ -11,7 +11,7 @@ from lonora_bus.event_store import append_event
 from lonora_bus.signals import SIGNAL_ERRORS, PostgresSignals
 from lonora_contracts.agent_errors import RunHistoryWriteError
 from lonora_contracts.domain import new_id, utcnow
-from lonora_contracts.runs import Lease
+from lonora_contracts.runs import Lease, RunStatus
 from lonora_core.run_state import ACTIVE, assert_transition
 from lonora_db.client import Database
 from sqlalchemy import text
@@ -36,6 +36,7 @@ class Claim:
     attempt_id: str
     attempt_number: int
     expires_at: datetime
+    previous_status: RunStatus
 
 
 async def mark_executing_effects_uncertain(
@@ -252,6 +253,7 @@ async def claim_run(db: Database, run_id: str, worker_id: str) -> Claim | None:
             attempt_id,
             number,
             acquired.lease_expires_at,
+            run.status,
         )
 
 
