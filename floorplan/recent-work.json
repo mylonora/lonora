@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-05T00:17:50Z",
+  "updatedAt": "2026-12-05T00:39:59Z",
   "tasks": [
+    {
+      "title": "Bridge the engine to the v2 runtime port",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.3",
+      "summary": "Projects visible events, replays typed history and binds restored calls to their durable execution identities.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/port.py",
+          "change": "new",
+          "note": "The shared run request and cancellation interface."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/pi_runtime.py",
+          "change": "new",
+          "note": "Typed event stream with producer cleanup and checkpoint acknowledgments."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/checkpoint.py",
+          "change": "new",
+          "note": "Encrypted state and the safe restore plan."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/history.py",
+          "change": "new",
+          "note": "Replay for typed history and saved turn transcripts."
+        }
+      ]
+    },
     {
       "title": "Port the Pi agent loop",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.2",

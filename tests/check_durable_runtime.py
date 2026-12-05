@@ -32,8 +32,8 @@ from lonora_agent.context.governance import (
     message_size,
 )
 from lonora_agent.model_runtime import model_turn
-from lonora_agent.runtime import AgentRuntime
 from lonora_agent.skills.registry import built_in_skills
+from lonora_agent.v1_runtime import AgentRuntime
 from lonora_api.app import create_app
 from lonora_api.env import get_settings
 from lonora_contracts.domain import AgentCreate, Contract, MessageCreate, utcnow

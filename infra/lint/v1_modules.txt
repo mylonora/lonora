@@ -34,7 +34,6 @@ lonora_agent.progress
 lonora_agent.public_stream
 lonora_agent.recovery
 lonora_agent.run_scope
-lonora_agent.runtime
 lonora_agent.runtime_notices
 lonora_agent.skills.access
 lonora_agent.skills.catalog
@@ -66,6 +65,7 @@ lonora_agent.tool_exposure
 lonora_agent.tool_guardrails
 lonora_agent.tool_intent
 lonora_agent.tool_loop
+lonora_agent.v1_runtime
 lonora_agent.visual_response
 lonora_agent.workspace_acp
 lonora_agent.workspace_catalog
