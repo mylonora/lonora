@@ -1,0 +1,110 @@
+{
+  "$comment": "The billing config (docs/transformation/07 §4.2). Shared by the site (_lib/billing.js) and the installation's validator; both run the same fixtures in tests/fixtures/billing_config. Cross-field rules (unique ids, enabled default and fallbacks, amounts above zero, no secrets) are in code.",
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "usd": { "type": "string", "pattern": "^\\d{1,9}(\\.\\d{1,6})?$" },
+    "bps": { "type": "integer", "minimum": 0, "maximum": 100000 },
+    "url": { "type": "string", "maxLength": 500, "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^\\s]*)?$" },
+    "credential_env": { "type": "string", "pattern": "^LONORA_PROVIDER_KEY_[A-Z0-9_]{1,40}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+    "thinking_level": { "enum": ["off", "minimal", "low", "medium", "high", "xhigh", "max"] },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "output", "cache_read", "cache_write"],
+      "properties": {
+        "input": { "$ref": "#/$defs/usd" },
+        "output": { "$ref": "#/$defs/usd" },
+        "cache_read": { "$ref": "#/$defs/usd" },
+        "cache_write": { "$ref": "#/$defs/usd" }
+      }
+    },
+    "overrides": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "context_window": { "type": "integer", "minimum": 1, "maximum": 100000000 },
+        "max_tokens": { "type": "integer", "minimum": 1, "maximum": 100000000 },
+        "reasoning": { "type": "boolean" },
+        "accepts_images": { "type": "boolean" },
+        "max_images_per_prompt": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000 },
+        "supported_thinking_levels": { "type": "array", "minItems": 1, "maxItems": 7, "items": { "$ref": "#/$defs/thinking_level" } },
+        "cache_capabilities": { "type": "array", "maxItems": 2, "items": { "enum": ["short", "long"] } }
+      }
+    },
+    "offering": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "display_name", "provider", "wire_api", "base_url", "model_id", "credential_env", "enabled", "cost"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "provider": { "type": "string", "pattern": "^[a-z0-9_-]{1,40}$" },
+        "wire_api": { "enum": ["anthropic-messages", "openai-completions", "openai-responses"] },
+        "base_url": { "$ref": "#/$defs/url" },
+        "model_id": { "$ref": "#/$defs/text" },
+        "credential_env": { "$ref": "#/$defs/credential_env" },
+        "enabled": { "type": "boolean" },
+        "cost": { "$ref": "#/$defs/cost" },
+        "margin_bps": { "type": ["integer", "null"], "minimum": 0, "maximum": 100000 },
+        "thinking_level": { "$ref": "#/$defs/thinking_level" },
+        "cache_retention": { "enum": ["short", "long", "none"] },
+        "overrides": { "$ref": "#/$defs/overrides" }
+      }
+    },
+    "topup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "price_usd", "credit_usd"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "price_usd": { "$ref": "#/$defs/usd" },
+        "credit_usd": { "$ref": "#/$defs/usd" }
+      }
+    },
+    "voice": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["base_url", "credential_env", "stt_model_id", "tts_model_id", "stt_cost_per_minute_usd", "tts_cost_per_million_chars_usd"],
+      "properties": {
+        "base_url": { "$ref": "#/$defs/url" },
+        "credential_env": { "$ref": "#/$defs/credential_env" },
+        "stt_model_id": { "$ref": "#/$defs/text" },
+        "tts_model_id": { "$ref": "#/$defs/text" },
+        "tts_voice": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "stt_cost_per_minute_usd": { "$ref": "#/$defs/usd" },
+        "tts_cost_per_million_chars_usd": { "$ref": "#/$defs/usd" },
+        "margin_bps": { "type": ["integer", "null"], "minimum": 0, "maximum": 100000 }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["currency", "margin_bps", "minimum_balance_micros", "subscription", "topups", "offerings", "default_offering_id"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "currency": { "enum": ["usd"] },
+    "margin_bps": { "$ref": "#/$defs/bps" },
+    "minimum_balance_micros": { "type": "integer", "minimum": 0, "maximum": 1000000000000000 },
+    "subscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["price_usd"],
+      "properties": { "price_usd": { "$ref": "#/$defs/usd" } }
+    },
+    "topups": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/topup" } },
+    "offerings": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "$ref": "#/$defs/offering" } },
+    "default_offering_id": { "$ref": "#/$defs/id" },
+    "fallback_offering_ids": { "type": "array", "maxItems": 19, "items": { "$ref": "#/$defs/id" } },
+    "roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "main": { "$ref": "#/$defs/id" },
+        "approval": { "$ref": "#/$defs/id" },
+        "computer": { "$ref": "#/$defs/id" }
+      }
+    },
+    "voice": { "$ref": "#/$defs/voice" }
+  }
+}

@@ -19,16 +19,34 @@ export const OPERATOR_SETTINGS = {
   telegram_api_hash: { secret: true, max: 64, pattern: /^[0-9a-f]{32}$/ },
 };
 
+// The company's model provider keys (07 §4.2.4): a family of secret settings provider_key_<name>, each
+// delivered to every installation as LONORA_PROVIDER_KEY_<NAME>. A billing config offering names its key
+// by that env name. The characters are the ones customer.sh merges into a customer's .env.
+const PROVIDER_KEY = /^provider_key_[a-z0-9_]{1,40}$/;
+const PROVIDER_KEY_SPEC = { secret: true, max: 4096, pattern: /^[A-Za-z0-9._:-]{8,4096}$/ };
+const PREFIX = "provider_key_";
+const settingSpec = (key) => OPERATOR_SETTINGS[key] || (PROVIDER_KEY.test(key) ? PROVIDER_KEY_SPEC : null);
+export const providerKeySetting = (envName) => PREFIX + envName.slice("LONORA_PROVIDER_KEY_".length).toLowerCase();
+const providerKeyEnv = (key) => `LONORA_PROVIDER_KEY_${key.slice(PREFIX.length).toUpperCase()}`;
+
+// Every provider key ever saved (a cleared one stays as an empty row, so its delivery clears it).
+export async function providerKeys(env) {
+  const { results } = await env.DB.prepare("SELECT key, value, updated_at FROM settings WHERE key LIKE 'provider\\_key\\_%' ESCAPE '\\' ORDER BY key").all();
+  return results.filter((r) => PROVIDER_KEY.test(r.key)).map((r) => ({ key: r.key, name: providerKeyEnv(r.key), set: Boolean(r.value), updated_at: r.updated_at }));
+}
+
 // What every installation needs, as its .env lines (customer.sh merges only these names): an empty
 // value clears one. The bot's id is the public part of its token.
 export async function deliveredEnv(env) {
   const bot = await operatorValue(env, "telegram_bot_token");
-  return {
+  const out = {
     LONORA_GOOGLE_CLIENT_ID: (await operatorValue(env, "google_client_id")) || "",
     LONORA_TELEGRAM_LOGIN_BOT_ID: bot ? bot.split(":")[0] : "",
     LONORA_TELEGRAM_API_ID: (await operatorValue(env, "telegram_api_id")) || "",
     LONORA_TELEGRAM_API_HASH: (await operatorValue(env, "telegram_api_hash")) || "",
   };
+  for (const k of await providerKeys(env)) out[k.name] = (await operatorValue(env, k.key)) || "";
+  return out;
 }
 
 // The public settings: what the app and the website show sign-in with.
@@ -75,16 +93,18 @@ export async function operatorSettings(env) {
     .bind(...names)
     .all();
   const saved = Object.fromEntries(results.map((r) => [r.key, r]));
-  return names.map((key) => {
+  const fixed = names.map((key) => {
     const { secret } = OPERATOR_SETTINGS[key];
     const row = saved[key];
     return { key, secret, set: Boolean(row?.value), updated_at: row?.updated_at || null, ...(secret ? {} : { value: row?.value || "" }) };
   });
+  const providers = (await providerKeys(env)).map((k) => ({ key: k.key, secret: true, provider_key: k.name, set: k.set, updated_at: k.updated_at }));
+  return [...fixed, ...providers];
 }
 
 // Saves one setting (an empty value clears it). Returns null or an error code.
 export async function setOperatorSetting(env, key, value, staff) {
-  const spec = OPERATOR_SETTINGS[key];
+  const spec = settingSpec(key);
   if (!spec) return "setting";
   const text = typeof value === "string" ? value.trim() : "";
   if (text.length > spec.max || /[\u0000-\u001f\u007f]/.test(text) || (text && spec.pattern && !spec.pattern.test(text))) return "setting_value";
@@ -105,5 +125,5 @@ export async function setOperatorSetting(env, key, value, staff) {
 export async function operatorValue(env, key) {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
   if (!row?.value) return null;
-  return OPERATOR_SETTINGS[key]?.secret ? unseal(env, key, row.value) : row.value;
+  return settingSpec(key)?.secret ? unseal(env, key, row.value) : row.value;
 }
