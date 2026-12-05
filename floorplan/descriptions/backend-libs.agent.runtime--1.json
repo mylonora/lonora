@@ -4,6 +4,18 @@
       "name": "Agent-engine package",
       "description": "Marks the agent-engine code as one package; holds no logic of its own."
     },
+    "packages/agent-runtime/src/lonora_agent/approvals/__init__.py": {
+      "name": "Action approvals",
+      "description": "Decides which of an agent's actions a person must approve."
+    },
+    "packages/agent-runtime/src/lonora_agent/approvals/gate.py": {
+      "name": "Approval gate",
+      "description": "Turns your approval mode and rules into one answer for an action: go ahead, ask you, let the checker judge, or refuse."
+    },
+    "packages/agent-runtime/src/lonora_agent/approvals/rules.py": {
+      "name": "Approval rules",
+      "description": "Keeps your approval mode and your always-allow, ask-first and never rules, and sorts actions into those that change something and those that only read."
+    },
     "packages/agent-runtime/src/lonora_agent/automation/__init__.py": {
       "name": "Automation package",
       "description": "Marks the engine's automation code as one package; holds no logic of its own."

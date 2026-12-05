@@ -26,6 +26,7 @@ CHECKS = (
     "check_v2_event_stream.py",
     "check_v2_jobs.py",
     "check_v2_run_host.py",
+    "check_approval_rules.py",
     "check_v2_computer.py",
     "check_model_context.py",
     "check_event_query_plans.py",
