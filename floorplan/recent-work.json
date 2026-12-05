@@ -1,6 +1,18 @@
 {
-  "updatedAt": "2026-12-04T19:22:34Z",
+  "updatedAt": "2026-12-04T19:23:29Z",
   "tasks": [
+    {
+      "title": "Expand routines and tickets",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.7",
+      "summary": "Prepares watches, the billing missed marker and a space board while preserving v1 routine and ticket records.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0209_autonomy.py",
+          "change": "new",
+          "note": "Prepares watches, the billing missed marker and a space board while preserving v1 routine and ticket records."
+        }
+      ]
+    },
     {
       "title": "Expand memory, skills and scratchpad",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.6",

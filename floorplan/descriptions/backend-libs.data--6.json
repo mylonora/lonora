@@ -59,6 +59,10 @@
     "packages/db/migrations/versions/0208_memory_skills.py": {
       "name": "Expand memory, skills and scratchpad",
       "description": "Adds independent memory and skill records and builds the history index concurrently."
+    },
+    "packages/db/migrations/versions/0209_autonomy.py": {
+      "name": "Expand routines and tickets",
+      "description": "Prepares watches, the billing missed marker and a space board while preserving v1 routine and ticket records."
     }
   }
 }
