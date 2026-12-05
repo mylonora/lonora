@@ -68,6 +68,7 @@ from .steering import (
     create_pending_steering_run,
     release_steering,
 )
+from .tool_execution import bind_tool_execution
 
 PROGRESS_INTERVAL_S = 0.25
 MAX_REPLY_CHARS = 100_000
@@ -83,6 +84,7 @@ class _Turn:
     tools: list[ToolEvent] = field(default_factory=list[ToolEvent])
     audit: list[ToolAudit] = field(default_factory=list[ToolAudit])
     transcript: TurnTranscript | None = None
+    checkpoint: SavedTurn | None = None
     progress_at: float = float("-inf")
 
     async def record_transcript(self, transcript: TurnTranscript) -> None:
@@ -245,7 +247,11 @@ class RunExecutor:
                     if isinstance(event, YieldedEvent):
                         handed_back = False
                         try:
-                            await self._requeue(claim, "yielded", checkpoint=event.checkpoint)
+                            await self._requeue(
+                                claim,
+                                "yielded",
+                                checkpoint=SavedTurn(checkpoint=event.checkpoint, tools=turn.tools),
+                            )
                             handed_back = True
                         finally:
                             event.answer(handed_back)
@@ -277,18 +283,18 @@ class RunExecutor:
                         isinstance(event, UsageEvent) and not event.accounted and self._record_usage
                     ):
                         await self._record_usage(claim, event)
-                await self._requeue(claim, "stream_closed")
+                await self._requeue(claim, "stream_closed", checkpoint=turn.checkpoint)
         except RunHistoryWriteError:
             return
         except DB_ERRORS:
             try:
-                await self._requeue(claim, "db_outage", delay=2)
+                await self._requeue(claim, "db_outage", delay=2, checkpoint=turn.checkpoint)
             except (RunHistoryWriteError, *DB_ERRORS):
                 # The durable lease is the safety net if the database is still unreachable.
                 return
         except asyncio.CancelledError:
             try:
-                await asyncio.shield(self._requeue(claim, "yielded"))
+                await asyncio.shield(self._requeue(claim, "yielded", checkpoint=turn.checkpoint))
             except (RunHistoryWriteError, *DB_ERRORS):
                 pass
             raise
@@ -316,22 +322,25 @@ class RunExecutor:
         turn.redact = ToolResultRecovery(request.result_secrets)
 
         async def checkpoint(
-            build: Callable[[], TurnCheckpoint], execution_id: str, _durable: bool
+            build: Callable[[], TurnCheckpoint], execution_id: str, durable: bool
         ) -> None:
-            async with self._db.sessions.begin() as session:
-                await save_checkpoint(
-                    session,
-                    claim=claim,
-                    cipher=self._cipher,
-                    saved=SavedTurn(
-                        checkpoint=build(), execution_id=execution_id, tools=list(turn.tools)
-                    ),
-                )
+            captured = SavedTurn(
+                checkpoint=build(), execution_id=execution_id, tools=list(turn.tools)
+            )
+            turn.checkpoint = captured
+            if durable:
+                async with self._db.sessions.begin() as session:
+                    await save_checkpoint(session, claim=claim, cipher=self._cipher, saved=captured)
 
         async def steering(seen: frozenset[str]) -> tuple[SteeringItem, ...]:
             async with self._db.sessions.begin() as session:
                 return await claim_steering(session, claim, seen)
 
+        async def before_dispatch() -> None:
+            async with self._db.sessions.begin() as session:
+                await require_active_lease(session, claim.lease)
+
+        request = bind_tool_execution(request, before_dispatch=before_dispatch)
         return request.model_copy(
             update=dict(
                 turn_checkpoint=saved.checkpoint if saved is not None else None,
@@ -438,7 +447,7 @@ class RunExecutor:
         await self._wake(follow_up)
 
     async def _requeue(
-        self, claim: Claim, reason: str, *, delay: int = 0, checkpoint: TurnCheckpoint | None = None
+        self, claim: Claim, reason: str, *, delay: int = 0, checkpoint: SavedTurn | None = None
     ) -> None:
         run, lease = claim.run, claim.lease
         assert_transition("running", "queued")
@@ -450,7 +459,7 @@ class RunExecutor:
                     session,
                     claim=claim,
                     cipher=self._cipher,
-                    saved=SavedTurn(checkpoint=checkpoint),
+                    saved=checkpoint,
                 )
             changed = await session.scalar(
                 text("""UPDATE ln_runs SET status = 'queued', wake_at = now() + make_interval(secs => :delay),

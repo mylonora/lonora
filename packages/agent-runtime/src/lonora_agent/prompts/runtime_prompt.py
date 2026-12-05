@@ -38,3 +38,8 @@ def uncertain_result(tool: str, *, mutates_money: bool) -> str:
         else "Verify the destination before proposing another action."
     )
     return f'The outcome of tool "{tool}" in the interrupted run is uncertain. {verify}'
+
+
+UNKNOWN_RUN_TOOL = "This tool is unavailable in this run."
+READ_ONLY_RUN_TOOL = "This run can only use read-only tools."
+INVALID_RUN_TOOL_ARGUMENTS = "The tool arguments do not match its schema."

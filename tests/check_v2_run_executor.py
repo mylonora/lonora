@@ -203,6 +203,8 @@ async def test_crash_in_read(db: Database, signals: PostgresSignals, cipher: Rec
     worker = asyncio.create_task(first.execute(run.id))
     try:
         await asyncio.wait_for(reading.wait(), 4)
+        async with db.sessions.begin() as session:
+            assert await load_checkpoint(session, run.id, cipher) is None
     finally:
         worker.cancel()
         await asyncio.gather(worker, return_exceptions=True)
