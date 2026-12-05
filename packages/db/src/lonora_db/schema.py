@@ -447,6 +447,9 @@ class RunRow(Base):
     result: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # 0204: set on every v2 run, never on a v1 one; v1 claims leave v2 runs alone. In the table
+    # but unmapped, so the ORM never names it to an older revision's schema.
+    client_nonce: Unmapped[str | None] = unmapped_column(Text)
 
 
 class SteeringRow(Base):
