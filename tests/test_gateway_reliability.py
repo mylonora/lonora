@@ -876,6 +876,48 @@ async def test_the_backstop_cancels_a_busy_worker_but_never_one_inside_an_effect
 
 
 @pytest.mark.asyncio
+async def test_drain_protects_the_handoff_after_an_effect_leaves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from lonora_gateway import shutdown
+
+    monkeypatch.setattr(shutdown, "EFFECT_POLL_SECONDS", 0.01)
+    send_started = asyncio.Event()
+    send_finished = asyncio.Event()
+    handoff_started = asyncio.Event()
+    handoff_finished = asyncio.Event()
+    effects: set[asyncio.Task[Any]] = set()
+
+    async def send_and_hand_back() -> None:
+        task = asyncio.current_task()
+        assert task is not None
+        effects.add(task)
+        send_started.set()
+        await send_finished.wait()
+        effects.remove(task)
+        handoff_started.set()
+        await handoff_finished.wait()
+
+    worker = asyncio.create_task(send_and_hand_back())
+    await send_started.wait()
+    draining = asyncio.create_task(drain([worker], 0, 5, effects))
+    try:
+        # Once the drain has seen the in-flight call, hold open the durable hand-back.
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(asyncio.shield(draining), 0.05)
+        send_finished.set()
+        await asyncio.wait_for(handoff_started.wait(), 1)
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(asyncio.shield(draining), 0.05)
+        assert not worker.done()
+    finally:
+        send_finished.set()
+        handoff_finished.set()
+        await asyncio.wait_for(draining, 2)
+    assert not worker.cancelled()
+
+
+@pytest.mark.asyncio
 async def test_shutdown_releases_leases_inside_one_deadline_below_the_stop_grace(
     task_db: Fixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
