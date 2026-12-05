@@ -3,7 +3,6 @@
 import asyncio
 import base64
 import json
-import shutil
 import socket
 import threading
 from collections.abc import Generator
@@ -18,6 +17,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import uvicorn
+from chart_test_browser import chromium_executable
 from check_streaming import Fixture
 from fastapi import FastAPI
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall, ToolDefinition
@@ -56,10 +56,10 @@ def renderer_server() -> Generator[str]:
 
 
 async def main(url: str) -> None:
-    fixture = await Fixture().open()
-    executable = shutil.which("chromium")
+    executable = await asyncio.to_thread(chromium_executable)
     if not executable:
         raise SystemExit("Install Chromium before this explicit browser acceptance check")
+    fixture = await Fixture().open()
     visual = ChartVisualRuntime(url, executable, chromium_sandbox=False)
     connection_id: str | None = None
     with TemporaryDirectory() as directory:

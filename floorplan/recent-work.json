@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-04T19:06:10Z",
+  "updatedAt": "2026-12-04T19:13:27Z",
   "tasks": [
+    {
+      "title": "Expand run orchestration",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.2",
+      "summary": "Adds v2 run pins, attempts, fenced lease notifications, steering and thread event sequences alongside the v1 runtime.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0204_run_orchestration.py",
+          "change": "new",
+          "note": "Adds v2 run pins, attempts, fenced lease notifications, steering and thread event sequences alongside the v1 runtime."
+        },
+        {
+          "ref": "tests/check_run_orchestration_migration.py",
+          "change": "new",
+          "note": "Tests the expanded schema with disposable data."
+        }
+      ]
+    },
     {
       "title": "Expand the installation tenancy schema",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.1",
