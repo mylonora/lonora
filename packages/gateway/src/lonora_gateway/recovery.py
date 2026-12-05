@@ -1,5 +1,6 @@
 from lonora_contracts.domain import utcnow
 from lonora_db.client import Database
+from lonora_db.runs import v1_runs_only
 from lonora_db.schema import RunRow
 from sqlalchemy import select
 
@@ -12,7 +13,7 @@ async def expired_runs(db: Database) -> list[str]:
                     select(RunRow.id).where(
                         RunRow.status.in_(["running", "leased"]),
                         RunRow.lease_expires_at <= utcnow(),
-                        RunRow.client_nonce.is_(None),
+                        v1_runs_only(session),
                     )
                 )
             ).all()
