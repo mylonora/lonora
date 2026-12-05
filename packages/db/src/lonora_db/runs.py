@@ -347,7 +347,7 @@ async def claim_next(
     # service. ISO UTC values are written only by the runtime under its fence.
     retry_at = RunRow.execution_state["environment"]["retry"]["not_before"].as_string()
     eligible = and_(eligible, or_(retry_at.is_(None), retry_at <= now.isoformat()))
-    eligible = and_(eligible, ~submission_waits())
+    eligible = and_(eligible, ~submission_waits(), RunRow.client_nonce.is_(None))
     if lane == "conversation":
         eligible = and_(
             eligible,

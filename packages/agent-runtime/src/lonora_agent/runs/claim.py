@@ -25,7 +25,6 @@ LEASE_SECONDS = 300
 HEARTBEAT_SECONDS = 60
 MAX_LOST_ATTEMPTS = 5
 CHAT_WAIT_SECONDS = 300
-CHAT_WAITING = {"routine", "agent_message"}
 DB_ERRORS = (SQLAlchemyError, *SIGNAL_ERRORS)
 
 
@@ -147,6 +146,17 @@ async def _can_start(session: AsyncSession, run: RunRecord) -> bool:
     )
 
 
+async def _waits_for_chat(session: AsyncSession, run: RunRecord) -> bool:
+    # Alongside routines start on time, concurrently with chat work (08 §3.7).
+    if run.trigger == "agent_message":
+        return True
+    return run.trigger == "routine" and bool(
+        await session.scalar(
+            text("SELECT in_chat FROM ln_routines WHERE id = :id"), {"id": run.routine_id}
+        )
+    )
+
+
 async def _chat_is_busy(session: AsyncSession, run: RunRecord) -> bool:
     return bool(
         await session.scalar(
@@ -171,7 +181,7 @@ async def claim_run(db: Database, run_id: str, worker_id: str) -> Claim | None:
             return None
         if (
             run.status == "queued"
-            and run.trigger in CHAT_WAITING
+            and await _waits_for_chat(session, run)
             and await _chat_is_busy(session, run)
         ):
             await session.execute(

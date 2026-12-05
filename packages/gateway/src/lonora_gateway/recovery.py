@@ -12,6 +12,7 @@ async def expired_runs(db: Database) -> list[str]:
                     select(RunRow.id).where(
                         RunRow.status.in_(["running", "leased"]),
                         RunRow.lease_expires_at <= utcnow(),
+                        RunRow.client_nonce.is_(None),
                     )
                 )
             ).all()

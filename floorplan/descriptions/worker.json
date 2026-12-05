@@ -10,7 +10,7 @@
     },
     "apps/worker/src/lonora_worker/main.py": {
       "name": "Worker startup",
-      "description": "Starts the always-on worker and keeps it running until it is told to stop; if its work loop freezes for two minutes, it records where it was stuck and exits so it is started again."
+      "description": "Starts the always-on worker and keeps it running until it is told to stop; on the v2 engine it also serves the run lanes and keyed jobs beside the old maintenance steps. If its work loop freezes for two minutes, it records where it was stuck and exits so it is started again."
     },
     "apps/worker/src/lonora_worker/process_identity.py": {
       "name": "Worker id",

@@ -3,7 +3,7 @@
 import asyncio
 
 from check_streaming import test_settings
-from check_v2_run_creation import AGENT, enqueue, populate
+from check_v2_run_creation import AGENT, OWNER, ROUTINE, THREAD, enqueue, populate
 from lonora_agent.runs.claim import (
     MAX_LOST_ATTEMPTS,
     cancel_run_locked,
@@ -14,6 +14,7 @@ from lonora_agent.runs.claim import (
     require_active_lease,
 )
 from lonora_agent.runs.recovery import RunStarter, due_runs, watch_ready_runs
+from lonora_agent.runs.service import create_run
 from lonora_agent.runs.stuck import StuckWorkPolicy, process_stuck_runs
 from lonora_bus.signals import PostgresSignals
 from lonora_contracts.agent_errors import RunHistoryWriteError
@@ -181,6 +182,43 @@ async def check_listener_dispatch(db: Database, signals: PostgresSignals) -> Non
         await starter.close(drain_seconds=2)
 
 
+async def check_chat_waiting(db: Database) -> None:
+    async with db.sessions.begin() as session:
+        await enqueue(session, "chat-busy", source="source-3")
+
+        async def routine_run(nonce: str) -> str:
+            run = await create_run(
+                session,
+                thread_id=THREAD,
+                agent_id=AGENT,
+                user_id=OWNER,
+                trigger="routine",
+                prompt="Routine",
+                source_message_id=None,
+                client_nonce=nonce,
+                routine_id=ROUTINE,
+            )
+            return run.id
+
+        alongside = await routine_run("routine-timer:alongside")
+        message = (await enqueue(session, "agent-message", trigger="agent_message")).id
+    # An alongside routine starts on time while the chat is busy (08 §3.7).
+    assert await claim_run(db, alongside, "worker-alongside") is not None
+    async with db.sessions.begin() as session:
+        await session.execute(
+            text("UPDATE ln_routines SET in_chat = true WHERE id = :id"), {"id": ROUTINE}
+        )
+        in_chat = await routine_run("routine-timer:in-chat")
+    for waiting in (in_chat, message):
+        assert await claim_run(db, waiting, "worker-chat") is None
+        async with db.sessions.begin() as session:
+            assert await session.scalar(
+                text("""SELECT status = 'queued' AND wake_at > now() + interval '4 minutes'
+                        FROM ln_runs WHERE id = :id"""),
+                {"id": waiting},
+            )
+
+
 async def main() -> None:
     db = Database.connect(test_settings().database_url)
     signals = PostgresSignals(db.engine.url)
@@ -190,8 +228,9 @@ async def main() -> None:
         await check_crash_loop(db)
         await check_stuck_work(db)
         await check_listener_dispatch(db, signals)
+        await check_chat_waiting(db)
         print(
-            "PASS v2 CAS claims, fenced leases, uncertain effects, crash cap, stuck work and wake recovery"
+            "PASS v2 CAS claims, fenced leases, uncertain effects, crash cap, stuck work, wake recovery and chat waiting"
         )
     finally:
         await signals.close()
