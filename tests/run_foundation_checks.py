@@ -20,6 +20,7 @@ CHECKS = (
     "check_run_orchestration_migration.py",
     "check_billing_schema_migration.py",
     "check_v2_schema_roundtrip.py",
+    "check_v2_run_creation.py",
     "check_model_context.py",
     "check_event_query_plans.py",
     "check_input_requests.py",
