@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T13:43:23Z",
+  "updatedAt": "2026-12-05T13:58:12Z",
   "tasks": [
+    {
+      "title": "Persist v2 turns, questions and replies",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.3",
+      "summary": "Fence runtime writes, seal pending answers and tool history, and finalize each message once.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "new",
+          "note": "Translate runtime events into durable replies, tool activity and run outcomes."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/pause.py",
+          "change": "new",
+          "note": "Persist questions and owner answers against the exact saved call."
+        },
+        {
+          "ref": "tests/check_v2_run_executor.py",
+          "change": "new",
+          "note": "Exercise ask resume, interrupted reads, steering recovery and lease fencing."
+        }
+      ]
+    },
     {
       "title": "Claim and recover v2 runs with fenced leases",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.2",
