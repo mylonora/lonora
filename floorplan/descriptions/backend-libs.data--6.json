@@ -71,6 +71,10 @@
     "packages/db/migrations/versions/0211_tools_computer.py": {
       "name": "Expand integrations and computers",
       "description": "Adds scoped MCP, integration, computer and artifact storage. Legacy secret ciphertext stays intact."
+    },
+    "packages/db/migrations/versions/0212_push.py": {
+      "name": "Expand push and notification preferences",
+      "description": "Adds push registration fields and scoped preferences. The round-trip check preserves populated v1 records through all ten expansions."
     }
   }
 }
