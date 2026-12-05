@@ -62,7 +62,7 @@ class RunRecord(Contract):
     error_code: str | None
 
 
-_RUN_FIELDS = (
+RUN_FIELDS = (
     "id, space_id, thread_id, agent_id, user_id, trigger, prompt, status, "
     "source_message_id, client_nonce, routine_id, parent_run_id, wake_at, model_pin, "
     "started_at, finished_at, error_code"
@@ -78,7 +78,7 @@ _INSERT_RUN = text(f"""INSERT INTO ln_runs (
     :input_seq, 0, '{{}}', '{{}}', statement_timestamp(), statement_timestamp()
 )
 ON CONFLICT (thread_id, client_nonce) DO NOTHING
-RETURNING {_RUN_FIELDS}""").bindparams(bindparam("model_pin", type_=JSONB(none_as_null=True)))
+RETURNING {RUN_FIELDS}""").bindparams(bindparam("model_pin", type_=JSONB(none_as_null=True)))
 
 
 async def _locked_thread(
@@ -198,7 +198,7 @@ async def create_run(
         row = (
             (
                 await session.execute(
-                    text(f"""SELECT {_RUN_FIELDS} FROM ln_runs
+                    text(f"""SELECT {RUN_FIELDS} FROM ln_runs
                     WHERE thread_id = :thread AND client_nonce = :nonce"""),
                     dict(thread=thread_id, nonce=client_nonce),
                 )
