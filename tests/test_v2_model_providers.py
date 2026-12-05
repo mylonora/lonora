@@ -333,10 +333,29 @@ async def test_responses_retains_encrypted_thinking_without_storing_turns() -> N
 
 
 @pytest.mark.asyncio
-async def test_provider_error_is_terminal_and_redacts_a_rejected_credential() -> None:
+@pytest.mark.parametrize(
+    ("provider_code", "error_code"),
+    [("invalid_api_key", "invalid_api_key"), (f"rejected-{CREDENTIAL}", None)],
+)
+async def test_provider_error_is_terminal_and_redacts_a_rejected_credential(
+    provider_code: str, error_code: str | None
+) -> None:
+    request_ids: list[str] = []
+
+    async def record_request_id(identifier: str) -> None:
+        request_ids.append(identifier)
+
     def handle(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
-            401, json={"error": {"code": "invalid_api_key", "message": f"Rejected {CREDENTIAL}"}}
+            401,
+            headers={"x-request-id": f"echo-{CREDENTIAL}"},
+            json={
+                "error": {
+                    "code": provider_code,
+                    "message": f"Rejected {CREDENTIAL}",
+                    "supported_efforts": ["low", CREDENTIAL, "high"],
+                }
+            },
         )
 
     pool = ProviderRegistry(
@@ -348,13 +367,20 @@ async def test_provider_error_is_terminal_and_redacts_a_rejected_credential() ->
             async for event in pool.stream(
                 offer("openai-responses"),
                 CONTEXT,
-                StreamOptions(asyncio.Event(), "chat:agent", api_key=CREDENTIAL),
+                StreamOptions(
+                    asyncio.Event(),
+                    "chat:agent",
+                    api_key=CREDENTIAL,
+                    on_request_id=record_request_id,
+                ),
             )
         ]
     finally:
         await pool.close()
     assert len(events) == 1 and isinstance(events[0], StreamError)
-    assert events[0].status_code == 401 and events[0].code == "invalid_api_key"
+    assert events[0].status_code == 401 and events[0].code == error_code
+    assert request_ids == []
+    assert events[0].reasoning_levels == ("low", "high")
     assert events[0].error.error_message == "Rejected [redacted]"
 
 
