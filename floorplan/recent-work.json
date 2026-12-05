@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T12:24:43Z",
+  "updatedAt": "2026-12-05T13:33:23Z",
   "tasks": [
+    {
+      "title": "Create and wake v2 runs durably",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.1",
+      "summary": "Scope and deduplicate queued runs, supersede older conversation work and wake an executor after commit.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/service.py",
+          "change": "new",
+          "note": "Run creation and replay, queued superseding, billing-hold history and post-commit wake."
+        },
+        {
+          "ref": "packages/bus/src/lonora_bus/event_store.py",
+          "change": "new",
+          "note": "Persist cancellations alongside a sequenced thread event."
+        },
+        {
+          "ref": "tests/check_v2_run_creation.py",
+          "change": "new",
+          "note": "Exercise committed wakes, membership, concurrent nonce replay and terminal history on PostgreSQL."
+        }
+      ]
+    },
     {
       "title": "Add v2 hosted model provider transports",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.7",
