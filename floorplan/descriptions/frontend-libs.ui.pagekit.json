@@ -1,0 +1,32 @@
+{
+  "files": {
+    "packages/page-kit/src/build.ts": {
+      "name": "Page kit build",
+      "description": "Builds the two files the server image ships: the page runtime and the page check."
+    },
+    "packages/page-kit/src/check-serve.ts": {
+      "name": "Page check service",
+      "description": "Answers page checks from the server, one line in and one line out."
+    },
+    "packages/page-kit/src/compile.ts": {
+      "name": "Page compiler",
+      "description": "Turns a page's source into the code the viewer runs."
+    },
+    "packages/page-kit/src/contracts.ts": {
+      "name": "Page limits",
+      "description": "The size limits and names shared by the page kit and the server."
+    },
+    "packages/page-kit/src/runtime.tsx": {
+      "name": "Page runtime",
+      "description": "The code every page runs inside the viewer, with the kit's components."
+    },
+    "packages/page-kit/src/tokens.ts": {
+      "name": "Page colours",
+      "description": "The page kit's colours, copied from the Android app's palette and checked against it."
+    },
+    "packages/page-kit/src/validate.ts": {
+      "name": "Page check",
+      "description": "Checks a page's source before it is saved: allowed imports, size and what the page may ask for."
+    }
+  }
+}

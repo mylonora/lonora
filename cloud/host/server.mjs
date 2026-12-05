@@ -36,16 +36,63 @@ class Statement {
   }
 }
 
+// A database made before billing (07 §5.4) has one payment row per account: they become subscription
+// payments (verified when the account is active), and every active account gets one month. In one
+// transaction, before schema.sql meets the old table.
+const BILLING_UPGRADE = `
+INSERT INTO payments (id, account_id, kind, option_id, price_usd, credit_micros, months, tx, status, reason, submitted_at, decided_at, decided_by)
+SELECT lower(hex(randomblob(16))), p.account_id, 'subscription', NULL,
+       COALESCE((SELECT value FROM settings WHERE key = 'price'), ''), NULL, 1, p.tx,
+       CASE WHEN a.status = 'active' THEN 'verified' ELSE 'submitted' END, NULL, p.submitted_at,
+       CASE WHEN a.status = 'active' THEN COALESCE(a.decided_at, p.submitted_at) END,
+       CASE WHEN a.status = 'active' THEN COALESCE(a.decided_by, 'migration') END
+FROM payments_v1 p JOIN accounts a ON a.id = p.account_id;
+DROP TABLE payments_v1;
+INSERT INTO subscriptions (account_id, status, current_period_end, updated_at, updated_by)
+SELECT id, 'active', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 month'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'migration'
+FROM accounts WHERE status = 'active'
+ON CONFLICT (account_id) DO NOTHING;
+INSERT INTO audit (id, at, actor, action, account_id, details)
+VALUES (lower(hex(randomblob(16))), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 'system', 'billing_migrated', NULL, '{}');`;
+
+// Runs fn(tx) synchronously in one write transaction; tx.get/all/run(sql, ...args). Nothing else can
+// interleave, because node:sqlite is synchronous and fn never awaits.
+function transaction(db, fn) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const out = fn({
+      get: (sql, ...args) => { const row = db.prepare(sql).get(...args); return row ? { ...row } : null; },
+      all: (sql, ...args) => db.prepare(sql).all(...args).map((r) => ({ ...r })),
+      run: (sql, ...args) => Number(db.prepare(sql).run(...args).changes),
+    });
+    db.exec("COMMIT");
+    return out;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
 export function openDb(file = ":memory:") {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA foreign_keys = ON");
-  db.exec(fs.readFileSync(path.join(SITE, "schema.sql"), "utf8"));
+  const schema = fs.readFileSync(path.join(SITE, "schema.sql"), "utf8");
+  const legacyPayments = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'payments'").get()
+    && !db.prepare("SELECT 1 FROM pragma_table_info('payments') WHERE name = 'kind'").get();
+  if (legacyPayments) {
+    transaction(db, () => {
+      db.exec("ALTER TABLE payments RENAME TO payments_v1");
+      db.exec(schema);
+      db.exec(BILLING_UPGRADE);
+    });
+  }
+  db.exec(schema);
   // A database made before the fifteen languages gains their column (CREATE TABLE IF NOT EXISTS
   // leaves an existing table as it was).
   if (!db.prepare("SELECT 1 FROM pragma_table_info('accounts') WHERE name = 'language'").get()) {
     db.exec("ALTER TABLE accounts ADD COLUMN language TEXT");
   }
-  return { raw: db, prepare: (sql) => new Statement(db, sql) };
+  return { raw: db, prepare: (sql) => new Statement(db, sql), transaction: (fn) => transaction(db, fn) };
 }
 
 const load = async (file) => (fs.existsSync(file) ? import(pathToFileURL(file).href) : null);
