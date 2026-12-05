@@ -1,5 +1,5 @@
-// Paying in USDT on TRON (owner, 2026-11-27): staff set the wallet and price; a waiting customer sends the
-// transfer's id; staff see it next to the account and activate as before.
+// Paying in USDT on TRON (owner, 2026-11-27; billing, 07 §4.10): staff set the wallet; a waiting customer
+// sends the transfer's id for the first month; it becomes a subscription payment staff verify.
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 import { call, goodSignup, installFetch, makeEnv, staff } from "./harness.js";
@@ -27,7 +27,7 @@ describe("paying in USDT", () => {
     assert.equal((await call(env, "POST", "/api/admin/settings", { json: { wallet: WALLET } })).status, 403);
     assert.equal((await setWallet("0x1234")).status, 400);
     assert.equal((await setWallet(WALLET)).status, 200);
-    assert.deepEqual(await (await staff(env, "GET", "/api/admin/settings")).json(), { ok: true, wallet: WALLET, price: "30 USDT شهرياً" });
+    assert.deepEqual(await (await staff(env, "GET", "/api/admin/settings")).json(), { ok: true, wallet: WALLET, price: "30 USDT شهرياً", configured: false });
   });
 
   test("a waiting customer sees the wallet and sends the transfer id; staff see it on the account", async () => {
@@ -47,6 +47,25 @@ describe("paying in USDT", () => {
     const fixed = "b".repeat(64);
     assert.equal((await pay(cookie, fixed)).status, 200);
     assert.equal((await me(cookie)).payment.tx, fixed);
+    // One open subscription payment per waiting account, corrected in place.
+    const rows = env.DB.raw.prepare("SELECT kind, price_usd, months, tx, status FROM payments").all().map((r) => ({ ...r }));
+    assert.deepEqual(rows, [{ kind: "subscription", price_usd: "30 USDT شهرياً", months: 1, tx: fixed, status: "submitted" }]);
+  });
+
+  test("with a billing config the customer sees its subscription price, and staff verify the first month", async () => {
+    await setWallet(WALLET);
+    env.DB.raw.prepare("INSERT INTO settings (key, value, updated_at, updated_by) VALUES ('billing_config', ?, '2026-12-01T00:00:00.000Z', 'staff')")
+      .run(JSON.stringify({ version: 1, subscription: { price_usd: "25" } }));
+    const cookie = await signIn();
+    assert.equal((await me(cookie)).payment.price, "25 USDT");
+    const sent = await (await pay(cookie, TX)).json();
+    const queued = (await (await staff(env, "GET", "/api/admin/payments")).json()).payments;
+    assert.deepEqual(queued.map((p) => [p.tx, p.kind, p.price_usd]), [[TX, "subscription", "25"]]);
+    assert.equal(sent.payment.tx, TX);
+    assert.equal((await staff(env, "POST", "/api/admin/payments", { json: { id: queued[0].id, action: "verify" } })).status, 200);
+    const listed = (await (await staff(env, "GET", "/api/admin/accounts?status=pending")).json()).accounts[0];
+    assert.equal(listed.subscription.status, "active");
+    assert.equal(listed.payment.status, "verified");
   });
 
   test("one transfer pays for one account, and an active account shows no payment", async () => {

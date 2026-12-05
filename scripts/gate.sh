@@ -91,7 +91,8 @@ step "full pytest"
 step "foundation checks, each on its own fresh database"
 "$PY" tests/run_foundation_checks.py --isolated-databases
 
-step "TypeScript unit tests"
+step "TypeScript unit tests and the page kit tests"
 pnpm exec tsx --test tests/core/*.test.ts
+pnpm --filter @lonora/page-kit test
 
 step "gate passed"

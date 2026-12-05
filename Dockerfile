@@ -1,4 +1,15 @@
 # syntax=docker/dockerfile:1
+# Pages: the page runtime and the save-time page check (09 §9.4.1), built here so the server image
+# ships two files and no node_modules.
+FROM node:22-bookworm-slim AS page-kit
+WORKDIR /build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/page-kit ./packages/page-kit
+RUN --mount=type=secret,id=system_ca,required=false \
+    if [ -f /run/secrets/system_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/system_ca; fi; \
+    corepack enable && pnpm install --frozen-lockfile --filter . --filter @lonora/page-kit && \
+    pnpm --filter @lonora/page-kit build
+
 FROM python:3.12-slim-bookworm AS server
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TIKTOKEN_CACHE_DIR=/opt/lonora-tokenizers
 WORKDIR /app
@@ -19,6 +30,7 @@ RUN --mount=type=secret,id=system_ca,required=false \
     chmod -R a+rX /opt/lonora-tokenizers
 COPY scripts ./scripts
 COPY entrypoint.sh ./entrypoint.sh
+COPY --from=page-kit /build/packages/page-kit/dist/ ./page-kit/
 # The production deployment bundle ships inside the image it deploys: the installer
 # and `lonora update` copy /app/deploy to the host, so a host needs no source checkout.
 COPY infra/compose ./deploy/infra/compose

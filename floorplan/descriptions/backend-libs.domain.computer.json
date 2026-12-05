@@ -1,0 +1,78 @@
+{
+  "files": {
+    "packages/computer/src/lonora_computer/__init__.py": {
+      "name": "Agent computer package",
+      "description": "Marks the agent computer code as one package; holds no logic of its own."
+    },
+    "packages/computer/src/lonora_computer/dns.py": {
+      "name": "Name lookups",
+      "description": "The small amount of address-lookup handling the network filter needs to read a request and answer or forward it."
+    },
+    "packages/computer/src/lonora_computer/egress.py": {
+      "name": "What a computer may reach",
+      "description": "Builds the rules and name filter for which outside places an agent's computer may connect to; broker hosts are always blocked."
+    },
+    "packages/computer/src/lonora_computer/relay.py": {
+      "name": "Connection relay",
+      "description": "Every connection leaving a computer is routed through here, which reads where it is headed and allows or blocks it."
+    },
+    "packages/computer/src/lonora_computer/netguard.py": {
+      "name": "Network guard",
+      "description": "Runs beside each computer as its network gatekeeper: it applies the connection rules and checks each lookup so the computer can only reach allowed places."
+    },
+    "packages/computer/src/lonora_computer/probe.py": {
+      "name": "Egress probe",
+      "description": "Tries to reach a broker host and the cloud metadata address from inside a computer's network; any success stops the computer from starting."
+    },
+    "packages/computer/src/lonora_computer/spec.py": {
+      "name": "Computer container settings",
+      "description": "The locked-down container settings of a computer and of its network guard: no privileges, fixed limits, and no network of its own."
+    },
+    "packages/computer/src/lonora_computer/docker_api.py": {
+      "name": "Docker calls",
+      "description": "The few calls the supervisor makes to the local Docker engine to create, start, stop and run commands in containers."
+    },
+    "packages/computer/src/lonora_computer/supervisor.py": {
+      "name": "Computer supervisor",
+      "description": "The one process allowed to drive Docker: it starts each computer behind a proved network guard, runs commands and file reads in it, and saves or restores its home folder."
+    }
+  },
+  "routes": {
+    "GET /health": {
+      "name": "Supervisor health",
+      "description": "Reports that the computer supervisor is up; an internal check on the server's own machine."
+    },
+    "POST /computers": {
+      "name": "Start a computer",
+      "description": "Starts or wakes an agent's computer after its network guard is proved; internal to the server's machine."
+    },
+    "POST /computers/{computer_id}/exec": {
+      "name": "Run in a computer",
+      "description": "Runs a command in an agent's computer and streams its output; only the run that started it may use it."
+    },
+    "GET /computers/{computer_id}/files": {
+      "name": "Read a computer file",
+      "description": "Reads a file or lists a folder inside the computer's home folder."
+    },
+    "POST /computers/{computer_id}/files": {
+      "name": "Write a computer file",
+      "description": "Writes a file inside the computer's home folder as the computer's own user."
+    },
+    "POST /computers/{computer_id}/stop": {
+      "name": "Stop a computer",
+      "description": "Stops a computer and its guard, keeping the home folder."
+    },
+    "DELETE /computers/{computer_id}": {
+      "name": "Remove a computer",
+      "description": "Removes a computer's containers so the next start builds a fresh one over the same home folder."
+    },
+    "GET /homes/{agent_id}/archive": {
+      "name": "Save a home folder",
+      "description": "Streams an agent's home folder as an archive so it can be sealed and stored."
+    },
+    "PUT /homes/{agent_id}/archive": {
+      "name": "Restore a home folder",
+      "description": "Replaces an agent's home folder with a saved archive while its computer is stopped."
+    }
+  }
+}

@@ -39,6 +39,36 @@ void main() {
     }
   });
 
+  testWidgets('a protocol 2 run event only re-reads the snapshots', (
+    tester,
+  ) async {
+    {
+      final running = Run.fromJson({
+        'id': 'r1',
+        'thread_id': 't1',
+        'agent_id': 'a1',
+        'status': 'running',
+      });
+      final store = Store<AppState>(
+        initialState: AppState(shell: ShellState(runs: [running])),
+      );
+      store.dispatch(
+        ApplyEventAction(
+          const LonoraEvent(
+            cursor: 9,
+            kind: 'run.completed',
+            protocol: 2,
+            threadId: 't1',
+            runId: 'r1',
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(store.state.shell.runs.single.status, 'running');
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
   testWidgets('an unknown run without a snapshot changes nothing', (
     tester,
   ) async {

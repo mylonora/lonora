@@ -30,6 +30,9 @@ async def main() -> None:
         )
         connection_id = str(connection["id"])
         now = utcnow()
+        # The analyzer's clock stays at the fixture's instant: a run that crosses a minute
+        # would close the forming bar and change the measured evidence.
+        patch("lonora_tools.market.utcnow", return_value=now).start()
         definitions = [
             ("EURUSDm", Decimal("1.10000"), Decimal("0.00001"), 5),
             ("XAUUSD.pro", Decimal("2700"), Decimal("0.01"), 2),
@@ -282,6 +285,7 @@ async def main() -> None:
             "PASS measured anchors → attributed drawing → actual scene inspection; stale revision and peer deletion denied; no journal or broker mutation"
         )
     finally:
+        patch.stopall()
         if chart_id:
             await fixture.request("DELETE", "/charts/" + chart_id)
         if connection_id:
