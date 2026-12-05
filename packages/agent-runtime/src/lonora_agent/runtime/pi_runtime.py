@@ -48,6 +48,7 @@ from ..engine.events import AgentEvent, MessageEnd, MessageStart, MessageUpdate,
 from ..engine.loop import AgentState, ContextUpdate, FinishTurn, Turn
 from ..engine.messages import now_ms
 from ..engine.tools import AgentTool, AgentToolResult, ToolArgs, ToolUpdate, validate_tool_arguments
+from ..models.providers.base import operator_key
 from ..prompts.automated_prompt import (
     CUT_REPLY_CONTINUATION_PROMPT,
     SILENT_ALLOWED_TOOL_CONTINUATION_PROMPT,
@@ -122,7 +123,7 @@ class _ActiveRun:
 class PiAgentRuntime:
     def __init__(self, stream_fn: StreamFn, *, get_api_key: ResolveKey | None = None) -> None:
         self._stream_fn = stream_fn
-        self._get_api_key = get_api_key
+        self._get_api_key = get_api_key or operator_key
         self._runs: dict[str, _ActiveRun] = {}
         self._cache = ContextCacheTracker()
 

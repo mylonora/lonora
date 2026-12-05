@@ -2,6 +2,7 @@
 """Recover a model step before publishing its output or committing any tool call."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import replace
 from typing import Literal
@@ -39,6 +40,7 @@ EMPTY_REPLY_RETRIES = 2
 MAX_SELF_RECOVERIES_PER_RUN = 3
 ResolveKey = Callable[[AgentRunModel], Awaitable[str | None]]
 CutReply = Literal["connection", "limit"]
+_LOG = logging.getLogger(__name__)
 
 
 def _failure(error: StreamError) -> ModelError:
@@ -215,6 +217,21 @@ class FallbackStream:
                     and target.id == self._primary.id
                     else None
                 )
+            if target.credential_ref is not None and not key:
+                _LOG.warning(
+                    "model_operator_key_problem",
+                    extra={
+                        "offering_id": target.offering_id,
+                        "config_version": target.config_version,
+                        "status": 401,
+                    },
+                )
+                if await self._switch(context, reasoning):
+                    empty, max_tokens = 0, None
+                    continue
+                self.failure = ModelError("A configured model credential is unavailable")
+                yield stream_failure(target, options, self.failure, code="invalid_api_key")
+                return
             output = min(
                 max_tokens or target.max_tokens,
                 target.max_tokens,

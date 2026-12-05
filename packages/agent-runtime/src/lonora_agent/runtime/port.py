@@ -15,7 +15,7 @@ from lonora_contracts.agent_runtime import (
     TurnCheckpoint,
     UsageOperationKind,
 )
-from lonora_contracts.model_stream import ModelInfo
+from lonora_contracts.model_stream import AgentRunModel as AgentRunModel
 from pydantic import ConfigDict, Field
 
 from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
@@ -27,20 +27,6 @@ from .stream.observed import ModelCallObserver
 class RuntimeDescriptor:
     id: str
     capabilities: frozenset[str]
-
-
-@dataclass(frozen=True)
-class AgentRunModel(ModelInfo):
-    base_url: str | None = None
-    credential_ref: str | None = None
-    offering_id: str | None = None
-    config_version: int | None = None
-    thinking_level: str | None = None
-    max_tokens: int = 4096
-    context_window: int = 32_768
-    max_images_per_prompt: int | None = None
-    reasoning: bool = False
-    cache_retention_ms: int = 0
 
 
 @dataclass(frozen=True)
