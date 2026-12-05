@@ -13,6 +13,7 @@ from lonora_agent.approvals.rules import (
     Rule,
     classify,
     connector_tool_requires_approval,
+    lasting_write_kind,
     mode_from_preference,
     outside_run_tool_requires_approval,
     preference_from_mode,
@@ -162,6 +163,12 @@ def test_rule_resolution() -> None:
     read = mcp_action("mcp__github__list_issues")
     batch = resolve_actions([Rule("deny", "tool", read.tool_name)], [action, read])
     assert batch.decision == "deny"
+    # One allowed action never carries the rest of a batch.
+    allowed = resolve_actions([Rule("always_allow", "tool", read.tool_name)], [action, read])
+    assert allowed.source == "default"
+    # Only the most specific block is decisive.
+    blocks = [Rule("deny", "connector", "github"), Rule("deny", "tool", action.tool_name)]
+    assert resolve(blocks, action).decisive == (blocks[1],)
     # Never mode keeps only deny rules.
     assert rules_for_mode([tool_allow, Rule("deny", "tool", "x")], "never") == [
         Rule("deny", "tool", "x")
@@ -196,3 +203,16 @@ def test_broker_and_market_runs_start_tainted() -> None:
     assert run_starts_tainted("routine", "market-watch:r1")
     assert not run_starts_tainted("routine", None)
     assert not run_starts_tainted("agent_message", "chat-1")
+
+
+def test_lasting_writes() -> None:
+    assert lasting_write_kind("save_memory", {}, saved_context_write=True) == "memory"
+    assert lasting_write_kind("save_memory", {}, saved_context_write=True, new_site=True) is None
+    assert lasting_write_kind("schedule_create", {}) == "routine"
+    # Blank or omitted arguments change nothing that lasts.
+    assert lasting_write_kind("schedule_update", {"prompt": " ", "on": None}) is None
+    assert lasting_write_kind("schedule_update", {"promptEdits": [{"find": "a"}]}) == "routine"
+    assert lasting_write_kind("update_agent", {"instructions": "Be brief."}) == "instructions"
+    assert (
+        lasting_write_kind("update_agent", {"instructions": "x", "instructions_offset": 2}) is None
+    )

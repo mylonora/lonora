@@ -6,8 +6,8 @@ Derived from Rakazo (Apache-2.0): packages/core/src/runs/action-approval.ts
 import json
 import logging
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from lonora_contracts.agent_runtime import ConnectorTool
@@ -296,7 +296,9 @@ def resolve(rules: Sequence[Rule], action: ApprovalAction, site: str | None = No
         return Resolved("allow", "default", (), ())
     denies = tuple(rule for rule in matching if rule.effect == "deny")
     if denies:
-        return Resolved("deny", "deny", matching, denies)
+        top = max(SPECIFICITY[rule.match_kind] for rule in denies)
+        decisive = tuple(rule for rule in denies if SPECIFICITY[rule.match_kind] == top)
+        return Resolved("deny", "deny", matching, decisive)
     stale = tuple(rule for rule in matching if _stale(rule, action))
     if stale:
         return Resolved("ask", "stale_connection", matching, stale)
@@ -305,26 +307,24 @@ def resolve(rules: Sequence[Rule], action: ApprovalAction, site: str | None = No
     required = tuple(rule for rule in decisive if rule.effect == "require_approval")
     if required:
         return Resolved("ask", "require_approval", matching, required)
-    return Resolved("allow", "always_allow", matching, decisive)
-
-
-_STRICTNESS: dict[Source, int] = {
-    "deny": 0,
-    "stale_connection": 1,
-    "require_approval": 1,
-    "always_allow": 2,
-    "default": 3,
-}
+    return Resolved("allow", "always_allow", matching, ())
 
 
 def resolve_actions(
     rules: Sequence[Rule], actions: Sequence[ApprovalAction], site: str | None = None
 ) -> Resolved:
-    """The strictest action of a batch decides."""
-    results = [resolve(rules, action, site) for action in actions]
-    return min(results, key=lambda result: _STRICTNESS[result.source], default=None) or Resolved(
-        "allow", "default", (), ()
-    )
+    """The strictest action decides; a batch is allowed by rule only when every action is."""
+    parts = [resolve(rules, action, site) for action in actions]
+    matching = tuple(dict.fromkeys(rule for part in parts for rule in part.matching))
+    for strictest in (
+        next((part for part in parts if part.decision == "deny"), None),
+        next((part for part in parts if part.source == "stale_connection"), None),
+        next((part for part in parts if part.decision == "ask"), None),
+    ):
+        if strictest is not None:
+            return replace(strictest, matching=matching)
+    all_allowed = bool(parts) and all(part.source == "always_allow" for part in parts)
+    return Resolved("allow", "always_allow" if all_allowed else "default", matching, ())
 
 
 def rules_for_mode(rules: Sequence[Rule], mode: ApprovalMode) -> list[Rule]:
@@ -407,16 +407,61 @@ def connector_read_requires_approval(*, tainted: bool, connector_trusted: bool) 
     return tainted and not connector_trusted
 
 
+MEMORY_WRITE_TOOLS = frozenset({"remember", "save_memory"})
+SKILL_WRITE_TOOLS = frozenset({"skill_create", "skill_update"})
+
+
+def argument_given(value: object) -> bool:
+    """Providers send omitted optional fields as null or blank; only anything else counts."""
+    if value is None:
+        return False
+    return not isinstance(value, str) or bool(value.strip())
+
+
+def _text_edits_given(value: object) -> bool:
+    if isinstance(value, list):
+        return len(cast(list[object], value)) > 0
+    return argument_given(value)
+
+
+def writes_routine_prompt(args: dict[str, Any]) -> bool:
+    return argument_given(args.get("prompt")) or _text_edits_given(args.get("promptEdits"))
+
+
+async def saved_context_write_needs_review(
+    name: str, tainted: Callable[[], Awaitable[bool]]
+) -> bool:
+    """A memory or skill save outlives the run, so after outside content the checker sees it."""
+    return (name in MEMORY_WRITE_TOOLS or name in SKILL_WRITE_TOOLS) and await tainted()
+
+
+LastingWrite = Literal["memory", "routine", "instructions"]
+
+
 def lasting_write_kind(
-    name: str, args: dict[str, Any]
-) -> Literal["memory", "routine", "instructions"] | None:
-    if name in ("save_memory", "remember", "skill_create", "skill_update"):
+    name: str,
+    args: dict[str, Any],
+    *,
+    new_site: bool = False,
+    saved_context_write: bool = False,
+    own_computer_action: bool = False,
+) -> LastingWrite | None:
+    if new_site or own_computer_action:
+        return None
+    if saved_context_write:
         return "memory"
-    if name in ("schedule_create", "create_child_routine") or (
-        name == "schedule_update" and ("prompt" in args or "on" in args)
+    if name in ("schedule_create", "create_child_routine"):
+        return "routine"
+    if name == "schedule_update" and (
+        writes_routine_prompt(args) or argument_given(args.get("on"))
     ):
         return "routine"
-    if name == "update_agent" and "instructions" in args:
+    # A blank value leaves the instructions as they are, and a paged read only returns settings.
+    if (
+        name == "update_agent"
+        and argument_given(args.get("instructions"))
+        and not argument_given(args.get("instructions_offset", args.get("instructionsOffset")))
+    ):
         return "instructions"
     return None
 
