@@ -67,7 +67,7 @@ def backfill(connection: Connection) -> None:
     connection.execute(
         sa.text(
             """WITH candidates AS (
-                SELECT DISTINCT ON (s.message_id, r.agent_id) s.id, r.agent_id, r.user_id, r.trigger
+                SELECT DISTINCT ON (s.message_id, r.agent_id) s.id, r.agent_id, r.trigger
                 FROM ln_steering s JOIN ln_runs r ON r.id = s.run_id
                 WHERE s.agent_id IS NULL AND NOT EXISTS (
                     SELECT 1 FROM ln_steering present
@@ -75,9 +75,16 @@ def backfill(connection: Connection) -> None:
                 )
                 ORDER BY s.message_id, r.agent_id, s.consumed DESC, r.created_at, s.id
             )
-            UPDATE ln_steering s SET agent_id = c.agent_id, user_id = c.user_id,
-                origin_trigger = c.trigger
+            UPDATE ln_steering s SET agent_id = c.agent_id, origin_trigger = c.trigger
             FROM candidates c WHERE s.id = c.id"""
+        )
+    )
+    # Tenancy may finish after steering has already been associated with an agent.
+    connection.execute(
+        sa.text(
+            """UPDATE ln_steering s SET user_id = r.user_id FROM ln_runs r
+            WHERE s.run_id = r.id AND s.agent_id = r.agent_id
+                AND s.user_id IS NULL AND r.user_id IS NOT NULL"""
         )
     )
     connection.execute(

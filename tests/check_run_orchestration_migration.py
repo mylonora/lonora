@@ -20,7 +20,7 @@ RUN = "legacy-run"
 MESSAGE = "legacy-message"
 
 
-async def seed_runs(db: Database, tenancy: ModuleType) -> None:
+async def seed_runs(db: Database) -> None:
     await seed(db)
     async with db.sessions() as session, session.begin():
         session.add(ThreadRow(id=THREAD, owner_id=OWNER, agent_id="legacy-agent"))
@@ -50,11 +50,9 @@ async def seed_runs(db: Database, tenancy: ModuleType) -> None:
                 EventRow(owner_id=OWNER, thread_id=THREAD, kind="second"),
             ]
         )
-    async with db.engine.begin() as conn:
-        await conn.run_sync(tenancy.backfill)
 
 
-async def check_backfill(db: Database, migration: ModuleType) -> None:
+async def check_backfill(db: Database, tenancy: ModuleType, migration: ModuleType) -> None:
     async with db.engine.begin() as conn:
         assert (
             await conn.execute(
@@ -76,6 +74,8 @@ async def check_backfill(db: Database, migration: ModuleType) -> None:
             ),
             {"owner": OWNER, "thread": THREAD},
         )
+        # Runs made by v1 after the tenancy migration can acquire a user at drain time.
+        await conn.run_sync(tenancy.backfill)
         for _ in range(2):
             await conn.run_sync(migration.backfill)
         assert (
@@ -83,8 +83,8 @@ async def check_backfill(db: Database, migration: ModuleType) -> None:
         ).scalar_one() == 3
         assert (await conn.execute(text("SELECT next_event_seq FROM ln_threads"))).scalar_one() == 4
         assert (
-            await conn.execute(text("SELECT id, agent_id FROM ln_steering ORDER BY id"))
-        ).all() == [("duplicate", None), ("first", "legacy-agent")]
+            await conn.execute(text("SELECT id, agent_id, user_id FROM ln_steering ORDER BY id"))
+        ).all() == [("duplicate", None, None), ("first", "legacy-agent", OWNER)]
 
 
 async def check_signal(db: Database) -> None:
@@ -121,10 +121,10 @@ async def main() -> None:
     db = Database.connect(test_settings().database_url)
     try:
         await asyncio.to_thread(command.downgrade, config, PREVIOUS)
-        await seed_runs(db, tenancy.module)
+        await seed_runs(db)
         await db.close()
         await asyncio.to_thread(command.upgrade, config, REVISION)
-        await check_backfill(db, migration.module)
+        await check_backfill(db, tenancy.module, migration.module)
         await check_signal(db)
         await db.close()
         await asyncio.to_thread(command.downgrade, config, PREVIOUS)
