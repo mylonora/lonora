@@ -98,7 +98,7 @@
     },
     "apps/android/lib/core/realtime/event_stream.dart": {
       "name": "Event stream",
-      "description": "The owner's live event feed over `wss://<server>/api/ws/events`."
+      "description": "The owner's live event feed over `wss://<server>/api/ws/events`, protocol 1 by default and protocol 2 (event and change frames) behind `LONORA_EVENTS_PROTOCOL`."
     },
     "apps/android/lib/core/realtime/lonora_event.dart": {
       "name": "Lonora event",

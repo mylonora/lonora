@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T14:00:47Z",
+  "updatedAt": "2026-12-05T19:30:00Z",
   "tasks": [
+    {
+      "title": "Android event feed speaks protocol 2 behind a flag",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 8.4 (part)",
+      "summary": "The app can ask for WebSocket protocol 2, reads its event and change frames and falls back to protocol 1; protocol 1 stays the default.",
+      "items": [
+        {
+          "ref": "apps/android/lib/core/realtime/event_stream.dart",
+          "change": "changed",
+          "note": "Protocol 2 hello, ready, event and change frames, fallback to 1 on a refused hello, 250 ms to 5 s backoff."
+        },
+        {
+          "ref": "apps/android/lib/core/realtime/lonora_event.dart",
+          "change": "changed",
+          "note": "Carry the protocol, seq and space id of each event."
+        },
+        {
+          "ref": "apps/android/lib/state/realtime.dart",
+          "change": "changed",
+          "note": "Build flag LONORA_EVENTS_PROTOCOL, a changes stream, and snapshot re-reads for protocol 2 events."
+        }
+      ]
+    },
     {
       "title": "Enforce read-only tool dispatch in the v2 path",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.4",
