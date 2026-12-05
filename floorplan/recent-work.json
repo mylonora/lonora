@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-05T14:00:47Z",
+  "updatedAt": "2026-12-05T18:52:24Z",
   "tasks": [
+    {
+      "title": "Vendor the page kit and build its two server files",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 7.6",
+      "summary": "Copy Rakazo's page kit under Lonora names and colours, build the page runtime and page check in the image, and run the check from the server.",
+      "items": [
+        {
+          "ref": "packages/page-kit",
+          "change": "new",
+          "note": "Rakazo's page kit with Lonora names, the Android palette and a palette drift test."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/checker.py",
+          "change": "new",
+          "note": "Run the page check in a long-lived Node process, restarting once."
+        },
+        {
+          "ref": "Dockerfile",
+          "change": "changed",
+          "note": "Build the page runtime and page check in a Node stage and copy the two files in."
+        },
+        {
+          "ref": "scripts/gate.sh",
+          "change": "changed",
+          "note": "Run the page kit tests."
+        },
+        {
+          "ref": "tests/test_page_checker.py",
+          "change": "new",
+          "note": "Cover a good and a bad page, size, a crash and a hang."
+        }
+      ]
+    },
     {
       "title": "Enforce read-only tool dispatch in the v2 path",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.4",

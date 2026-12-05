@@ -55,6 +55,10 @@
     "tests/check_v2_schema_roundtrip.py": {
       "name": "Expand push and notification preferences check",
       "description": "Checks the migration on a fresh PostgreSQL installation."
+    },
+    "tests/test_page_checker.py": {
+      "name": "Page checker tests",
+      "description": "Checks good and bad pages through the real page check, oversized pages, a crash and a hang."
     }
   }
 }

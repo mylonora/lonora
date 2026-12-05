@@ -103,6 +103,10 @@
     "packages/agent-runtime/resources/device-connector/README.md": {
       "name": "Desktop connector instructions",
       "description": "Installs the canonical Lonora prompt and skills in the owner’s program and explains device sign-in."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/checker.py": {
+      "name": "Page checker",
+      "description": "Runs the page check in a long-lived Node process and restarts it once if it stops answering."
     }
   }
 }
