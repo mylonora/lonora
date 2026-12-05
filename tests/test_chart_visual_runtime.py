@@ -5,9 +5,6 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import asyncio
 import functools
-import importlib.util
-import os
-import shutil
 import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -18,6 +15,7 @@ from typing import cast
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from chart_test_browser import chromium_executable
 from lonora_charts.visual import ChartVisualRuntime
 from lonora_core.user_error import LonoraError
 from PIL import Image
@@ -47,17 +45,8 @@ def renderer_url() -> Iterator[str]:
 
 @pytest.fixture(scope="module")
 def chromium_path() -> str:
-    if importlib.util.find_spec("playwright") is None:
-        pytest.skip("Install the Python Playwright dependency for real browser capture tests")
-    executable = os.environ.get("LONORA_UI_TEST_BROWSER_PATH")
-    if not executable:
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as playwright:
-            pinned = playwright.chromium.executable_path
-        # CI installs the revision Playwright supports. System Chromium can move independently.
-        executable = pinned if Path(pinned).is_file() else shutil.which("chromium")
-    if not executable or not Path(executable).is_file():
+    executable = chromium_executable()
+    if executable is None:
         pytest.skip("A Chromium executable is required for real renderer capture tests")
     return executable
 
