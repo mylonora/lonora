@@ -2,6 +2,43 @@
   "updatedAt": "2026-12-05T23:00:00Z",
   "tasks": [
     {
+      "title": "Let a checker decide routine actions in Auto mode",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 4.2",
+      "summary": "The approval checker's prompt, ported word for word, and the strict reading of its answer with one retry; anything unclear becomes a question to the person.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/checker.py",
+          "change": "new",
+          "note": "Runs the checker with a 10 second limit, retries one unreadable answer, hides credentials from what it sees and never turns a refused payment into an answer."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/approval_checker_prompt.py",
+          "change": "new",
+          "note": "What the checker is asked about one action, including new sites, lasting writes and actions on the agent's own computer."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/prompt_data.py",
+          "change": "new",
+          "note": "Escapes untrusted text placed inside prompt blocks."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/current_time_prompt.py",
+          "change": "new",
+          "note": "States the present moment to a model."
+        },
+        {
+          "ref": "tests/test_approval_checker.py",
+          "change": "new",
+          "note": "Checks each prompt against the original's output, the strict answer reading, the retry, timeouts and redaction."
+        },
+        {
+          "ref": "tests/fixtures/approval_checker_prompts.json",
+          "change": "new",
+          "note": "The expected checker prompts, produced by the original code."
+        }
+      ]
+    },
+    {
       "title": "Decide which agent actions need a person's approval",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 4.1",
       "summary": "The approval modes, rules, action classification, taint sources and gate table, with no trading entry in the always-ask class.",

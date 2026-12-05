@@ -8,6 +8,10 @@
       "name": "Action approvals",
       "description": "Decides which of an agent's actions a person must approve."
     },
+    "packages/agent-runtime/src/lonora_agent/approvals/checker.py": {
+      "name": "Approval checker",
+      "description": "Asks a fast model whether an action in Auto mode can run without asking you, reading only a clean yes-or-ask answer and treating anything else as a reason to ask."
+    },
     "packages/agent-runtime/src/lonora_agent/approvals/gate.py": {
       "name": "Approval gate",
       "description": "Turns your approval mode and rules into one answer for an action: go ahead, ask you, let the checker judge, or refuse."
