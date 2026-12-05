@@ -486,8 +486,6 @@ class EventRow(Base):
     kind: Mapped[str] = mapped_column(String(80))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # 0213: the v2 delivery order; written beside the payload key until v1 is retired.
-    public_cursor: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class AgentToolUsageRow(Base):
