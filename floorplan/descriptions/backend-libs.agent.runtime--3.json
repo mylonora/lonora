@@ -103,6 +103,34 @@
     "packages/agent-runtime/resources/device-connector/README.md": {
       "name": "Desktop connector instructions",
       "description": "Installs the canonical Lonora prompt and skills in the owner’s program and explains device sign-in."
+    },
+    "packages/agent-runtime/src/lonora_agent/computer/__init__.py": {
+      "name": "Computer runtime package",
+      "description": "Marks the server side of the agent computer as one package; holds no logic of its own."
+    },
+    "packages/agent-runtime/src/lonora_agent/computer/client.py": {
+      "name": "Computer supervisor client",
+      "description": "The server's way of talking to the computer supervisor on its own machine."
+    },
+    "packages/agent-runtime/src/lonora_agent/computer/service.py": {
+      "name": "Computer lifecycle",
+      "description": "Starts an agent's computer only when a run first needs it, recovers it once after a failure, quarantines it after repeated failures and replaces it on the owner's word."
+    },
+    "packages/agent-runtime/src/lonora_agent/computer/leases.py": {
+      "name": "Computer lease",
+      "description": "Lets only one run use an agent's computer at a time, tied to that run's own lease."
+    },
+    "packages/agent-runtime/src/lonora_agent/computer/idle.py": {
+      "name": "Computer idle sleep",
+      "description": "Finds computers left idle or running too long and puts each to sleep unless a run or background work still needs it."
+    },
+    "packages/agent-runtime/src/lonora_agent/computer/homes.py": {
+      "name": "Saved home folders",
+      "description": "Seals an agent's home folder before storing it, keeps a few earlier saves, and restores the latest when a computer is replaced."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/checker.py": {
+      "name": "Page checker",
+      "description": "Runs the page check in a long-lived Node process and restarts it once if it stops answering."
     }
   }
 }

@@ -1,5 +1,6 @@
 // GET /api/admin/accounts?status=pending&q=text&limit=100: accounts for staff review.
-import { json } from "../../_lib/core.js";
+import { json, nowIso } from "../../_lib/core.js";
+import { subscriptionView } from "../../_lib/billing.js";
 import { expireStaleJobs, provisioningEnabled } from "../../_lib/provision.js";
 
 const STATUSES = ["pending", "approved", "provisioning", "active", "rejected", "suspended"];
@@ -25,8 +26,11 @@ export async function onRequestGet({ request, env }) {
   const accounts = [];
   for (const a of results) {
     const job = await env.DB.prepare("SELECT id, handle, status, server_id, error, created_at, updated_at FROM provision_jobs WHERE account_id = ? ORDER BY created_at DESC LIMIT 1").bind(a.id).first();
-    const payment = await env.DB.prepare("SELECT tx, submitted_at FROM payments WHERE account_id = ?").bind(a.id).first();
-    accounts.push({ ...a, uses: JSON.parse(a.uses || "[]"), job: job || null, payment: payment || null });
+    const payment = await env.DB.prepare(
+      "SELECT tx, status, submitted_at FROM payments WHERE account_id = ? AND kind = 'subscription' ORDER BY submitted_at DESC LIMIT 1",
+    ).bind(a.id).first();
+    const subscription = await env.DB.prepare("SELECT status, current_period_end FROM subscriptions WHERE account_id = ?").bind(a.id).first();
+    accounts.push({ ...a, uses: JSON.parse(a.uses || "[]"), job: job || null, payment: payment || null, subscription: subscriptionView(subscription, nowIso()) });
   }
   return json({ ok: true, accounts, counts, provisioning: provisioningEnabled(env), base_domain: env.BASE_DOMAIN || null });
 }

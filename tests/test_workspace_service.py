@@ -15,14 +15,8 @@ import uuid
 from pathlib import Path
 
 import pytest
-from lonora_core.broker_endpoints import (
-    BROKER_DOMAINS,
-    METAAPI_KNOWN_HOSTS,
-    METAAPI_SDK_DOMAIN,
-    OTHER_VENUE_DOMAINS,
-)
-from lonora_workspace import dns, netguard, relay
-from lonora_workspace.egress import (
+from lonora_computer import dns, netguard, relay
+from lonora_computer.egress import (
     BLOCKED_V4,
     BLOCKED_V6,
     address_domains,
@@ -31,7 +25,13 @@ from lonora_workspace.egress import (
     networks,
     ruleset,
 )
-from lonora_workspace.netguard import verdict
+from lonora_computer.netguard import verdict
+from lonora_core.broker_endpoints import (
+    BROKER_DOMAINS,
+    METAAPI_KNOWN_HOSTS,
+    METAAPI_SDK_DOMAIN,
+    OTHER_VENUE_DOMAINS,
+)
 from lonora_workspace.supervisor import Limits, RunCommand, Supervisor, signal_agents
 from lonora_workspace.users import AGENTS_GID, FIRST_UID, Users
 from pydantic import ValidationError
