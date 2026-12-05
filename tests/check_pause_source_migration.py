@@ -78,11 +78,12 @@ async def main() -> None:
         words_id = words.id
 
     async def owner_holds() -> dict[str, str]:
-        """Each owner hold on those watches, as the update's control fingerprint hashes it."""
+        """Fingerprint every v1 field, even when head has the nullable v2 space column."""
         async with db.sessions() as session:
             rows = await session.execute(
                 text(
-                    "SELECT t.target_id, md5(t::text) FROM ln_supervision_holds t"
+                    "SELECT t.target_id, md5((to_jsonb(t) - 'space_id')::text)"
+                    " FROM ln_supervision_holds t"
                     " WHERE t.target_kind = 'watch' AND t.target_id = ANY(:ids)"
                 ),
                 {"ids": watch_ids},
