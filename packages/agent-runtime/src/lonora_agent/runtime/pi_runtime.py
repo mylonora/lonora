@@ -17,6 +17,7 @@ from lonora_contracts.agent_messages import (
     TextContent,
     ToolCall,
     ToolResultMessage,
+    Usage,
     UserMessage,
 )
 from lonora_contracts.agent_runtime import (
@@ -41,7 +42,6 @@ from lonora_contracts.model_stream import (
     StreamFn,
     StreamOptions,
 )
-from lonora_session.idempotency import stable_id
 
 from ..engine.agent import Agent
 from ..engine.events import AgentEvent, MessageEnd, MessageStart, MessageUpdate, ToolExecutionEnd
@@ -56,6 +56,7 @@ from ..prompts.automated_prompt import (
     mid_task_message_from_prompt,
     mid_task_message_prompt,
 )
+from ..prompts.context_prompt import navigation_snapshots_prompt, snapshot_entry
 from ..prompts.history_prompt import CONVERSATION_START, speaker_prompt
 from ..prompts.runtime_prompt import (
     ADDITIONAL_USER_CONTEXT,
@@ -70,14 +71,15 @@ from ..prompts.runtime_prompt import (
     uncertain_result,
 )
 from .checkpoint import restore_turn_checkpoint
+from .context_policy import CacheReuse, ContextCacheTracker, ContextPolicy
 from .history import TranscriptPrompt, capture_turn_transcript, to_history
-from .port import AgentRunRequest, RuntimeDescriptor, ToolAudit, ToolRoute
+from .port import AgentRunModel, AgentRunRequest, RuntimeDescriptor, ToolAudit, ToolRoute
 from .replies import continuation_text, could_be_silent, is_placeholder, strip_no_response_reply
 from .stream.fallback import FallbackStream, ResolveKey
 from .stream.frames import open_stream
 from .stream.observed import observed_stream
 from .stream.reliable import reliable_model_stream
-from .stream.thinking_activity import with_thinking_activity
+from .stream.thinking_activity import split_leading_think, with_thinking_activity
 from .stream.unique_ids import RunToolCallIds, unique_tool_call_id_stream
 from .tool_wrapper import ToolHost, bound_tools, requires_sequential, text_result
 
@@ -122,6 +124,7 @@ class PiAgentRuntime:
         self._stream_fn = stream_fn
         self._get_api_key = get_api_key
         self._runs: dict[str, _ActiveRun] = {}
+        self._cache = ContextCacheTracker()
 
     def describe(self) -> RuntimeDescriptor:
         return RuntimeDescriptor("pi", frozenset({"streaming", "compaction", "tools"}))
@@ -173,7 +176,7 @@ class PiAgentRuntime:
             if cancel.is_set():
                 queue.push(DoneEvent(text=STOPPED))
                 return
-            turn = _TurnExecution(request, queue, self._stream_fn, self._get_api_key)
+            turn = _TurnExecution(request, queue, self._stream_fn, self._get_api_key, self._cache)
             await turn.run(cancel)
         except Exception as error:  # noqa: BLE001 - a runtime error terminates the iterator
             queue.fail(error)
@@ -188,9 +191,28 @@ class _TurnExecution:
         queue: _EventQueue,
         stream_fn: StreamFn,
         get_api_key: ResolveKey | None,
+        cache: ContextCacheTracker,
     ) -> None:
         self.request = request
         self.queue = queue
+        self._cache = cache
+        additions = list(request.context_additions)
+        if request.context_strategy == "snapshots" and len(request.history) > 16:
+            entries = [
+                snapshot_entry(
+                    item.id, item.created_at.isoformat(), item.speaker or item.role, item.content
+                )
+                for item in request.history[-32:-16]
+            ]
+            additions.append(UserMessage(content=navigation_snapshots_prompt(entries), timestamp=0))
+        strategy = request.context_strategy
+        if (
+            strategy == "retrieval"
+            and request.model.cache_retention_ms > 0
+            and any(tool.name in {"read_history", "search_history"} for tool in request.tools)
+        ):
+            strategy = "cache-aware"
+        self._context = ContextPolicy(strategy, additions)
         self.tools = bound_tools(request.tools)
         self.tool_host = ToolHost(request, queue.push)
         self.seen: set[str] = set()
@@ -221,10 +243,8 @@ class _TurnExecution:
             on_change=self._change_model,
         )
         self.agent = Agent(
-            session_id=stable_id(
-                "conversation",
-                json.dumps([request.thread_id, request.agent_id, request.agent_namespace]),
-            ),
+            session_id=f"{request.thread_id}:{request.agent_id}"
+            + (f":{request.agent_namespace}" if request.agent_namespace != "main" else ""),
             stream_fn=self._stream,
             prepare_next_turn=self._next_turn,
             finish_turn=self._finish_turn,
@@ -251,6 +271,14 @@ class _TurnExecution:
         self, model: ModelInfo, context: LlmContext, options: StreamOptions
     ) -> AsyncIterator[AssistantMessageEvent]:
         request = self.request
+
+        def remember_usage(usage: Usage) -> None:
+            if isinstance(model, AgentRunModel) and model.offering_id and usage.input:
+                self._cache.record(
+                    (request.space_id, model.offering_id, model.id),
+                    CacheReuse(usage.input, usage.cache_read),
+                )
+
         return observed_stream(
             self._wire,
             model,
@@ -260,14 +288,17 @@ class _TurnExecution:
             namespace=request.agent_namespace,
             kind=request.usage_operation_kind,
             observer=request.call_observer,
+            prepare_context=self._context.prepare,
+            on_usage=remember_usage,
         )
 
     async def _attempt(
         self, model: ModelInfo, context: LlmContext, options: StreamOptions
     ) -> AsyncIterator[AssistantMessageEvent]:
-        events = with_thinking_activity(
-            reliable_model_stream(self._observed, model, context, options), self._set_thinking
-        )
+        source = reliable_model_stream(self._observed, model, context, options)
+        if model.api == "openai-completions":
+            source = split_leading_think(source)
+        events = with_thinking_activity(source, self._set_thinking)
         async with open_stream(events):
             async for event in events:
                 yield event
@@ -666,6 +697,7 @@ class _TurnExecution:
                 if first is not None and first.role != "user":
                     history.insert(0, UserMessage(content=CONVERSATION_START, timestamp=0))
                 history_count = len(history)
+                self._context.active_history_length = history_count
                 self.agent.state.messages = history
                 self._tool_ids = RunToolCallIds(history)
                 if steering:
