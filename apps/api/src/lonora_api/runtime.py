@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 
+from lonora_bus.signals import PostgresSignals
 from lonora_charts.visual import ChartVisualRuntime
 from lonora_db.client import Database
 from lonora_gateway.runtime import OwnerServices
@@ -12,6 +13,13 @@ class ApiRuntime:
     settings: Settings
     db: Database
     owners: dict[str, OwnerServices] = field(default_factory=dict[str, OwnerServices])
+    _signals: PostgresSignals | None = field(default=None, init=False)
+
+    @property
+    def signals(self) -> PostgresSignals:
+        if self._signals is None:
+            self._signals = PostgresSignals(self.db.engine.url)
+        return self._signals
 
     @classmethod
     def create(cls, settings: Settings) -> "ApiRuntime":
@@ -42,6 +50,8 @@ class ApiRuntime:
         return self.owners[owner_id]
 
     async def close(self) -> None:
+        if self._signals is not None:
+            await self._signals.close()
         for services in self.owners.values():
             await services.close()
         await self.db.close()
