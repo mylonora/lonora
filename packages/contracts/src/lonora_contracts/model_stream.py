@@ -1,0 +1,83 @@
+"""Provider stream types shared by the engine and wire transports."""
+
+import asyncio
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from typing import Literal
+
+from .agent_messages import AssistantMessage, Message, ToolCall
+
+
+@dataclass(frozen=True)
+class ModelInfo:
+    id: str
+    provider: str
+    api: str
+    input: tuple[Literal["text", "image"], ...] = ("text",)
+
+
+@dataclass(frozen=True)
+class LlmContext:
+    messages: tuple[Message, ...]
+
+
+@dataclass(frozen=True)
+class StreamOptions:
+    signal: asyncio.Event
+    session_id: str
+    reasoning: str | None = None
+    api_key: str | None = field(default=None, repr=False, compare=False)
+
+
+@dataclass(frozen=True)
+class StreamStart:
+    partial: AssistantMessage
+    type: Literal["start"] = field(init=False, default="start")
+
+
+@dataclass(frozen=True)
+class StreamBoundary:
+    type: Literal["text_start", "text_end", "thinking_start", "thinking_end", "tool_call_start"]
+    partial: AssistantMessage
+
+
+@dataclass(frozen=True)
+class StreamDelta:
+    type: Literal["text_delta", "thinking_delta", "tool_call_delta"]
+    partial: AssistantMessage
+    delta: str
+
+
+@dataclass(frozen=True)
+class StreamToolCallEnd:
+    partial: AssistantMessage
+    tool_call: ToolCall
+    type: Literal["tool_call_end"] = field(init=False, default="tool_call_end")
+
+
+@dataclass(frozen=True)
+class StreamDone:
+    reason: Literal["stop", "length", "tool_use"]
+    message: AssistantMessage
+    type: Literal["done"] = field(init=False, default="done")
+
+    @property
+    def partial(self) -> AssistantMessage:
+        return self.message
+
+
+@dataclass(frozen=True)
+class StreamError:
+    reason: Literal["aborted", "error"]
+    error: AssistantMessage
+    type: Literal["error"] = field(init=False, default="error")
+
+    @property
+    def partial(self) -> AssistantMessage:
+        return self.error
+
+
+AssistantMessageEvent = (
+    StreamStart | StreamBoundary | StreamDelta | StreamToolCallEnd | StreamDone | StreamError
+)
+StreamFn = Callable[[ModelInfo, LlmContext, StreamOptions], AsyncIterator[AssistantMessageEvent]]
