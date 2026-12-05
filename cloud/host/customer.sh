@@ -7,7 +7,7 @@
 #   customer.sh [--dry-run] update <handle>         one customer onto the current release image
 #   customer.sh [--dry-run] settings                every customer with the operator's current settings
 #   customer.sh [--dry-run] remove <handle>         everything of that customer, its data included
-#   customer.sh [--dry-run] workspace <handle> start|start-program|stop   its workspace and browser
+#   customer.sh [--dry-run] workspace <handle> start|stop   its workspace and browser
 #   customer.sh [--dry-run] backup                  the databases and every key, kept 7 nights (lonora-backup.timer)
 #   customer.sh [--dry-run] app-key                 the Android app's signing key, once (kept in keys/, backed up)
 #   customer.sh [--dry-run] app-release <git-ref>   build, sign and publish the Android app at /download/
@@ -70,8 +70,9 @@ broker_key() {
 }
 
 # The operator's settings every installation needs, as the site wrote them (site/operator.env): only
-# these names, with plain values, ever reach a customer's .env from there.
-OPERATOR_SETTINGS='LONORA_GOOGLE_CLIENT_ID|LONORA_TELEGRAM_LOGIN_BOT_ID|LONORA_TELEGRAM_API_ID|LONORA_TELEGRAM_API_HASH'
+# these names, with plain values, ever reach a customer's .env from there. LONORA_PROVIDER_KEY_<NAME>
+# are the company's model provider keys (the site refuses a key outside these characters).
+OPERATOR_SETTINGS='LONORA_GOOGLE_CLIENT_ID|LONORA_TELEGRAM_LOGIN_BOT_ID|LONORA_TELEGRAM_API_ID|LONORA_TELEGRAM_API_HASH|LONORA_PROVIDER_KEY_[A-Z0-9_]{1,40}'
 merge_operator() {
     local file="$HOME_DIR/site/operator.env" line key
     [[ -f "$file" ]] || return 0
@@ -178,28 +179,13 @@ remove() {
 workspace() {
     [[ -f "$dir/.env" ]] || die "No customer $handle."
     case "${1:-}" in
-        start|start-program)
+        start)
             # Without its own disk mounted (a nofail mount that was skipped), the workspace would write
             # to the shared disk, so it does not start.
             $DRY || mountpoint -q "$dir/workspace" || die "The workspace disk of $handle is not mounted: mount $dir/workspace first."
-            if [[ "$1" == start-program ]]; then
-                local workspace_id
-                workspace_id="$(compose ps -q --status running workspace)"
-                if [[ ! -f "$dir/workspace-program" ]]; then
-                    if [[ -n "$workspace_id" ]]; then
-                        run docker update --memory=4g --memory-swap=4g "$workspace_id"
-                    fi
-                    run touch "$dir/workspace-program"
-                fi
-                if [[ -n "$workspace_id" ]]; then
-                    # Preserve active jobs. A later cold start can pick up the new Compose config.
-                    compose up -d --no-recreate workspace-net workspace browser
-                    return
-                fi
-            fi
             compose up -d workspace-net workspace browser ;;
         stop) compose stop workspace workspace-net browser ;;
-        *) die 'usage: customer.sh workspace <handle> start|start-program|stop' ;;
+        *) die 'usage: customer.sh workspace <handle> start|stop' ;;
     esac
 }
 
@@ -253,8 +239,8 @@ init() {
     chmod 600 "$HOME_DIR/caddy/staff"
     run docker compose -f "$HOST/compose.yml" --env-file "$HOME_DIR/host.env" up -d --wait
     # The website provisions installations, delivers settings and starts each installation's workspace.
-    printf 'lonora-site ALL=(root) NOPASSWD: %s create *, %s remove *, %s settings, %s workspace * start, %s workspace * start-program\n' \
-        "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" |
+    printf 'lonora-site ALL=(root) NOPASSWD: %s create *, %s remove *, %s settings, %s workspace * start\n' \
+        "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" "$HOST/customer.sh" |
         run_in install -m 440 /dev/stdin /etc/sudoers.d/lonora-site
     run visudo -cqf /etc/sudoers.d/lonora-site
     run install -m 644 "$HOST/lonora-site.service" /etc/systemd/system/lonora-site.service
@@ -337,7 +323,7 @@ case "${1:-}" in
     release) release "${2:-}" ;;
     create | update | remove) customer "${2:-}"; lock 60; "$1" "${@:3}" ;;
     settings) lock 60; settings ;;
-    workspace) [[ $# -eq 3 ]] || die 'usage: customer.sh workspace <handle> start|start-program|stop'; customer "$2"; lock 60; workspace "$3" ;;
+    workspace) [[ $# -eq 3 ]] || die 'usage: customer.sh workspace <handle> start|stop'; customer "$2"; lock 60; workspace "$3" ;;
     backup) backup ;;
     app-key) app_key ;;
     app-release) app_release "${2:-}" ;;

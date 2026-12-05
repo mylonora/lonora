@@ -9,7 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Readex+Pro:wght@300..600&display=swap" rel="stylesheet">
 <style>
-/* Lonora Cloud admin panel: staff approve, activate, reject and suspend accounts (docs/cloud D46, PW-T4).
+/* Lonora Cloud admin panel: staff approve, activate, reject and suspend accounts (docs/cloud D46, PW-T4),
+   and run billing: the billing config, the payments queue and each account's billing (07 §4.10).
    Staff sign in at the proxy (cloud/host/Caddyfile); the API checks the staff email again on every call. */
 :root{
   --bg:#07080B;--surface:#15161B;--surface-2:#1A1C22;--ink:#F7F5EF;--ink-2:#C5C8D1;--muted:#8B919E;
@@ -61,6 +62,7 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
 .toast.bad{border-color:rgba(255,138,138,.5)}
 .log{font-size:13px;color:var(--ink-2);margin:8px 0 0;padding:0;list-style:none}
 .log li{padding:4px 0;border-top:1px solid var(--line)}
+textarea.code{width:100%;min-height:320px;font-family:var(--mono);font-size:13px;direction:ltr}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}.card:hover{border-color:var(--line-2)}}
 </style>
 </head>
@@ -73,10 +75,10 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
 <main id="main">
   <details class="card" id="pay">
     <summary>الدفع بـ USDT (شبكة TRON ‏TRC-20)</summary>
-    <p class="meta">يرى العميل العنوان والسعر في صفحة حسابه وهو بانتظار التفعيل، ثم يرسل رقم التحويل. تحقّق منه بالرابط في تفاصيل حسابه، ثم فعّله. اترك العنوان فارغاً لإخفاء الدفع.</p>
+    <p class="meta">يرى العميل العنوان والسعر في صفحة حسابه وهو بانتظار التفعيل، ويرى المالك العنوان في تطبيقه للاشتراك والشحن، ثم يرسل رقم التحويل. تحقّق منه في طابور المدفوعات. اترك العنوان فارغاً لإخفاء الدفع. الأسعار من إعدادات الفوترة.</p>
     <div class="actions"><div class="line">
       <input id="wallet" type="text" dir="ltr" maxlength="34" placeholder="T… عنوان محفظة USDT على TRON" autocomplete="off">
-      <input id="price" type="text" maxlength="200" placeholder="السعر كما يراه العميل، مثل: 30 USDT شهرياً">
+      <input id="price" type="text" maxlength="200" placeholder="السعر كما يراه العميل، مثل: 30 USDT شهرياً" hidden>
       <button class="btn primary" id="savePay" type="button">حفظ</button>
     </div></div>
   </details>
@@ -84,7 +86,25 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     <summary>مفاتيح المشغّل</summary>
     <p class="meta">كل مفتاح أو معرّف تزوّده الشركة يُلصق هنا فقط، ولا يدخله العميل أبداً. المفتاح السري يُحفظ مشفّراً ولا يُعرض بعد حفظه: تظهر حالته فقط. احفظ قيمة فارغة لحذفه.</p>
     <div class="actions" id="opsList"></div>
+    <div class="actions"><div class="line">
+      <input id="pkName" type="text" dir="ltr" maxlength="40" placeholder="اسم مفتاح مزوّد النماذج، مثل anthropic" autocomplete="off">
+      <input id="pkValue" type="password" dir="ltr" autocomplete="off" placeholder="المفتاح">
+      <button class="btn primary" id="pkSave" type="button">إضافة مفتاح مزوّد</button>
+    </div></div>
     <p class="meta" id="opsJob" aria-live="polite"></p>
+  </details>
+  <details class="card" id="billing">
+    <summary>إعدادات الفوترة</summary>
+    <p class="meta">سعر الاشتراك الشهري، باقات الشحن، الهامش، الحد الأدنى للرصيد، والنماذج التي يستخدمها وكلاء العملاء. كل حفظ نسخة جديدة تصل إلى كل نسخة Lonora عند مزامنتها التالية. لا تضع مفتاحاً هنا: كل نموذج يسمّي مفتاحه (LONORA_PROVIDER_KEY_…)، فاحفظ المفتاح أولاً في مفاتيح المشغّل.</p>
+    <textarea class="code" id="billingConfig" spellcheck="false" aria-label="إعدادات الفوترة (JSON)"></textarea>
+    <div class="actions"><div class="line"><button class="btn primary" id="billingSave" type="button">حفظ نسخة جديدة</button><span class="meta" id="billingVersion"></span></div></div>
+    <ul class="log" id="billingVersions"></ul>
+  </details>
+  <details class="card" id="payq">
+    <summary>طابور المدفوعات</summary>
+    <p class="meta">تحقّق من كل تحويل على tronscan.org: العنوان والمبلغ والشبكة. التأكيد يضيف شهراً للاشتراك أو يضيف الرصيد للعميل عند مزامنته التالية، ولا يُلغى بعده.</p>
+    <div class="tabs" id="payTabs"></div>
+    <div class="list" id="payList" aria-live="polite"></div>
   </details>
   <div class="tabs" role="toolbar" aria-label="الحالة" id="tabs"></div>
   <div class="bar">
@@ -109,6 +129,7 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
     server_exists: "لهذا الحساب نسخة Lonora؛ أكّد حذفها أيضاً.", provision_failed: "تعذّر التجهيز.", deprovision_failed: "تعذّر حذف النسخة.",
     wallet: "عنوان محفظة TRON يبدأ بـ T وطوله 34 حرفاً.", price: "السعر حتى 200 حرف.",
     setting: "إعداد غير معروف.", setting_value: "القيمة طويلة جداً أو فيها رموز غير مقبولة.", settings_key: "لم يُضبط SETTINGS_KEY في site.env، فلا يُحفظ مفتاح سري.",
+    billing_config: "حقل غير صالح في إعدادات الفوترة:", credential_env: "لم يُحفظ مفتاح المزوّد الذي يسمّيه هذا الحقل بعد:", micros: "مبلغ غير صالح.",
   };
   let status = "pending";
   let counts = {};
@@ -133,7 +154,7 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
   async function api(path, body) {
     const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" } : { credentials: "same-origin" });
     const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error([ERRORS[out.error] || "تعذّر الطلب، حاول مرة أخرى.", out.message].filter(Boolean).join(" "));
+    if (!res.ok) throw new Error([ERRORS[out.error] || "تعذّر الطلب، حاول مرة أخرى.", out.path, out.message].filter(Boolean).join(" "));
     return out;
   }
 
@@ -149,6 +170,7 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
       const btn = e.currentTarget; btn.disabled = true;
       try {
         const body = { id: a.id, action: label, ...(extra ? extra() : {}) };
+        if (label === "activate" && a.subscription && a.subscription.status !== "active" && !confirm("لا اشتراك فعّالاً لهذا الحساب: لم يُؤكَّد دفع الشهر الأول. تفعيله رغم ذلك؟")) { btn.disabled = false; return; }
         if (label === "delete") {
           const hasServer = a.job && a.job.status !== "removed" && a.job.server_id;
           if (!confirm(hasServer ? "حذف الحساب نهائياً بطلب صاحبه، مع حذف نسخته بكل بياناتها؟ لا يمكن التراجع." : "حذف الحساب نهائياً بطلب صاحبه؟ لا يمكن التراجع.")) { btn.disabled = false; return; }
@@ -202,12 +224,13 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
         el("dt", {}, "الوثائق"), el("dd", { class: "ltr" }, `${a.terms_version} · ${a.risk_version} · ${a.privacy_version}`),
         el("dt", {}, "عنوان النسخة"), el("dd", { class: "ltr" }, a.instance_url || "—"),
         el("dt", {}, "الدفع"), el("dd", {}, a.payment
-          ? el("span", {}, el("a", { href: `https://tronscan.org/#/transaction/${a.payment.tx}`, target: "_blank", rel: "noopener noreferrer", class: "ltr" }, `${a.payment.tx.slice(0, 10)}…${a.payment.tx.slice(-6)}`), ` · ${date(a.payment.submitted_at)}`)
+          ? el("span", {}, txLink(a.payment.tx), ` · ${PAY_STATUS[a.payment.status] || ""} · ${date(a.payment.submitted_at)}`)
           : "—"),
+        el("dt", {}, "الاشتراك"), el("dd", {}, a.subscription ? `${SUB[a.subscription.status]}${a.subscription.current_period_end ? ` · حتى ${date(a.subscription.current_period_end)}` : ""}` : "—"),
         el("dt", {}, "التجهيز"), el("dd", {}, a.job ? `${JOB[a.job.status] || a.job.status}${a.job.error ? ` · ${a.job.error}` : ""} · ${date(a.job.updated_at)}` : "—"),
         el("dt", {}, "القرار"), el("dd", {}, a.decided_by ? `${date(a.decided_at)} · ${a.decided_by}` : "—"),
         el("dt", {}, "السبب"), el("dd", {}, a.reason || "—")),
-      acts, el("div", { class: "meta" }, "السجل"), log);
+      acts, billingBox(a), el("div", { class: "meta" }, "السجل"), log);
     return el("article", { class: "card" },
       el("div", { class: "row" }, el("span", { class: "name" }, a.name), el("span", { class: "email" }, a.email), el("span", { class: `pill ${a.status}` }, STATUS[a.status]), a.payment && (a.status === "pending" || a.status === "approved") ? el("span", { class: "pill active" }, "أرسل رقم التحويل") : "", el("span", { class: "meta" }, date(a.created_at))),
       det);
@@ -226,7 +249,12 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
   }
 
   async function loadPay() {
-    try { const out = await api("/api/admin/settings"); $("#wallet").value = out.wallet || ""; $("#price").value = out.price || ""; if (!out.wallet) $("#pay").open = true; } catch { /* shown by load() */ }
+    try {
+      const out = await api("/api/admin/settings"); $("#wallet").value = out.wallet || ""; $("#price").value = out.price || "";
+      // Once a billing config is saved, the price comes from it.
+      $("#price").hidden = out.configured;
+      if (!out.wallet) $("#pay").open = true;
+    } catch { /* shown by load() */ }
   }
   $("#savePay").addEventListener("click", async (e) => {
     const btn = e.currentTarget; btn.disabled = true;
@@ -257,13 +285,106 @@ dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
       } }, "حفظ");
       const state = s.set ? `محفوظ · ${date(s.updated_at)}` : "غير محفوظ";
       if (!s.set) $("#ops").open = true;
-      return el("div", { class: "line" }, el("span", { class: "name" }, OPS[s.key]?.label || s.key), el("span", { class: `pill ${s.set ? "active" : "pending"}` }, state), input, save);
+      const label = OPS[s.key]?.label || (s.provider_key ? `مفتاح مزوّد النماذج ${s.provider_key}` : s.key);
+      return el("div", { class: "line" }, el("span", { class: "name" }, label), el("span", { class: `pill ${s.set ? "active" : "pending"}` }, state), input, save);
     }));
+  }
+  $("#pkSave").addEventListener("click", async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    const name = $("#pkName").value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    try {
+      await api("/api/admin/operator", { key: `provider_key_${name}`, value: $("#pkValue").value });
+      $("#pkName").value = ""; $("#pkValue").value = ""; toast("حُفظ."); await loadOps(); await loadBilling();
+    } catch (err) { toast(err.message, true); }
+    btn.disabled = false;
+  });
+
+  // ---- Billing (07 §4.10)
+  const SUB = { active: "فعّال", expired: "منتهٍ", cancelled: "ملغى" };
+  const PAY_STATUS = { submitted: "بانتظار التحقق", verified: "مؤكَّد", rejected: "مرفوض" };
+  const KIND = { subscription: "اشتراك شهري", balance: "شحن رصيد" };
+  const HOLD = { balance: "الرصيد غير كافٍ", subscription: "الاشتراك منتهٍ" };
+  const usd = (micros) => `${(micros / 1e6).toFixed(2)} $`;
+  const txLink = (tx) => el("a", { href: `https://tronscan.org/#/transaction/${tx}`, target: "_blank", rel: "noopener noreferrer", class: "ltr" }, `${tx.slice(0, 10)}…${tx.slice(-6)}`);
+
+  async function loadBilling() {
+    let out;
+    try { out = await api("/api/admin/billing"); } catch { return; }
+    const { version, ...config } = out.config || {};
+    if (!$("#billingConfig").value || $("#billingConfig").dataset.version !== String(version ?? "")) {
+      $("#billingConfig").value = out.config ? JSON.stringify(config, null, 2) : "";
+      $("#billingConfig").dataset.version = String(version ?? "");
+    }
+    $("#billingVersion").textContent = out.config ? `النسخة الحالية ${version}` : "لم تُحفظ إعدادات بعد: لا يعمل أي نموذج عند العملاء حتى تحفظها.";
+    if (!out.config) $("#billing").open = true;
+    $("#billingVersions").replaceChildren(...out.versions.slice(0, 10).map((v) => el("li", {}, `النسخة ${v.version} · ${date(v.created_at)} · ${v.created_by}`)));
+  }
+  $("#billingSave").addEventListener("click", async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      let config;
+      try { config = JSON.parse($("#billingConfig").value); } catch { throw new Error("النص ليس JSON صالحاً."); }
+      const out = await api("/api/admin/billing", { config });
+      $("#billingConfig").dataset.version = ""; toast(`حُفظت النسخة ${out.version}.`); await loadBilling();
+    } catch (err) { toast(err.message, true); }
+    btn.disabled = false;
+  });
+
+  let payStatus = "submitted";
+  function paymentRow(p, after) {
+    const reason = el("input", { type: "text", maxlength: "500", placeholder: "سبب الرفض (يراه العميل)" });
+    const decide = (action) => el("button", { class: action === "verify" ? "btn primary" : "btn danger", type: "button", onclick: async (e) => {
+      const btn = e.currentTarget; btn.disabled = true;
+      try { await api("/api/admin/payments", { id: p.id, action, reason: action === "reject" ? reason.value : undefined }); toast("تم."); await after(); } catch (err) { toast(err.message, true); btn.disabled = false; }
+    } }, action === "verify" ? "تأكيد" : "رفض");
+    const what = p.kind === "balance" ? `${KIND.balance} ${p.option_id} · ${p.price_usd} USDT ← ${usd(p.credit_micros)}` : `${KIND.subscription} · ${p.price_usd}${/^[\d.]+$/.test(p.price_usd) ? " USDT" : ""}`;
+    return el("div", { class: "card" },
+      el("div", { class: "row" }, p.name ? el("span", { class: "name" }, p.name) : "", p.email ? el("span", { class: "email" }, p.email) : "", el("span", {}, what),
+        el("span", { class: `pill ${p.status === "verified" ? "active" : p.status === "rejected" ? "rejected" : "pending"}` }, PAY_STATUS[p.status]), txLink(p.tx), el("span", { class: "meta" }, date(p.submitted_at))),
+      p.reason ? el("p", { class: "meta" }, p.reason) : "",
+      p.status === "submitted" ? el("div", { class: "actions" }, el("div", { class: "line" }, decide("verify"), reason, decide("reject"))) : "");
+  }
+  async function loadPayments() {
+    $("#payTabs").replaceChildren(...Object.keys(PAY_STATUS).map((s) => el("button", { class: "tab", type: "button", "aria-pressed": String(s === payStatus), onclick: () => { payStatus = s; loadPayments(); } }, PAY_STATUS[s])));
+    try {
+      const out = await api(`/api/admin/payments?status=${payStatus}`);
+      if (payStatus === "submitted" && out.payments.length) $("#payq").open = true;
+      $("#payList").replaceChildren(...(out.payments.length ? out.payments.map((p) => paymentRow(p, loadPayments)) : [el("p", { class: "empty" }, "لا مدفوعات هنا.")]));
+    } catch (err) { $("#payList").replaceChildren(el("p", { class: "note" }, err.message)); }
+  }
+
+  // One account's billing, loaded when opened: its subscription, its installation's last report, its
+  // payments and balance corrections, and the staff actions on them.
+  function billingBox(a) {
+    const box = el("div", {});
+    const show = async () => {
+      let out;
+      try { out = await api(`/api/admin/subscriptions?account=${encodeURIComponent(a.id)}`); } catch (err) { box.replaceChildren(el("p", { class: "meta" }, err.message)); return; }
+      const r = out.report;
+      const amount = el("input", { type: "text", dir: "ltr", inputmode: "decimal", placeholder: "المبلغ بالدولار، مثل 5 أو -2.5" });
+      const why = el("input", { type: "text", maxlength: "500", placeholder: "السبب (يظهر في سجل العميل)" });
+      const cancelWhy = el("input", { type: "text", maxlength: "500", placeholder: "سبب إلغاء الاشتراك" });
+      const post = (body) => async (e) => {
+        const btn = e.currentTarget; btn.disabled = true;
+        try { await api("/api/admin/subscriptions", { account: a.id, ...body() }); toast("تم."); await show(); } catch (err) { toast(err.message, true); btn.disabled = false; }
+      };
+      box.replaceChildren(
+        el("div", { class: "meta" }, "الفوترة"),
+        el("dl", {},
+          el("dt", {}, "الاشتراك"), el("dd", {}, `${SUB[out.subscription.status]}${out.subscription.current_period_end ? ` · حتى ${date(out.subscription.current_period_end)}` : ""}`),
+          el("dt", {}, "الرصيد"), el("dd", {}, r ? `${usd(r.balance_micros)} · محجوز ${usd(r.held_micros)}${r.hold_reason ? ` · موقوف: ${HOLD[r.hold_reason]}` : ""} · ${date(r.reported_at)}${r.stale ? " · آخر تقرير قديم" : ""}` : "لم تُبلّغ النسخة بعد")),
+        ...out.payments.map((p) => paymentRow(p, async () => { await show(); await loadPayments(); })),
+        ...out.adjustments.map((x) => el("p", { class: "meta" }, `${x.micros > 0 ? "+" : ""}${usd(x.micros)} · ${x.reason} · ${x.created_by} · ${date(x.created_at)}`)),
+        el("div", { class: "actions" },
+          el("div", { class: "line" }, amount, why, el("button", { class: "btn", type: "button", onclick: post(() => ({ action: "adjust", micros: Math.round(Number(amount.value) * 1e6), reason: why.value })) }, "تصحيح الرصيد")),
+          out.subscription.status === "active" ? el("div", { class: "line" }, cancelWhy, el("button", { class: "btn danger", type: "button", onclick: post(() => ({ action: "cancel_subscription", reason: cancelWhy.value })) }, "إلغاء الاشتراك")) : ""));
+    };
+    return el("details", { ontoggle: (e) => { if (e.currentTarget.open) show(); } }, el("summary", {}, "الفوترة"), box);
   }
   $("#refresh").addEventListener("click", load);
   $("#q").addEventListener("input", () => { clearTimeout(load.t); load.t = setTimeout(load, 300); });
   $("#export").addEventListener("click", () => { location.href = "/api/admin/export"; });
-  tabs(); load(); loadPay(); loadOps();
+  tabs(); load(); loadPay(); loadOps(); loadBilling(); loadPayments();
   // While an account is being prepared, refresh every 20 seconds.
   setInterval(() => { if (status === "provisioning" || (counts.provisioning || 0) > 0) load(); }, 20000);
 })();

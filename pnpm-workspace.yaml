@@ -1,6 +1,7 @@
 packages:
   - packages/contracts
   - packages/core
+  - packages/page-kit
   - packages/ui-tokens
 allowBuilds:
   esbuild: true

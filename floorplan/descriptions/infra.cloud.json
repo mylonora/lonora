@@ -6,7 +6,15 @@
     },
     "cloud/host/server.mjs": {
       "name": "Website server",
-      "description": "Runs the company website and the staff admin panel on the shared server, sends each request to the right page or handler, and keeps the accounts in a small database file."
+      "description": "Runs the company website and the staff admin panel on the shared server, sends each request to the right page or handler, and keeps the accounts in a small database file. It upgrades a database made before billing on start."
+    },
+    "cloud/site/functions/_lib/billing-config.schema.json": {
+      "name": "Billing config shape",
+      "description": "The shape of the billing config, shared with the installation so both check it the same way."
+    },
+    "cloud/site/functions/_lib/billing.js": {
+      "name": "Billing helpers",
+      "description": "Checks the billing config staff save (field paths only, never values), counts calendar months, and reads the subscription and the feed of top-ups and corrections each installation pulls."
     },
     "cloud/site/functions/_lib/core.js": {
       "name": "Website helpers",
@@ -26,7 +34,11 @@
     },
     "cloud/site/functions/_lib/operator.js": {
       "name": "Operator keys",
-      "description": "Keeps the keys the operator pastes in the admin panel, secret ones encrypted and never shown again."
+      "description": "Keeps the keys the operator pastes in the admin panel, secret ones encrypted and never shown again, including the company's model provider keys that reach every installation."
+    },
+    "cloud/site/functions/_lib/payment.js": {
+      "name": "USDT payment helpers",
+      "description": "The wallet, the price a waiting customer sees, and their latest subscription transfer."
     },
     "cloud/site/functions/_lib/provision.js": {
       "name": "One-click activation",
@@ -48,6 +60,10 @@
       "name": "Decision log",
       "description": "Shows staff the log of every decision taken on accounts."
     },
+    "cloud/site/functions/api/admin/billing.js": {
+      "name": "Billing settings (admin)",
+      "description": "Saves each new version of the billing config, once every provider key it names is set."
+    },
     "cloud/site/functions/api/admin/decide.js": {
       "name": "Staff decisions",
       "description": "Carries out a staff decision on an account: approve, activate (in one click or by hand), reject, suspend, reinstate, or delete on the person's request together with their Lonora."
@@ -59,6 +75,14 @@
     "cloud/site/functions/api/admin/operator.js": {
       "name": "Operator keys page (API)",
       "description": "Lets staff save the operator's keys and see only whether each is set and when."
+    },
+    "cloud/site/functions/api/admin/payments.js": {
+      "name": "Payments queue (admin)",
+      "description": "Lists the transfers customers sent and lets staff verify (adding a month or the balance) or reject them with a reason."
+    },
+    "cloud/site/functions/api/admin/subscriptions.js": {
+      "name": "Account billing (admin)",
+      "description": "Shows one account's subscription, its installation's last balance report, payments and corrections, and lets staff cancel the subscription or correct the balance with a reason."
     },
     "cloud/site/functions/api/app/locate.js": {
       "name": "Find my Lonora (app)",
@@ -74,7 +98,7 @@
     },
     "cloud/site/functions/api/installation.js": {
       "name": "Account sync (installation)",
-      "description": "Lets an installation keep its owner's website account in step when the password or a sign-in way changes."
+      "description": "Lets an installation keep its owner's website account in step, start its own workspace, pull its billing (subscription, prices, verified top-ups, balance corrections) and send a payment's transfer id."
     },
     "cloud/site/functions/api/login.js": {
       "name": "Website sign-in",
@@ -88,13 +112,17 @@
       "name": "My account",
       "description": "Tells a signed-in customer the status of their account and, once active, the address of their Lonora and its setup link."
     },
+    "cloud/site/functions/api/payment.js": {
+      "name": "First-month payment",
+      "description": "Takes the transfer id a waiting customer sends for their first month; one transfer pays once."
+    },
     "cloud/site/functions/api/register.js": {
       "name": "Registration",
       "description": "Creates a new account that waits for staff approval, without revealing whether an email is already registered."
     },
     "cloud/site/public/admin/index.html": {
       "name": "Admin panel page",
-      "description": "The staff page for reviewing sign-ups, activating a customer's Lonora in one click, and rejecting, suspending, exporting or deleting accounts."
+      "description": "The staff page for reviewing sign-ups, activating a customer's Lonora in one click, rejecting, suspending, exporting or deleting accounts, and running billing: the billing settings, the payments queue and each account's billing."
     },
     "cloud/site/public/index.html": {
       "name": "Company website",
@@ -110,7 +138,11 @@
     },
     "cloud/site/schema.sql": {
       "name": "Website tables",
-      "description": "The tables of the website's database: accounts, sessions, the decision log, rate limits and activation attempts."
+      "description": "The tables of the website's database: accounts, sessions, the decision log, rate limits, activation attempts, and billing (payments, subscriptions, balance corrections, each installation's last report, config versions)."
+    },
+    "cloud/site/tests/billing.test.js": {
+      "name": "Billing tests",
+      "description": "Covers the billing config, provider key delivery, billing sync paging, payment snapshots and verification, and the upgrade of an old database."
     },
     "cloud/site/tests/broker.test.js": {
       "name": "Broker service tests",
@@ -119,6 +151,14 @@
     "cloud/site/tests/harness.js": {
       "name": "Website test kit",
       "description": "Runs the website's handlers through the real server code with an in-memory database and a stand-in bot check."
+    },
+    "cloud/site/tests/languages.test.js": {
+      "name": "Website language tests",
+      "description": "Checks each added language's file for the public page translates the same texts and keeps their markup."
+    },
+    "cloud/site/tests/payment.test.js": {
+      "name": "Payment tests",
+      "description": "Covers the wallet setting and the first-month transfer a waiting customer sends."
     },
     "cloud/site/tests/provision.test.js": {
       "name": "Activation tests",
@@ -135,10 +175,6 @@
     "cloud/site/tests/site.test.js": {
       "name": "Website tests",
       "description": "Checks registration, sign-in, sessions and the admin panel's decisions, log and export."
-    },
-    "cloud/site/tests/languages.test.js": {
-      "name": "Website language tests",
-      "description": "Checks each added language's file for the public page translates the same texts and keeps their markup."
     }
   }
 }
