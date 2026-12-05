@@ -18,6 +18,24 @@ class ModelInfo:
 
 
 @dataclass(frozen=True)
+class AgentRunModel(ModelInfo):
+    base_url: str | None = None
+    credential_ref: str | None = None
+    offering_id: str | None = None
+    config_version: int | None = None
+    thinking_level: str | None = None
+    max_tokens: int = 4096
+    context_window: int = 32_768
+    max_images_per_prompt: int | None = None
+    reasoning: bool = False
+    cache_retention_ms: int = 0
+    adaptive_thinking: bool = False
+    replay_reasoning: bool = False
+    temperature: float | None = None
+    completion_token_parameter: Literal["max_tokens", "max_completion_tokens"] = "max_tokens"
+
+
+@dataclass(frozen=True)
 class LlmContext:
     messages: tuple[Message, ...]
 

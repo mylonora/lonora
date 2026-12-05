@@ -2,6 +2,9 @@
 """Text used when preparing and restoring a v2 turn."""
 
 AUTOMATED_MESSAGE = "[Automated message from Lonora, not from the user] "
+TOOL_IMAGES_LABEL = (
+    AUTOMATED_MESSAGE + "Screenshot(s) returned by your last tool call. The user has not replied."
+)
 ADDITIONAL_USER_CONTEXT = "Additional user context:"
 STOPPED = "stopped"
 MODEL_IMAGE_INPUT_ERROR = "The selected model does not accept images."
