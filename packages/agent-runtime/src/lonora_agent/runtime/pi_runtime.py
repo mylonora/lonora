@@ -1,0 +1,501 @@
+# Derived from Rakazo (Apache-2.0): packages/adapters/src/runtime/pi/pi-runtime.ts
+"""Bridge one Pi-engine turn to the run executor's typed event stream."""
+
+import asyncio
+import json
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import suppress
+from copy import deepcopy
+from dataclasses import dataclass
+
+from lonora_contracts.agent_errors import ModelError, ModelOutputError, RunHistoryWriteError
+from lonora_contracts.agent_messages import (
+    AssistantMessage,
+    TextContent,
+    ToolCall,
+    ToolResultMessage,
+    UserMessage,
+)
+from lonora_contracts.agent_runtime import (
+    ConnectorTool,
+    DoneEvent,
+    ExecutionMode,
+    RuntimeEvent,
+    SteeredEvent,
+    TextEvent,
+    ToolEvent,
+    TurnCheckpoint,
+    TurnEvent,
+    YieldedEvent,
+)
+from lonora_contracts.model_stream import StreamDelta, StreamFn
+from lonora_session.idempotency import stable_id
+
+from ..engine.agent import Agent
+from ..engine.events import AgentEvent, MessageEnd, MessageStart, MessageUpdate, ToolExecutionEnd
+from ..engine.loop import AgentState, ContextUpdate, FinishTurn, GetApiKey, Turn
+from ..engine.messages import now_ms
+from ..engine.tools import AgentTool, AgentToolResult, ToolArgs, ToolUpdate, validate_tool_arguments
+from ..prompts.history_prompt import CONVERSATION_START, speaker_prompt
+from ..prompts.runtime_prompt import (
+    ADDITIONAL_USER_CONTEXT,
+    AUTOMATED_MESSAGE,
+    MODEL_IMAGE_INPUT_ERROR,
+    STOPPED,
+    uncertain_result,
+)
+from .checkpoint import restore_turn_checkpoint
+from .history import TranscriptPrompt, capture_turn_transcript, to_history
+from .port import AgentRunRequest, RuntimeDescriptor, ToolRoute
+
+_ANSWERED_ON_RESUME = frozenset({"ask_user", "request_takeover"})
+
+
+@dataclass(frozen=True)
+class _Failed:
+    error: Exception
+
+
+class _EventQueue:
+    def __init__(self) -> None:
+        self._queue: asyncio.Queue[RuntimeEvent | _Failed | None] = asyncio.Queue()
+
+    def push(self, event: RuntimeEvent) -> None:
+        self._queue.put_nowait(event)
+
+    def fail(self, error: Exception) -> None:
+        self._queue.put_nowait(_Failed(error))
+
+    def close(self) -> None:
+        self._queue.put_nowait(None)
+
+    async def __aiter__(self) -> AsyncIterator[RuntimeEvent]:
+        while (item := await self._queue.get()) is not None:
+            if isinstance(item, _Failed):
+                raise item.error
+            yield item
+
+
+@dataclass(frozen=True)
+class _ActiveRun:
+    cancel: asyncio.Event
+    task: asyncio.Task[None]
+
+
+class PiAgentRuntime:
+    def __init__(self, stream_fn: StreamFn, *, get_api_key: GetApiKey | None = None) -> None:
+        self._stream_fn = stream_fn
+        self._get_api_key = get_api_key
+        self._runs: dict[str, _ActiveRun] = {}
+
+    def describe(self) -> RuntimeDescriptor:
+        return RuntimeDescriptor("pi", frozenset({"streaming", "compaction", "tools"}))
+
+    async def run(
+        self, request: AgentRunRequest, *, signal: asyncio.Event
+    ) -> AsyncGenerator[RuntimeEvent, None]:
+        if request.run_id in self._runs:
+            raise RuntimeError("Run is already active")
+        queue = _EventQueue()
+        cancel = asyncio.Event()
+        if signal.is_set():
+            cancel.set()
+
+        async def watch_request() -> None:
+            await signal.wait()
+            cancel.set()
+
+        watcher = asyncio.create_task(watch_request())
+        task = asyncio.create_task(self._produce(request, queue, cancel))
+        self._runs[request.run_id] = _ActiveRun(cancel, task)
+        try:
+            async for event in queue:
+                yield event
+        finally:
+            cancel.set()
+            watcher.cancel()
+            if not task.done():
+                task.cancel()
+            try:
+                await asyncio.gather(task, watcher, return_exceptions=True)
+            finally:
+                self._runs.pop(request.run_id, None)
+
+    async def abort(self, run_id: str) -> None:
+        active = self._runs.get(run_id)
+        if active is not None:
+            active.cancel.set()
+            try:
+                await asyncio.shield(active.task)
+            except asyncio.CancelledError:
+                if not active.task.cancelled():
+                    raise
+
+    async def _produce(
+        self, request: AgentRunRequest, queue: _EventQueue, cancel: asyncio.Event
+    ) -> None:
+        try:
+            if cancel.is_set():
+                queue.push(DoneEvent(text=STOPPED))
+                return
+            turn = _TurnExecution(request, queue, self._stream_fn, self._get_api_key)
+            await turn.run(cancel)
+        except Exception as error:  # noqa: BLE001 - a runtime error terminates the iterator
+            queue.fail(error)
+        finally:
+            queue.close()
+
+
+class _TurnExecution:
+    def __init__(
+        self,
+        request: AgentRunRequest,
+        queue: _EventQueue,
+        stream_fn: StreamFn,
+        get_api_key: GetApiKey | None,
+    ) -> None:
+        self.request = request
+        self.queue = queue
+        self.tools = {tool.name: tool for tool in request.tools}
+        self.seen: set[str] = set()
+        self.latest: AssistantMessage | None = None
+        self.replies: list[str] = []
+        self.streamed = ""
+        self.yielded = False
+        self.terminate = False
+        self.responses = 0
+        self.call_count = request.turn_checkpoint.tool_call_count if request.turn_checkpoint else 0
+        self.agent = Agent(
+            session_id=stable_id(
+                "conversation",
+                json.dumps([request.thread_id, request.agent_id, request.agent_namespace]),
+            ),
+            stream_fn=stream_fn,
+            get_api_key=get_api_key,
+            prepare_next_turn=self._next_turn,
+            finish_turn=self._finish_turn,
+            initial_state=AgentState(
+                request.instructions,
+                request.model,
+                request.model.thinking_level,
+                [self._bind(tool) for tool in request.tools],
+            ),
+        )
+        self.agent.subscribe(self._observe)
+
+    async def _steering(self) -> list[UserMessage]:
+        if self.request.claim_steering is None:
+            return []
+        messages: list[UserMessage] = []
+        for item in await self.request.claim_steering(frozenset(self.seen)):
+            if item.id in self.seen:
+                continue
+            self.seen.add(item.id)
+            user = item.origin == "user"
+            text = item.text if user else AUTOMATED_MESSAGE + item.text
+            self.queue.push(SteeredEvent(from_run_user=user))
+            messages.append(UserMessage(content=text, timestamp=now_ms()))
+        return messages
+
+    async def _next_turn(self, turn: Turn) -> ContextUpdate | None:
+        steering = await self._steering()
+        return ContextUpdate(messages=tuple(steering)) if steering else None
+
+    async def _finish_turn(self, turn: Turn, signal: asyncio.Event) -> FinishTurn | None:
+        if (
+            signal.is_set()
+            or not self.request.yield_signal.is_set()
+            or not turn.tool_results
+            or self.terminate
+        ):
+            return None
+        answered: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+
+        def answer(accepted: bool) -> None:
+            if not answered.done():
+                answered.set_result(accepted)
+
+        self.queue.push(YieldedEvent(checkpoint=self._checkpoint(None), answer=answer))
+        settled = asyncio.create_task(signal.wait())
+        try:
+            await asyncio.wait((answered, settled), return_when=asyncio.FIRST_COMPLETED)
+            self.yielded = answered.done() and answered.result()
+        finally:
+            settled.cancel()
+            with suppress(asyncio.CancelledError):
+                await settled
+        return FinishTurn("end") if self.yielded or signal.is_set() else None
+
+    def _mode(self) -> ExecutionMode:
+        assistant = next(
+            (
+                message
+                for message in reversed(self.agent.state.messages)
+                if isinstance(message, AssistantMessage)
+            ),
+            None,
+        )
+        if assistant is not None and any(
+            tool.mutates_money or tool.execution_mode == "sequential"
+            for block in assistant.content
+            if isinstance(block, ToolCall) and (tool := self.tools.get(block.name)) is not None
+        ):
+            return "sequential"
+        return "parallel"
+
+    def _checkpoint(self, pending: str | None, args: ToolArgs | None = None) -> TurnCheckpoint:
+        state = self.agent.state
+        messages = list(state.messages)
+        if args is not None:
+            for index in reversed(range(len(messages))):
+                message = messages[index]
+                if isinstance(message, AssistantMessage):
+                    messages[index] = message.model_copy(
+                        update={
+                            "content": [
+                                part.model_copy(update={"arguments": deepcopy(args)})
+                                if isinstance(part, ToolCall) and part.id == pending
+                                else part
+                                for part in message.content
+                            ]
+                        }
+                    )
+                    break
+        return TurnCheckpoint(
+            provider=state.model.provider,
+            model=state.model.id,
+            system_prompt=state.system_prompt,
+            pending_tool_call_id=pending,
+            messages=messages,
+            history_message_ids=[item.id for item in self.request.history],
+            tool_call_count=self.call_count,
+            execution_mode=self._mode(),
+            agent_namespace=self.request.agent_namespace,
+        )
+
+    def _bind(self, tool: ConnectorTool) -> AgentTool:
+        async def execute(
+            call_id: str, args: ToolArgs, signal: asyncio.Event, update: ToolUpdate
+        ) -> AgentToolResult:
+            provider_id = next(
+                (
+                    part.provider_call_id
+                    for message in reversed(self.agent.state.messages)
+                    if isinstance(message, AssistantMessage)
+                    for part in message.content
+                    if isinstance(part, ToolCall) and part.id == call_id
+                ),
+                None,
+            )
+            return await self._dispatch(tool, call_id, args, provider_id, signal, update)
+
+        return AgentTool(
+            tool.name,
+            tool.label,
+            tool.description,
+            tool.parameters,
+            execute,
+            "sequential" if tool.mutates_money else tool.execution_mode,
+        )
+
+    async def _dispatch(
+        self,
+        tool: ConnectorTool,
+        call_id: str,
+        args: ToolArgs,
+        provider_id: str | None,
+        signal: asyncio.Event,
+        update: ToolUpdate,
+    ) -> AgentToolResult:
+        if signal.is_set():
+            raise asyncio.CancelledError
+        dispatch = self.request.execute_tool
+        if dispatch is None:
+            raise RuntimeError("Tool dispatch is unavailable")
+        raw = provider_id or call_id
+        execution_id = json.dumps(
+            ["pi-tool", self.request.agent_namespace, raw],
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        durable = tool.consequential or tool.mutates_money
+        checkpoint = self.request.on_checkpoint
+        if durable and checkpoint is None:
+            raise RunHistoryWriteError("Consequential tool requires a durable checkpoint")
+        if checkpoint is not None:
+            saved = self._checkpoint(call_id, args)
+            await checkpoint(lambda: saved, execution_id, durable)
+        if signal.is_set():
+            raise asyncio.CancelledError
+        self.call_count += 1
+        self.queue.push(
+            ToolEvent(
+                name=tool.name,
+                args=deepcopy(args),
+                execution_id=execution_id,
+                response=self.responses,
+                via_use_tool=False,
+            )
+        )
+        return await dispatch(tool.name, args, execution_id, ToolRoute(tool.connector), update)
+
+    async def _restore(self, checkpoint: TurnCheckpoint, cancel: asyncio.Event) -> None:
+        restored = restore_turn_checkpoint(checkpoint)
+        self.agent.state.messages = restored.messages
+        self.agent.state.system_prompt = checkpoint.system_prompt
+        for call in restored.uncertain:
+            tool = self.tools.get(call.name)
+            self._record_restored(
+                call,
+                AgentToolResult(
+                    [
+                        TextContent(
+                            text=uncertain_result(
+                                call.name, mutates_money=bool(tool and tool.mutates_money)
+                            )
+                        )
+                    ],
+                    is_error=True,
+                ),
+            )
+        for call in restored.reenter:
+            tool = self.tools.get(call.name)
+            if call.id == checkpoint.pending_tool_call_id and call.name in _ANSWERED_ON_RESUME:
+                result = self.request.resume_tool_result
+                if result is None:
+                    raise RunHistoryWriteError("A resumed question needs its stored answer")
+            elif tool is None:
+                result = AgentToolResult(
+                    [TextContent(text=uncertain_result(call.name, mutates_money=False))],
+                    is_error=True,
+                )
+            else:
+
+                async def ignore_update(value: object) -> None:
+                    pass
+
+                # The dispatch callback reaches the effect ledger with the saved call ID and arguments.
+                args = (
+                    deepcopy(call.arguments)
+                    if call.id == checkpoint.pending_tool_call_id
+                    else validate_tool_arguments(self._bind(tool), call)
+                )
+                result = await self._dispatch(
+                    tool, call.id, args, call.provider_call_id, cancel, ignore_update
+                )
+            self._record_restored(call, result)
+            if result.terminate:
+                self.terminate = True
+                break
+
+    def _record_restored(self, call: ToolCall, result: AgentToolResult) -> None:
+        self.agent.state.messages.append(
+            ToolResultMessage(
+                tool_call_id=call.id,
+                tool_name=call.name,
+                content=result.content,
+                details=result.details,
+                is_error=result.is_error,
+                timestamp=now_ms(),
+            )
+        )
+
+    async def _observe(self, event: AgentEvent) -> None:
+        if isinstance(event, MessageStart) and isinstance(event.message, AssistantMessage):
+            self.responses += 1
+            self.streamed = ""
+            if self.replies:
+                self.queue.push(TurnEvent())
+        elif isinstance(event, MessageUpdate):
+            step = event.assistant_message_event
+            if isinstance(step, StreamDelta) and step.type == "text_delta" and step.delta:
+                self.streamed += step.delta
+                self.queue.push(TextEvent(text=step.delta))
+        elif isinstance(event, MessageEnd) and isinstance(event.message, AssistantMessage):
+            self.latest = event.message
+            text = "".join(
+                block.text for block in event.message.content if isinstance(block, TextContent)
+            )
+            if text:
+                tail = text.removeprefix(self.streamed) if text.startswith(self.streamed) else ""
+                if tail:
+                    self.queue.push(TextEvent(text=tail))
+                self.replies.append(text)
+        elif isinstance(event, ToolExecutionEnd):
+            self.terminate |= event.result.terminate
+
+    async def run(self, cancel: asyncio.Event) -> None:
+        request = self.request
+        history = to_history(
+            request.history,
+            request.model,
+            tuple(self.tools),
+            source_message_id=request.source_message_id,
+        )
+        prompt = speaker_prompt(request.prompt_speaker, request.prompt)
+        if request.current_turn_images and "image" not in request.model.input:
+            raise ModelOutputError(MODEL_IMAGE_INPUT_ERROR)
+        restored = request.turn_checkpoint
+        history_count = 0
+        steering = await self._steering()
+        if cancel.is_set():
+            self.queue.push(DoneEvent(text=STOPPED))
+            return
+
+        async def watch() -> None:
+            await cancel.wait()
+            self.agent.abort()
+
+        watcher = asyncio.create_task(watch())
+        try:
+            if restored:
+                await self._restore(restored, cancel)
+                if not self.terminate:
+                    new_items = [
+                        item
+                        for item in request.history
+                        if item.id not in restored.history_message_ids
+                    ]
+                    self.agent.state.messages.extend(
+                        to_history(new_items, request.model, tuple(self.tools))
+                    )
+                    self.agent.state.messages.extend(steering)
+                    if self.agent.state.messages and isinstance(
+                        self.agent.state.messages[-1], AssistantMessage
+                    ):
+                        self.agent.state.messages.pop()
+                    await self.agent.continue_()
+            else:
+                first = next((message for message in history if message.role != "system"), None)
+                if first is not None and first.role != "user":
+                    history.insert(0, UserMessage(content=CONVERSATION_START, timestamp=0))
+                history_count = len(history)
+                self.agent.state.messages = history
+                if steering:
+                    lines = [item.content for item in steering if isinstance(item.content, str)]
+                    prompt += "\n\n" + ADDITIONAL_USER_CONTEXT + "\n" + "\n".join(lines)
+                await self.agent.prompt(prompt, request.current_turn_images)
+            await self.agent.wait_for_idle()
+        finally:
+            watcher.cancel()
+            with suppress(asyncio.CancelledError):
+                await watcher
+        if self.yielded:
+            return
+        if self.latest is not None and self.latest.stop_reason in ("error", "aborted"):
+            raise ModelError(self.latest.error_message or STOPPED)
+        final = "\n\n".join(self.replies)
+        if final and request.on_transcript and not restored and not self.terminate:
+            messages = self.agent.state.messages[history_count:]
+            user_index = next(
+                (index for index, message in enumerate(messages) if message.role == "user"), None
+            )
+            mark = (
+                TranscriptPrompt(id=request.source_message_id, at=user_index)
+                if request.source_message_id and user_index is not None
+                else None
+            )
+            transcript = capture_turn_transcript(messages, [mark.id] if mark else [], mark)
+            if transcript is not None:
+                await request.on_transcript(transcript)
+        self.queue.push(DoneEvent(text=final or request.empty_response_text or None))

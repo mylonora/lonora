@@ -4,7 +4,7 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from lonora_agent.runtime import AgentRuntime
+from lonora_agent.v1_runtime import AgentRuntime
 from lonora_charts.visual import ChartVisualRuntime
 from lonora_contracts.mcp import McpToolDeclaration
 from lonora_contracts.model_routing import AgentModelPreference, ModelSelection
