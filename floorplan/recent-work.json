@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-05T14:00:47Z",
+  "updatedAt": "2026-12-05T23:00:00Z",
   "tasks": [
+    {
+      "title": "Give each agent its own computer",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 7.4",
+      "summary": "Add the computer supervisor and Docker provider, move the network guard into it, and add the lifecycle, lease, idle sleep and sealed home folders.",
+      "items": [
+        {
+          "ref": "packages/computer/src/lonora_computer/supervisor.py",
+          "change": "new",
+          "note": "Start each computer only behind a proved network guard, on 127.0.0.1:7091."
+        },
+        {
+          "ref": "packages/computer/src/lonora_computer/netguard.py",
+          "change": "changed",
+          "note": "Moved from the workspace package with its broker-host block unchanged."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/computer/service.py",
+          "change": "new",
+          "note": "Lazy start, one automatic recovery, quarantine and replacement."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/computer/homes.py",
+          "change": "new",
+          "note": "Seal, store and restore home folders with a compare-and-set revision."
+        },
+        {
+          "ref": "tests/check_v2_computer.py",
+          "change": "new",
+          "note": "Prove the lifecycle, lease, idle sleep and home saves on PostgreSQL."
+        }
+      ]
+    },
     {
       "title": "Enforce read-only tool dispatch in the v2 path",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.4",
