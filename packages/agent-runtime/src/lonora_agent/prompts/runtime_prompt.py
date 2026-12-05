@@ -5,6 +5,26 @@ AUTOMATED_MESSAGE = "[Automated message from Lonora, not from the user] "
 ADDITIONAL_USER_CONTEXT = "Additional user context:"
 STOPPED = "stopped"
 MODEL_IMAGE_INPUT_ERROR = "The selected model does not accept images."
+EMPTY_RESPONSE = "No response. Try again."
+MISSING_TOOL_FINAL_RESPONSE_ERROR = "The tools finished, but the model did not write a final answer. Rephrase the request and try again."
+SKIPPED_TOOL_BUDGET = "Skipped: tool-call limit reached."
+TAKEOVER_REQUESTED = "Takeover requested."
+WAITING_FOR_CHOICE = "Waiting for the user's choice."
+BAD_CHOICES = "ask_user requires two to four unique, non-empty options"
+TOOL_RESULT_UNAVAILABLE = "[Lonora shortened this result. The omitted text was kept for the earlier attempt and is now unavailable.]"
+TOOL_RESULT_BAD_OFFSET = "Continue at the result's nextOffset."
+
+
+def tool_result_notice(identifier: str) -> str:
+    return f'[Lonora shortened this result. Read it with read_tool_result, id "{identifier}".]'
+
+
+def tool_budget_progress(limit: int) -> str:
+    return f"Stopped: more than {limit} tool calls in one turn."
+
+
+def tool_budget_reply(limit: int) -> str:
+    return f"I stopped after reaching the limit of {limit} tool calls in this turn. Send another message to continue."
 
 
 def uncertain_result(tool: str, *, mutates_money: bool) -> str:

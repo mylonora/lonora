@@ -60,7 +60,27 @@ class SteeringItem:
     origin: str
 
 
-ToolDispatch = Callable[[str, ToolArgs, str, ToolRoute, ToolUpdate], Awaitable[AgentToolResult]]
+@dataclass(frozen=True)
+class ToolOutcome:
+    result: AgentToolResult
+    paused: bool = False
+    terminated_reply: str | None = None
+
+
+@dataclass(frozen=True)
+class ToolAudit:
+    execution_id: str
+    name: str
+    route: ToolRoute
+    duration_ms: int
+    outcome: Literal["finished", "failed", "paused"]
+
+
+ToolDispatch = Callable[
+    [str, ToolArgs, str, ToolRoute, ToolUpdate], Awaitable[AgentToolResult | ToolOutcome]
+]
+ToolSearch = Callable[[str], Awaitable[Sequence[ConnectorTool]]]
+ToolCompleted = Callable[[ToolAudit], Awaitable[None]]
 SaveCheckpoint = Callable[[Callable[[], TurnCheckpoint], str, bool], Awaitable[None]]
 SaveTranscript = Callable[[TurnTranscript], Awaitable[None]]
 ClaimSteering = Callable[[frozenset[str]], Awaitable[Sequence[SteeringItem]]]
@@ -86,6 +106,10 @@ class AgentRunRequest(ModelMessageContract):
     context_strategy: Literal["current", "retrieval", "snapshots", "cache-aware"] = "retrieval"
     tools: list[ConnectorTool] = Field(default_factory=list[ConnectorTool])
     execute_tool: ToolDispatch | None = Field(default=None, exclude=True, repr=False)
+    search_tools: ToolSearch | None = Field(default=None, exclude=True, repr=False)
+    on_tool_completed: ToolCompleted | None = Field(default=None, exclude=True, repr=False)
+    verbatim_mcp_servers: frozenset[str] = frozenset()
+    result_secrets: tuple[str, ...] = Field(default=(), exclude=True, repr=False)
     model: AgentRunModel
     fallback_models: list[ModelRef] = Field(default_factory=list[ModelRef])
     resolve_fallback_model: ResolveModel | None = Field(default=None, exclude=True, repr=False)
