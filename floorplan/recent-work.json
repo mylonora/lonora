@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-05T19:30:00Z",
+  "updatedAt": "2026-12-05T20:10:00Z",
   "tasks": [
+    {
+      "title": "Decide which agent actions need a person's approval",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 4.1",
+      "summary": "The approval modes, rules, action classification, taint sources and gate table, with no trading entry in the always-ask class.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/rules.py",
+          "change": "new",
+          "note": "Modes, rule matching by specificity with deny winning, classification of consequential tools, taint, and storing rules per user or customized shared space."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/gate.py",
+          "change": "new",
+          "note": "The gate decision table and how a checker verdict becomes allow or ask."
+        },
+        {
+          "ref": "tests/test_approval_rules.py",
+          "change": "new",
+          "note": "Modes, the full gate table, rule resolution, built-in connector rules and classification."
+        },
+        {
+          "ref": "tests/check_approval_rules.py",
+          "change": "new",
+          "note": "Rule storage on PostgreSQL: scope targets, one rule per target, refusals and concurrent saves."
+        }
+      ]
+    },
     {
       "title": "Serve v2 runs and keyed jobs from the Worker",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.6",
