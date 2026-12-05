@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-04T18:55:38Z",
+  "updatedAt": "2026-12-04T19:06:10Z",
   "tasks": [
+    {
+      "title": "Expand the installation tenancy schema",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.1",
+      "summary": "Copy the singleton owner into a personal space and preserve v1 sign-ins, agents and trading records while v2 is prepared.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0203_users_spaces.py",
+          "change": "new",
+          "note": "The migration backfill can be repeated after v1 writes stop, before cut-over."
+        },
+        {
+          "ref": "tests/check_tenancy_migration.py",
+          "change": "new",
+          "note": "Covers legacy records, late v1 writes, journal identity and downgrade."
+        }
+      ]
+    },
     {
       "title": "Rakazo-based Lonora transformation, Phase 0",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, Phase 0",

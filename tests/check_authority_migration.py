@@ -116,10 +116,17 @@ async def events(db: Database, after: int, kind: str) -> list[EventRow]:
 
 
 async def runs_digest(db: Database) -> str:
+    # Compare every v1 column even when head has additional v2 run state.
     async with db.sessions() as session:
         return str(
             await session.scalar(
-                text("SELECT md5(string_agg(r::text, ',' ORDER BY id)) FROM ln_runs r")
+                text(
+                    """SELECT md5(string_agg(ROW(
+                        id, thread_id, agent_id, parent_run_id, trigger, prompt, status, input_seq,
+                        lease_owner, lease_fence, lease_expires_at, recovery_count, execution_state,
+                        model_metadata, error_code, result, created_at, updated_at
+                    )::text, ',' ORDER BY id)) FROM ln_runs"""
+                )
             )
         )
 

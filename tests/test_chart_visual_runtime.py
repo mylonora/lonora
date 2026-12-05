@@ -49,13 +49,15 @@ def renderer_url() -> Iterator[str]:
 def chromium_path() -> str:
     if importlib.util.find_spec("playwright") is None:
         pytest.skip("Install the Python Playwright dependency for real browser capture tests")
-    executable = os.environ.get("LONORA_UI_TEST_BROWSER_PATH") or shutil.which("chromium")
+    executable = os.environ.get("LONORA_UI_TEST_BROWSER_PATH")
     if not executable:
         from playwright.sync_api import sync_playwright
 
         with sync_playwright() as playwright:
-            executable = playwright.chromium.executable_path
-    if not Path(executable).is_file():
+            pinned = playwright.chromium.executable_path
+        # CI installs the revision Playwright supports. System Chromium can move independently.
+        executable = pinned if Path(pinned).is_file() else shutil.which("chromium")
+    if not executable or not Path(executable).is_file():
         pytest.skip("A Chromium executable is required for real renderer capture tests")
     return executable
 
