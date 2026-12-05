@@ -8,21 +8,9 @@
       "name": "Workspace client",
       "description": "The main server's way of talking to the workspace supervisor, scrubbing any secret that appears in command output or files before it is passed on."
     },
-    "packages/workspace/src/lonora_workspace/dns.py": {
-      "name": "Name lookups",
-      "description": "The small amount of address-lookup handling the network filter needs to read a request and answer or forward it."
-    },
-    "packages/workspace/src/lonora_workspace/egress.py": {
-      "name": "What the workspace may reach",
-      "description": "Builds the rules and name filter for which outside places the workspace is allowed to connect to."
-    },
     "packages/workspace/src/lonora_workspace/netguard.py": {
-      "name": "Network guard",
-      "description": "Runs as the workspace's network gatekeeper: it applies the connection rules and checks each lookup so the workspace can only reach allowed places."
-    },
-    "packages/workspace/src/lonora_workspace/relay.py": {
-      "name": "Connection relay",
-      "description": "Every connection leaving the workspace is routed through here, which reads where it is headed and allows or blocks it."
+      "name": "Old network guard entry",
+      "description": "Keeps the old start command working for existing installations; the guard itself now lives with the agent computer."
     },
     "packages/workspace/src/lonora_workspace/supervisor.py": {
       "name": "Workspace supervisor",

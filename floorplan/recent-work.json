@@ -1,104 +1,35 @@
 {
-  "updatedAt": "2026-12-05T20:05:00Z",
+  "updatedAt": "2026-12-05T23:00:00Z",
   "tasks": [
     {
-      "title": "Android event feed speaks protocol 2 behind a flag",
-      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 8.4 (part)",
-      "summary": "The app can ask for WebSocket protocol 2, reads its event and change frames and falls back to protocol 1; protocol 1 stays the default.",
+      "title": "Give each agent its own computer",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 7.4",
+      "summary": "Add the computer supervisor and Docker provider, move the network guard into it, and add the lifecycle, lease, idle sleep and sealed home folders.",
       "items": [
         {
-          "ref": "apps/android/lib/core/realtime/event_stream.dart",
-          "change": "changed",
-          "note": "Protocol 2 hello, ready, event and change frames, fallback to 1 on a refused hello, 250 ms to 5 s backoff."
-        },
-        {
-          "ref": "apps/android/lib/core/realtime/lonora_event.dart",
-          "change": "changed",
-          "note": "Carry the protocol, seq and space id of each event."
-        },
-        {
-          "ref": "apps/android/lib/state/realtime.dart",
-          "change": "changed",
-          "note": "Build flag LONORA_EVENTS_PROTOCOL, a changes stream, and snapshot re-reads for protocol 2 events."
-        }
-      ]
-    },
-    {
-      "title": "Vendor the page kit and build its two server files",
-      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 7.6",
-      "summary": "Copy Rakazo's page kit under Lonora names and colours, build the page runtime and page check in the image, and run the check from the server.",
-      "items": [
-        {
-          "ref": "packages/page-kit",
+          "ref": "packages/computer/src/lonora_computer/supervisor.py",
           "change": "new",
-          "note": "Rakazo's page kit with Lonora names, the Android palette and a palette drift test."
+          "note": "Start each computer only behind a proved network guard, on 127.0.0.1:7091."
         },
         {
-          "ref": "packages/agent-runtime/src/lonora_agent/pages/checker.py",
-          "change": "new",
-          "note": "Run the page check in a long-lived Node process, restarting once."
-        },
-        {
-          "ref": "Dockerfile",
+          "ref": "packages/computer/src/lonora_computer/netguard.py",
           "change": "changed",
-          "note": "Build the page runtime and page check in a Node stage and copy the two files in."
+          "note": "Moved from the workspace package with its broker-host block unchanged."
         },
         {
-          "ref": "scripts/gate.sh",
-          "change": "changed",
-          "note": "Run the page kit tests."
-        },
-        {
-          "ref": "tests/test_page_checker.py",
+          "ref": "packages/agent-runtime/src/lonora_agent/computer/service.py",
           "change": "new",
-          "note": "Cover a good and a bad page, size, a crash and a hang."
-        }
-      ]
-    },
-    {
-      "title": "Billing on the Lonora Cloud website",
-      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 5.5",
-      "summary": "Subscriptions, top-ups and balance corrections on the website, the billing config and provider keys staff manage, and the sync installations pull them with.",
-      "items": [
-        {
-          "ref": "cloud/site/schema.sql",
-          "change": "changed",
-          "note": "Billing tables; old payments upgrade on start (server.mjs)."
+          "note": "Lazy start, one automatic recovery, quarantine and replacement."
         },
         {
-          "ref": "cloud/site/functions/api/installation.js",
-          "change": "changed",
-          "note": "billing_sync and payment_submit; the provider program start is gone."
-        },
-        {
-          "ref": "cloud/site/functions/api/admin/billing.js",
+          "ref": "packages/agent-runtime/src/lonora_agent/computer/homes.py",
           "change": "new",
-          "note": "Versioned billing config."
+          "note": "Seal, store and restore home folders with a compare-and-set revision."
         },
         {
-          "ref": "cloud/site/functions/api/admin/payments.js",
+          "ref": "tests/check_v2_computer.py",
           "change": "new",
-          "note": "Payments queue."
-        },
-        {
-          "ref": "cloud/site/functions/api/admin/subscriptions.js",
-          "change": "new",
-          "note": "Account billing."
-        },
-        {
-          "ref": "cloud/site/functions/_lib/operator.js",
-          "change": "changed",
-          "note": "Provider keys delivered as LONORA_PROVIDER_KEY_<NAME>."
-        },
-        {
-          "ref": "cloud/host/customer.sh",
-          "change": "changed",
-          "note": "Admits provider keys; start-program deleted."
-        },
-        {
-          "ref": "cloud/site/tests/billing.test.js",
-          "change": "new",
-          "note": "Site billing tests on the shared config fixtures."
+          "note": "Prove the lifecycle, lease, idle sleep and home saves on PostgreSQL."
         }
       ]
     },
@@ -1059,6 +990,107 @@
           "ref": "packages/agent-runtime/src/lonora_agent/context/history.py",
           "change": "Replayed owner, card and peer turns end with their date and origin.",
           "note": "The agent's own turns carry none."
+        }
+      ]
+    },
+    {
+      "title": "Android event feed speaks protocol 2 behind a flag",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 8.4 (part)",
+      "summary": "The app can ask for WebSocket protocol 2, reads its event and change frames and falls back to protocol 1; protocol 1 stays the default.",
+      "items": [
+        {
+          "ref": "apps/android/lib/core/realtime/event_stream.dart",
+          "change": "changed",
+          "note": "Protocol 2 hello, ready, event and change frames, fallback to 1 on a refused hello, 250 ms to 5 s backoff."
+        },
+        {
+          "ref": "apps/android/lib/core/realtime/lonora_event.dart",
+          "change": "changed",
+          "note": "Carry the protocol, seq and space id of each event."
+        },
+        {
+          "ref": "apps/android/lib/state/realtime.dart",
+          "change": "changed",
+          "note": "Build flag LONORA_EVENTS_PROTOCOL, a changes stream, and snapshot re-reads for protocol 2 events."
+        }
+      ]
+    },
+    {
+      "title": "Vendor the page kit and build its two server files",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 7.6",
+      "summary": "Copy Rakazo's page kit under Lonora names and colours, build the page runtime and page check in the image, and run the check from the server.",
+      "items": [
+        {
+          "ref": "packages/page-kit",
+          "change": "new",
+          "note": "Rakazo's page kit with Lonora names, the Android palette and a palette drift test."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/checker.py",
+          "change": "new",
+          "note": "Run the page check in a long-lived Node process, restarting once."
+        },
+        {
+          "ref": "Dockerfile",
+          "change": "changed",
+          "note": "Build the page runtime and page check in a Node stage and copy the two files in."
+        },
+        {
+          "ref": "scripts/gate.sh",
+          "change": "changed",
+          "note": "Run the page kit tests."
+        },
+        {
+          "ref": "tests/test_page_checker.py",
+          "change": "new",
+          "note": "Cover a good and a bad page, size, a crash and a hang."
+        }
+      ]
+    },
+    {
+      "title": "Billing on the Lonora Cloud website",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 5.5",
+      "summary": "Subscriptions, top-ups and balance corrections on the website, the billing config and provider keys staff manage, and the sync installations pull them with.",
+      "items": [
+        {
+          "ref": "cloud/site/schema.sql",
+          "change": "changed",
+          "note": "Billing tables; old payments upgrade on start (server.mjs)."
+        },
+        {
+          "ref": "cloud/site/functions/api/installation.js",
+          "change": "changed",
+          "note": "billing_sync and payment_submit; the provider program start is gone."
+        },
+        {
+          "ref": "cloud/site/functions/api/admin/billing.js",
+          "change": "new",
+          "note": "Versioned billing config."
+        },
+        {
+          "ref": "cloud/site/functions/api/admin/payments.js",
+          "change": "new",
+          "note": "Payments queue."
+        },
+        {
+          "ref": "cloud/site/functions/api/admin/subscriptions.js",
+          "change": "new",
+          "note": "Account billing."
+        },
+        {
+          "ref": "cloud/site/functions/_lib/operator.js",
+          "change": "changed",
+          "note": "Provider keys delivered as LONORA_PROVIDER_KEY_<NAME>."
+        },
+        {
+          "ref": "cloud/host/customer.sh",
+          "change": "changed",
+          "note": "Admits provider keys; start-program deleted."
+        },
+        {
+          "ref": "cloud/site/tests/billing.test.js",
+          "change": "new",
+          "note": "Site billing tests on the shared config fixtures."
         }
       ]
     }

@@ -60,6 +60,7 @@
     { "id": "backend-libs.domain.core", "parent": "backend-libs.domain", "label": "Core rules", "kind": "library", "summary": "The core domain rules shared across the whole system.", "paths": ["packages/core/src/lonora_core/**"] },
     { "id": "backend-libs.domain.contracts", "parent": "backend-libs.domain", "label": "Shared data shapes", "kind": "library", "summary": "The exact shape of the data passed between the parts.", "paths": ["packages/contracts/src/lonora_contracts/**"] },
     { "id": "backend-libs.domain.workspace", "parent": "backend-libs.domain", "label": "Workspace", "kind": "library", "summary": "The running state of an agent's workspace.", "paths": ["packages/workspace"] },
+    { "id": "backend-libs.domain.computer", "parent": "backend-libs.domain", "label": "Agent computer", "kind": "library", "summary": "The agent's own computer: the supervisor that starts, sleeps and stops it in Docker, and the network guard that keeps it away from brokers.", "paths": ["packages/computer"] },
     { "id": "backend-libs.domain.logging", "parent": "backend-libs.domain", "label": "Logging", "kind": "library", "summary": "Records what happened for later inspection.", "paths": ["packages/logging"] },
 
     { "id": "frontend-libs", "label": "Shared TypeScript pieces", "kind": "library", "summary": "Shared TypeScript logic, data shapes and design tokens, kept for now: the Android app's generated tables and some server parity tests read them." },

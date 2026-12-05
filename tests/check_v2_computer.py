@@ -1,0 +1,288 @@
+"""Prove the computer lifecycle on PostgreSQL (09 §5): lazy start, one boot under concurrent
+callers, the fenced execution lease, idle sleep with home checkpoints, one automatic
+recovery, quarantine and replacement. The supervisor is a recorded stand-in."""
+
+import asyncio
+import tempfile
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from check_streaming import test_settings
+from check_v2_run_creation import AGENT, enqueue, populate
+from cryptography.fernet import Fernet
+from lonora_agent.computer.client import SupervisorClient, SupervisorError
+from lonora_agent.computer.homes import (
+    AgentHomes,
+    HomeSaveConflict,
+    LocalAgentHomeStore,
+    home_key,
+    object_key,
+)
+from lonora_agent.computer.idle import due_computers, sleep_idle_computers
+from lonora_agent.computer.leases import acquire_lease
+from lonora_agent.computer.service import (
+    ComputerService,
+    ComputerUnavailable,
+    LazyComputer,
+    RunRef,
+)
+from lonora_db.client import Database
+from sqlalchemy import text
+
+COMPUTER = "computer-1"
+HOME = b"home archive bytes" * 5000
+
+
+class RecordedSupervisor(SupervisorClient):
+    def __init__(self, db: Database) -> None:
+        super().__init__("http://supervisor.invalid", "")
+        self.db = db
+        self.calls: list[str] = []
+        self.failures: list[str] = []  # codes the next provisions fail with
+        self.markers: list[str] = []  # background markers the next execs report
+        self.restored = b""
+        self.race = False
+
+    async def provision(self, **values: Any) -> dict[str, Any]:
+        self.calls.append("provision")
+        await asyncio.sleep(0.2)
+        if self.failures:
+            raise SupervisorError(500, self.failures.pop(0))
+        return {"state": "running", "resumed": False}
+
+    async def exec(self, computer_id: str, argv: list[str], **values: Any) -> AsyncIterator[Any]:
+        self.calls.append("exec")
+        marker = self.markers.pop(0) if self.markers else ""
+        yield {"type": "stdout", "data": marker}
+        yield {"type": "exit", "code": 0}
+
+    async def stop(self, computer_id: str) -> None:
+        self.calls.append("stop")
+
+    async def destroy(self, computer_id: str) -> None:
+        self.calls.append("destroy")
+
+    @asynccontextmanager
+    async def home_archive(self, agent_id: str) -> AsyncGenerator[AsyncIterator[bytes]]:
+        async def chunks() -> AsyncIterator[bytes]:
+            yield HOME[:40_000]
+            if self.race:  # another writer saves a revision while this one streams
+                async with self.db.sessions.begin() as session:
+                    await session.execute(text("UPDATE ln_agent_homes SET revision = '9'"))
+            yield HOME[40_000:]
+
+        yield chunks()
+
+    async def restore_home(self, agent_id: str, archive: AsyncIterator[bytes]) -> None:
+        self.calls.append("restore")
+        self.restored = b"".join([chunk async for chunk in archive])
+
+
+async def no_sleep(_: float) -> None:
+    return None
+
+
+async def state(db: Database) -> Mapping[str, Any]:
+    async with db.sessions() as session:
+        row = (
+            (
+                await session.execute(
+                    text("""SELECT c.state, c.restore_pending, c.error,
+                    jsonb_array_length(COALESCE(c.recoveries, '[]')) AS recoveries, h.revision
+                    FROM ln_computers c JOIN ln_agent_homes h ON h.agent_id = c.agent_id
+                    WHERE c.id = :id"""),
+                    {"id": COMPUTER},
+                )
+            )
+            .mappings()
+            .one()
+        )
+    return dict(row)
+
+
+async def set_state(db: Database, value: str) -> None:
+    async with db.sessions.begin() as session:
+        await session.execute(text("UPDATE ln_computers SET state = :s"), {"s": value})
+
+
+async def setup(db: Database) -> tuple[RunRef, RunRef]:
+    await populate(db)
+    async with db.sessions.begin() as session:
+        await session.execute(
+            text("""INSERT INTO ln_computers (id, space_id, agent_id, kind, home_key)
+                SELECT :id, space_id, id, 'docker', id FROM ln_agents WHERE id = :agent"""),
+            {"id": COMPUTER, "agent": AGENT},
+        )
+        await session.execute(
+            text("""INSERT INTO ln_agent_homes (space_id, agent_id, user_id, storage_id)
+                SELECT a.space_id, a.id, s.owner_user_id, 'store-1'
+                FROM ln_agents a JOIN ln_spaces s ON s.id = a.space_id WHERE a.id = :agent
+                ON CONFLICT (agent_id) DO NOTHING"""),
+            {"agent": AGENT},
+        )
+        first = await enqueue(session, "computer-a")
+        second = await enqueue(session, "computer-b")
+    return RunRef(first.id, 1), RunRef(second.id, 1)
+
+
+async def check_lazy_single_boot(
+    service: ComputerService, other: ComputerService, run: RunRef
+) -> None:
+    recorded = service.client
+    assert isinstance(recorded, RecordedSupervisor)
+    lazy = LazyComputer(service, AGENT, run)
+    assert recorded.calls == [], "nothing starts before a computer tool call"
+    computer = await service.computer_for(AGENT)
+    assert computer is not None
+    await asyncio.gather(lazy.get(), other.ensure_running(computer, run), lazy.get())
+    assert recorded.calls.count("provision") == 1, recorded.calls
+    assert (await state(service.db))["state"] == "running"
+
+
+async def check_lease(service: ComputerService, run: RunRef, rival: RunRef) -> None:
+    db = service.db
+    taken: dict[str, Any] = dict(computer_id=COMPUTER, agent_id=AGENT, wait_seconds=0)
+    assert not await acquire_lease(db, run_id=rival.run_id, fence=rival.fence, **taken)
+    busy = LazyComputer(service, AGENT, rival)
+    for _ in range(2):  # a failure stays for the rest of the run
+        try:
+            await busy.get()
+        except ComputerUnavailable as error:
+            assert error.code == "computer_busy"
+        else:
+            raise AssertionError("A second run used a leased computer")
+    assert await acquire_lease(db, run_id=run.run_id, fence=2, **taken)
+    assert not await acquire_lease(db, run_id=run.run_id, fence=1, **taken), "stale fence"
+    async with db.sessions.begin() as session:
+        await session.execute(
+            text("UPDATE ln_computer_execution_leases SET expires_at = now() - interval '1 s'")
+        )
+    assert await acquire_lease(db, run_id=rival.run_id, fence=rival.fence, **taken)
+    async with db.sessions.begin() as session:
+        await session.execute(text("DELETE FROM ln_computer_execution_leases"))
+
+
+async def check_idle_sleep(service: ComputerService, store: Path) -> None:
+    db, recorded = service.db, service.client
+    assert isinstance(recorded, RecordedSupervisor)
+    async with db.sessions.begin() as session:
+        await session.execute(
+            text("UPDATE ln_computers SET last_used_at = now() - interval '11 minutes'")
+        )
+    assert await due_computers(db, None, timedelta(hours=2)) == []
+    recorded.markers = ["/tmp/lonora-background-build\n"]
+    assert await sleep_idle_computers(service, db, {}) == {COMPUTER: "held"}
+    recorded.markers = ["", "/tmp/lonora-background-late\n"]  # a hold after the checkpoint
+    assert await service.sleep_if_idle(COMPUTER) == "held"
+    current = await state(db)
+    assert (current["state"], current["revision"]) == ("running", "1")
+    before = recorded.calls.count("stop")
+    assert await sleep_idle_computers(service, db, {}) == {COMPUTER: "suspended"}
+    current = await state(db)
+    assert (current["state"], current["revision"]) == ("suspended", "2")
+    assert recorded.calls.count("stop") == before + 1
+    assert (store / object_key("store-1", "1")).exists()
+
+
+async def check_recovery(service: ComputerService) -> None:
+    db, recorded = service.db, service.client
+    assert isinstance(recorded, RecordedSupervisor)
+    computer = await service.computer_for(AGENT)
+    assert computer is not None
+    recorded.failures = ["container_failed"]
+    await service.ensure_running(computer)  # one automatic recovery
+    assert recorded.calls[-3:] == ["provision", "destroy", "provision"]
+    assert (await state(db))["state"] == "running"
+    await set_state(db, "suspended")
+    recorded.failures = ["container_failed", "container_failed"]
+    try:
+        await service.ensure_running(computer)
+    except ComputerUnavailable as error:
+        assert error.code == "computer_unavailable"
+    else:
+        raise AssertionError("A computer that failed twice ran")
+    current = await state(db)
+    assert (current["state"], current["error"], current["recoveries"]) == (
+        "error",
+        "container_failed",
+        2,
+    )
+    recorded.failures = ["container_failed"]
+    try:
+        await service.ensure_running(computer)  # the third failure in a day
+    except ComputerUnavailable as error:
+        assert error.code == "computer_recovery_required"
+    else:
+        raise AssertionError("A failing computer was never quarantined")
+    assert (await state(db))["state"] == "quarantined"
+    try:
+        await service.ensure_running(computer)
+    except ComputerUnavailable as error:
+        assert error.code == "computer_recovery_required"
+    else:
+        raise AssertionError("A quarantined computer started without a replacement")
+
+
+async def check_replace(service: ComputerService, homes: AgentHomes) -> None:
+    db, recorded = service.db, service.client
+    assert isinstance(recorded, RecordedSupervisor)
+    computer = await service.computer_for(AGENT)
+    assert computer is not None
+    await service.replace(COMPUTER, "recover")
+    current = await state(db)
+    assert (current["state"], current["restore_pending"], current["recoveries"]) == (
+        "stopped",
+        True,
+        0,
+    )
+    await service.ensure_running(computer)
+    assert recorded.restored == HOME, "the last saved home is restored"
+    assert not (await state(db))["restore_pending"]
+    recorded.failures = ["egress_unverified"]
+    await set_state(db, "stopped")
+    try:
+        await service.ensure_running(computer)
+    except ComputerUnavailable as error:
+        assert error.code == "computer_recovery_required"
+    assert (await state(db))["state"] == "quarantined", "an unproved guard quarantines at once"
+    await service.replace(COMPUTER, "reset")
+    current = await state(db)
+    assert (current["state"], current["revision"]) == ("stopped", "empty")
+    recorded.race = True
+    try:
+        await homes.checkpoint(AGENT)
+    except HomeSaveConflict:
+        pass
+    else:
+        raise AssertionError("A checkpoint overwrote another writer's revision")
+    assert (await state(db))["revision"] == "9"
+
+
+async def main() -> None:
+    db = Database.connect(test_settings().database_url)
+    try:
+        run, rival = await setup(db)
+        with tempfile.TemporaryDirectory() as folder:
+            store = Path(folder)
+            recorded = RecordedSupervisor(db)
+            homes = AgentHomes(
+                db, recorded, LocalAgentHomeStore(store), home_key(Fernet.generate_key().decode())
+            )
+            service = ComputerService(db, recorded, homes)
+            other = ComputerService(db, recorded, homes)
+            hurried = ComputerService(db, recorded, homes, sleep=no_sleep)
+            await check_lazy_single_boot(service, other, run)
+            await check_lease(hurried, run, rival)
+            await check_idle_sleep(service, store)
+            await check_recovery(service)
+            await check_replace(service, homes)
+        print("PASS v2 computer lazy start, lease, idle sleep, recovery, quarantine and homes")
+    finally:
+        await db.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

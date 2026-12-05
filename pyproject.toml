@@ -38,9 +38,9 @@ typeCheckingMode = "strict"
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
-extraPaths = ["apps/api/src", "apps/worker/src", "packages/adapter-kit/src", "packages/adapters/src", "packages/agent-runtime/src", "packages/auth/src", "packages/automation/src", "packages/bus/src", "packages/channels/src", "packages/charts/src", "packages/contracts/src", "packages/core/src", "packages/db/src", "packages/gateway/src", "packages/llm-usage/src", "packages/logging/src", "packages/market/src", "packages/memory/src", "packages/providers/src", "packages/security/src", "packages/session/src", "packages/tools/src", "packages/trading/src", "packages/voice/src", "packages/workspace/src"]
+extraPaths = ["apps/api/src", "apps/worker/src", "packages/adapter-kit/src", "packages/adapters/src", "packages/agent-runtime/src", "packages/auth/src", "packages/automation/src", "packages/bus/src", "packages/channels/src", "packages/charts/src", "packages/contracts/src", "packages/core/src", "packages/db/src", "packages/gateway/src", "packages/llm-usage/src", "packages/logging/src", "packages/market/src", "packages/memory/src", "packages/providers/src", "packages/security/src", "packages/session/src", "packages/tools/src", "packages/trading/src", "packages/voice/src", "packages/workspace/src", "packages/computer/src"]
 [tool.setuptools]
-packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api.routes", "lonora_api.websocket", "lonora_worker", "lonora_gateway", "lonora_agent", "lonora_agent.engine", "lonora_agent.runtime", "lonora_agent.runtime.stream", "lonora_agent.models", "lonora_agent.models.providers", "lonora_agent.prompts", "lonora_agent.runs", "lonora_agent.context", "lonora_agent.collaboration", "lonora_agent.automation", "lonora_agent.skills", "lonora_agent.pages", "lonora_adapter_kit", "lonora_adapters", "lonora_adapters.models", "lonora_adapters.voice", "lonora_adapters.brokers", "lonora_adapters.market", "lonora_adapters.channels", "lonora_adapters.mcp", "lonora_adapters.storage", "lonora_providers", "lonora_tools", "lonora_bus", "lonora_session", "lonora_automation", "lonora_market", "lonora_charts", "lonora_trading", "lonora_voice", "lonora_channels", "lonora_channels.telegram", "lonora_channels.websocket", "lonora_channels.webhook", "lonora_contracts", "lonora_core", "lonora_db", "lonora_memory", "lonora_auth", "lonora_security", "lonora_logging", "lonora_llm_usage", "lonora_workspace"]
+packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api.routes", "lonora_api.websocket", "lonora_worker", "lonora_gateway", "lonora_agent", "lonora_agent.engine", "lonora_agent.runtime", "lonora_agent.runtime.stream", "lonora_agent.models", "lonora_agent.models.providers", "lonora_agent.prompts", "lonora_agent.runs", "lonora_agent.context", "lonora_agent.collaboration", "lonora_agent.automation", "lonora_agent.skills", "lonora_agent.pages", "lonora_adapter_kit", "lonora_adapters", "lonora_adapters.models", "lonora_adapters.voice", "lonora_adapters.brokers", "lonora_adapters.market", "lonora_adapters.channels", "lonora_adapters.mcp", "lonora_adapters.storage", "lonora_providers", "lonora_tools", "lonora_bus", "lonora_session", "lonora_automation", "lonora_market", "lonora_charts", "lonora_trading", "lonora_voice", "lonora_channels", "lonora_channels.telegram", "lonora_channels.websocket", "lonora_channels.webhook", "lonora_contracts", "lonora_core", "lonora_db", "lonora_memory", "lonora_auth", "lonora_security", "lonora_logging", "lonora_llm_usage", "lonora_workspace", "lonora_computer", "lonora_agent.computer"]
 [tool.setuptools.package-dir]
 "lonora_api" = "apps/api/src/lonora_api"
 "lonora_api.cli" = "apps/api/src/lonora_api/cli"
@@ -57,6 +57,7 @@ packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api
 "lonora_agent.models.providers" = "packages/agent-runtime/src/lonora_agent/models/providers"
 "lonora_agent.prompts" = "packages/agent-runtime/src/lonora_agent/prompts"
 "lonora_agent.runs" = "packages/agent-runtime/src/lonora_agent/runs"
+"lonora_agent.computer" = "packages/agent-runtime/src/lonora_agent/computer"
 "lonora_agent.context" = "packages/agent-runtime/src/lonora_agent/context"
 "lonora_agent.collaboration" = "packages/agent-runtime/src/lonora_agent/collaboration"
 "lonora_agent.automation" = "packages/agent-runtime/src/lonora_agent/automation"
@@ -93,6 +94,7 @@ packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api
 "lonora_logging" = "packages/logging/src/lonora_logging"
 "lonora_llm_usage" = "packages/llm-usage/src/lonora_llm_usage"
 "lonora_workspace" = "packages/workspace/src/lonora_workspace"
+"lonora_computer" = "packages/computer/src/lonora_computer"
 
 [tool.setuptools.package-data]
 "lonora_bus" = ["attention_messages.json"]
@@ -133,7 +135,7 @@ packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api
 "share/lonora/skills/trader-psychology" = ["packages/agent-runtime/resources/skills/trader-psychology/SKILL.md", "packages/agent-runtime/resources/skills/trader-psychology/skill.json"]
 
 [tool.importlinter]
-root_packages = ["lonora_agent", "lonora_api", "lonora_worker", "lonora_contracts", "lonora_core", "lonora_trading", "lonora_market", "lonora_charts", "lonora_adapters", "lonora_adapter_kit", "lonora_automation", "lonora_auth", "lonora_bus", "lonora_channels", "lonora_db", "lonora_gateway", "lonora_llm_usage", "lonora_logging", "lonora_memory", "lonora_providers", "lonora_security", "lonora_session", "lonora_tools", "lonora_voice", "lonora_workspace"]
+root_packages = ["lonora_agent", "lonora_api", "lonora_worker", "lonora_contracts", "lonora_core", "lonora_trading", "lonora_market", "lonora_charts", "lonora_adapters", "lonora_adapter_kit", "lonora_automation", "lonora_auth", "lonora_bus", "lonora_channels", "lonora_db", "lonora_gateway", "lonora_llm_usage", "lonora_logging", "lonora_memory", "lonora_providers", "lonora_security", "lonora_session", "lonora_tools", "lonora_voice", "lonora_workspace", "lonora_computer"]
 include_external_packages = true
 contract_types = ["staged: infra.lint.boundary.StagedBoundary"]
 
