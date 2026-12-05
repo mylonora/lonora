@@ -75,6 +75,10 @@
     "packages/db/migrations/versions/0212_push.py": {
       "name": "Expand push and notification preferences",
       "description": "Adds push registration fields and scoped preferences. The round-trip check preserves populated v1 records through all ten expansions."
+    },
+    "packages/db/migrations/versions/0213_event_publication.py": {
+      "name": "Event publication migration",
+      "description": "Adds the event's public delivery order as a column and a trigger that signals new events when they commit."
     }
   }
 }

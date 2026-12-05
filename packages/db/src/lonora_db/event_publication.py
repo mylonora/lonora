@@ -26,12 +26,7 @@ def public_cursor_expression() -> ColumnElement[int]:
     return EventRow.payload[key].as_integer()
 
 
-async def publish_committed(
-    session: AsyncSession,
-    force: bool = False,
-    *,
-    with_public_column: bool = False,
-) -> None:
+async def publish_committed(session: AsyncSession, force: bool = False) -> None:
     """Assign delivery order after producers commit, so a late commit cannot fall behind a cursor."""
     if session.get_bind().dialect.name == "postgresql":
         await session.execute(text("SELECT pg_advisory_xact_lock(1524053101)"))
@@ -56,19 +51,19 @@ async def publish_committed(
         )
     ).all()
     cursor = int(state.get("last", maximum))
+    assigned: list[dict[str, int]] = []
     for row in rows:
         cursor += 1
         row.payload = {**row.payload, PUBLIC_CURSOR: cursor}
+        assigned.append({"public": cursor, "event": row.cursor})
+    if assigned and session.get_bind().dialect.name == "postgresql":
+        # 0213's column stays unmapped, like every expand column, so older revisions still load.
+        await session.execute(
+            text("UPDATE ln_events SET public_cursor = :public WHERE cursor = :event"), assigned
+        )
     counter.payload = {
         "last": cursor,
         "primary_max": maximum,
         "scan_at": now if len(rows) < 1000 else 0,
     }
-    if with_public_column:
-        await session.flush()
-        await session.execute(
-            text("""UPDATE ln_events
-            SET public_cursor = CAST(payload->>'_ln_public_cursor' AS bigint)
-            WHERE public_cursor IS NULL AND payload->>'_ln_public_cursor' IS NOT NULL""")
-        )
     await session.commit()
