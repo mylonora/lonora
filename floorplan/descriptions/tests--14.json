@@ -59,6 +59,58 @@
     "tests/test_page_checker.py": {
       "name": "Page checker tests",
       "description": "Checks good and bad pages through the real page check, oversized pages, a crash and a hang."
+    },
+    "tests/fixtures/billing_config/invalid_credential_env_pattern.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_default_disabled.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_duplicate_id.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_fallback_disabled.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_http_url.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_malformed_decimal.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_missing_default.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_role_missing.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_secret_in_text.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_unknown_key.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/invalid_zero_input_cost.json": {
+      "name": "Bad billing config sample",
+      "description": "A billing config both checks must refuse, with the field they must name."
+    },
+    "tests/fixtures/billing_config/valid_full.json": {
+      "name": "Billing config sample",
+      "description": "A billing config both the website and the installation must accept."
+    },
+    "tests/fixtures/billing_config/valid_minimal.json": {
+      "name": "Billing config sample",
+      "description": "A billing config both the website and the installation must accept."
     }
   }
 }
