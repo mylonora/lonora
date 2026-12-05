@@ -8,7 +8,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-from lonora_contracts.agent_messages import ImageContent, ModelMessageContract
+from lonora_contracts.agent_messages import ImageContent, ModelMessageContract, UserMessage
 from lonora_contracts.agent_runtime import (
     ConnectorTool,
     RuntimeEvent,
@@ -40,6 +40,7 @@ class AgentRunModel(ModelInfo):
     context_window: int = 32_768
     max_images_per_prompt: int | None = None
     reasoning: bool = False
+    cache_retention_ms: int = 0
 
 
 @dataclass(frozen=True)
@@ -104,6 +105,7 @@ class AgentRunRequest(ModelMessageContract):
     history: list[HistoryItem] = Field(default_factory=list[HistoryItem], repr=False)
     current_turn_images: list[ImageContent] = Field(default_factory=list[ImageContent], repr=False)
     context_strategy: Literal["current", "retrieval", "snapshots", "cache-aware"] = "retrieval"
+    context_additions: list[UserMessage] = Field(default_factory=list[UserMessage], repr=False)
     tools: list[ConnectorTool] = Field(default_factory=list[ConnectorTool])
     execute_tool: ToolDispatch | None = Field(default=None, exclude=True, repr=False)
     search_tools: ToolSearch | None = Field(default=None, exclude=True, repr=False)
@@ -128,8 +130,8 @@ class AgentRunRequest(ModelMessageContract):
 
 class RuntimeIterator(Protocol):
     def __aiter__(self) -> AsyncIterator[RuntimeEvent]: ...
-    async def __anext__(self) -> RuntimeEvent: ...
-    async def aclose(self) -> None: ...
+    def __anext__(self) -> Awaitable[RuntimeEvent]: ...
+    def aclose(self) -> Awaitable[None]: ...
 
 
 class AgentRuntime(Protocol):
