@@ -111,6 +111,18 @@
     "packages/contracts/src/lonora_contracts/voice.py": {
       "name": "Voice shapes",
       "description": "The shapes of a voice session, its transcript and cancellation."
+    },
+    "packages/contracts/src/lonora_contracts/agent_messages.py": {
+      "name": "Engine messages",
+      "description": "Typed model messages and content parts for the v2 engine."
+    },
+    "packages/contracts/src/lonora_contracts/agent_errors.py": {
+      "name": "Runtime model errors",
+      "description": "Sanitized model and fenced-history errors."
+    },
+    "packages/contracts/src/lonora_contracts/agent_runtime.py": {
+      "name": "Runtime events",
+      "description": "The internal v2 runtime event, usage, checkpoint and connector tool contracts."
     }
   }
 }
