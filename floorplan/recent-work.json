@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-04T19:51:32Z",
+  "updatedAt": "2026-12-05T00:17:50Z",
   "tasks": [
+    {
+      "title": "Port the Pi agent loop",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.2",
+      "summary": "A disconnected v2 engine with ordered events, steering, parallel tools and model-compatible history.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/agent.py",
+          "change": "new",
+          "note": "Per-run lifecycle and message queues."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/loop.py",
+          "change": "new",
+          "note": "Model streams, tool steps, steering and follow-ups."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/tools.py",
+          "change": "new",
+          "note": "Validated tool execution with ordered results."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/engine/messages.py",
+          "change": "new",
+          "note": "History transformation across model transports."
+        }
+      ]
+    },
     {
       "title": "Define the v2 runtime contracts",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.1",
