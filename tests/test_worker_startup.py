@@ -30,7 +30,9 @@ async def test_tokenizer_setup_finishes_before_the_gateway_accepts_work(
     def create(_settings: object) -> tuple[SimpleNamespace, SimpleNamespace]:
         return db, gateway
 
-    monkeypatch.setattr(main, "get_settings", lambda: SimpleNamespace(log_level="WARNING"))
+    monkeypatch.setattr(
+        main, "get_settings", lambda: SimpleNamespace(log_level="WARNING", engine="v1")
+    )
     monkeypatch.setattr(main, "configure_logging", ignore)
     monkeypatch.setattr(main, "install_signals", ignore)
     monkeypatch.setattr(main, "create_gateway", create)

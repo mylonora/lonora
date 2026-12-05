@@ -79,6 +79,10 @@
     "packages/db/migrations/versions/0213_event_publication.py": {
       "name": "Event publication migration",
       "description": "Adds the event's public delivery order as a column and a trigger that signals new events when they commit."
+    },
+    "packages/db/migrations/versions/0214_worker_jobs.py": {
+      "name": "Worker job index migration",
+      "description": "Adds the partial index the Worker uses to find queued and running keyed jobs among stored receipts."
     }
   }
 }

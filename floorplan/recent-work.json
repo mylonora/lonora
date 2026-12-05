@@ -34,6 +34,53 @@
       ]
     },
     {
+      "title": "Serve v2 runs and keyed jobs from the Worker",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.6",
+      "summary": "On the v2 engine the Worker picks up runs no API process started, recovers abandoned ones and runs keyed jobs, while the old maintenance steps keep running.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "new",
+          "note": "Build the run executor and starter one process serves, and the Worker's lane scan and recovery."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/jobs.py",
+          "change": "new",
+          "note": "Run keyed jobs with retries and record one-time markers in the receipts table."
+        },
+        {
+          "ref": "packages/db/migrations/versions/0214_worker_jobs.py",
+          "change": "new",
+          "note": "Index pending keyed jobs."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "Serve the run lanes and the job runner beside the old Gateway on the v2 engine."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/runs.py",
+          "change": "changed",
+          "note": "Keep the old claim path away from v2 runs."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/claim.py",
+          "change": "changed",
+          "note": "Only in-chat routines and agent messages wait for a busy chat."
+        },
+        {
+          "ref": "tests/check_v2_jobs.py",
+          "change": "new",
+          "note": "Cover job dedupe, markers, wake, retry, unknown kinds and lock expiry."
+        },
+        {
+          "ref": "tests/check_v2_run_host.py",
+          "change": "new",
+          "note": "Cover the Worker lanes, an in-process start and the old claim path ignoring v2 runs."
+        }
+      ]
+    },
+    {
       "title": "Stream v2 events over WebSocket protocol 2",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.5",
       "summary": "Events keep their per-thread order and a global delivery order; a v2 socket wakes on a database notification and sends event and change frames.",

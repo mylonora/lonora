@@ -7,8 +7,14 @@ from contextlib import asynccontextmanager
 from time import monotonic
 
 from lonora_adapter_kit.tokenization import cached_encoding
-from lonora_api.env import get_settings
+from lonora_agent.runs.host import create_run_host
+from lonora_agent.runs.jobs import JobRunner
+from lonora_api.env import Settings, get_settings
+from lonora_bus.signals import PostgresSignals
+from lonora_db.client import Database
+from lonora_gateway.service import Gateway
 from lonora_logging.logger import configure_logging
+from lonora_security.envelope import RecordCipher
 
 from .runtime import create_gateway
 from .signals import install_signals
@@ -63,9 +69,34 @@ async def serve() -> None:
             # before readiness, never in the owner's first conversational request.
             for encoding in ("cl100k_base", "o200k_base"):
                 await asyncio.to_thread(cached_encoding, encoding)
-            await gateway.serve()
+            if settings.engine == "v2":
+                await serve_v2(settings, db, gateway)
+            else:
+                await gateway.serve()
     finally:
         await db.close()
+
+
+async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
+    """Serve the v2 run lanes and keyed jobs beside the v1 Gateway's maintenance steps."""
+    signals = PostgresSignals(db.engine.url)
+    host = create_run_host(
+        db,
+        signals,
+        RecordCipher(settings.encryption_key.get_secret_value()),
+        worker_id=gateway.identity,
+    )
+    # Billing, resume and page jobs register their handlers here as their steps land.
+    jobs = JobRunner(db, signals, {}, worker_id=gateway.identity)
+    try:
+        await asyncio.gather(
+            gateway.serve(),
+            host.serve(signals, gateway.stop),
+            jobs.serve(gateway.stop),
+        )
+    finally:
+        await host.close()
+        await signals.close()
 
 
 def main() -> None:
