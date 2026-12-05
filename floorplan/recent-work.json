@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T13:58:12Z",
+  "updatedAt": "2026-12-05T14:00:47Z",
   "tasks": [
+    {
+      "title": "Enforce read-only tool dispatch in the v2 path",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.4",
+      "summary": "Scope tool resolution to the run registry, validate arguments and check the lease before dispatching reads.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/tool_execution.py",
+          "change": "new",
+          "note": "Resolve owned definitions and refuse every external mutation before dispatch."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "Bind the executor to the tool boundary and keep read checkpoints in memory until a hand-back."
+        },
+        {
+          "ref": "tests/test_v2_read_only_dispatch.py",
+          "change": "new",
+          "note": "Cover valid reads, unknown or mismatched routes and both kinds of consequential calls."
+        }
+      ]
+    },
     {
       "title": "Persist v2 turns, questions and replies",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.3",
