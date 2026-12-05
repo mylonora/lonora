@@ -364,6 +364,11 @@ MetaTrader integration added; Pages rendered in the Android app; web, desktop, m
 channels, purchases, email and user computers not ported. Each file that contains prompt text or logic ported from Rakazo
 starts with the line `# Derived from Rakazo (Apache-2.0): <rakazo path>`.
 
+packages/page-kit is vendored from Rakazo's packages/page-kit at the same revision, with the
+page module renamed `lonora/page`, `window.RakazoPage` renamed `window.LonoraPage`, the
+`rakazo-page:` and `__rakazoPage*` names renamed `lonora-page:` and `__lonoraPage*`, `askBot`
+renamed `askAgent`, and the colour tokens taken from Lonora's Android palette.
+
 Rakazo's NOTICE file reads:
 
 ```text
