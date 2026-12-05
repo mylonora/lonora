@@ -31,6 +31,10 @@
     "packages/bus/src/lonora_bus/runtime_events.py": {
       "name": "Runtime events",
       "description": "Holds the runtime's live events."
+    },
+    "packages/bus/src/lonora_bus/v2_events.py": {
+      "name": "v2 event stream",
+      "description": "Streams a user's committed v2 events and content-free change signals, waking on a database notification instead of polling."
     }
   }
 }
