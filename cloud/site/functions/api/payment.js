@@ -1,6 +1,8 @@
-// POST /api/payment {tx}: the signed-in customer sends the id of their USDT (TRC-20) transfer while the
-// account waits for activation. They can correct it until then; one transfer pays for one account.
-import { audit, currentAccount, json, nowIso, rateLimited, readJson, sameOrigin } from "../_lib/core.js";
+// POST /api/payment {tx}: the signed-in customer sends the id of their USDT (TRC-20) transfer for the
+// first month while the account waits for activation (07 §4.10.4). They can correct it until staff
+// decide; one transfer pays once.
+import { currentAccount, json, nowIso, randomToken, rateLimited, readJson, sameOrigin } from "../_lib/core.js";
+import { auditIn, currentConfig } from "../_lib/billing.js";
 import { TX, WAITING, customerPayment } from "../_lib/payment.js";
 
 export async function onRequestPost({ request, env }) {
@@ -12,11 +14,23 @@ export async function onRequestPost({ request, env }) {
   const body = await readJson(request);
   const tx = typeof body?.tx === "string" ? body.tx.trim().toLowerCase().replace(/^0x/, "") : "";
   if (!TX.test(tx)) return json({ ok: false, error: "tx" }, 400);
-  const other = await env.DB.prepare("SELECT account_id FROM payments WHERE tx = ? AND account_id <> ?").bind(tx, account.id).first();
-  if (other) return json({ ok: false, error: "tx_used" }, 409);
-  await env.DB.prepare(
-    "INSERT INTO payments (account_id, tx, submitted_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET tx = excluded.tx, submitted_at = excluded.submitted_at",
-  ).bind(account.id, tx, nowIso()).run();
-  await audit(env, "customer", "payment_submitted", account.id, { tx });
+  const error = env.DB.transaction((db) => {
+    if (db.get("SELECT 1 FROM payments WHERE tx = ? AND NOT (account_id = ? AND kind = 'subscription' AND status = 'submitted')", tx, account.id)) return "tx_used";
+    const now = nowIso();
+    const open = db.get("SELECT id FROM payments WHERE account_id = ? AND kind = 'subscription' AND status = 'submitted' ORDER BY submitted_at DESC LIMIT 1", account.id);
+    if (open) {
+      db.run("UPDATE payments SET tx = ?, submitted_at = ? WHERE id = ?", tx, now, open.id);
+    } else {
+      const config = currentConfig(db);
+      const price = config ? config.subscription.price_usd : db.get("SELECT value FROM settings WHERE key = 'price'")?.value || "";
+      db.run(
+        "INSERT INTO payments (id, account_id, kind, price_usd, months, tx, status, submitted_at) VALUES (?, ?, 'subscription', ?, 1, ?, 'submitted', ?)",
+        randomToken(16), account.id, price, tx, now,
+      );
+    }
+    auditIn(db, "customer", "payment_submitted", account.id, { kind: "subscription", tx }, now);
+    return null;
+  });
+  if (error) return json({ ok: false, error }, 409);
   return json({ ok: true, payment: await customerPayment(env, account) });
 }

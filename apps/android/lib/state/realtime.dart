@@ -40,6 +40,8 @@ class RealtimeController {
         store.dispatch(RealtimeReadyAction());
       },
       onRejected: () => unawaited(_checkSession()),
+      onChange: _changes.add,
+      protocol: protocol,
     );
     _stream.status.addListener(() {
       store.dispatch(_ConnectionAction(_stream.status.value));
@@ -49,13 +51,25 @@ class RealtimeController {
 
   static const fallbackPollEvery = Duration(seconds: 15);
 
+  /// The feed protocol this build asks for: 1 (default) until the v2 engine ships;
+  /// `--dart-define=LONORA_EVENTS_PROTOCOL=2` asks for protocol 2.
+  static const protocol = int.fromEnvironment(
+    'LONORA_EVENTS_PROTOCOL',
+    defaultValue: 1,
+  );
+
   final Store<AppState> store;
   late final EventStream _stream;
   final StreamController<LonoraEvent> _events = StreamController.broadcast();
+  final StreamController<String> _changes = StreamController.broadcast();
   Timer? _fallbackPoll;
   bool _polling = false;
 
   Stream<LonoraEvent> get events => _events.stream;
+
+  /// Protocol 2 `change` kinds (`pages`, `routines`, `memory`, `preferences`, `artifacts`,
+  /// `billing`): the screen showing that kind re-reads its API.
+  Stream<String> get changes => _changes.stream;
   StreamStatus get status => _stream.status.value;
 
   /// Opens the feed for [server]. A remote plain-http server is never contacted (the bearer
@@ -182,6 +196,9 @@ class ApplyEventAction extends AppAction {
     final e = event;
     final kind = e.kind;
     var next = state;
+
+    // Protocol 2 kinds are the v2 engine's: until their reducer lands, re-read the snapshots.
+    if (e.protocol == 2) return _refetch(next, e);
 
     if (kind == 'message.created' || kind == 'message.updated') {
       final message = Message.fromJson(e.payload);
@@ -352,8 +369,12 @@ class ApplyEventAction extends AppAction {
     }
 
     // Everything else: refetch the affected snapshots (debounced).
+    return _refetch(next, e);
+  }
+
+  AppState? _refetch(AppState s, LonoraEvent e) {
     _scheduleShell();
-    if (e.threadId != null && next.threads[e.threadId!]?.loaded == true) {
+    if (e.threadId != null && s.threads[e.threadId!]?.loaded == true) {
       _scheduleThread(e.threadId!);
     }
     return null;

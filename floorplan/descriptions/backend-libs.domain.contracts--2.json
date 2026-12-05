@@ -123,6 +123,10 @@
     "packages/contracts/src/lonora_contracts/agent_runtime.py": {
       "name": "Runtime events",
       "description": "The internal v2 runtime event, usage, checkpoint and connector tool contracts."
+    },
+    "packages/contracts/src/lonora_contracts/pages.py": {
+      "name": "Page limits",
+      "description": "The page size limit the server shares with the page kit."
     }
   }
 }

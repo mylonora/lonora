@@ -127,6 +127,10 @@
     "packages/agent-runtime/src/lonora_agent/computer/homes.py": {
       "name": "Saved home folders",
       "description": "Seals an agent's home folder before storing it, keeps a few earlier saves, and restores the latest when a computer is replaced."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/checker.py": {
+      "name": "Page checker",
+      "description": "Runs the page check in a long-lived Node process and restarts it once if it stops answering."
     }
   }
 }
