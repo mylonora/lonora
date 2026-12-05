@@ -447,8 +447,6 @@ class RunRow(Base):
     result: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # 0204: set on every v2 run, never on a v1 one; v1 claims leave v2 runs alone.
-    client_nonce: Mapped[str | None] = mapped_column(Text)
 
 
 class SteeringRow(Base):
@@ -486,8 +484,6 @@ class EventRow(Base):
     kind: Mapped[str] = mapped_column(String(80))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # 0213: the v2 delivery order; written beside the payload key until v1 is retired.
-    public_cursor: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class AgentToolUsageRow(Base):

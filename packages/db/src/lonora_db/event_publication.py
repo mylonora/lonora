@@ -51,10 +51,16 @@ async def publish_committed(session: AsyncSession, force: bool = False) -> None:
         )
     ).all()
     cursor = int(state.get("last", maximum))
+    assigned: list[dict[str, int]] = []
     for row in rows:
         cursor += 1
         row.payload = {**row.payload, PUBLIC_CURSOR: cursor}
-        row.public_cursor = cursor
+        assigned.append({"public": cursor, "event": row.cursor})
+    if assigned and session.get_bind().dialect.name == "postgresql":
+        # 0213's column stays unmapped, like every expand column, so older revisions still load.
+        await session.execute(
+            text("UPDATE ln_events SET public_cursor = :public WHERE cursor = :event"), assigned
+        )
     counter.payload = {
         "last": cursor,
         "primary_max": maximum,
