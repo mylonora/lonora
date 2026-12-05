@@ -44,7 +44,7 @@ class ModelCallObserver(Protocol):
     async def after_call(self, call: ModelCall, usage: Usage | None, *, stopped: bool) -> None: ...
 
 
-PrepareContext = Callable[[LlmContext, ModelInfo], LlmContext]
+PrepareContext = Callable[[LlmContext, ModelInfo, StreamOptions], LlmContext]
 
 
 async def observed_stream(
@@ -58,6 +58,7 @@ async def observed_stream(
     kind: UsageOperationKind,
     observer: ModelCallObserver | None,
     prepare_context: PrepareContext | None = None,
+    on_usage: Callable[[Usage], None] | None = None,
 ) -> AsyncIterator[AssistantMessageEvent]:
     if options.signal.is_set():
         raise asyncio.CancelledError
@@ -66,7 +67,7 @@ async def observed_stream(
         retention = "short"
     if retention in ("short", "long") and model.api not in _CACHE_APIS:
         raise ModelError("The selected model API does not support cache retention")
-    prepared = prepare_context(context, model) if prepare_context else context
+    prepared = prepare_context(context, model, options) if prepare_context else context
     call = ModelCall(
         str(uuid4()), run_id, namespace, kind, model, prepared, options.max_tokens, retention
     )
@@ -90,9 +91,12 @@ async def observed_stream(
         async with open_stream(source):
             async for event in source:
                 usage = event.partial.usage
-                if isinstance(event, (StreamDone, StreamError)) and observer is not None:
-                    settled = True
-                    await observer.after_call(call, usage, stopped=event.reason == "aborted")
+                if isinstance(event, (StreamDone, StreamError)):
+                    if on_usage is not None:
+                        on_usage(usage)
+                    if observer is not None:
+                        settled = True
+                        await observer.after_call(call, usage, stopped=event.reason == "aborted")
                 yield event
     finally:
         if observer is not None and not settled:
