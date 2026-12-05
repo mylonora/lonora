@@ -1,6 +1,18 @@
 {
-  "updatedAt": "2026-12-04T19:26:13Z",
+  "updatedAt": "2026-12-04T19:28:53Z",
   "tasks": [
+    {
+      "title": "Expand integrations and computers",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.9",
+      "summary": "Adds scoped MCP, integration, computer and artifact storage. Legacy secret ciphertext stays intact.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0211_tools_computer.py",
+          "change": "new",
+          "note": "Adds scoped MCP, integration, computer and artifact storage. Legacy secret ciphertext stays intact."
+        }
+      ]
+    },
     {
       "title": "Expand installation billing",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 1.8",

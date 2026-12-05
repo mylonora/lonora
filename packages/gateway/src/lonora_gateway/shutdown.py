@@ -26,21 +26,22 @@ async def drain(
 ) -> None:
     """Wait for ``tasks``; past ``grace_seconds``, cancel those still running.
 
-    A task in ``effects`` (a worker inside a call that is not read-only, from
-    ``before_effect`` until its result is checkpointed) is never cancelled there: the call
-    ends within its own deadline and its Run then hands back at the next boundary. Only
-    ``deadline_seconds``, the shutdown deadline, cancels whatever is still left.
+    A worker observed in an effect gets through the next Run hand-back boundary.
+    The hand-back persists separately from the effect checkpoint. The shutdown
+    deadline still bounds the wait for every worker.
     """
     if not tasks:
         return
     clock = asyncio.get_running_loop().time
     deadline = clock() + deadline_seconds
+    protected = {task for task in tasks if task in effects}
     _, pending = await asyncio.wait(tasks, timeout=grace_seconds)
     cancelled: set[asyncio.Task[None]] = set()
     while pending:
         last = clock() >= deadline
+        protected.update(task for task in pending if task in effects)
         for task in pending - cancelled:
-            if last or task not in effects:
+            if last or task not in protected:
                 task.cancel()
                 cancelled.add(task)
         if last:
