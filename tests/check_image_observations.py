@@ -13,8 +13,8 @@ from typing import Any
 from check_streaming import Fixture
 from lonora_adapter_kit.types import ModelMessage, ModelReply, ToolCall, ToolDefinition
 from lonora_agent.context.image_observations import prepare_image_observations
-from lonora_agent.runtime import AgentRuntime
 from lonora_agent.tool_loop import execute_tool_loop, persist
+from lonora_agent.v1_runtime import AgentRuntime
 from lonora_contracts.model_routing import Capability, ModelSelection
 from lonora_core.user_error import LonoraError
 from lonora_db.schema import RunRow

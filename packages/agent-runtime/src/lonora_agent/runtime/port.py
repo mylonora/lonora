@@ -1,0 +1,112 @@
+# Derived from Rakazo (Apache-2.0): packages/adapter-kit/src/interfaces.ts
+# Derived from Rakazo (Apache-2.0): packages/adapter-kit/src/types.ts
+"""The only interface run orchestration needs from the v2 runtime."""
+
+import asyncio
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import aclosing
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+from lonora_contracts.agent_messages import ImageContent, ModelMessageContract
+from lonora_contracts.agent_runtime import (
+    ConnectorTool,
+    RuntimeEvent,
+    TurnCheckpoint,
+    UsageOperationKind,
+)
+from lonora_contracts.model_stream import ModelInfo
+from pydantic import ConfigDict, Field
+
+from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
+from .history import HistoryItem, TurnTranscript
+
+
+@dataclass(frozen=True)
+class RuntimeDescriptor:
+    id: str
+    capabilities: frozenset[str]
+
+
+@dataclass(frozen=True)
+class AgentRunModel(ModelInfo):
+    base_url: str | None = None
+    credential_ref: str | None = None
+    offering_id: str | None = None
+    config_version: int | None = None
+    thinking_level: str | None = None
+    max_tokens: int = 4096
+    context_window: int = 32_768
+    max_images_per_prompt: int | None = None
+
+
+@dataclass(frozen=True)
+class ToolRoute:
+    connector: str
+    via_use_tool: bool = False
+
+
+@dataclass(frozen=True)
+class SteeringItem:
+    id: str
+    text: str
+    origin: str
+
+
+ToolDispatch = Callable[[str, ToolArgs, str, ToolRoute, ToolUpdate], Awaitable[AgentToolResult]]
+SaveCheckpoint = Callable[[Callable[[], TurnCheckpoint], str, bool], Awaitable[None]]
+SaveTranscript = Callable[[TurnTranscript], Awaitable[None]]
+ClaimSteering = Callable[[frozenset[str]], Awaitable[Sequence[SteeringItem]]]
+
+
+class AgentRunRequest(ModelMessageContract):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    space_id: str
+    agent_id: str
+    thread_id: str
+    run_id: str
+    source_message_id: str | None = None
+    usage_operation_kind: UsageOperationKind = "answer"
+    agent_namespace: str = "main"
+    prompt: str = Field(repr=False)
+    prompt_speaker: str | None = None
+    instructions: str = Field(repr=False)
+    history: list[HistoryItem] = Field(default_factory=list[HistoryItem], repr=False)
+    current_turn_images: list[ImageContent] = Field(default_factory=list[ImageContent], repr=False)
+    context_strategy: Literal["current", "retrieval", "snapshots", "cache-aware"] = "retrieval"
+    tools: list[ConnectorTool] = Field(default_factory=list[ConnectorTool])
+    execute_tool: ToolDispatch | None = Field(default=None, exclude=True, repr=False)
+    model: AgentRunModel
+    turn_checkpoint: TurnCheckpoint | None = Field(default=None, repr=False)
+    on_checkpoint: SaveCheckpoint | None = Field(default=None, exclude=True, repr=False)
+    yield_signal: asyncio.Event = Field(default_factory=asyncio.Event, exclude=True, repr=False)
+    resume_tool_result: AgentToolResult | None = Field(default=None, repr=False)
+    on_transcript: SaveTranscript | None = Field(default=None, exclude=True, repr=False)
+    claim_steering: ClaimSteering | None = Field(default=None, exclude=True, repr=False)
+    allow_silent_empty: bool = False
+    empty_response_text: str | None = None
+    can_message_user: bool = True
+
+
+class RuntimeIterator(Protocol):
+    def __aiter__(self) -> AsyncIterator[RuntimeEvent]: ...
+    async def __anext__(self) -> RuntimeEvent: ...
+    async def aclose(self) -> None: ...
+
+
+class AgentRuntime(Protocol):
+    def describe(self) -> RuntimeDescriptor: ...
+    def run(self, request: AgentRunRequest, *, signal: asyncio.Event) -> RuntimeIterator: ...
+    async def abort(self, run_id: str) -> None: ...
+
+
+async def with_runtime_cleanup(
+    events: RuntimeIterator, abort_event: asyncio.Event
+) -> AsyncGenerator[RuntimeEvent, None]:
+    async with aclosing(events):
+        try:
+            async for event in events:
+                yield event
+        finally:
+            abort_event.set()
