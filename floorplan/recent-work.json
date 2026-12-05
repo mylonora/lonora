@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T00:39:59Z",
+  "updatedAt": "2026-12-05T00:49:25Z",
   "tasks": [
+    {
+      "title": "Compose model stream recovery and observation",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.4",
+      "summary": "Recover model attempts before publication and observe each attempt with stable call, stream and tool identities.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/fallback.py",
+          "change": "new",
+          "note": "Per-attempt buffering, recovery and configured fallback."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/reliable.py",
+          "change": "new",
+          "note": "Separate response and idle deadlines."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/observed.py",
+          "change": "new",
+          "note": "Reserve, identify and settle each attempt through the meter port."
+        }
+      ]
+    },
     {
       "title": "Bridge the engine to the v2 runtime port",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.3",

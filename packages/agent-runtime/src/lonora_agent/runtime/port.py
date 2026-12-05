@@ -20,6 +20,7 @@ from pydantic import ConfigDict, Field
 
 from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
 from .history import HistoryItem, TurnTranscript
+from .stream.observed import ModelCallObserver
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,12 @@ class AgentRunModel(ModelInfo):
     max_tokens: int = 4096
     context_window: int = 32_768
     max_images_per_prompt: int | None = None
+    reasoning: bool = False
+
+
+@dataclass(frozen=True)
+class ModelRef:
+    offering_id: str
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,8 @@ ToolDispatch = Callable[[str, ToolArgs, str, ToolRoute, ToolUpdate], Awaitable[A
 SaveCheckpoint = Callable[[Callable[[], TurnCheckpoint], str, bool], Awaitable[None]]
 SaveTranscript = Callable[[TurnTranscript], Awaitable[None]]
 ClaimSteering = Callable[[frozenset[str]], Awaitable[Sequence[SteeringItem]]]
+ResolveModel = Callable[[ModelRef], Awaitable[AgentRunModel | None]]
+ModelChanged = Callable[[str, str], Awaitable[None]]
 
 
 class AgentRunRequest(ModelMessageContract):
@@ -78,6 +87,10 @@ class AgentRunRequest(ModelMessageContract):
     tools: list[ConnectorTool] = Field(default_factory=list[ConnectorTool])
     execute_tool: ToolDispatch | None = Field(default=None, exclude=True, repr=False)
     model: AgentRunModel
+    fallback_models: list[ModelRef] = Field(default_factory=list[ModelRef])
+    resolve_fallback_model: ResolveModel | None = Field(default=None, exclude=True, repr=False)
+    on_model_change: ModelChanged | None = Field(default=None, exclude=True, repr=False)
+    call_observer: ModelCallObserver | None = Field(default=None, exclude=True, repr=False)
     turn_checkpoint: TurnCheckpoint | None = Field(default=None, repr=False)
     on_checkpoint: SaveCheckpoint | None = Field(default=None, exclude=True, repr=False)
     yield_signal: asyncio.Event = Field(default_factory=asyncio.Event, exclude=True, repr=False)
