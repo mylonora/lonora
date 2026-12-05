@@ -1,10 +1,11 @@
 """Provider stream types shared by the engine and wire transports."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
+from .agent_errors import ModelError
 from .agent_messages import AssistantMessage, Message, ToolCall
 
 
@@ -27,6 +28,14 @@ class StreamOptions:
     session_id: str
     reasoning: str | None = None
     api_key: str | None = field(default=None, repr=False, compare=False)
+    max_tokens: int | None = None
+    connect_timeout_s: float = 30
+    header_timeout_s: float = 120
+    max_retries: int = 0
+    cache_retention: Literal["off", "short", "long"] | None = None
+    on_response_headers: Callable[[int], None] | None = field(default=None, repr=False)
+    on_activity: Callable[[], None] | None = field(default=None, repr=False)
+    on_request_id: Callable[[str], Awaitable[None]] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -70,6 +79,12 @@ class StreamDone:
 class StreamError:
     reason: Literal["aborted", "error"]
     error: AssistantMessage
+    cause: ModelError | None = field(default=None, repr=False, compare=False)
+    status_code: int | None = None
+    code: str | None = None
+    context_window: int | None = None
+    output_limit: int | None = None
+    reasoning_levels: tuple[str, ...] = ()
     type: Literal["error"] = field(init=False, default="error")
 
     @property
