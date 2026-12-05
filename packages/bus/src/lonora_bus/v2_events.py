@@ -47,7 +47,7 @@ def _forward(row: Any) -> bool:
 
 
 async def current_v2_cursor(session: AsyncSession, user_id: str) -> int:
-    await publish_committed(session, with_public_column=True)
+    await publish_committed(session)
     return int(
         await session.scalar(
             text("""SELECT coalesce(max(e.public_cursor), 0)
@@ -61,7 +61,7 @@ async def current_v2_cursor(session: AsyncSession, user_id: str) -> int:
 
 async def _batch(db: Database, user_id: str, cursor: int) -> tuple[frozenset[str], list[Any]]:
     async with db.sessions() as session:
-        await publish_committed(session, with_public_column=True)
+        await publish_committed(session)
         spaces = frozenset(
             await session.scalars(
                 text("SELECT space_id FROM ln_space_members WHERE user_id = :user_id"),
