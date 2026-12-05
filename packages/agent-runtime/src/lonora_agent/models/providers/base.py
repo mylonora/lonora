@@ -46,6 +46,7 @@ Stop = Literal["stop", "length", "tool_use"]
 BlockKey = tuple[int, int]
 _ENV = re.compile(r"LONORA_PROVIDER_KEY_[A-Z0-9_]{1,40}\Z")
 _CALL_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
+_PROVIDER_REFERENCE = re.compile(r"[A-Za-z0-9._:/-]{1,256}")
 _MAX_ERROR_BYTES = 16_384
 _MAX_EVENT_BYTES = 1_000_000
 _CONTEXT_LIMIT = re.compile(
@@ -277,6 +278,13 @@ async def sse(response: httpx.Response, options: StreamOptions) -> AsyncIterator
         yield None if payload == "[DONE]" else as_dict(json.loads(payload))
 
 
+def _provider_reference(value: object, key: str | None) -> str | None:
+    reference = as_text(value)
+    if not _PROVIDER_REFERENCE.fullmatch(reference) or (key and key in reference):
+        return None
+    return reference
+
+
 def failure(
     assembly: MessageAssembly,
     options: StreamOptions,
@@ -291,12 +299,13 @@ def failure(
     reason = "aborted" if options.signal.is_set() else "error"
     fields = fields or {}
     details = as_dict(fields.get("error")) or fields
-    code = as_text(details.get("code")) or as_text(details.get("type")) or None
+    code = _provider_reference(details.get("code"), options.api_key) or _provider_reference(
+        details.get("type"), options.api_key
+    )
     context_limit = _CONTEXT_LIMIT.search(message)
     affordable = _AFFORDABLE.search(message)
-    levels = tuple(
-        level for level in as_list(details.get("supported_efforts")) if isinstance(level, str)
-    )
+    supported_efforts = as_list(details.get("supported_efforts"))
+    levels = tuple(level for level in _EFFORTS if level in supported_efforts)
     if not levels and as_text(details.get("param")) in {"reasoning_effort", "reasoning.effort"}:
         supported = re.split(
             r"supported (?:values|efforts)\s*(?:are)?:?", message, flags=re.IGNORECASE
@@ -389,7 +398,9 @@ class HttpProvider:
                 if options.on_response_headers:
                     options.on_response_headers(response.status_code)
                 if options.on_request_id and (
-                    identifier := response.headers.get(self.request_id_header)
+                    identifier := _provider_reference(
+                        response.headers.get(self.request_id_header), options.api_key
+                    )
                 ):
                     await options.on_request_id(identifier)
                 if not response.is_success:
