@@ -23,6 +23,7 @@ CHECKS = (
     "check_v2_run_creation.py",
     "check_v2_run_claim.py",
     "check_v2_run_executor.py",
+    "check_v2_event_stream.py",
     "check_model_context.py",
     "check_event_query_plans.py",
     "check_input_requests.py",
