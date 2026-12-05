@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-05T00:59:22Z",
+  "updatedAt": "2026-12-05T01:10:49Z",
   "tasks": [
+    {
+      "title": "Prepare stable v2 context and meter compaction",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.6",
+      "summary": "Reuse the prior model context prefix, protect active exchanges and save compaction through the same metered runtime.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/context_policy.py",
+          "change": "new",
+          "note": "Per-call context selection, cache accounting and signed reasoning boundaries."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/compaction.py",
+          "change": "new",
+          "note": "Bounded metered history summaries and versioned writes."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/thinking_activity.py",
+          "change": "changed",
+          "note": "Keep fragmented leading think tags in private provider frames."
+        }
+      ]
+    },
     {
       "title": "Apply tool and reply policies in the v2 runtime",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 2.5",
