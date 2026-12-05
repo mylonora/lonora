@@ -152,3 +152,52 @@ async def test_quiet_native_stream_pings_on_schedule_without_a_cursor(
     # A ping is never an event: it has no cursor, so a client cursor cannot move on it.
     assert [frame["cursor"] for frame in socket.sent if frame != ping] == [5, 6]
     assert not socket.closed
+
+
+@pytest.mark.asyncio
+async def test_protocol_two_streams_v2_frames_on_the_v2_engine(monkeypatch: pytest.MonkeyPatch):
+    socket = Socket({"protocol": 2, "token": "test-session", "cursor": 0, "live": True})
+    socket.app.state.runtime.settings.engine = "v2"
+    socket.app.state.runtime.signals = "signals"
+
+    async def authorize(_session: Any, _token: str | None):
+        return SimpleNamespace(id="owner")
+
+    async def baseline(_session: Any, owner: str) -> int:
+        assert owner == "owner"
+        return 7
+
+    async def source(
+        _db: Any, signals: Any, owner: str, after: int
+    ) -> AsyncGenerator[dict[str, Any], None]:
+        assert (signals, owner, after) == ("signals", "owner", 7)
+        yield {"type": "change", "change": "memory"}
+
+    async def guarded(
+        _socket: WebSocket, _token: str | None, sender: Callable[[], Awaitable[None]]
+    ) -> None:
+        await sender()
+
+    monkeypatch.setattr(events, "read_session", authorize)
+    monkeypatch.setattr(events, "current_v2_cursor", baseline)
+    monkeypatch.setattr(events, "stream_v2_events", source)
+    monkeypatch.setattr(events, "guarded_stream", guarded)
+    await events.events(cast(WebSocket, socket))
+    assert socket.sent == [
+        {"type": "ready", "cursor": 7, "protocol": 2},
+        {"type": "change", "change": "memory"},
+    ]
+    assert not socket.closed
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "protocol,engine", [(2, "v1"), (3, "v2"), ("2", "v2"), (True, "v2"), (None, "v2")]
+)
+async def test_unavailable_or_invalid_protocol_closes_before_subscription(
+    protocol: Any, engine: str
+):
+    socket = Socket({"protocol": protocol, "token": "test-session", "cursor": 0})
+    socket.app.state.runtime.settings.engine = engine
+    await events.events(cast(WebSocket, socket))
+    assert socket.closed == [1008] and socket.sent == []

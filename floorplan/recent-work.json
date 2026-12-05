@@ -34,6 +34,38 @@
       ]
     },
     {
+      "title": "Stream v2 events over WebSocket protocol 2",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.5",
+      "summary": "Events keep their per-thread order and a global delivery order; a v2 socket wakes on a database notification and sends event and change frames.",
+      "items": [
+        {
+          "ref": "packages/bus/src/lonora_bus/v2_events.py",
+          "change": "new",
+          "note": "Read committed events through space membership, filter helper and background threads, and send change frames."
+        },
+        {
+          "ref": "packages/db/src/lonora_db/event_publication.py",
+          "change": "new",
+          "note": "Write the delivery order to the new column beside the legacy payload key."
+        },
+        {
+          "ref": "packages/db/migrations/versions/0213_event_publication.py",
+          "change": "new",
+          "note": "Add the public cursor column, its indexes and the commit-time signal."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/websocket/events.py",
+          "change": "changed",
+          "note": "Negotiate protocol 2 on the v2 engine and keep protocol 1 as the default."
+        },
+        {
+          "ref": "tests/check_v2_event_stream.py",
+          "change": "new",
+          "note": "Cover late commits, private helper threads, change frames, listener reconnect and stale lease refusals."
+        }
+      ]
+    },
+    {
       "title": "Enforce read-only tool dispatch in the v2 path",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 3.4",
       "summary": "Scope tool resolution to the run registry, validate arguments and check the lease before dispatching reads.",

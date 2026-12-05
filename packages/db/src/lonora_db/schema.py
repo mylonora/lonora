@@ -17,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, Unmapped, mapped_column, unmapped_column
 
 
 class Base(DeclarativeBase):
@@ -484,6 +484,9 @@ class EventRow(Base):
     kind: Mapped[str] = mapped_column(String(80))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # 0213: the v2 delivery order. In the table but unmapped, so the ORM never names it to an
+    # older revision's schema; event_publication writes it with SQL.
+    public_cursor: Unmapped[int | None] = unmapped_column(BigInteger)
 
 
 class AgentToolUsageRow(Base):

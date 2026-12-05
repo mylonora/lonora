@@ -171,6 +171,10 @@
     "packages/db/src/lonora_db/provider_holds.py": {
       "name": "Provider holds",
       "description": "Keeps the reset and account revision for a model at its provider limit."
+    },
+    "packages/db/src/lonora_db/event_publication.py": {
+      "name": "Event publication",
+      "description": "Gives committed events their delivery order, so an event that commits late never falls behind a reader."
     }
   }
 }
