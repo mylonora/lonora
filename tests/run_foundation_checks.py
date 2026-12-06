@@ -40,6 +40,7 @@ CHECKS = (
     "check_v2_watches.py",
     "check_v2_work.py",
     "check_v2_agents.py",
+    "check_v2_hold.py",
     "check_v2_trade_duplicates.py",
     "check_v2_event_stream.py",
     "check_v2_jobs.py",

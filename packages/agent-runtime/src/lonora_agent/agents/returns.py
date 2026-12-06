@@ -178,6 +178,11 @@ async def return_agent_message_outcome(session: AsyncSession, run: Any) -> None:
     """Return a request's final reply to the requester once, as a `result`."""
     source = await received_block(session, run.id)
     if source is None or source.get("intent") not in ASKS:
+        # Nothing to return; claimed so the pending pass stops looking at it.
+        await session.execute(
+            text("UPDATE ln_runs SET outcome_returned_at = now() WHERE id = :id"),
+            {"id": run.id},
+        )
         return
     completed = run.status == "completed"
     if completed and await current_billing_hold(session) is not None:
