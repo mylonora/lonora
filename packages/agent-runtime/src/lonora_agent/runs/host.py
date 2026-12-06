@@ -8,7 +8,6 @@ from datetime import datetime
 from typing import Any
 
 from lonora_bus.signals import PostgresSignals
-from lonora_contracts.agent_errors import AccountModelError
 from lonora_contracts.agent_runtime import ConnectorTool
 from lonora_db.client import Database
 from lonora_security.envelope import RecordCipher
@@ -29,18 +28,14 @@ from ..models.credits.admission import admit_run
 from ..models.providers.registry import ProviderRegistry
 from ..notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
 from ..runtime.pi_runtime import PiAgentRuntime
-from ..runtime.port import AgentRunRequest, AgentRuntime, ToolAudit
+from ..runtime.port import AgentRuntime, ToolAudit
+from .assembly import RunAssembly
 from .claim import Claim, cancel_run_locked, lock_run_thread
 from .executor import AdmitRun, AuthorizeRun, PrepareRun, RunExecutor
 from .pause import expire_approval_card
 from .recovery import RunStarter, reconcile_runs, watch_ready_runs
 from .service import start_after_commit
 from .tool_execution import Authorize
-
-
-async def model_not_configured(claim: Claim) -> AgentRunRequest:
-    # Run assembly arrives with the system prompt (5.1) and the billing config (5.x).
-    raise AccountModelError("No model is configured for this installation")
 
 
 def billing_admission(db: Database) -> AdmitRun:
@@ -133,7 +128,7 @@ def create_run_host(
     cipher: RecordCipher,
     *,
     worker_id: str,
-    prepare: PrepareRun = model_not_configured,
+    prepare: PrepareRun | None = None,
     runtime: AgentRuntime | None = None,
 ) -> RunHost:
     registry = ProviderRegistry()
@@ -149,7 +144,7 @@ def create_run_host(
         runtime or PiAgentRuntime(registry.stream),
         cipher,
         worker_id=worker_id,
-        prepare=prepare,
+        prepare=prepare or RunAssembly(db, cipher).prepare,
         start_local=start_local,
         admit=billing_admission(db),
         authorize=approval_gate(db),

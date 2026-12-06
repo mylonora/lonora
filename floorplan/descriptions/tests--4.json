@@ -167,6 +167,10 @@
     "tests/check_billing_hold.py": {
       "name": "Billing hold checks",
       "description": "Hold set by a sync, queued and slipped-through runs cancelled with notices, refused Allow and applied Deny, a run failed at its reservation, and clearing only on new money."
+    },
+    "tests/check_v2_chat.py": {
+      "name": "v2 chat end to end",
+      "description": "A message over HTTP under v2 starts a run the Worker host assembles; the scripted model writes memory and replies, each call is charged, and the next turn sees the history."
     }
   }
 }
