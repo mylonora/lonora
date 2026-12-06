@@ -175,6 +175,10 @@
     "packages/trading/src/lonora_trading/limits.py": {
       "name": "Owner trading limits",
       "description": "The limits the owner can set on each trading account (order size, open size, symbols, daily loss): stored per space, read fresh before every agent order, never applied to the owner's own orders or to closing and protecting positions."
+    },
+    "packages/trading/src/lonora_trading/receipts.py": {
+      "name": "Uncertain trade outcomes",
+      "description": "Finds out what happened to trade operations a run may already have sent, by reading the journal and the broker, and never sends them again."
     }
   }
 }
