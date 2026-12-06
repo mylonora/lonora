@@ -575,6 +575,14 @@
     "packages/agent-runtime/src/lonora_agent/pages/ask.py": {
       "name": "Page asks",
       "description": "A page's question to its agent: the chat it goes to, the busy check for someone else's run, the run that answers it, and an NDJSON stream of working heartbeats and the answer, following the run through event notifications."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/apps.py": {
+      "name": "Page apps",
+      "description": "Home-screen page apps: install with an lnpa_ token (hash stored, at most 50 per person, abilities limited to the version's and ask only for the owner), opening marks it used, removal, and the page.app_unused job that removes an app never opened within an hour."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/mcp_app.py": {
+      "name": "MCP app documents",
+      "description": "The app block's shell and app documents: declared connect and resource domains cleaned (public https only, no IP literals, internal, broker, venue or excluded hosts, at most 32), one CSP for shell and app, the app in a srcdoc frame sandboxed to scripts and forms, and a relay script that answers nothing itself."
     }
   }
 }

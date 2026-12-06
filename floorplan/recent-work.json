@@ -2,6 +2,43 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Page apps and MCP app documents (7.8 part 2)",
+      "request": "Plan step 7.8: page-app tokens and the app block shell.",
+      "summary": "A page can be added to the home screen: the server issues an lnpa_ token, marks the app used when the page is opened with it, and removes apps never opened within an hour. The app block's shell and app documents are built here as the template the Android host mirrors, with CSP domains cleaned of broker, venue, internal and IP hosts.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/apps.py",
+          "change": "added",
+          "note": "page apps"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/mcp_app.py",
+          "change": "added",
+          "note": "app block documents"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/pages.py",
+          "change": "changed",
+          "note": "app install, open and removal"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "page.app_unused job"
+        },
+        {
+          "ref": "tests/test_mcp_app.py",
+          "change": "added",
+          "note": "P-7 app checks"
+        },
+        {
+          "ref": "tests/check_v2_page_routes.py",
+          "change": "changed",
+          "note": "page apps"
+        }
+      ]
+    },
+    {
       "title": "Pages API and link viewer (7.8 part 1)",
       "request": "Plan step 7.8: page routes and the link viewer.",
       "summary": "The owner's pages are served over /api/pages with rename, visibility, pin, state, pictures and removal. A page's ask sends the question to its agent's chat and streams the answer. Shared pages open at /p/<slug>-<token> in a sandboxed viewer with no-store, noindex headers, and the page runtime is served with an ETag. Runs steered by a page ask start tainted.",

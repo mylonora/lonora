@@ -131,6 +131,10 @@
     "tests/test_page_viewer.py": {
       "name": "Page viewer unit tests",
       "description": "The viewer document's flags, bottom inset and script escaping, and the bridge parsers refusing bad links, long text and malformed anchors."
+    },
+    "tests/test_mcp_app.py": {
+      "name": "MCP app document tests",
+      "description": "P-7: app CSP domains exclude broker hosts, IP literals, internal and excluded hosts and cap at 32; the shell sandboxes the frame without same-origin and offers no tools/call."
     }
   }
 }
