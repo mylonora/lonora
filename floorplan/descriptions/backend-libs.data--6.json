@@ -83,6 +83,10 @@
     "packages/db/migrations/versions/0214_worker_jobs.py": {
       "name": "Worker job index migration",
       "description": "Adds the partial index the Worker uses to find queued and running keyed jobs among stored receipts."
+    },
+    "packages/db/migrations/versions/0215_effect_card_facts.py": {
+      "name": "Approval card facts migration",
+      "description": "Adds the column where a recorded tool effect keeps the facts its approval card showed: the quote and the positions the person approved."
     }
   }
 }

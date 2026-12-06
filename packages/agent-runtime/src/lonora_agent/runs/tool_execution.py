@@ -1,7 +1,7 @@
 """Resolve v2 tool calls against the run registry; consequential ones go through the ledger."""
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from lonora_contracts.agent_messages import TextContent, ToolCall, VisibleContent
@@ -29,7 +29,14 @@ from ..prompts.runtime_prompt import (
     WAITING_FOR_APPROVAL,
     uncertain_result,
 )
-from ..runtime.port import AgentRunRequest, ToolDispatch, ToolOutcome, ToolRoute
+from ..runtime.port import (
+    AgentRunRequest,
+    ClaimedEffect,
+    SummarizeCall,
+    ToolDispatch,
+    ToolOutcome,
+    ToolRoute,
+)
 from .claim import require_active_lease
 
 # The approval gate decides a new consequential call: an approval source, a card, or a refusal.
@@ -64,6 +71,7 @@ class EffectLedger:
     lease: Lease
     space_id: str
     occurrences: effects.OccurrenceCounter = field(default_factory=effects.OccurrenceCounter)
+    summarize: SummarizeCall | None = None
 
     async def execute(
         self,
@@ -71,21 +79,25 @@ class EffectLedger:
         args: ToolArgs,
         execution_id: str,
         authorize: Authorize,
-        run: Callable[[], Awaitable[AgentToolResult | ToolOutcome]],
+        run: Callable[[ClaimedEffect], Awaitable[AgentToolResult | ToolOutcome]],
     ) -> AgentToolResult | ToolOutcome:
         run_id = self.lease.run_id
         occurrence = self.occurrences.next(definition.name, args)
+        key = effects.effect_key(run_id, definition.name, args, occurrence)
         async with self.db.sessions.begin() as session:
             await require_active_lease(session, self.lease)
-            known = await effects.find_effect(
-                session, effects.effect_key(run_id, definition.name, args, occurrence)
-            )
+            known = await effects.find_effect(session, key)
         decision: GateDecision | None = None
         # Only a new call is gated: an answered card or an earlier attempt already decided.
         if known is None or effects.resolve_duplicate(known) in ("execute", "paused"):
             decision = await authorize(definition, args)
             if not isinstance(decision, (str, AskApproval)):
                 return decision
+        card = (
+            await self.summarize(definition, args, key)
+            if isinstance(decision, AskApproval) and self.summarize is not None
+            else None
+        )
         async with self.db.sessions.begin() as session:
             await require_active_lease(session, self.lease)
             row = await effects.record_effect(
@@ -104,22 +116,26 @@ class EffectLedger:
             if action == "refuse":
                 return _restored(row.result) if row.result else _refused(DENIED_ACTION_ERROR)
             if action in ("execute", "paused") and isinstance(decision, AskApproval):
-                ask = approval_ask(execution_id, row.id, definition, args, decision)
+                if card is not None and card.facts is not None:
+                    await effects.save_card_facts(session, row.id, card.facts)
+                ask = approval_ask(execution_id, row.id, definition, args, decision, card)
                 return ToolOutcome(_refused(WAITING_FOR_APPROVAL), paused=True, ask=ask)
-            claimed = False
+            claimed: ClaimedEffect | None = None
             if action in ("execute", "paused") and isinstance(decision, str):
-                claimed = await effects.claim_intended(
-                    session, row.id, lease=self.lease, source=decision
-                )
+                if await effects.claim_intended(session, row.id, lease=self.lease, source=decision):
+                    claimed = ClaimedEffect(row.key, decision)
             elif action == "claim_approved":
-                claimed = await effects.claim_approved(session, row.id, lease=self.lease)
-            if not claimed:
+                if await effects.claim_approved(session, row.id, lease=self.lease):
+                    claimed = ClaimedEffect(
+                        row.key, "person", await effects.card_facts(session, row.id)
+                    )
+            if claimed is None:
                 await effects.mark_uncertain(session, row.id)
                 return _refused(
                     uncertain_result(definition.name, mutates_money=definition.mutates_money)
                 )
         try:
-            outcome = await run()
+            outcome = await run(claimed)
         except BaseException:
             # The call may have reached the outside world: never run it again.
             async with self.db.sessions.begin() as session:
@@ -162,9 +178,10 @@ async def execute_tool(
     except ToolArgumentError:
         return _refused(INVALID_RUN_TOOL_ARGUMENTS)
 
-    async def run() -> AgentToolResult | ToolOutcome:
+    async def run(effect: ClaimedEffect | None = None) -> AgentToolResult | ToolOutcome:
         await before_dispatch()
-        return await dispatch(tool.name, arguments, execution_id, route, update)
+        claimed = route if effect is None else replace(route, effect=effect)
+        return await dispatch(tool.name, arguments, execution_id, claimed, update)
 
     if not consequential:
         return await run()

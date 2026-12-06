@@ -111,6 +111,10 @@
     "tests/legacy_agents.py": {
       "name": "Legacy agents tests",
       "description": "Automatic checks for legacy agents."
+    },
+    "tests/check_v2_trading_door.py": {
+      "name": "New-path trading door checks",
+      "description": "Checks on a test database that agent and owner orders are told apart, that an approved order is sent and recorded with how it was allowed, and that a moved price or a changed position stops it unsent."
     }
   }
 }

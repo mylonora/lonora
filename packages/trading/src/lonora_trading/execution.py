@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from decimal import Decimal
 from typing import Any
 
 from lonora_adapters.brokers.base import BrokerManager
@@ -11,9 +12,12 @@ from lonora_contracts.tasks import TaskState
 from lonora_contracts.trading import (
     IN_PROGRESS_STATUSES,
     TERMINAL_STATUSES,
+    ApprovalFacts,
+    ExecutionOrigin,
     TradeAnnotation,
     TradeRequest,
     TradeResult,
+    target_key,
 )
 from lonora_core.user_error import LonoraError
 from lonora_db.authority_lock import authority_lock
@@ -45,6 +49,39 @@ from .reconciliation import send_lock_key
 from .verification import verify_effect
 
 BROKER_OUTCOMES = frozenset({"confirmed", "failed", "ambiguous"})
+OPENING_ACTIONS = frozenset({"buy", "sell", "buy_limit", "sell_limit", "buy_stop", "sell_stop"})
+
+
+def approval_price_drift(
+    request: TradeRequest,
+    annotation: TradeAnnotation | None,
+    approval: ApprovalFacts | None,
+    current: Any,
+) -> dict[str, Any] | None:
+    """Evidence when a person approved an opening at a quote it has since left (10 §3.4).
+
+    Only a person's approval with a tolerance and the quote the card showed is checked: the
+    side price now (ask for buys, bid for sells) outside reference ± tolerance."""
+    if (
+        approval is None
+        or approval.source != "person"
+        or approval.reference_quote is None
+        or annotation is None
+        or annotation.tolerance is None
+        or request.action not in OPENING_ACTIONS
+        or current is None
+    ):
+        return None
+    side = "ask" if request.action.startswith("buy") else "bid"
+    reference = Decimal(str(approval.reference_quote[side]))
+    price = Decimal(str(getattr(current, side)))
+    if abs(price - reference) <= annotation.tolerance:
+        return None
+    return {
+        "reference": str(reference),
+        "current": str(price),
+        "tolerance": str(annotation.tolerance),
+    }
 
 
 def not_sent(request: TradeRequest, code: str) -> TradeResult:
@@ -148,7 +185,20 @@ class ExecutionService:
         expected_target: dict[str, Any] | None = None,
         owner_message_id: str | None = None,
         annotation: TradeAnnotation | None = None,
+        approval: ApprovalFacts | None = None,
+        effect_key: str | None = None,
+        origin: ExecutionOrigin | None = None,
     ) -> TradeResult:
+        """One trade operation through the door. ``approval`` marks a v2 agent call the gate
+        already allowed: v1's permission checks are skipped and the stale-target and price
+        drift checks use what the person approved. v1 calls pass neither. ``origin``
+        defaults to ``agent`` with a lease and ``owner_manual`` without one."""
+        origin = origin or ("agent" if lease is not None else "owner_manual")
+        if (origin == "agent") != (lease is not None) or (
+            approval is not None and (lease is None or account_authority_id is not None)
+        ):
+            raise LonoraError("execution_origin_invalid", 500)
+        gated = approval is not None
         async with self.db.sessions() as session:
             if lease:
                 await require_goal_lineage(
@@ -161,10 +211,10 @@ class ExecutionService:
                 ):
                     raise LonoraError("idempotency_conflict", 409)
                 return receipt(previous)
-            if lease:
-                origin = await require_lease(session, lease)
+            if lease and not gated:
+                origin_run = await require_lease(session, lease)
                 await require_operation_permission(
-                    session, owner_id, origin, request, account_authority_id
+                    session, owner_id, origin_run, request, account_authority_id
                 )
             connection = await BrokerSessionRepository().get(session, owner_id, request.account_id)
             connection_version = connection.version
@@ -180,13 +230,13 @@ class ExecutionService:
             positions=planned_snapshot.positions,
         )
         async with self.db.sessions() as session, session.begin():
-            if lease:
-                origin = await require_lease(session, lease)
-                await authority_lock(session, origin.agent_id)
+            if lease and not gated:
+                origin_run = await require_lease(session, lease)
+                await authority_lock(session, origin_run.agent_id)
                 await require_operation_permission(
                     session,
                     owner_id,
-                    origin,
+                    origin_run,
                     request,
                     account_authority_id,
                     reducing=planned_reducing,
@@ -260,9 +310,15 @@ class ExecutionService:
                         "agent_id": leased_run.agent_id if leased_run else None,
                         "provider": configuration.provider,
                         "broker_account_id": configuration.account_id,
+                        "origin": origin,
                         **(
                             {"account_authority_id": account_authority_id}
                             if account_authority_id
+                            else {}
+                        ),
+                        **(
+                            {"effect_key": effect_key, "approval_source": approval.source}
+                            if approval is not None
                             else {}
                         ),
                     },
@@ -313,6 +369,13 @@ class ExecutionService:
                 request, snapshot, policy, planned_quote=planned_snapshot.quote
             )
             observed = execution_evidence(snapshot, request, phase="before_send", policy=policy)
+            drift = approval_price_drift(request, annotation, approval, snapshot.quote)
+            if drift is not None:
+                await record_block(
+                    {"admission_block": {"code": "approval_price_drifted", **drift}},
+                    before_send=observed,
+                )
+                raise LonoraError("approval_price_drifted", 409)
             if quality.state != "executable":
                 # Persist the actual failed gate; no broker mutation is authorized.
                 await record_block(
@@ -335,16 +398,16 @@ class ExecutionService:
         ) -> None:
             """The decisive checks and the reserved -> submitted transition, in one commit."""
             async with self.db.sessions() as session, session.begin():
-                if lease:
+                if lease and not gated:
                     # Match owner downgrade/signature lock ordering: authority
                     # first, then Run/approval rows. No network call runs
                     # while the final permission decision holds this lock.
-                    origin = await require_lease(session, lease)
-                    await authority_lock(session, origin.agent_id)
+                    origin_run = await require_lease(session, lease)
+                    await authority_lock(session, origin_run.agent_id)
                     await require_operation_permission(
                         session,
                         owner_id,
-                        origin,
+                        origin_run,
                         request,
                         account_authority_id,
                         reducing=reducing,
@@ -380,10 +443,16 @@ class ExecutionService:
                         # changed since (an owner's intervention), or no record of what was
                         # read, is never overwritten: nothing is sent (fail closed).
                         target = management_target(snapshot, request)
-                        reads = [
-                            expected_target,
-                            *await approved_targets(session, owner_id, lease.run_id, request),
-                        ]
+                        if approval is None:
+                            approved = await approved_targets(
+                                session, owner_id, lease.run_id, request
+                            )
+                        elif approval.source == "person":
+                            card = approval.approved_targets.get(target_key(request))
+                            approved = [card] if card is not None else []
+                        else:
+                            approved = []
+                        reads = [expected_target, *approved]
                         if target is None or any(read != material_state(target) for read in reads):
                             raise LonoraError("broker_state_changed", 409)
                     if account_authority_id:

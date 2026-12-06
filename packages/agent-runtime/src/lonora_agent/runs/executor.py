@@ -349,7 +349,9 @@ class RunExecutor:
             request,
             before_dispatch=before_dispatch,
             authorize=self._authorize(claim, turn.audit) if self._authorize else None,
-            ledger=EffectLedger(self._db, claim.lease, run.space_id),
+            ledger=EffectLedger(
+                self._db, claim.lease, run.space_id, summarize=request.summarize_call
+            ),
         )
         return request.model_copy(
             update=dict(

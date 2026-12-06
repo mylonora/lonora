@@ -65,7 +65,7 @@ class BrokerRelay:
             order = TradeRequest.model_validate(request.arguments)
             if order.account_id != request.connection_id:
                 raise LonoraError("broker_relay_invalid", 400)
-            result = await services.trading.execute(request.owner_id, order)
+            result = await services.trading.execute(request.owner_id, order, origin="owner_manual")
             return result.model_dump(mode="json")
         if request.kind not in READS:
             raise LonoraError("broker_relay_invalid", 400)
