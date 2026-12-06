@@ -1267,6 +1267,26 @@
     "apps/android/test/features/pages/page_app_shortcut_test.dart": {
       "name": "Page shortcut tests",
       "description": "The token stays per app and page, the shortcut opens the page from its app, and a phone that cannot pin removes the app."
+    },
+    "apps/android/lib/features/pages/mcp_app_document.dart": {
+      "name": "MCP app shell",
+      "description": "Builds the MCP app's shell document byte for byte as the server's mcp_app.py: the app in a sandboxed srcdoc frame with its CSP first; the shell relays messages to the host channel and back."
+    },
+    "apps/android/lib/features/pages/mcp_app_host.dart": {
+      "name": "MCP app host",
+      "description": "One MCP app view: reads its HTML from the hidden artifact, loads the shell, answers ui/initialize, ping, display mode, tap-gated links and messages, and height reports; the app calls no tool; a view that does not start in 15 seconds is dropped."
+    },
+    "apps/android/lib/features/conversation/blocks/app_card.dart": {
+      "name": "MCP app card",
+      "description": "An MCP app block in the chat: the server's name above the view at its reported height; a link asks first, a message goes into the composer; a view that fails draws nothing."
+    },
+    "apps/android/test/features/pages/mcp_app_document_test.dart": {
+      "name": "MCP app shell tests",
+      "description": "The shell matches the server's fixture byte for byte."
+    },
+    "apps/android/test/features/pages/mcp_app_host_test.dart": {
+      "name": "MCP app host tests",
+      "description": "Initialize and the call's data, tap-gated links and messages, no tool calls, height clamps, a view that never starts; card golden."
     }
   }
 }

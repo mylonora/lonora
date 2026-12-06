@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-06T23:47:33Z",
+  "updatedAt": "2026-12-06T23:52:30Z",
   "tasks": [
+    {
+      "title": "MCP app card (8.6)",
+      "request": "Phase 8 step 8.6: MCP app cards on Android.",
+      "summary": "The app block draws the MCP server's view in the sandboxed host, with the call's arguments and result and only the host methods 09 allows.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/mcp_app_host.dart",
+          "change": "added",
+          "note": "The view's host and its JSON-RPC answers."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/app_card.dart",
+          "change": "added",
+          "note": "The chat card."
+        },
+        {
+          "ref": "tests/fixtures/pages/mcp_app_documents.json",
+          "change": "added",
+          "note": "The shell the server and the app build alike."
+        }
+      ]
+    },
     {
       "title": "MCP app views (8.6)",
       "request": "Phase 8 step 8.6: MCP app cards.",

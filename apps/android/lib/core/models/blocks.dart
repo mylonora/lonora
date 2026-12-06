@@ -120,9 +120,22 @@ final class PageBlock extends MessageBlock {
   String get title => asStr(raw['title']);
 }
 
+/// An MCP server's view of one tool call: its HTML is a hidden artifact; the view receives the
+/// call's arguments and result.
 final class AppBlock extends MessageBlock {
   const AppBlock(super.raw);
+  String get artifactId => asStr(raw['artifact_id']);
   String get server => asStr(raw['server']);
+  String get tool => asStr(raw['tool']);
+  Json get toolArguments => asJson(raw['tool_arguments']);
+  Json get toolResult => asJson(raw['tool_result']);
+  List<String> get connectDomains =>
+      asStringList(asJson(raw['csp'])['connect_domains']);
+  List<String> get resourceDomains =>
+      asStringList(asJson(raw['csp'])['resource_domains']);
+
+  /// False when the server asks for no border around its view.
+  bool get prefersBorder => raw['prefers_border'] != false;
 }
 
 final class BillingNoticeBlock extends MessageBlock {
