@@ -192,6 +192,23 @@ async def card_facts(session: AsyncSession, effect_id: str) -> dict[str, Any] | 
     )
 
 
+async def annotate(session: AsyncSession, key: str, values: dict[str, Any]) -> None:
+    """What a handler derived before acting (10 §8.2), for reconciling an uncertain effect."""
+    await session.execute(
+        text("""UPDATE ln_external_effects
+                SET annotations = COALESCE(annotations, '{}'::jsonb) || CAST(:values AS jsonb),
+                    updated_at = now() WHERE key = :key AND state = 'executing'"""),
+        dict(key=key, values=json.dumps(values, default=str)),
+    )
+
+
+async def annotations(session: AsyncSession, effect_id: str) -> dict[str, Any]:
+    value = await session.scalar(
+        text("SELECT annotations FROM ln_external_effects WHERE id = :id"), {"id": effect_id}
+    )
+    return value or {}
+
+
 async def show_card(session: AsyncSession, effect_id: str, message_id: str) -> None:
     await session.execute(
         text("""UPDATE ln_external_effects SET approval_message_id = :message, updated_at = now()

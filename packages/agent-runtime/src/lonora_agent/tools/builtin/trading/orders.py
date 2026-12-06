@@ -10,6 +10,7 @@ from typing import Any
 from lonora_contracts.agent_errors import RunHistoryWriteError
 from lonora_contracts.domain import utcnow
 from lonora_contracts.trading import (
+    TERMINAL_STATUSES,
     ApprovalFacts,
     TradeAnnotation,
     TradeRequest,
@@ -28,7 +29,9 @@ from lonora_trading.broker_manage import deploy, disconnect, set_enabled
 from lonora_trading.idempotency import operation_id
 from lonora_trading.limits import account_limits
 from lonora_trading.manual_activity import material_state
+from lonora_trading.receipts import receipt_or_reconcile
 
+from ....approvals import effects
 from ....runs.claim import require_active_lease
 from ....runtime.port import CardSummary, ClaimedEffect
 from .errors import limit_message
@@ -37,6 +40,9 @@ ORDER_SIZE_HINT = (
     "This contract takes sizes from {minimum} to {maximum} in steps of {step}. Nothing was sent."
 )
 LIMITS_APPLY = "Limits still apply when you allow this: {limits}"
+OUTCOME_UNKNOWN_HINT = (
+    "Outcome still unknown for {ids}; it is being reconciled. Do not send it again."
+)
 PRICE_DRIFTED_HINT = (
     "The price moved outside the tolerance since the user approved this. Nothing was sent."
 )
@@ -184,17 +190,28 @@ async def execute_order(
     if broker is not None and opening and request.volume is not None and not recorded:
         await _require_size(broker, request)
     expected = await management_snapshot(context, [request])
+    await _annotate(context, effect, [request])
     return await _send(context, request, effect, expected.get(target_key(request)), annotation)
 
 
-def _close_set_key(effect_key: str) -> str:
-    return "trade-close-set:" + effect_key
+def _close_set_key(run_id: str, effect_key: str) -> str:
+    return "trade-close-set:" + stable_id(run_id, "approval:" + effect_key)
+
+
+async def _annotate(context: Any, effect: ClaimedEffect, requests: list[TradeRequest]) -> None:
+    """Record the operation ids before the door, so an uncertain call is reconciled by them
+    and never sent again (10 §8.2)."""
+    async with context.db.sessions() as session, session.begin():
+        await _hold_lease(session, context)
+        await effects.annotate(
+            session, effect.key, {"operation_ids": [r.operation_id for r in requests]}
+        )
 
 
 async def _close_set(context: Any, args: dict[str, Any], effect_key: str) -> list[TradeRequest]:
     """The ticket set of one call, frozen the first time it is read (by the card or the
     run), so a replay never extends it to positions opened later (10 §8.4)."""
-    key = _close_set_key(effect_key)
+    key = _close_set_key(context.lease.run_id, effect_key)
     async with context.db.sessions() as session:
         frozen = await session.get(EffectReceiptRow, key)
     if frozen is not None:
@@ -236,6 +253,7 @@ async def close_positions(
     if not requests:
         return {"results": [], "code": "no_positions"}
     expected = await management_snapshot(context, requests)
+    await _annotate(context, effect, requests)
     # Each ticket is its own operation: a failed or uncertain close never holds back the rest.
     return {
         "results": [
@@ -350,3 +368,25 @@ async def close_card(context: Any, args: dict[str, Any], effect_key: str) -> Car
         )
     title = f'Allow closing {len(requests)} position(s){on} on account "{label}"?'
     return CardSummary(title, tuple(lines), {"approved_targets": targets})
+
+
+async def reconcile(
+    context: Any, name: str, operation_ids: list[str]
+) -> tuple[dict[str, Any], bool]:
+    """The receipts of an uncertain order or close set; settled when all are final (10 §8.3)."""
+    receipts = await receipt_or_reconcile(
+        context.db, context.brokers, context.owner_id, operation_ids
+    )
+    results: list[dict[str, Any]] = []
+    for result in receipts:
+        data = result.model_dump(mode="json")
+        if message := limit_message(data):
+            data["details"]["hint"] = message
+        results.append(data)
+    body: dict[str, Any] = (
+        results[0] if name == "trade_execute" and len(results) == 1 else {"results": results}
+    )
+    unresolved = [r.operation_id for r in receipts if r.status not in TERMINAL_STATUSES]
+    if unresolved:
+        body["hint"] = OUTCOME_UNKNOWN_HINT.format(ids=", ".join(unresolved))
+    return body, not unresolved
