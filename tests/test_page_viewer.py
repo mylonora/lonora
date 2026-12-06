@@ -1,5 +1,8 @@
 """The viewer document's flags and escaping, and the bridge parsers (09 §9.4.8)."""
 
+import json
+from pathlib import Path
+
 from lonora_agent.pages.viewer import (
     page_ask_request,
     page_link_request,
@@ -31,6 +34,13 @@ def test_document_flags_inset_and_escaping() -> None:
     assert ' data-touch data-ask style="--ln-bottom-inset:0px"' in html
     assert "data-reply" not in html and "</SCRIPT>" not in html and "a</script>b" not in html
     assert '"reviewAnchorOccurrence":1' in html and '"state":{"tab":"b"}' in html
+
+
+def test_document_matches_the_fixture_the_app_builds_from() -> None:
+    """The Android host builds the same bytes (page_viewer_document_test.dart reads this file)."""
+    cases = json.loads((Path(__file__).parent / "fixtures/pages/viewer_documents.json").read_text())
+    for case in cases:
+        assert page_viewer_document(**case["inputs"]) == case["html"]
 
 
 def test_bridge_parsers_refuse_what_the_host_must_not_take() -> None:

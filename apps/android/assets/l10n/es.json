@@ -1910,7 +1910,13 @@
   "tr_attestNotExecuted": "No se ejecutó",
   "tr_attestUnknown": "No lo sé",
   "chats_fNeedsYou": "Te necesita",
-  "chats_noNeedsYou": "Nada te espera"
+  "chats_noNeedsYou": "Nada te espera",
+  "pg_page": "Página",
+  "pg_gone": "Esta página no está disponible",
+  "pg_failed": "No se pudo mostrar esta página.",
+  "pg_offline": "Se muestra la copia guardada en este teléfono.",
+  "pg_openLinkQ": "¿Abrir este enlace?",
+  "pg_openLink": "Abrir"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Este agente puede analizar y vigilar, pero no operar. Elige un permiso más amplio para permitir el trading.",

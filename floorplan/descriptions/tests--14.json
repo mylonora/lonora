@@ -139,6 +139,10 @@
     "tests/test_blocks.py": {
       "name": "Block contract tests",
       "description": "Every block kind validates and serializes, unknown kinds survive lenient reads, system kinds are refused outside system messages."
+    },
+    "tests/fixtures/pages/viewer_documents.json": {
+      "name": "Page viewer document fixtures",
+      "description": "Viewer documents built by viewer.py; the app's builder must match them byte for byte."
     }
   }
 }

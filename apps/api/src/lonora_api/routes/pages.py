@@ -183,9 +183,13 @@ async def list_pages(
     request: Request,
     limit: int = Query(default=PAGE_LIST_DEFAULT_LIMIT, ge=1, le=PAGE_LIST_MAX_LIMIT),
     cursor: str | None = None,
+    agent_id: str | None = None,
+    group_id: str | None = None,
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
-    found, next_cursor = await pages(request).list(owner.id, limit=limit, cursor=cursor)
+    found, next_cursor = await pages(request).list(
+        owner.id, limit=limit, cursor=cursor, agent_id=agent_id, group_id=group_id
+    )
     return {"pages": [_summary(page) for page in found], "next_cursor": next_cursor}
 
 

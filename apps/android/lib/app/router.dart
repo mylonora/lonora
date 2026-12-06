@@ -22,6 +22,7 @@ import '../features/conversation/conversation_screen.dart';
 import '../features/files/artifact_screen.dart';
 import '../features/files/artifacts_screen.dart';
 import '../features/files/image_viewer_screen.dart';
+import '../features/pages/page_screen.dart';
 import '../features/groups/group_settings_screen.dart';
 import '../features/groups/new_group_screen.dart';
 import '../features/market/market_screen.dart';
@@ -275,6 +276,14 @@ GoRouter buildRouter(Store<AppState> store) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/pages/:id',
+        builder: (_, s) => PageScreen(
+          pageId: s.pathParameters['id']!,
+          threadId: s.uri.queryParameters['thread'],
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

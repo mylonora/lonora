@@ -1910,7 +1910,13 @@
   "tr_attestNotExecuted": "Gerçekleşmedi",
   "tr_attestUnknown": "Bilmiyorum",
   "chats_fNeedsYou": "Sizi bekliyor",
-  "chats_noNeedsYou": "Sizi bekleyen bir şey yok"
+  "chats_noNeedsYou": "Sizi bekleyen bir şey yok",
+  "pg_page": "Sayfa",
+  "pg_gone": "Bu sayfa kullanılamıyor",
+  "pg_failed": "Bu sayfa gösterilemedi.",
+  "pg_offline": "Bu telefonda kayıtlı kopya gösteriliyor.",
+  "pg_openLinkQ": "Bu bağlantı açılsın mı?",
+  "pg_openLink": "Aç"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",

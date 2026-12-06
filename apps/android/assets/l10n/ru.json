@@ -1910,7 +1910,13 @@
   "tr_attestNotExecuted": "Не исполнено",
   "tr_attestUnknown": "Не знаю",
   "chats_fNeedsYou": "Ждёт вас",
-  "chats_noNeedsYou": "Ничто не ждёт вас"
+  "chats_noNeedsYou": "Ничто не ждёт вас",
+  "pg_page": "Страница",
+  "pg_gone": "Эта страница недоступна",
+  "pg_failed": "Не удалось показать эту страницу.",
+  "pg_offline": "Показана копия, сохранённая на этом телефоне.",
+  "pg_openLinkQ": "Открыть эту ссылку?",
+  "pg_openLink": "Открыть"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Этот агент может анализировать и наблюдать, но не может торговать. Выберите более широкое разрешение, чтобы разрешить торговлю.",

@@ -1910,7 +1910,13 @@
   "tr_attestNotExecuted": "実行されなかった",
   "tr_attestUnknown": "わからない",
   "chats_fNeedsYou": "あなた待ち",
-  "chats_noNeedsYou": "あなた待ちのものはありません"
+  "chats_noNeedsYou": "あなた待ちのものはありません",
+  "pg_page": "ページ",
+  "pg_gone": "このページは利用できません",
+  "pg_failed": "このページを表示できませんでした。",
+  "pg_offline": "この端末に保存されたコピーを表示しています。",
+  "pg_openLinkQ": "このリンクを開きますか？",
+  "pg_openLink": "開く"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",

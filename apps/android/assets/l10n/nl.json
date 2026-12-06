@@ -1910,7 +1910,13 @@
   "tr_attestNotExecuted": "Is niet uitgevoerd",
   "tr_attestUnknown": "Ik weet het niet",
   "chats_fNeedsYou": "Wacht op jou",
-  "chats_noNeedsYou": "Niets wacht op jou"
+  "chats_noNeedsYou": "Niets wacht op jou",
+  "pg_page": "Pagina",
+  "pg_gone": "Deze pagina is niet beschikbaar",
+  "pg_failed": "Deze pagina kon niet worden weergegeven.",
+  "pg_offline": "De kopie op deze telefoon wordt getoond.",
+  "pg_openLinkQ": "Deze link openen?",
+  "pg_openLink": "Openen"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Deze agent kan analyseren en bewaken, maar niet handelen. Kies een ruimere bevoegdheid om handelen toe te staan.",

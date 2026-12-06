@@ -1,0 +1,72 @@
+[
+ {
+  "inputs": {
+   "runtime_js": "window.LonoraPage={mount:function(b){}};var s='</script><\\/SCRIPT>';",
+   "images": {},
+   "state": null,
+   "review": false,
+   "review_anchor": null,
+   "review_anchor_occurrence": null,
+   "touch": false,
+   "reply": false,
+   "ask": false,
+   "confirm_actions": false,
+   "bottom_inset_px": 0,
+   "code": "export default function Page(){return <p>Hello</p>}",
+   "theme": "light",
+   "lang": "en-US"
+  },
+  "html": "<!doctype html><html lang=\"en\" dir=\"ltr\" data-theme=\"light\" style=\"--ln-bottom-inset:0px\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><script>window.LonoraPage={mount:function(b){}};var s='<\\/script><\\/SCRIPT>';</script></head><body><div id=\"root\"></div><script>LonoraPage.mount({\"code\":\"export default function Page(){return \\u003cp>Hello\\u003c/p>}\",\"theme\":\"light\",\"errorTitle\":\"This page couldn't be shown.\",\"lang\":\"en\",\"images\":{}})</script></body></html>"
+ },
+ {
+  "inputs": {
+   "runtime_js": "window.LonoraPage={mount:function(b){}};var s='</script><\\/SCRIPT>';",
+   "images": {
+    "chart": "data:image/webp;base64,AAAA",
+    "b<x>": "data:image/webp;base64,BBBB"
+   },
+   "state": {
+    "tab": "b",
+    "n": 1.5,
+    "list": [
+     1,
+     {
+      "k": null
+     }
+    ],
+    "ok": true
+   },
+   "review": true,
+   "review_anchor": "الخطة",
+   "review_anchor_occurrence": 1,
+   "touch": true,
+   "reply": false,
+   "ask": true,
+   "confirm_actions": false,
+   "bottom_inset_px": -4,
+   "code": "const t = 'مرحبا </script> <b>' + \"\\u2028\";\n\tline two",
+   "theme": "dark",
+   "lang": "ar-SY"
+  },
+  "html": "<!doctype html><html lang=\"ar\" dir=\"rtl\" data-theme=\"dark\" data-touch data-ask style=\"--ln-bottom-inset:0px\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><script>window.LonoraPage={mount:function(b){}};var s='<\\/script><\\/SCRIPT>';</script></head><body><div id=\"root\"></div><script>LonoraPage.mount({\"code\":\"const t = 'مرحبا \\u003c/script> \\u003cb>' + \\\"\\\\u2028\\\";\\n\\tline two\",\"theme\":\"dark\",\"errorTitle\":\"تعذّر عرض هذه الصفحة.\",\"lang\":\"ar\",\"images\":{\"chart\":\"data:image/webp;base64,AAAA\",\"b\\u003cx>\":\"data:image/webp;base64,BBBB\"},\"state\":{\"tab\":\"b\",\"n\":1.5,\"list\":[1,{\"k\":null}],\"ok\":true},\"review\":true,\"reviewAnchor\":\"الخطة\",\"reviewAnchorOccurrence\":1})</script></body></html>"
+ },
+ {
+  "inputs": {
+   "runtime_js": "window.LonoraPage={mount:function(b){}};var s='</script><\\/SCRIPT>';",
+   "images": {},
+   "state": {},
+   "review": true,
+   "review_anchor": null,
+   "review_anchor_occurrence": null,
+   "touch": true,
+   "reply": true,
+   "ask": true,
+   "confirm_actions": true,
+   "bottom_inset_px": 34,
+   "code": "x",
+   "theme": "light",
+   "lang": "fr"
+  },
+  "html": "<!doctype html><html lang=\"en\" dir=\"ltr\" data-theme=\"light\" data-touch data-reply data-ask data-confirm-actions style=\"--ln-bottom-inset:34px\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><script>window.LonoraPage={mount:function(b){}};var s='<\\/script><\\/SCRIPT>';</script></head><body><div id=\"root\"></div><script>LonoraPage.mount({\"code\":\"x\",\"theme\":\"light\",\"errorTitle\":\"This page couldn't be shown.\",\"lang\":\"en\",\"images\":{},\"state\":{},\"review\":true})</script></body></html>"
+ }
+]

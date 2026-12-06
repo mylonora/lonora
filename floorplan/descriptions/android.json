@@ -1203,6 +1203,38 @@
     "apps/android/test/features/settings_ext/usage_running_test.dart": {
       "name": "Usage and running test",
       "description": "Usage and «What is running»: reads, writes, live updates and goldens."
+    },
+    "apps/android/lib/features/pages/page_viewer_document.dart": {
+      "name": "Page viewer document",
+      "description": "The page viewer document and the bridge parsers, byte for byte as the server's viewer.py builds them."
+    },
+    "apps/android/lib/features/pages/page_bridge.dart": {
+      "name": "Page bridge",
+      "description": "The kit's messages from a page: size caps, parsing, the one-tap gate and the answers sent back."
+    },
+    "apps/android/lib/features/pages/sandboxed_web_view.dart": {
+      "name": "Sandboxed page view",
+      "description": "A locked WebView per open page: only its document loads, no permission, file, cookie or token."
+    },
+    "apps/android/lib/features/pages/page_host.dart": {
+      "name": "Page host",
+      "description": "One open page: reads the newest version, builds its document and answers its bridge messages."
+    },
+    "apps/android/lib/features/pages/page_runtime_cache.dart": {
+      "name": "Page runtime cache",
+      "description": "The page runtime (ETag revalidated) and the last opened version of each page, kept on the phone."
+    },
+    "apps/android/lib/features/pages/pages_api.dart": {
+      "name": "Pages API",
+      "description": "The owner's pages over HTTP: list, one page, settings, state, pictures and asks."
+    },
+    "apps/android/lib/features/pages/page_screen.dart": {
+      "name": "Page screen",
+      "description": "One page full screen, following its newest version; gone when deleted or revoked."
+    },
+    "apps/android/lib/features/pages/pages_strings.dart": {
+      "name": "Pages strings",
+      "description": "The Pages screens' labels in Arabic and English."
     }
   }
 }
