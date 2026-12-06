@@ -147,6 +147,14 @@
     "tests/test_agent_skills.py": {
       "name": "Agent skills tests",
       "description": "SKILL.md round trip and limits, built-ins, lookup order, forced skills and @mention expansion."
+    },
+    "tests/test_model_billing_config.py": {
+      "name": "Billing config and pricing tests",
+      "description": "Shared config fixtures against the site, the schema copy, descriptors, margin math, usage frames and thinking clamps."
+    },
+    "tests/check_model_resolution.py": {
+      "name": "Model resolution checks",
+      "description": "A run resolves its model from stored config versions and keeps its pin until the offering is disabled."
     }
   }
 }

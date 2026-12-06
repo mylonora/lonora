@@ -31,6 +31,7 @@ CHECKS = (
     "check_agent_identity.py",
     "check_agent_memory.py",
     "check_agent_skills.py",
+    "check_model_resolution.py",
     "check_v2_trade_duplicates.py",
     "check_v2_event_stream.py",
     "check_v2_jobs.py",
