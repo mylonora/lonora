@@ -179,6 +179,10 @@
     "packages/trading/src/lonora_trading/receipts.py": {
       "name": "Uncertain trade outcomes",
       "description": "Finds out what happened to trade operations a run may already have sent, by reading the journal and the broker, and never sends them again."
+    },
+    "packages/trading/src/lonora_trading/owner_close.py": {
+      "name": "Owner close",
+      "description": "The owner's own close of one position or all of them, through the trading door with no run, approval or model call; a repeat with the same nonce answers from the journal and close-all keeps the set it first saw."
     }
   }
 }

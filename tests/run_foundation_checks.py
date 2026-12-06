@@ -27,6 +27,7 @@ CHECKS = (
     "check_v2_approval_cards.py",
     "check_v2_trading_door.py",
     "check_trading_limits.py",
+    "check_owner_close.py",
     "check_v2_trade_duplicates.py",
     "check_v2_event_stream.py",
     "check_v2_jobs.py",
