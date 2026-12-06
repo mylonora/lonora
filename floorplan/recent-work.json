@@ -1,6 +1,53 @@
 {
-  "updatedAt": "2026-12-06T21:50:42Z",
+  "updatedAt": "2026-12-06T21:56:31Z",
   "tasks": [
+    {
+      "title": "Android draws protocol 2 ask, approval and billing blocks (8.4, part 2)",
+      "request": "Plan step 8.4: ask and approval card rendering, Allow → 409 billing_hold notice, progress.",
+      "summary": "Protocol 2 messages draw their blocks: approvals with Allow once, Always allow and Deny, trade approvals with the order's facts, settle cards, secret asks with a masked sheet, fact cards, trade receipts and the billing notice. An answer posts to /threads/{id}/answer and waits for the answered card; a billing hold returns the card to pending with a notice. The run's progress text shows as its reply preview; retry and stop use the thread routes under protocol 2.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/ask_card.dart",
+          "change": "added",
+          "note": "ask cards"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/block_message.dart",
+          "change": "added",
+          "note": "block rendering"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/blocks_strings.dart",
+          "change": "added",
+          "note": "strings"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_actions.dart",
+          "change": "changed",
+          "note": "answer, secret, retry and stop under protocol 2"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "block messages"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_timeline.dart",
+          "change": "changed",
+          "note": "hidden messages, agent role, live row preview"
+        },
+        {
+          "ref": "apps/android/lib/l10n/errors.dart",
+          "change": "changed",
+          "note": "billing_hold and card_already_answered texts"
+        },
+        {
+          "ref": "apps/android/test/features/conversation/blocks_test.dart",
+          "change": "added",
+          "note": "goldens and the billing hold tap"
+        }
+      ]
+    },
     {
       "title": "Android reads protocol 2 messages and live rows (8.4, part 1)",
       "request": "Plan step 8.4: the app's models and event handling for protocol 2.",

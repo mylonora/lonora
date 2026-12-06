@@ -102,7 +102,10 @@ List<TimelineItem> buildTimeline({
   List<OutgoingMessage> outbox = const [],
   List<TimelineCard> cards = const [],
 }) {
-  final canonical = thread.messages;
+  final canonical = [
+    for (final m in thread.messages)
+      if (!m.hidden) m,
+  ];
   final items = <TimelineItem>[for (final m in canonical) MessageItem(m)];
   final last = canonical.isEmpty ? 0 : canonical.last.seq;
   final minimum = canonical.isEmpty ? 0 : canonical.first.seq;
@@ -125,7 +128,7 @@ List<TimelineItem> buildTimeline({
 
   for (final run in thread.runs.values) {
     if (run.threadId.isNotEmpty && run.threadId != thread.threadId) continue;
-    final stream = thread.streams[run.id];
+    final stream = thread.streams[run.id] ?? _liveStream(thread, run);
     if (stream?.messageId != null && ids.contains(stream!.messageId)) continue;
     final active = _activeOrWaiting.contains(run.status);
     if (stream?.phase == 'committed' && canonical.isEmpty) continue;
@@ -178,6 +181,27 @@ List<TimelineItem> buildTimeline({
     return byTie != 0 ? byTie : a.key.compareTo(b.key);
   });
   return items;
+}
+
+/// Protocol 2: a run's progress text drawn as its reply preview (the live row, 11 §11.4).
+LiveReplyStream? _liveStream(ThreadState thread, Run run) {
+  final row = thread.liveRows[run.id];
+  if (row == null || row.text.isEmpty) return null;
+  return LiveReplyStream(
+    runId: run.id,
+    threadId: thread.threadId,
+    agentId: run.agentId,
+    turnId: run.id,
+    fence: 0,
+    generation: 0,
+    sequence: 0,
+    text: row.text,
+    truncated: false,
+    phase: 'streaming',
+    cursor: 0,
+    gap: false,
+    chunks: const [],
+  );
 }
 
 /// A failed reply is reported unless it ran in the background (then only a model access or
@@ -233,7 +257,7 @@ double _cardOrder(TimelineCard card, List<Message> canonical, int last) {
 String senderOf(TimelineItem item) => switch (item) {
   MessageItem(:final message) => switch (message.role) {
     'user' => 'owner',
-    'assistant' => 'agent:${message.agentId ?? ''}',
+    'assistant' || 'agent' => 'agent:${message.agentId ?? ''}',
     _ => 'event',
   },
   OutgoingItem() => 'owner',

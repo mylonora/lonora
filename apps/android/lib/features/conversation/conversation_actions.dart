@@ -1,5 +1,6 @@
 // Conversation-only actions. Writes record the server's refusal in [errorCode] instead of
 // throwing, so a screen can show `context.l10n.errorText(code)` after `dispatchAndWait`.
+import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/models/models.dart';
@@ -111,17 +112,23 @@ class AddThreadArtifactAction extends AppAction {
   }
 }
 
-/// `POST /runs/{id}/cancel|resume|retry` for one run.
+/// `POST /runs/{id}/cancel|resume|retry` for one run; under protocol 2 a retry is
+/// `POST /threads/{id}/retry` and the run arrives through the event feed.
 class ConversationRunControlAction extends ConversationWriteAction {
-  ConversationRunControlAction(this.runId, this.control);
+  ConversationRunControlAction(this.runId, this.control, {this.threadId});
   final String runId;
 
   /// cancel | resume | retry
   final String control;
+  final String? threadId;
 
   @override
   Future<AppState?> reduce() async {
     try {
+      if (eventsProtocol == 2 && control == 'retry' && threadId != null) {
+        await apiClient.post('/threads/$threadId/retry', {'run_id': runId});
+        return null;
+      }
       final data = asJson(await apiClient.post('/runs/$runId/$control', {}));
       if (data.isEmpty) return null;
       final run = Run.fromJson(data);
@@ -138,16 +145,92 @@ class ConversationRunControlAction extends ConversationWriteAction {
 
 /// The composer's Stop: cancels every cancellable run of the conversation (a queued card
 /// submit included), as Lonora's clients do.
+/// Under protocol 2 one `POST /threads/{id}/stop` stops every run of the conversation.
 class StopConversationRunsAction extends ConversationWriteAction {
-  StopConversationRunsAction(this.runIds);
+  StopConversationRunsAction(this.runIds, {this.threadId});
   final List<String> runIds;
+  final String? threadId;
 
   @override
   Future<AppState?> reduce() async {
+    if (eventsProtocol == 2 && threadId != null) {
+      try {
+        await apiClient.post('/threads/$threadId/stop', {});
+      } on ApiError catch (e) {
+        fail(e);
+      } on SessionRequestCancelled {
+        // Signed out meanwhile: nothing to report.
+      }
+      return null;
+    }
     for (final id in runIds) {
       final action = ConversationRunControlAction(id, 'cancel');
       await dispatchAndWait(action);
       errorCode ??= action.errorCode;
+    }
+    return null;
+  }
+}
+
+/// Answers a protocol 2 ask (`POST /threads/{id}/answer`): a choice id, typed text or an
+/// approval action. The card shows the answer when `thread.message.updated` arrives; answers
+/// are never queued offline. `billing_hold` leaves the card pending.
+class AnswerAskAction extends ConversationWriteAction {
+  AnswerAskAction({
+    required this.threadId,
+    required this.runId,
+    required this.messageId,
+    required this.answer,
+  });
+  final String threadId;
+  final String runId;
+  final String messageId;
+  final String answer;
+
+  @override
+  Future<AppState?> reduce() async {
+    try {
+      await apiClient.post('/threads/$threadId/answer', {
+        'run_id': runId,
+        'message_id': messageId,
+        'answer': answer,
+      });
+    } on ApiError catch (e) {
+      fail(e);
+    } on SessionRequestCancelled {
+      // Signed out meanwhile: nothing to report.
+    }
+    return null;
+  }
+}
+
+/// The value typed into a secret ask (`POST /threads/{id}/secret`); the app keeps no copy.
+class AnswerSecretAction extends ConversationWriteAction {
+  AnswerSecretAction({
+    required this.threadId,
+    required this.runId,
+    required this.messageId,
+    required this.value,
+  });
+  final String threadId;
+  final String runId;
+  final String messageId;
+  String value;
+
+  @override
+  Future<AppState?> reduce() async {
+    try {
+      await apiClient.post('/threads/$threadId/secret', {
+        'run_id': runId,
+        'message_id': messageId,
+        'value': value,
+      });
+    } on ApiError catch (e) {
+      fail(e);
+    } on SessionRequestCancelled {
+      // Signed out meanwhile: nothing to report.
+    } finally {
+      value = '';
     }
     return null;
   }
