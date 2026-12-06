@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../app/services.dart';
+import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/storage/held_operations.dart';
@@ -83,9 +84,25 @@ class TradeAnswerUnknown implements Exception {
   const TradeAnswerUnknown();
 }
 
-/// The one `POST /trading/execute`: the held body, as stored.
-Future<Object?> _execute(Json body) =>
-    api.postWithin('/trading/execute', body, executeTimeout);
+/// The owner's close under protocol 2 goes to its own route (10 §3.8): the held operation id
+/// is the `client_nonce`, and the server derives the operation it journals from it.
+bool ownerCloseRoute(Json body) =>
+    eventsProtocol == 2 && body['action'] == 'close_position';
+
+/// The one `POST /trading/execute`: the held body, as stored. A protocol 2 close sends the
+/// held identity to the owner close route instead.
+Future<Object?> _execute(Json body) {
+  if (ownerCloseRoute(body)) {
+    final account = Uri.encodeComponent(asStr(body['account_id']));
+    final position = Uri.encodeComponent(asStr(body['position_id']));
+    return api.postWithin(
+      '/trading/accounts/$account/positions/$position/close',
+      {'client_nonce': body['operation_id']},
+      executeTimeout,
+    );
+  }
+  return api.postWithin('/trading/execute', body, executeTimeout);
+}
 
 /// The owner's order desk: held identities, the in-flight guard, and the last answer and error
 /// of each ticket action, shared by every screen that shows them.
@@ -204,7 +221,8 @@ class OrderDesk extends ChangeNotifier {
       }
       final outcome = TicketOutcome.fromResult(
         answer,
-        operationId: op.operationId,
+        // The owner close route journals under an id derived from the held one.
+        operationId: ownerCloseRoute(op.body) ? null : op.operationId,
       );
       if (outcome == null) {
         _errors[k] = const TradeAnswerUnknown();
@@ -218,6 +236,68 @@ class OrderDesk extends ChangeNotifier {
     } on SessionRequestCancelled {
       // The session changed mid-send: counted, never answered, so it stays held (nothing is
       // written: sign-out may be deleting the scope).
+      return null;
+    } catch (e) {
+      _errors[k] = e;
+      return null;
+    } finally {
+      _busy.remove(k);
+      notifyListeners();
+    }
+  }
+
+  /// «إغلاق كل الصفقات» (10 §3.8): one held identity per account and symbol is the
+  /// `client_nonce`, so a repeat returns the same frozen set and never closes twice. The
+  /// identity is released once the server answers with the set's results, or refuses with a
+  /// 4xx (nothing was sent); otherwise the next tap asks about the same set.
+  Future<List<TicketOutcome>?> closeAll({
+    required String scope,
+    required String accountId,
+    String? symbol,
+  }) async {
+    _hook();
+    final key = heldKey('close_all', accountId, symbol ?? '*');
+    final k = _k(scope, key);
+    if (!_busy.add(k)) return null;
+    _errors.remove(k);
+    notifyListeners();
+    final store = _held;
+    try {
+      final op = await store.hold(
+        scope,
+        key,
+        mint: mint,
+        build: (_) => {
+          'account_id': accountId,
+          'action': 'close_all',
+          'symbol': symbol,
+        },
+      );
+      if (op == null) return null;
+      await store.attempt(scope, key);
+      final Object? answer;
+      try {
+        answer = await api.postWithin(
+          '/trading/accounts/${Uri.encodeComponent(accountId)}/positions/close-all',
+          {'client_nonce': op.operationId, 'symbol': symbol},
+          executeTimeout,
+        );
+      } on ApiError catch (e) {
+        _errors[k] = e;
+        if (_definitive(e) && !keepHeldCodes.contains(e.code)) {
+          await store.release(scope, key, op.operationId);
+        } else {
+          await store.unanswered(scope, key);
+        }
+        return null;
+      }
+      final results = [
+        for (final r in asJsonList(asJson(answer)['results']))
+          ?TicketOutcome.fromResult(r),
+      ];
+      await store.release(scope, key, op.operationId);
+      return results;
+    } on SessionRequestCancelled {
       return null;
     } catch (e) {
       _errors[k] = e;
@@ -332,3 +412,10 @@ class OrderDesk extends ChangeNotifier {
     _last.clear();
   }
 }
+
+/// The owner's answer for an operation broker evidence cannot settle
+/// (`POST /trading/operations/{id}/attest`, 10 §5.3). It never sends anything to the broker.
+Future<void> attestOperation(String operationId, String outcome) => api.post(
+  '/trading/operations/${Uri.encodeComponent(operationId)}/attest',
+  {'outcome': outcome},
+);

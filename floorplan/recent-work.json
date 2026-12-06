@@ -2,6 +2,33 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Android: owner close, close all, unresolved operations and routine hold history (8.4 part 3)",
+      "request": "Phase 8.4: the trading screen and routines on the protocol 2 server.",
+      "summary": "Under protocol 2 the owner's close goes to the owner close route with the held id as its nonce; close all holds one nonce per account and symbol; ambiguous operations get the owner's three answers; routine history shows billing-hold skips and missed one-shots.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/trading/trades_data.dart",
+          "change": "modified",
+          "note": "owner close route, closeAll, attestOperation"
+        },
+        {
+          "ref": "apps/android/lib/features/trading/trade_flows.dart",
+          "change": "modified",
+          "note": "confirmCloseAll"
+        },
+        {
+          "ref": "apps/android/lib/features/trading/trades_screen.dart",
+          "change": "modified",
+          "note": "close all button, unresolved section"
+        },
+        {
+          "ref": "apps/android/lib/features/routines/routine_board.dart",
+          "change": "modified",
+          "note": "skipped on hold, missed"
+        }
+      ]
+    },
+    {
       "title": "Android draws protocol 2 ask, approval and billing blocks (8.4, part 2)",
       "request": "Plan step 8.4: ask and approval card rendering, Allow → 409 billing_hold notice, progress.",
       "summary": "Protocol 2 messages draw their blocks: approvals with Allow once, Always allow and Deny, trade approvals with the order's facts, settle cards, secret asks with a masked sheet, fact cards, trade receipts and the billing notice. An answer posts to /threads/{id}/answer and waits for the answered card; a billing hold returns the card to pending with a notice. The run's progress text shows as its reply preview; retry and stop use the thread routes under protocol 2.",

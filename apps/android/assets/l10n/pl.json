@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "Jeszcze nie wykonano: masz za mało środków. Doładuj saldo, a potem ponownie stuknij «Zezwól».",
   "billing.notice.subscription.approval": "Jeszcze nie wykonano: twoja subskrypcja wygasła. Odnów ją, a potem ponownie stuknij «Zezwól».",
   "blk_topUp": "Doładuj",
-  "blk_renew": "Odnów"
+  "blk_renew": "Odnów",
+  "rt_skippedHold": "Pominięto: Lonora była wstrzymana z powodu rozliczeń",
+  "rt_missed": "Pominięta",
+  "tr_closeAll": "Zamknij wszystkie pozycje",
+  "tr_closeAllBody": "{0} otwartych pozycji zostanie zamkniętych po cenie rynkowej, jedna po drugiej. To twoje własne zlecenie, wysłane przez wykonawcę.",
+  "tr_closeAllDone": "Zamknięto {0} z {1}.",
+  "tr_closeAllOpen": "{0} nie ma jeszcze potwierdzonego wyniku i są widoczne w «Nierozstrzygnięte operacje».",
+  "tr_unresolved": "Nierozstrzygnięte operacje",
+  "tr_unresolvedNote": "Broker nie pokazał, jak się zakończyły. Jeśli wiesz, powiedz; nic nie zostanie wysłane ponownie.",
+  "tr_attestExecuted": "Została wykonana",
+  "tr_attestNotExecuted": "Nie została wykonana",
+  "tr_attestUnknown": "Nie wiem"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Ten agent może analizować i monitorować, ale nie może handlować. Wybierz szersze uprawnienie, aby zezwolić na handel.",

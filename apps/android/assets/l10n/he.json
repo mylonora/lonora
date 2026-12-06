@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "עדיין לא בוצע: היתרה שלך נמוכה מדי. טען יתרה ואז הקש שוב על «אפשר».",
   "billing.notice.subscription.approval": "עדיין לא בוצע: המינוי שלך הסתיים. חדש אותו ואז הקש שוב על «אפשר».",
   "blk_topUp": "טען יתרה",
-  "blk_renew": "חדש"
+  "blk_renew": "חדש",
+  "rt_skippedHold": "דולג: Lonora הושהה בגלל החיוב",
+  "rt_missed": "הוחמץ",
+  "tr_closeAll": "סגירת כל הפוזיציות",
+  "tr_closeAllBody": "{0} פוזיציות פתוחות ייסגרו במחיר השוק, אחת אחרי השנייה. זו פקודה שלך, הנשלחת דרך המבצע.",
+  "tr_closeAllDone": "נסגרו {0} מתוך {1}.",
+  "tr_closeAllOpen": "ל-{0} עדיין אין תוצאה מאושרת, והן מופיעות תחת «פעולות שלא הוכרעו».",
+  "tr_unresolved": "פעולות שלא הוכרעו",
+  "tr_unresolvedNote": "הברוקר לא הראה איך הן הסתיימו. אם אתה יודע, ספר לנו; שום דבר לא יישלח שוב.",
+  "tr_attestExecuted": "בוצעה",
+  "tr_attestNotExecuted": "לא בוצעה",
+  "tr_attestUnknown": "אני לא יודע"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "הסוכן הזה יכול לנתח ולעקוב, אבל לא לסחור. בחר הרשאה רחבה יותר כדי לאפשר מסחר.",

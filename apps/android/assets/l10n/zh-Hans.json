@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "尚未执行：你的余额不足。请充值后再次点按「允许」。",
   "billing.notice.subscription.approval": "尚未执行：你的订阅已到期。请续订后再次点按「允许」。",
   "blk_topUp": "充值",
-  "blk_renew": "续订"
+  "blk_renew": "续订",
+  "rt_skippedHold": "已跳过：Lonora 因计费暂停",
+  "rt_missed": "已错过",
+  "tr_closeAll": "平仓全部持仓",
+  "tr_closeAllBody": "将按市价逐一平仓 {0} 个持仓。这是你自己的指令，通过执行器发送。",
+  "tr_closeAllDone": "已平仓 {0}/{1}。",
+  "tr_closeAllOpen": "{0} 个尚无确认结果，显示在「未决操作」中。",
+  "tr_unresolved": "未决操作",
+  "tr_unresolvedNote": "经纪商没有显示这些操作的结果。如果你知道，请告诉我们；不会重新发送任何内容。",
+  "tr_attestExecuted": "已成交",
+  "tr_attestNotExecuted": "未成交",
+  "tr_attestUnknown": "我不知道"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",

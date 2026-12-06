@@ -33,10 +33,15 @@ String routineTime(DateTime? at, String lang) =>
 
 /// A routine's status: done (fired one-shot), paused, or active with its next run.
 String routineStatus(Routine r, L10n l10n) {
+  if (r.raw['missed_at'] != null) return l10n.t('rt_missed');
   if (r.fired) return l10n.t('oneShotDone');
   if (!r.enabled) return l10n.t('paused');
   return '${l10n.t('active')} · ${l10n.t('nextRun')}: ${routineTime(r.nextRunAt, l10n.lang)}';
 }
+
+/// A history row for an occurrence a billing hold kept from starting (08 §3.11).
+bool skippedOnHold(Run run) =>
+    run.errorCode == 'billing_hold' && run.raw['started_at'] == null;
 
 /// The «When» line. A clock schedule runs in the routine's own time zone while its next and last
 /// runs read in the device's time, so a routine kept in another zone names it.
@@ -553,13 +558,15 @@ class _RoutineDetailState extends State<_RoutineDetail> {
               children: [
                 for (final run in runs.take(30))
                   WrapTile(
-                    icon: run.status == 'failed'
+                    icon: run.status == 'failed' || skippedOnHold(run)
                         ? FIcons.circleAlert
                         : run.status == 'completed'
                         ? FIcons.circleCheck
                         : FIcons.loader,
                     title: routineTime(run.createdAt, widget.lang),
-                    subtitle: runStatusText(run.status, widget.lang),
+                    subtitle: skippedOnHold(run)
+                        ? l10n.t('rt_skippedHold')
+                        : runStatusText(run.status, widget.lang),
                     trailing: const TileChevron(),
                     onTap: () => widget.onRun(run),
                   ),

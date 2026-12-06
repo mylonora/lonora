@@ -8,6 +8,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../platform/install_guard.dart';
 import '../market/market_data.dart';
+import '../settings/settings_common.dart' show errorMessage;
 import 'trade_numbers.dart';
 import 'trade_rules.dart';
 import 'trade_sheets.dart';
@@ -339,5 +340,67 @@ Future<void> confirmCancel(
     build: () => cancelRequest(accountId: a.id, o: o),
     expect: held?.operationId,
   );
+  onDone?.call();
+}
+
+/// «إغلاق كل الصفقات» on an account (only [symbol]'s trades when given), after the review. The
+/// server freezes the set on the first call and closes one ticket at a time; a repeat of the
+/// same held identity asks about that set and never closes a position opened since.
+Future<void> confirmCloseAll(
+  BuildContext context,
+  TradeAccount a,
+  int count, {
+  String? symbol,
+  VoidCallback? onDone,
+}) async {
+  final l10n = context.l10n;
+  final desk = OrderDesk.instance;
+  final key = heldKey('close_all', a.id, symbol ?? '*');
+  await desk.load(a.scope);
+  if (!context.mounted) return;
+  final held = desk.held(a.scope, key);
+  final ok = await showOrderReview(
+    context,
+    title: l10n.t('tr_closeAll'),
+    message: l10n.t('tr_closeAllBody', ['$count']),
+    facts: [
+      a.fact(l10n),
+      if (symbol != null) (label: l10n.t('symbol'), value: ltr(symbol)),
+      (label: l10n.t('tr_price'), value: l10n.t('approvalAtMarket')),
+      if (held != null) heldFact(l10n, held.createdAt),
+    ],
+    live: !a.simulation,
+    confirmLabel: l10n.t(held != null ? 'tr_checkCloseResult' : 'tr_closeAll'),
+    destructive: true,
+  );
+  if (!ok || !context.mounted) return;
+  final results = await InstallGuard.hold(
+    () => desk.closeAll(scope: a.scope, accountId: a.id, symbol: symbol),
+  );
+  if (!context.mounted) return;
+  if (results == null) {
+    final e = desk.error(a.scope, key);
+    if (e != null) {
+      LnToast.show(
+        context,
+        errorMessage(context, e) ?? l10n.t('request_failed'),
+        kind: LnToastKind.error,
+      );
+    }
+  } else {
+    final closed = results.where((r) => r.status == 'confirmed').length;
+    final open = results.where((r) => operationUnsettled(r.status)).length;
+    LnToast.show(
+      context,
+      [
+        l10n.t('tr_closeAllDone', ['$closed', '${results.length}']),
+        if (open > 0) l10n.t('tr_closeAllOpen', ['$open']),
+      ].join(' '),
+      kind: closed == results.length
+          ? LnToastKind.positive
+          : LnToastKind.notice,
+      duration: const Duration(seconds: 6),
+    );
+  }
   onDone?.call();
 }

@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "Nog niet gedaan: je saldo is te laag. Waardeer op en tik daarna opnieuw op «Toestaan».",
   "billing.notice.subscription.approval": "Nog niet gedaan: je abonnement is afgelopen. Verleng het en tik daarna opnieuw op «Toestaan».",
   "blk_topUp": "Opwaarderen",
-  "blk_renew": "Verlengen"
+  "blk_renew": "Verlengen",
+  "rt_skippedHold": "Overgeslagen: Lonora was gepauzeerd vanwege de facturering",
+  "rt_missed": "Gemist",
+  "tr_closeAll": "Alle posities sluiten",
+  "tr_closeAllBody": "{0} open posities worden een voor een tegen de marktprijs gesloten. Dit is je eigen order, verstuurd via de uitvoerder.",
+  "tr_closeAllDone": "{0} van {1} gesloten.",
+  "tr_closeAllOpen": "{0} hebben nog geen bevestigd resultaat en staan onder «Onopgeloste bewerkingen».",
+  "tr_unresolved": "Onopgeloste bewerkingen",
+  "tr_unresolvedNote": "De broker heeft niet laten zien hoe deze afliepen. Weet je het, zeg het dan; er wordt niets opnieuw verstuurd.",
+  "tr_attestExecuted": "Is uitgevoerd",
+  "tr_attestNotExecuted": "Is niet uitgevoerd",
+  "tr_attestUnknown": "Ik weet het niet"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Deze agent kan analyseren en bewaken, maar niet handelen. Kies een ruimere bevoegdheid om handelen toe te staan.",

@@ -11,6 +11,7 @@ import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
 import '../../core/models/models.dart';
@@ -25,6 +26,7 @@ import '../market/market_kit.dart';
 import '../settings/settings_common.dart' show LnRefresh, errorMessage;
 import 'recovery_link.dart';
 import 'trade_flows.dart';
+import 'trade_rules.dart';
 import 'trade_widgets.dart';
 import 'trades_data.dart';
 import 'trading_strings.dart';
@@ -261,6 +263,20 @@ class _TradesScreenState extends State<TradesScreen> {
           );
         }
       }
+      if (eventsProtocol == 2 && positions.length > 1) {
+        out
+          ..add(const SizedBox(height: LnSpace.sm))
+          ..add(
+            gutter(
+              _CloseAll(
+                account: a,
+                count: positions.length,
+                symbol: symbol,
+                onDone: reload,
+              ),
+            ),
+          );
+      }
       final orders = [
         for (final o in snapshot.orders)
           if (mine(o.symbol)) o,
@@ -282,6 +298,29 @@ class _TradesScreenState extends State<TradesScreen> {
             ),
           );
         }
+      }
+    }
+
+    final unresolved = eventsProtocol == 2
+        ? [
+            for (final e in _journal ?? const <JournalEntry>[])
+              if (e.status == 'ambiguous') e,
+          ]
+        : const <JournalEntry>[];
+    if (unresolved.isNotEmpty) {
+      out
+        ..add(section(l10n.t('tr_unresolved')))
+        ..add(Footnote(l10n.t('tr_unresolvedNote'), underHeader: true));
+      for (final e in unresolved) {
+        out.add(
+          gutter(
+            _Unresolved(
+              key: ValueKey('attest:${e.operationId}'),
+              entry: e,
+              onDone: reload,
+            ),
+          ),
+        );
       }
     }
 
@@ -324,5 +363,107 @@ class _TradesScreenState extends State<TradesScreen> {
     }
     out.add(Footnote(l10n.t('tr_filledNote'), icon: FIcons.info));
     return out;
+  }
+}
+
+/// «إغلاق كل الصفقات» under the trades it closes (the agent's symbol only when it has one).
+class _CloseAll extends StatelessWidget {
+  const _CloseAll({
+    required this.account,
+    required this.count,
+    required this.symbol,
+    required this.onDone,
+  });
+
+  final TradeAccount account;
+  final int count;
+  final String? symbol;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = (symbol ?? '').isEmpty ? null : symbol;
+    final key = heldKey('close_all', account.id, scope ?? '*');
+    return ListenableBuilder(
+      listenable: OrderDesk.instance,
+      builder: (context, _) {
+        final desk = OrderDesk.instance;
+        final held = desk.held(account.scope, key) != null;
+        final busy = desk.busy(account.scope, key);
+        return BlockButton(
+          label: context.t(held ? 'tr_checkCloseResult' : 'tr_closeAll'),
+          icon: FIcons.circleX,
+          variant: BlockButtonVariant.destructive,
+          loading: busy,
+          onPressed: busy || (account.notAllowed && !held)
+              ? null
+              : () => confirmCloseAll(
+                  context,
+                  account,
+                  count,
+                  symbol: scope,
+                  onDone: onDone,
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// An operation broker evidence cannot settle, with the owner's three answers (10 §5.3).
+/// An answer is recorded with who gave it; it never sends anything to the broker.
+class _Unresolved extends StatefulWidget {
+  const _Unresolved({super.key, required this.entry, required this.onDone});
+
+  final JournalEntry entry;
+  final VoidCallback onDone;
+
+  @override
+  State<_Unresolved> createState() => _UnresolvedState();
+}
+
+class _UnresolvedState extends State<_Unresolved> {
+  bool _sending = false;
+
+  Future<void> _attest(String outcome) async {
+    setState(() => _sending = true);
+    try {
+      await attestOperation(widget.entry.operationId, outcome);
+      widget.onDone();
+    } on SessionRequestCancelled {
+      return;
+    } catch (e) {
+      if (!mounted) return;
+      LnToast.show(
+        context,
+        errorMessage(context, e) ?? context.t('request_failed'),
+        kind: LnToastKind.error,
+      );
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget answer(String outcome, String label) => Padding(
+      padding: const EdgeInsets.only(top: LnSpace.xs),
+      child: BlockButton(
+        label: context.t(label),
+        variant: BlockButtonVariant.secondary,
+        onPressed: _sending ? null : () => unawaited(_attest(outcome)),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: LnSpace.sm),
+      child: TradeCard(
+        children: [
+          OrderLogRow(entry: widget.entry),
+          answer('executed', 'tr_attestExecuted'),
+          answer('not_executed', 'tr_attestNotExecuted'),
+          answer('unknown', 'tr_attestUnknown'),
+        ],
+      ),
+    );
   }
 }

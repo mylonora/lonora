@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "Ainda não feito: seu saldo é insuficiente. Recarregue e toque em «Permitir» de novo.",
   "billing.notice.subscription.approval": "Ainda não feito: sua assinatura terminou. Renove-a e toque em «Permitir» de novo.",
   "blk_topUp": "Recarregar",
-  "blk_renew": "Renovar"
+  "blk_renew": "Renovar",
+  "rt_skippedHold": "Ignorada: o Lonora estava pausado por cobrança",
+  "rt_missed": "Perdida",
+  "tr_closeAll": "Fechar todas as posições",
+  "tr_closeAllBody": "{0} posições abertas são fechadas a preço de mercado, uma após a outra. É a sua própria ordem, enviada pelo executor.",
+  "tr_closeAllDone": "{0} de {1} fechadas.",
+  "tr_closeAllOpen": "{0} ainda não têm resultado confirmado e aparecem em «Operações não resolvidas».",
+  "tr_unresolved": "Operações não resolvidas",
+  "tr_unresolvedNote": "A corretora não mostrou como terminaram. Se você souber, diga; nada é reenviado.",
+  "tr_attestExecuted": "Foi executada",
+  "tr_attestNotExecuted": "Não foi executada",
+  "tr_attestUnknown": "Não sei"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Este agente pode analisar e monitorar, mas não pode negociar. Escolha uma permissão mais ampla para permitir a negociação.",
