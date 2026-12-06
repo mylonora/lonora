@@ -5,6 +5,7 @@ import json
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, cast
 
 from lonora_contracts.agent_runtime import ConnectorTool
@@ -23,6 +24,7 @@ from ..agents import subagents
 from ..agents import tools as agent_tools
 from ..agents.settings_tool import update_agent
 from ..agents.tool_definitions import UPDATE_AGENT
+from ..artifacts import store_run_artifact
 from ..autonomy import routines, scratchpad, tickets
 from ..autonomy import tools as routine_tools
 from ..autonomy.check_in import CHECK_IN_SAFE_TOOLS, check_in_tool_allowed, is_check_in
@@ -342,6 +344,8 @@ class RunAssembly:
     # The page kit's check and the picture store; without them no save_page (09 §9.4).
     page_checker: Checker | None = None
     page_objects: AgentHomeStore | None = None
+    # Where files a run posts with its reply are kept; without it MCP app views are not shown.
+    artifact_root: Path | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -589,6 +593,25 @@ class RunAssembly:
             if self.mcp is None or check_in
             else await self.mcp.discover(run.space_id, run.agent_id)
         )
+        if mcp is not None and self.artifact_root is not None:
+            root = self.artifact_root
+
+            async def post_app(call_id: str, html: str, block: dict[str, Any]) -> None:
+                await store_run_artifact(
+                    self.db,
+                    root,
+                    run_id=run.id,
+                    call_id=call_id,
+                    agent_id=run.agent_id,
+                    thread_id=run.thread_id,
+                    name="app.html",
+                    content=html.encode(),
+                    media_type="text/html",
+                    block=block,
+                    hidden=True,
+                )
+
+            mcp.post_app = post_app
         toolset = assemble_toolset(
             [tool for tool, _ in tools.values()]
             + (trading_tools() if trading else [])
@@ -625,7 +648,7 @@ class RunAssembly:
             if route.connector == TRADING and trading is not None:
                 return await trading(name, args, execution_id, route, update)
             if route.connector == MCP and mcp is not None:
-                return await mcp.execute(name, args, route.effect)
+                return await mcp.execute(name, args, route.effect, call_id=execution_id)
             if not check_in_tool_allowed(run.client_nonce, name):
                 return tool_error(CHECK_IN_TOOL_NOT_ALLOWED)
             return await tools[name][1](

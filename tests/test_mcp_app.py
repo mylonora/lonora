@@ -4,6 +4,12 @@ declares, never a broker, an address or Lonora itself, and the shell offers it n
 import html
 
 from lonora_agent.pages.mcp_app import mcp_app_domains, mcp_app_shell_document
+from lonora_agent.tools.mcp.connector import (
+    APP_ARGUMENTS_MAX,
+    APP_RESULT_MAX,
+    app_block,
+    app_resource_uri,
+)
 
 
 def test_mcp_app_csp_excludes_broker_and_ip_literals() -> None:
@@ -42,3 +48,13 @@ def test_mcp_app_has_no_tools_call() -> None:
     # The shell relays messages to the host and back; it answers none itself.
     script = shell.rsplit("<script>", 1)[1]
     assert "tools/call" not in script and "method" not in script
+
+
+def test_mcp_app_view_uri_and_oversized_call_left_out() -> None:
+    assert app_resource_uri({"_meta": {"ui": {"resourceUri": "ui://a/b"}}}) == "ui://a/b"
+    assert app_resource_uri({"_meta": {"ui/resourceUri": "ui://a/b"}}) == "ui://a/b"
+    assert app_resource_uri({"_meta": {"ui": {"resourceUri": "https://a/b"}}}) is None
+    assert app_resource_uri({"name": "t"}) is None
+    big = {"content": [{"type": "text", "text": "x" * (APP_RESULT_MAX + 1)}]}
+    assert app_block("S", "t", {}, big, {}) is None
+    assert app_block("S", "t", {"x": "y" * (APP_ARGUMENTS_MAX + 1)}, {}, {}) is None

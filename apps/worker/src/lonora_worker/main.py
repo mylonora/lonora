@@ -179,6 +179,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             browser_url=settings.browser_url,
             page_checker=checker,
             page_objects=home_store(),
+            artifact_root=settings.artifact_root,
         ).prepare,
     )
 

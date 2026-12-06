@@ -603,6 +603,10 @@
     "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py": {
       "name": "Thread reads and marks (protocol 2)",
       "description": "Message pages with blocks for protocol 2 clients (before, around, older_seq), the chat snapshot (event cursor, last page, active runs, group members), per-chat inbox state (unread, waiting question, active run), a person's retry of a failed reply no tool touched, the legacy projection the shipped app reads, stopping a thread's runs and helpers, read/unread/snooze marks and a member's notification preferences."
+    },
+    "packages/agent-runtime/src/lonora_agent/artifacts.py": {
+      "name": "Run artifacts",
+      "description": "Files a run posts with its reply: an ln_artifacts row whose id comes from the run and tool call, its file, and the block the reply shows; the executor adds a run's blocks when the run completes."
     }
   }
 }
