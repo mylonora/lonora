@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-06T01:14:18Z",
+  "updatedAt": "2026-12-06T01:22:46Z",
   "tasks": [
+    {
+      "title": "Built-in trading connector (4.5)",
+      "request": "Continue the transformation plan: step 4.5, the built-in trading connector with its catalog, flags and descriptions.",
+      "summary": "Agents now get one trading connector with 34 tools. Orders and account changes are marked as money or settings changes and run one at a time; reads run in the worker. Orders reach the broker in the next step.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/__init__.py",
+          "change": "added",
+          "note": "Catalog, descriptions and the read runner."
+        },
+        {
+          "ref": "tests/test_trading_connector.py",
+          "change": "added",
+          "note": "Catalog, sequential orders, description check and the no-account answer."
+        }
+      ]
+    },
     {
       "title": "Approval cards for agent actions (4.4)",
       "request": "Continue the transformation plan: step 4.4, approval cards as ask blocks with an answer endpoint, unattended expiry and an always-allow rule.",
