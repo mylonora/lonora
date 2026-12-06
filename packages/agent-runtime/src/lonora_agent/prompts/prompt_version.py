@@ -13,6 +13,7 @@ from . import (
     memory_prompt,
     reply_prompt,
     runtime_prompt,
+    skills_prompt,
     turn_prompt,
 )
 from .prompt_data import prompt_json
@@ -72,6 +73,9 @@ def _sample(trigger: Trigger, builtins: frozenset[str]) -> str:
 def parts() -> dict[str, object]:
     from ..agents.tool_definitions import UPDATE_AGENT
     from ..memory import tool_definitions as memory_tools
+    from ..skills.builtin import builtin_skills
+    from ..skills.library import catalog_entries
+    from ..skills.tool_definitions import SKILL_TOOLS
     from ..tools.builtin.trading import trading_tools
 
     triggers: tuple[Trigger, ...] = get_args(Trigger)
@@ -91,9 +95,14 @@ def parts() -> dict[str, object]:
                 memory_prompt,
                 reply_prompt,
                 runtime_prompt,
+                skills_prompt,
                 turn_prompt,
             )
         },
+        "skills": skills_prompt.format_skills_catalog_instruction(
+            catalog_entries(list(builtin_skills().values()))
+        ),
+        "builtin_skills": [skill.content for skill in builtin_skills().values()],
         "tools": [
             tool.model_dump(include={"name", "description", "parameters"})
             for tool in [
@@ -104,6 +113,7 @@ def parts() -> dict[str, object]:
                 *memory_tools.SEMANTIC_MEMORY_TOOLS,
                 memory_tools.search_history_tool(True),
                 memory_tools.READ_HISTORY,
+                *SKILL_TOOLS,
             ]
         ],
     }

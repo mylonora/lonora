@@ -25,7 +25,11 @@ def test_the_workspace_package_has_the_current_prompt_and_every_builtin_skill() 
     source = resources_root()
     files = workspace_package()
     assert files["lonora.md"] == (source / "system/lonora.md").read_text()
-    skills = sorted((source / "skills").glob("*/SKILL.md"))
+    skills = sorted(  # v2-only built-ins carry no skill.json and stay out of the v1 package
+        path
+        for path in (source / "skills").glob("*/SKILL.md")
+        if path.with_name("skill.json").exists()
+    )
     assert set(files) == {"lonora.md", "mcp.json"} | {
         str(path.relative_to(source)) for path in skills
     }
