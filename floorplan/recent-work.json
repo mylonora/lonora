@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T21:38:02Z",
+  "updatedAt": "2026-12-06T21:40:27Z",
   "tasks": [
+    {
+      "title": "Retired endpoints and version for protocol 2 (8.3, part 3)",
+      "request": "Plan step 8.3: 410 table and the compatibility plan.",
+      "summary": "On the v2 server the endpoints that 11 §10.2 deletes answer 410 endpoint_retired, GET /attention and GET /owner-actions answer an empty list so the shipped app's home screens load, and the realtime voice socket is not served. GET /version adds min_client_version from the release manifest and events_protocol; compatibility.json stays as it is until the release after cut-over.",
+      "items": [
+        {
+          "ref": "apps/api/src/lonora_api/routes/retired.py",
+          "change": "added",
+          "note": "410 table"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/version.py",
+          "change": "changed",
+          "note": "min_client_version, events_protocol"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/app.py",
+          "change": "changed",
+          "note": "retired first, no voice socket on v2"
+        },
+        {
+          "ref": "tests/test_version_route.py",
+          "change": "changed",
+          "note": "version shape"
+        },
+        {
+          "ref": "tests/check_v2_thread_api.py",
+          "change": "changed",
+          "note": "retired paths"
+        }
+      ]
+    },
     {
       "title": "Thread API for protocol 2 (8.3, part 2)",
       "request": "Plan step 8.3: chat snapshot, inbox state and event replay.",

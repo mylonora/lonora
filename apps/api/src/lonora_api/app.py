@@ -134,7 +134,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_errors(app)
     app.include_router(health_router)
     v2 = configuration.engine == "v2"
-    names = [n for n in ROUTES if not (v2 and n in V1_ONLY_ROUTES)] + list(V2_ROUTES if v2 else ())
+    # The retired table goes first: FastAPI matches routes in declaration order.
+    names = (
+        (["retired"] if v2 else [])
+        + [n for n in ROUTES if not (v2 and n in V1_ONLY_ROUTES)]
+        + list(V2_ROUTES if v2 else ())
+    )
     for name in names:
         module = importlib.import_module("lonora_api.routes." + name)
         app.include_router(module.router, prefix="/api")
@@ -142,7 +147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from .routes.pages import public_router as page_links
 
         app.include_router(page_links)
-    for name in ["events", "market", "voice"]:
+    for name in ["events", "market"] + ([] if v2 else ["voice"]):
         module = importlib.import_module("lonora_api.websocket." + name)
         app.include_router(module.router, prefix="/api")
 

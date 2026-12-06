@@ -184,6 +184,14 @@ async def main() -> None:
             fixture, "SELECT snoozed_until IS NULL FROM ln_thread_reads WHERE thread_id = :t", t=tid
         )
 
+        # test_retired: the shipped app's home screens load; other retired paths answer 410.
+        for path in ("/api/attention", "/api/owner-actions"):
+            assert (await client.get(path)).json() == []
+        for method, path in (("POST", "/api/attention/seen"), ("GET", "/api/chat-lists")):
+            gone = await client.request(method, path)
+            assert gone.status_code == 410 and gone.json()["code"] == "endpoint_retired", gone.text
+        assert (await client.get("/api/version")).json()["events_protocol"] == 2
+
         # notification preferences: a member's own row; another space is not found.
         space = await scalar(fixture, "SELECT space_id FROM ln_threads WHERE id = :t", t=tid)
         prefs = await fixture.request("GET", f"/notifications/preferences?space_id={space}")
@@ -209,7 +217,7 @@ async def main() -> None:
         assert missing.status_code == 404
         print(
             "PASS v2 thread API: pages, snapshot, events, inbox, legacy projection,"
-            " follow-up, stop, marks, prefs"
+            " follow-up, stop, marks, prefs, retired paths"
         )
     finally:
         await client.aclose()
