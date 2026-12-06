@@ -8,7 +8,6 @@ import 'package:lonora/features/settings/integrations/broker_pages.dart';
 import 'package:lonora/features/settings/integrations/mcp_pages.dart';
 import 'package:lonora/features/settings/integrations/providers_page.dart';
 import 'package:lonora/features/settings/integrations_screen.dart';
-import 'package:lonora/features/settings/models_screen.dart';
 import 'package:lonora/features/settings/running_screen.dart';
 import 'package:lonora/features/settings/usage_screen.dart';
 
@@ -20,7 +19,6 @@ void main() {
 
   void allRoutes(QueryApi api) {
     integrationsRoutes(api);
-    modelsRoutes(api);
     usageRoutes(api);
     api
       ..on('GET /workspace/running', (_) => runningJson)
@@ -73,7 +71,6 @@ void main() {
     'broker form': const BrokerFormPage(),
     'add MCP': const McpFormPage(),
     'broker account': const BrokerAccountPage(connectionId: 'c-exness'),
-    'models': const ModelsScreen(),
     'usage': const UsageScreen(),
     'usage detail': const UsageDetailPage(agentId: 'a-gold'),
     'running': const RunningScreen(),
@@ -145,12 +142,6 @@ void main() {
           page: const IntegrationsScreen(),
           routes: noTelegram,
           row: (_) => find.text('Telegram'),
-          then: null,
-        ),
-        'model picker': (
-          page: const ModelsScreen(),
-          routes: allRoutes,
-          row: (l) => find.text(l == 'ar' ? 'النموذج الموحد' : 'Unified model'),
           then: null,
         ),
       };

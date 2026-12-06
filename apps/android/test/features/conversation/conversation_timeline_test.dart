@@ -382,7 +382,7 @@ void main() {
     });
   });
 
-  test('menu rules: edit and resend, task, submit marks', () {
+  test('menu rules: edit and resend, task', () {
     expect(canEditAndResend(m1), isTrue);
     expect(canEditAndResend(m2), isFalse);
     final withFile = message('m5', 5, 'user', 'see', at(1), attachments: ['f']);
@@ -398,9 +398,7 @@ void main() {
         createdAt: at(1),
       ),
       'origin': 'ui_submit',
-      'ui_submit': {'mark': 'not_run'},
     });
-    expect(submitMark(notRun), 'not_run');
     expect(canEditAndResend(notRun), isFalse);
   });
 

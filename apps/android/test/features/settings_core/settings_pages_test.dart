@@ -795,7 +795,7 @@ void main() {
       },
     );
 
-    testWidgets('shows the server status and the routing link', (tester) async {
+    testWidgets('shows the server status', (tester) async {
       await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
       expect(find.text('Not configured'), findsOneWidget);
       expect(find.textContaining('gpt-live-1'), findsOneWidget);
@@ -803,8 +803,6 @@ void main() {
         find.textContaining('Start a call from the call button'),
         findsOneWidget,
       );
-      await tapAndSettle(tester, find.text('Global model routing'));
-      expect(find.text('stub:/settings/models'), findsOneWidget);
     });
 
     testWidgets('no row opens the web settings', (tester) async {

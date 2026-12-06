@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/features/agents/settings/model_section.dart';
-import 'package:lonora/features/cards/owner_action_card.dart';
 import 'package:lonora/features/settings/integrations/integrations_data.dart';
 import 'package:lonora/features/settings/integrations/provider_accounts_page.dart';
 import 'package:lonora/features/settings/integrations/provider_usage_view.dart';
@@ -161,36 +160,6 @@ void main() {
   }
 
   for (final variant in goldenVariants) {
-    testWidgets('chat model settings card ${variant.name}', (tester) async {
-      await withRealShadows(() async {
-        await setUpExtServices((_) {});
-        await pumpExt(
-          tester,
-          extStore(locale: variant.locale, theme: variant.theme),
-          const SettingsPageScaffold(
-            title: 'Lonora',
-            children: [
-              OwnerActionCard(
-                threadId: 'fixture-thread',
-                row: {
-                  'id': 'fixture-card',
-                  'kind': 'model_settings',
-                  'status': 'pending',
-                  'facts': {
-                    'agent': {'id': fixtureAgent, 'name': 'Lonora'},
-                  },
-                },
-              ),
-            ],
-          ),
-        );
-        await expectLater(
-          find.byType(WidgetsApp),
-          matchesGoldenFile('goldens/model_settings_card_${variant.name}.png'),
-        );
-      });
-    });
-
     testWidgets('named providers ${variant.name}', (tester) async {
       await withRealShadows(() async {
         await setUpExtServices(

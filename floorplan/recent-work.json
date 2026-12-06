@@ -2,6 +2,43 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "GenUI removal: Android (8.5)",
+      "request": "Phase 8 step 8.5 of the transformation plan.",
+      "summary": "The app no longer draws GenUI or v1 visual cards, owner-action cards or the model picker; messages draw through a smaller message body, and a guard test keeps GenUI names out.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/rich",
+          "change": "deleted",
+          "note": "genui, visual, rich_actions, rich_slider, rich_content_view, rich_parts, rich_strings"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/message_body.dart",
+          "change": "added",
+          "note": "replaces RichContentView"
+        },
+        {
+          "ref": "apps/android/lib/features/cards",
+          "change": "changed",
+          "note": "owner-action and fixed cards removed; approvals and receipts stay"
+        },
+        {
+          "ref": "apps/android/lib/features/settings/models_screen.dart",
+          "change": "deleted",
+          "note": "model picker"
+        },
+        {
+          "ref": "apps/android/lib/state/reply_stream.dart",
+          "change": "changed",
+          "note": "no card stream; a v1 rich_partial only holds its sequence"
+        },
+        {
+          "ref": "tests/test_no_genui_left.py",
+          "change": "added",
+          "note": "guard: no GenUI names in apps, packages, scripts or tests beyond the v1 server paths that leave in 9.6"
+        }
+      ]
+    },
+    {
       "title": "GenUI removal: legacy blocks (8.5)",
       "request": "Convert historical v1 messages to v2 blocks and export their v1 rich content before the drop.",
       "summary": "legacy_blocks, the message backfill and the legacy_rich_content.jsonl writer; contract GenUI modules marked retired for v2.",

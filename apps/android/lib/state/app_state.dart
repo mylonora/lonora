@@ -190,10 +190,9 @@ class OutgoingMessage {
   String? get replyTo => asString(body['reply_to']);
   List<String> get attachmentIds => asStringList(body['attachment_ids']);
 
-  /// Only plain owner text waits for the network; answers, edits, card submits and voice notes never do.
+  /// Only plain owner text waits for the network; answers, edits and voice notes never do.
   bool get isPlain =>
       body['input_answer'] == null &&
-      body['ui_submit'] == null &&
       body['voice'] == null &&
       body['edited_from'] == null;
 

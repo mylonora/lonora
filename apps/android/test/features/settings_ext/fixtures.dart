@@ -248,55 +248,6 @@ final secretsJson = [
   },
 ];
 
-final routingJson = {
-  'mode': 'unified',
-  'unified': {'provider': 'openai', 'model': 'gpt-5'},
-  'routes': {
-    'realtime_voice': {'provider': 'openai', 'model': 'gpt-live-1'},
-  },
-};
-
-List<Json> openAiModels = [
-  {
-    'id': 'gpt-5',
-    'provider': 'openai',
-    'name': 'GPT-5',
-    'capabilities': ['text', 'tools', 'vision', 'reasoning'],
-    'verified': true,
-  },
-  {
-    'id': 'gpt-5-mini',
-    'provider': 'openai',
-    'name': 'GPT-5 mini',
-    'capabilities': ['text', 'tools', 'vision', 'reasoning'],
-    'verified': true,
-  },
-  {
-    'id': 'gpt-4',
-    'provider': 'openai',
-    'name': 'GPT-4',
-    'capabilities': ['text', 'tools'],
-    'verified': true,
-  },
-];
-
-List<Json> anthropicModels = [
-  {
-    'id': 'claude-opus-5',
-    'provider': 'anthropic',
-    'name': 'Claude Opus 5',
-    'capabilities': ['text', 'tools', 'vision', 'reasoning'],
-    'verified': true,
-  },
-  {
-    'id': 'claude-experimental',
-    'provider': 'anthropic',
-    'name': 'Claude Experimental',
-    'capabilities': [],
-    'verified': false,
-  },
-];
-
 Json agentSummary(String model, String name, String chosenBy) => {
   'record': {
     'revision': 2,
@@ -551,30 +502,6 @@ void integrationsRoutes(ScriptedApi api) {
     ..on('GET /trading/connections', (_) => connectionsJson)
     ..on('GET /providers', (_) => providersJson)
     ..on('GET /secrets', (_) => secretsJson);
-}
-
-void modelsRoutes(ScriptedApi api) {
-  api
-    ..on('GET /settings/models', (_) => routingJson)
-    ..on('GET /providers', (_) => providersJson)
-    ..on('GET /providers/openai/models', (_) => openAiModels)
-    ..on('GET /providers/anthropic/models', (_) => anthropicModels)
-    ..on('GET /providers/openai_chatgpt/models', (_) => <Json>[])
-    ..on(
-      'GET /agents/a-lonora/model/summary',
-      (_) => agentSummary('gpt-5', 'GPT-5', 'inherited'),
-    )
-    ..on(
-      'GET /agents/a-gold/model/summary',
-      (_) => agentSummary('gpt-5-mini', 'GPT-5 mini', 'owner'),
-    )
-    ..on(
-      'GET /agents/a-research/model/summary',
-      (_) => {
-        'record': {'revision': 0, 'chosen_by': null},
-        'current': {'provider': null, 'model': null, 'name': null},
-      },
-    );
 }
 
 void usageRoutes(ScriptedApi api) {

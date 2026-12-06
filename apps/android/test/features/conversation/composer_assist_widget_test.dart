@@ -27,7 +27,7 @@ import 'package:lonora/features/conversation/conversation_screen.dart';
 import 'package:lonora/features/conversation/draft_store.dart';
 import 'package:lonora/features/conversation/message_widgets.dart'
     show OutgoingTile;
-import 'package:lonora/features/rich/rich_content_view.dart';
+import 'package:lonora/features/conversation/message_body.dart';
 import 'package:lonora/features/voice/voice_api.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';

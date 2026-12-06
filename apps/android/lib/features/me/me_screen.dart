@@ -151,11 +151,6 @@ class _MeScreenState extends State<MeScreen> {
                   onTap: () => open(Routes.integrations),
                 ),
                 LnListTile(
-                  icon: FIcons.cpu,
-                  title: context.t('models'),
-                  onTap: () => open(Routes.models),
-                ),
-                LnListTile(
                   icon: FIcons.activity,
                   title: context.t('running_title'),
                   onTap: () => open(Routes.running),

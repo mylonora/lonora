@@ -7,7 +7,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
-import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/routes.dart';
@@ -140,17 +139,6 @@ class _VoiceSettingsScreenState extends State<VoiceSettingsScreen>
               ),
               const SectionGap(),
               SettingsNote(context.t('set_callHint')),
-              LnSection(
-                footer: context.t('set_voiceRouting'),
-                children: [
-                  LnListTile(
-                    icon: FIcons.cpu,
-                    title: context.t('models'),
-                    onTap: () => context.push(Routes.models),
-                  ),
-                ],
-              ),
-              const SectionGap(),
               LnSection(
                 title: context.t('set_thisPhone'),
                 footer: context.t('set_micNote'),

@@ -10,6 +10,8 @@ import 'package:flutter/material.dart' show TextField;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart' show FIcons, FTile;
+import 'package:go_router/go_router.dart';
+import 'package:lonora/app/routes.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/design/design.dart' show BlockButton, LnListTile;
@@ -1168,8 +1170,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(reads(), first + 1);
-    await tapAndSettle(tester, find.text('Global model routing'));
-    expect(find.text('stub:/settings/models'), findsOneWidget);
+    Future<void> cover() async {
+      unawaited(
+        tester.element(find.byType(IntegrationsScreen)).push(Routes.agents),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await cover();
+    expect(find.text('stub:${Routes.agents}'), findsOneWidget);
     feed.emit('mcp.updated');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
@@ -1178,7 +1187,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(reads(), first + 2);
     // Nothing changed while away: coming back again reads nothing.
-    await tapAndSettle(tester, find.text('Global model routing'));
+    await cover();
     Navigator.of(tester.element(find.byType(StubPage))).pop();
     await tester.pumpAndSettle();
     expect(reads(), first + 2);
@@ -1468,7 +1477,6 @@ void main() {
       for (final title in [
         'Add a trading account',
         'Model providers',
-        'Global model routing',
         'Add an MCP server',
       ]) {
         await scrollTo(tester, find.text(title));

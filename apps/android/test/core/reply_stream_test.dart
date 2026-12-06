@@ -145,7 +145,6 @@ void main() {
         ev(2, 'run.reply_committed', {...id(), 'phase': 'discarded'}),
       );
       expect(s!.phase, 'discarded');
-      expect(s.richContent, isNull);
     });
 
     test('cancel and failure keep the accepted preview with their phase', () {
@@ -172,22 +171,21 @@ void main() {
       expect(identical(other, s), isTrue);
     });
 
-    test('rich content is cumulative and replaces the previous tree', () {
+    test('a v1 card chunk holds its sequence and draws nothing', () {
       LiveReplyStream? s;
       s = accumulateStream(s, ev(1, 'run.reply_started', id()));
       s = accumulateStream(
         s,
         ev(2, 'run.rich_partial', {
           ...id(sequence: 1),
-          'rich_content': {
-            'version': 1,
-            'parts': [
-              {'type': 'text', 'text': 'a'},
-            ],
-          },
+          'rich_content': {'version': 1, 'parts': <Object?>[]},
         }),
       );
-      expect((s!.richContent!['parts'] as List).length, 1);
+      s = accumulateStream(
+        s,
+        ev(3, 'run.delta', {...id(sequence: 2), 'text': 'b'}),
+      );
+      expect(s!.text, 'b');
     });
 
     test('text is bounded to 60000 code points', () {

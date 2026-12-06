@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 
 import '../../core/json.dart';
+import '../../core/models/message_parts.dart';
 import '../../core/models/models.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
@@ -11,32 +12,26 @@ import '../../state/actions/base.dart';
 import '../../state/app_state.dart';
 import '../cards/cards_actions.dart' show SideKeys;
 import '../cards/peer_card.dart';
-import '../conversation/composer_assist.dart'
-    show mentionNamesKey, mentionPattern;
-import 'genui/ui_card.dart';
-import 'markdown_view.dart';
-import 'markdown_parse.dart' show sanitizeLink;
-import 'rich_parts.dart';
-import 'rich_strings.dart';
-import 'visual/visual_view.dart';
-import 'voice_note.dart';
+import 'composer_assist.dart' show mentionNamesKey, mentionPattern;
+import '../../l10n/message_strings.dart';
+import '../rich/markdown_view.dart';
+import '../rich/markdown_parse.dart' show sanitizeLink;
+import '../rich/voice_note.dart';
 
-/// Renders a message's body: `content` Markdown plus every `rich_content.parts[]` part
-/// (text, ui v2 GenUI documents with actions, legacy v1 visual documents, voice, call,
-/// command), and the live streaming preview of a reply (`streaming: true`).
+/// Renders a message's body: `content` Markdown plus the parts of a v1 message's
+/// `rich_content` it still draws (text, voice, call, command), and the live streaming preview
+/// of a reply (`streaming: true`).
 ///
 /// * Agent text is Lonora Markdown; the owner's own words stay plain text with tappable
 ///   links (web/Expo `plainTextLinkParts`): Markdown marks stay characters.
 /// * Rich content is validated fail closed: one malformed part and the message reads as its
 ///   plain `content`.
-/// * A message whose rich content has `ui` parts is not wrapped in a bubble by the
-///   conversation: its text parts are drawn here in agent bubbles and its cards as cards.
 /// * A message that belongs to a peer exchange (`ThreadState.side['peer_messages']`) is
 ///   drawn as that exchange (who asked whom, the text, the status).
 /// * «@name» of the conversation's agents (the group's members, or every agent in a direct chat)
 ///   and «@الكل» are marked in the text (apps/web/src/conversation/Markdown.tsx `.mention`).
-/// * While [streaming], each rich partial tree replaces the previous one, the growing text
-///   keeps its finished blocks, and the typing dots follow the text.
+/// * While [streaming], the growing text keeps its finished blocks, and the typing dots follow
+///   the text.
 ///
 /// Additive options: [selectable] (default false: the bubble owns long-press; the
 /// "Select text" sheet passes true) and [onCallBack] (a call log's tap).
@@ -49,8 +44,8 @@ Map<String, Json> _peerIndex(Object? peers) {
   return _peerIndexes[peers] ??= peersByMessage(asJsonList(peers));
 }
 
-class RichContentView extends StatelessWidget {
-  const RichContentView({
+class MessageBody extends StatelessWidget {
+  const MessageBody({
     super.key,
     required this.threadId,
     required this.text,
@@ -66,20 +61,16 @@ class RichContentView extends StatelessWidget {
   final String text;
   final Json? richContent;
 
-  /// The canonical message, when this is not a live preview (needed for GenUI submits).
+  /// The canonical message, when this is not a live preview.
   final Message? message;
   final bool streaming;
   final bool onUserBubble;
   final bool selectable;
   final VoidCallback? onCallBack;
 
-  /// Whether the conversation draws this rich content without a bubble (it has cards).
-  static bool drawsOwnBubbles(Json? richContent) =>
-      asJsonList(richContent?['parts']).any((p) => p['type'] == 'ui');
-
   @override
   Widget build(BuildContext context) {
-    registerRichStrings(context.l10n);
+    registerMessageStrings(context.l10n);
     final m = message;
     if (m != null && !onUserBubble) {
       final peer = context.select(
@@ -95,7 +86,6 @@ class RichContentView extends StatelessWidget {
         return PeerExchangeView(message: m, peer: peer, runStatus: runStatus);
       }
     }
-    final bare = !onUserBubble && drawsOwnBubbles(richContent);
     final parts = validateRichContent(richContent);
     final names = context.select((AppState s) => _mentionNames(s, threadId));
     final mentions = mentionPattern(
@@ -116,32 +106,6 @@ class RichContentView extends StatelessWidget {
             if (text.trim().isEmpty) continue;
             drewText = true;
             children.add(prose(text, last: last, key: ValueKey('t$i')));
-          case CardPart(:final card):
-            children.add(
-              _CardWidth(
-                key: ValueKey('ui$i'),
-                child: UiCardView(
-                  part: card,
-                  index: i,
-                  threadId: threadId,
-                  messageId: streaming ? null : m?.id,
-                ),
-              ),
-            );
-          case VisualPart(:final document):
-            children.add(
-              _CardWidth(
-                key: ValueKey('v$i'),
-                child: LnCardSurface(
-                  child: VisualDocumentView(
-                    document: document,
-                    threadId: threadId,
-                    messageId: m?.id,
-                    index: i,
-                  ),
-                ),
-              ),
-            );
           case VoicePart():
             children.add(
               VoiceNoteView(
@@ -175,17 +139,15 @@ class RichContentView extends StatelessWidget {
       if (!drewText &&
           !parts.any((p) => p is TextPart) &&
           text.trim().isNotEmpty) {
-        // A card-only reply keeps its lead text (content holds the lead and the fallback).
-        if (!parts.any((p) => p is CardPart || p is VisualPart)) {
-          children.insert(0, prose(text, last: false));
-        }
+        // A retired card's reply keeps its words (content holds the lead and the fallback).
+        children.insert(0, prose(text, last: false));
       }
     }
     if (streaming) {
       children.add(_Typing(threadId: threadId, empty: children.isEmpty));
     }
     if (children.isEmpty) return const SizedBox.shrink();
-    if (children.length == 1 && !bare) return children.first;
+    if (children.length == 1) return children.first;
     return Column(
       crossAxisAlignment: onUserBubble
           ? CrossAxisAlignment.end
@@ -193,8 +155,7 @@ class RichContentView extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0)
-            SizedBox(height: bare ? LnSpace.sameSenderGap : LnSpace.xs),
+          if (i > 0) const SizedBox(height: LnSpace.xs),
           children[i],
         ],
       ],
@@ -244,32 +205,7 @@ class RichContentView extends StatelessWidget {
             streaming: streaming && last,
             mentions: mentions,
           );
-    final bare = !onUserBubble && drawsOwnBubbles(richContent);
-    return KeyedSubtree(
-      key: key,
-      child: bare
-          ? MessageBubble(sender: BubbleSender.agent, child: body)
-          : body,
-    );
-  }
-}
-
-/// A rich card's width: min(315, 80 % of the screen), or wider on a narrow phone when the card
-/// needs it.
-class _CardWidth extends StatelessWidget {
-  const _CardWidth({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context).width;
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: (screen - 2 * LnSpace.pageGutter).clamp(0, 400).toDouble(),
-        minWidth: ActionCard.widthFor(screen),
-      ),
-      child: child,
-    );
+    return KeyedSubtree(key: key, child: body);
   }
 }
 

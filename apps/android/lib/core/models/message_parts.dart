@@ -1,12 +1,16 @@
-// Port of `validateRichContent` (packages/core/src/visual-response.ts) and message-parts.ts:
-// a message's `rich_content {version: 1, parts[]}` validated fail closed. One malformed part
-// rejects the whole rich content, and the message then reads as its plain `content`.
+// The parts of a v1 message's `rich_content {version: 1, parts[]}` the app still draws
+// (text, voice, call, command), validated fail closed: one malformed part and the message
+// reads as its plain `content`. Retired card parts are skipped; their words are in
+// `content`. Protocol 2 messages carry blocks instead.
 import 'dart:convert';
 
-import '../../core/json.dart';
-import '../../core/models/models.dart';
-import 'genui/spec.dart';
-import 'visual/visual_document.dart';
+import '../json.dart';
+import 'models.dart';
+
+final RegExp resourcePattern = RegExp(
+  r'^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$',
+  caseSensitive: false,
+);
 
 sealed class RichPart {
   const RichPart();
@@ -15,18 +19,6 @@ sealed class RichPart {
 class TextPart extends RichPart {
   const TextPart(this.text);
   final String text;
-}
-
-/// A lonora-ui v2 card part.
-class CardPart extends RichPart {
-  const CardPart(this.card);
-  final UiPart card;
-}
-
-/// A legacy v1 visual document (rendered only).
-class VisualPart extends RichPart {
-  const VisualPart(this.document);
-  final Json document;
 }
 
 /// An owner voice note (server-written): the transcript is the message's content.
@@ -120,10 +112,9 @@ List<RichPart>? _validate(Map value) {
           return null;
         }
         parts.add(TextPart(text));
-      } else if (type == 'ui' && isUiV2Part(part)) {
-        final card = validateUiPart(part);
-        if (card == null) return null;
-        parts.add(CardPart(card));
+      } else if (type == 'ui') {
+        // A retired card: the message's content carries its words.
+        continue;
       } else if (type == 'voice') {
         final id = part['artifact_id'];
         final duration = part['duration'];
@@ -215,12 +206,7 @@ List<RichPart>? _validate(Map value) {
           ),
         );
       } else {
-        if (type != 'ui' || !_fieldsOnly(part, const {'type', 'document'})) {
-          return null;
-        }
-        final document = validateVisualDocument(part['document']);
-        if (document == null) return null;
-        parts.add(VisualPart(document));
+        return null;
       }
     }
     if (utf8.encode(jsonEncode(value)).length > 128000) return null;
@@ -245,30 +231,6 @@ CommandPart? commandPartOf(Message message) =>
     validateRichContent(message.richContent)
         ?.whereType<CommandPart>()
         .firstOrNull;
-
-/// The artifact ids a message's v1 documents already show as images, so its attachment
-/// cards can skip them (native-rich-response.tsx `nativeRichImageIds`).
-Set<String> richImageIds(Message message) {
-  final ids = <String>{};
-  for (final part
-      in validateRichContent(message.richContent) ?? const <RichPart>[]) {
-    if (part is VisualPart) ids.addAll(visualImageIds(part.document));
-  }
-  return ids;
-}
-
-/// The parts the renderer draws for an agent message (assistant rich content only).
-List<RichPart>? drawnParts(Message message) =>
-    message.fromAgent ? validateRichContent(message.richContent) : null;
-
-/// The `card:record` keys of the trusted slots loaded messages draw.
-Set<String> drawnSlots(Iterable<Message> messages) => embeddedSlots(
-  messages,
-  (m) => [
-    for (final part in drawnParts(m) ?? const <RichPart>[])
-      if (part is CardPart) part.card,
-  ],
-);
 
 /// Whether rich content [json] has the given part type anywhere (cheap check).
 bool hasPartType(Json? json, String type) =>

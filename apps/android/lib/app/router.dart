@@ -32,7 +32,6 @@ import '../features/settings/about_screen.dart';
 import '../features/settings/account_screen.dart';
 import '../features/settings/appearance_screen.dart';
 import '../features/settings/integrations_screen.dart';
-import '../features/settings/models_screen.dart';
 import '../features/settings/notifications_screen.dart';
 import '../features/settings/running_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -317,11 +316,6 @@ GoRouter buildRouter(Store<AppState> store) {
         parentNavigatorKey: rootNavigatorKey,
         path: Routes.integrations,
         builder: (_, _) => const IntegrationsScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
-        path: Routes.models,
-        builder: (_, _) => const ModelsScreen(),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

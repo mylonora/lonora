@@ -321,63 +321,6 @@ Json _inThread({required int seq}) => _readiness(
   ],
 );
 
-/// The operation's settle card (`GET /owner-actions?thread_id=`).
-Json _settleCard({required int seq}) => {
-  'id': 'card-1',
-  'kind': 'settle_operation',
-  'status': 'pending',
-  'status_reason': null,
-  'superseded_by': null,
-  'source': 'system',
-  'agent_id': agentId,
-  'thread_id': threadId,
-  'timeline_seq': seq,
-  'facts': {
-    'several_accounts': false,
-    'operation': {
-      'action': 'buy',
-      'volume': '0.10',
-      'symbol': 'XAUUSD',
-      'by_agent_name': 'Atlas',
-    },
-  },
-  'requires_passkey': false,
-  'result': <String, Object?>{},
-  'created_at': '2026-11-27T09:10:00Z',
-  'updated_at': '2026-11-27T09:10:00Z',
-};
-
-/// The agent's message that draws the settle card as a trusted slot.
-Message _slotMessage() => Message.fromJson({
-  ...messageJson(
-    id: 'm3',
-    seq: 3,
-    role: 'assistant',
-    content: 'The broker has not confirmed the buy.',
-    createdAt: at(3),
-  ),
-  'rich_content': {
-    'version': 1,
-    'parts': [
-      {
-        'type': 'ui',
-        'document': {
-          'v': 2,
-          'kind': 'summary',
-          'title': 'Unconfirmed',
-          'facts': <String, Object?>{},
-          'state': <String, Object?>{},
-          'calc': <String, Object?>{},
-          'blocks': [
-            {'type': 'Slot', 'card': 'settle', 'record': 'card-1'},
-          ],
-          'fallback': 'Unconfirmed',
-        },
-      },
-    ],
-  },
-});
-
 /// Whether timeline row [key] is marked by the jump (its flash fill).
 bool _flashed(WidgetTester tester, String key) {
   final row = find.byKey(ValueKey(key));
@@ -855,50 +798,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(router.state.uri.toString(), '/chats/thread/t-2?around=7');
-      _expectReadsOnly();
-    });
-
-    testWidgets('«حسم» rests this conversation on the card\'s own row', (
-      tester,
-    ) async {
-      _serve(state: (_) => _live(_inThread(seq: 2)));
-      fake.answers['GET /owner-actions'] = (_) => [_settleCard(seq: 2)];
-      final router = await _pumpRouted(tester);
-      expect(find.byKey(const ValueKey('c:owner_action:card-1')), findsOne);
-      await _openSheet(tester);
-      await tester.tap(find.text(l10n.t('conv_resolve')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(router.state.uri.toString(), '/c');
-      expect(find.text(tradingSafetyText('en').title), findsNothing);
-      expect(_flashed(tester, 'c:owner_action:card-1'), isTrue);
-      expect(find.text(l10n.t('messageGone')), findsNothing);
-      _expectReadsOnly();
-    });
-
-    testWidgets('«حسم» rests on the agent\'s message that draws the card', (
-      tester,
-    ) async {
-      _serve(state: (_) => _live(_inThread(seq: 3)));
-      fake.answers['GET /owner-actions'] = (_) => [_settleCard(seq: 3)];
-      final base = _state();
-      final state = base.withThread(
-        base
-            .thread(threadId)
-            .copyWith(
-              messages: [...base.thread(threadId).messages, _slotMessage()],
-            ),
-      );
-      final router = await _pumpRouted(tester, state: state);
-      // The slot is the card's place: no row of its own.
-      expect(find.byKey(const ValueKey('c:owner_action:card-1')), findsNothing);
-      await _openSheet(tester);
-      await tester.tap(find.text(l10n.t('conv_resolve')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(router.state.uri.toString(), '/c');
-      expect(_flashed(tester, 'm:m3'), isTrue);
-      expect(find.text(l10n.t('messageGone')), findsNothing);
       _expectReadsOnly();
     });
 

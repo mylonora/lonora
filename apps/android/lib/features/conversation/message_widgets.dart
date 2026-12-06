@@ -16,7 +16,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
 import '../rich/artifact_image.dart' show ArtifactBytesCache;
-import '../rich/rich_content_view.dart';
+import 'message_body.dart';
 import 'composer_assist.dart' show pendingCommandRich;
 import 'conversation_timeline.dart';
 
@@ -82,19 +82,15 @@ class MessageTile extends StatelessWidget {
     final l10n = context.l10n;
     final owner = message.fromOwner;
     final parts = message.parts;
-    final mark = submitMark(message);
-    final edited = message.supersededBy != null || mark == 'superseded';
-    final editedLabel = edited
+    final editedLabel = message.supersededBy != null
         ? l10n.t('uiSubmitEdited')
-        : mark == 'not_run'
-        ? l10n.t('uiSubmitNotRun')
         : null;
     final filesOnly =
         owner &&
         message.attachmentIds.isNotEmpty &&
         parts.isEmpty &&
         isAttachPlaceholder(context, message.content);
-    final body = RichContentView(
+    final body = MessageBody(
       threadId: threadId,
       text: message.content,
       richContent: message.richContent,
@@ -102,7 +98,6 @@ class MessageTile extends StatelessWidget {
       onUserBubble: owner,
       onCallBack: onCallBack,
     );
-    final width = MediaQuery.sizeOf(context).width;
     final quote = quoted == null
         ? null
         : BubbleQuote(
@@ -114,33 +109,18 @@ class MessageTile extends StatelessWidget {
 
     Widget? main;
     if (!filesOnly) {
-      if (!owner && RichContentView.drawsOwnBubbles(message.richContent)) {
-        // A generated interface is a card of its own, not text in a bubble.
-        main = LnTappable(
-          onLongPress: onLongPress,
-          haptic: true,
-          pressOpacity: 1,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: width - 2 * LnSpace.pageGutter,
-            ),
-            child: body,
-          ),
-        );
-      } else {
-        main = MessageBubble(
-          sender: owner ? BubbleSender.user : BubbleSender.agent,
-          quote: quote,
-          editedLabel: editedLabel,
-          onTap: quoted == null ? null : onQuoteTap,
-          onLongPress: onLongPress,
-          joinTop: joinTop,
-          joinBottom: joinBottom,
-          onSwipeReply: onSwipeReply,
-          replyLabel: onSwipeReply == null ? null : l10n.t('reply'),
-          child: body,
-        );
-      }
+      main = MessageBubble(
+        sender: owner ? BubbleSender.user : BubbleSender.agent,
+        quote: quote,
+        editedLabel: editedLabel,
+        onTap: quoted == null ? null : onQuoteTap,
+        onLongPress: onLongPress,
+        joinTop: joinTop,
+        joinBottom: joinBottom,
+        onSwipeReply: onSwipeReply,
+        replyLabel: onSwipeReply == null ? null : l10n.t('reply'),
+        child: body,
+      );
     }
 
     final align = owner ? CrossAxisAlignment.end : CrossAxisAlignment.start;
@@ -290,7 +270,7 @@ class OutgoingTile extends StatelessWidget {
                     text: plainLine(quoted!.content),
                   ),
             onLongPress: onLongPress,
-            child: RichContentView(
+            child: MessageBody(
               threadId: outgoing.threadId,
               text: content,
               richContent: command,
