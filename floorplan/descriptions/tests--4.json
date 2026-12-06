@@ -215,6 +215,14 @@
     "tests/check_v2_thread_api.py": {
       "name": "v2 thread API check",
       "description": "On PostgreSQL: protocol 2 message pages, the chat snapshot, event replay, both inboxes, the legacy projection, follow-up, stop, retry, the protocol 2 send answer, read/unread/snooze, notification preferences and the retired endpoints."
+    },
+    "tests/test_legacy_blocks.py": {
+      "name": "test_legacy_blocks",
+      "description": "GenUI v1/v2 and voice/call/command history converts to the blocks of 11 §3.6.1."
+    },
+    "tests/check_legacy_blocks_backfill.py": {
+      "name": "check_legacy_blocks_backfill",
+      "description": "Message backfill on PostgreSQL keeps every word, is idempotent, and exports legacy_rich_content.jsonl per space."
     }
   }
 }

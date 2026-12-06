@@ -175,6 +175,14 @@
     "packages/db/src/lonora_db/event_publication.py": {
       "name": "Event publication",
       "description": "Gives committed events their delivery order, so an event that commits late never falls behind a reader."
+    },
+    "packages/db/src/lonora_db/migrations_support/__init__.py": {
+      "name": "migrations_support",
+      "description": "One-time data conversions for the v1 to v2 cut-over; deleted with the contract release."
+    },
+    "packages/db/src/lonora_db/migrations_support/legacy_blocks.py": {
+      "name": "legacy_blocks",
+      "description": "Historical v1 messages (text, GenUI cards, visual documents, voice, calls, commands) as v2 blocks; the batched, resumable message backfill with the P-8 text check; the legacy_rich_content.jsonl writer for the backup and the account export."
     }
   }
 }

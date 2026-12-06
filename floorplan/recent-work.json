@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-06T22:16:56Z",
+  "updatedAt": "2026-12-06T22:24:11Z",
   "tasks": [
+    {
+      "title": "GenUI removal: legacy blocks (8.5)",
+      "request": "Convert historical v1 messages to v2 blocks and export their v1 rich content before the drop.",
+      "summary": "legacy_blocks, the message backfill and the legacy_rich_content.jsonl writer; contract GenUI modules marked retired for v2.",
+      "items": [
+        {
+          "ref": "packages/db/src/lonora_db/migrations_support/legacy_blocks.py",
+          "change": "added",
+          "note": "11 §3.6.1"
+        },
+        {
+          "ref": "infra/lint/v1_modules.txt",
+          "change": "changed",
+          "note": "GenUI contracts retired for v2"
+        }
+      ]
+    },
     {
       "title": "Android: FCM push registration and the «يحتاج ردك» chats filter (8.4 part 4)",
       "request": "Phase 8.4: push registration on the protocol 2 server.",
