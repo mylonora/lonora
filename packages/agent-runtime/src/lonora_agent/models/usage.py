@@ -2,7 +2,7 @@
 """A provider's usage frame as token buckets that tell "reported 0" from "not reported"
 (07 §4.8)."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Literal, cast
 
 from lonora_contracts.agent_messages import Usage
@@ -20,6 +20,9 @@ class NormalizedUsage:
     reasoning_tokens: int | None = None
     total_tokens: int | None = None
     usage_source: UsageSource = "provider"
+
+    def as_json(self) -> dict[str, Any]:
+        return asdict(self)
 
     def known(self) -> bool:
         buckets = (

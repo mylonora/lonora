@@ -55,6 +55,10 @@
     "apps/api/src/lonora_api/sign_in_ways.py": {
       "name": "Google and Telegram sign-in",
       "description": "Checks a Google or Telegram sign-in on the owner's own Lonora, and keeps the website account in step when a way or the password changes."
+    },
+    "apps/api/src/lonora_api/admin.py": {
+      "name": "Staff CLI",
+      "description": "lonora-admin credits: list holds, settle one awaiting review, print the balance."
     }
   },
   "routes": {

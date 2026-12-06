@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol, cast
 
-from lonora_contracts.agent_errors import ModelError
+from lonora_contracts.agent_errors import AccountModelError, ModelError
 
 from ..prompts.approval_checker_prompt import (
     auto_review_instructions,
@@ -184,6 +184,8 @@ class LlmApprovalChecker:
                 text = await asyncio.wait_for(
                     self._complete(system, user), timeout=review_timeout_s()
                 )
+            except AccountModelError:
+                raise
             except (TimeoutError, ModelError) as error:
                 return Verdict("error", f"Checker failed: {error.__class__.__name__}", self.model)
             verdict = parse_verdict(text, self.model)

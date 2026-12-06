@@ -2,6 +2,53 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Balance ledger and metering (5.7)",
+      "request": "Continue the transformation plan: step 5.7, ledger and metering.",
+      "summary": "Every model call made for the customer is now charged to one prepaid balance: it reserves its largest cost before it is sent and settles at its price when it ends. Purchases and staff adjustments apply once each, a reconciler settles holds that could not be priced, and staff can settle the rest from a CLI.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/credits",
+          "change": "added",
+          "note": "Ledger, usage records, meter and reconciler."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/billing",
+          "change": "added",
+          "note": "Subscription state and billing hold."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/token_estimate.py",
+          "change": "added",
+          "note": "Input estimate shared by the context policy and the meter."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/stream/observed.py",
+          "change": "changed",
+          "note": "Each call carries its input estimate."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/checker.py",
+          "change": "changed",
+          "note": "A billing hold is never turned into a verdict."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "Runs credit_reconcile every minute."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/admin.py",
+          "change": "added",
+          "note": "lonora-admin credits."
+        },
+        {
+          "ref": "tests/check_credit_ledger.py",
+          "change": "added",
+          "note": "Ledger and meter on Postgres."
+        }
+      ]
+    },
+    {
       "title": "Workspace start without the retired program op",
       "request": "Follow-up: the site answers 400 to workspace_start_program.",
       "summary": "The installation asks the site only for workspace_start; provider programs run in that workspace.",
