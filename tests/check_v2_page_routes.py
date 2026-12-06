@@ -1,6 +1,7 @@
-"""Pages over HTTP on PostgreSQL (09 §9.4.5, §9.4.7): the owner's list and page, rename, pin,
-reader state, pictures, the link viewer with its headers, the runtime asset, a page's ask
-answered by its agent's run, and removal."""
+"""Pages over HTTP on PostgreSQL (09 §9.4.5-§9.4.7): the owner's list and page, rename, pin,
+reader state, apps, pictures, the link viewer with its headers, the runtime asset, grants,
+comments, a revision drafted by one metered call and published, a page's ask answered by its
+agent's run, and removal."""
 
 import asyncio
 import io
@@ -14,13 +15,16 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from check_billing_sync import PURCHASE_ITEM, Site, config, page
 from check_v2_chat import V2Fixture, scalar
-from lonora_agent.computer.homes import LocalAgentHomeStore
+from lonora_agent.computer.homes import LocalAgentHomeStore, home_store
 from lonora_agent.models.billing.config_sync import billing_sync
 from lonora_agent.pages.apps import remove_unused_page_app
+from lonora_agent.pages.checker import PageChecker
 from lonora_agent.pages.images import page_image, store_image
-from lonora_agent.pages.store import PageContent, PageStore
+from lonora_agent.pages.revisions import PageReviser, add_comment, ask_revision
+from lonora_agent.pages.store import PageContent, PageNotFound, PageStore
 from lonora_agent.runs.host import create_run_host
 from lonora_agent.runtime.pi_runtime import PiAgentRuntime
+from lonora_agent.runtime.port import AgentRuntime
 from lonora_bus.signals import PostgresSignals
 from lonora_contracts.agent_messages import AssistantMessage, TextContent, Usage
 from lonora_contracts.model_stream import (
@@ -30,17 +34,28 @@ from lonora_contracts.model_stream import (
     StreamDone,
     StreamOptions,
 )
+from lonora_core.user_error import LonoraError
 from lonora_security.envelope import RecordCipher
 from lonora_security.secrets import SecretBox
 from PIL import Image
+from sqlalchemy import text
 
 RUNTIME = Path(__file__).parents[1] / "packages/page-kit/dist/page-runtime.js"
+CHECKER = Path(__file__).parents[1] / "packages/page-kit/dist/page-check.mjs"
+REVISED = """import { Page, Text } from "lonora/page";
+export default function App() {
+  return <Page title="Plan"><Text>Step two</Text></Page>;
+}"""
 
 
 async def answer(
     model: ModelInfo, context: LlmContext, _options: StreamOptions
 ) -> AsyncIterator[AssistantMessageEvent]:
     asked = str(context.messages[-1])
+    if "reviewerFeedback" in asked:
+        text = "```tsx\n" + REVISED + "\n```"
+    else:
+        text = "Forty-two." if "page:" in asked else "?"
     yield StreamDone(
         "stop",
         AssistantMessage(
@@ -49,10 +64,91 @@ async def answer(
             model=model.id,
             usage=Usage(input=10, output=2, raw={"input_tokens": 10, "output_tokens": 2}),
             stop_reason="stop",
-            content=[TextContent(text="Forty-two." if "page:" in asked else "?")],
+            content=[TextContent(text=text)],
             timestamp=1,
         ),
     )
+
+
+async def revisions(fixture: V2Fixture, runtime: AgentRuntime, page_id: str) -> None:
+    """A grantee and the owner comment; the owner's revision is drafted and published."""
+    db, reader = fixture.runtime.db, "pages-reader"
+    async with db.sessions.begin() as session:
+        await session.execute(
+            text("""INSERT INTO ln_users (id, email, name, created_at)
+                VALUES (:id, 'reader@example.test', 'Reader', now())"""),
+            {"id": reader},
+        )
+    await fixture.request("PUT", f"/pages/{page_id}/visibility", {"visibility": "people"})
+    assert (
+        await fixture.client.post(
+            f"/api/pages/{page_id}/grants", json={"email": "nobody@example.test"}
+        )
+    ).status_code == 404
+    grant = await fixture.request(
+        "POST", f"/pages/{page_id}/grants", {"email": "Reader@Example.test"}
+    )
+    listed = await fixture.request("GET", f"/pages/{page_id}/grants")
+    assert [item["email"] for item in listed["grants"]] == ["reader@example.test"], listed
+    store = PageStore(
+        db, SecretBox(fixture.settings.encryption_key.get_secret_value()), home_store()
+    )
+    view = await store.view(page_id, reader)
+    assert view.first_version == view.page.current_version == 2
+    async with db.sessions.begin() as session:
+        theirs = await add_comment(
+            session,
+            view,
+            reader,
+            version=2,
+            section="Plan",
+            occurrence=0,
+            body="Say step two.",
+            submission_id="reader-0001",
+        )
+    body = {
+        "version": 2,
+        "section": "Plan",
+        "body": "Yes, step two.",
+        "submission_id": "owner-0001",
+    }
+    mine = await fixture.request("POST", f"/pages/{page_id}/comments", body)
+    assert (await fixture.request("POST", f"/pages/{page_id}/comments", body))["id"] == mine["id"]
+    shown = await fixture.request("GET", f"/pages/{page_id}/comments")
+    assert {item["id"] for item in shown["comments"]} == {theirs["id"], mine["id"]}
+
+    before = await scalar(fixture, "SELECT balance_micros FROM ln_credit_accounts")
+    revision_id = (await fixture.request("POST", f"/pages/comments/{theirs['id']}/revision"))["id"]
+    checker = PageChecker(str(CHECKER))
+    try:
+        await PageReviser(db, runtime, checker, None)({"revision_id": revision_id})
+    finally:
+        await checker.close()
+    draft = await fixture.request("GET", f"/pages/revisions/{revision_id}")
+    assert draft["status"] == "ready" and draft["draft_source"] == REVISED, draft
+    assert await scalar(fixture, "SELECT balance_micros FROM ln_credit_accounts") < before
+    published = await fixture.request("POST", f"/pages/revisions/{revision_id}/publish")
+    assert published == {"version": 3}, published
+    page = await fixture.request("GET", f"/pages/{page_id}")
+    assert page["version"] == 3 and "Step two" in page["code"], page["version"]
+    resolved = await scalar(
+        fixture,
+        "SELECT resolved_at IS NOT NULL FROM ln_page_comments WHERE id = :id",
+        id=theirs["id"],
+    )
+    assert resolved
+    async with db.sessions.begin() as session:
+        try:
+            await ask_revision(session, theirs["id"], reader)
+            raise AssertionError("a resolved comment cannot be revised again")
+        except LonoraError as error:
+            assert error.code == "page_revision_unavailable", error.code
+    await fixture.request("DELETE", f"/pages/{page_id}/grants/{grant['id']}")
+    try:
+        await store.view(page_id, reader)
+        raise AssertionError("a revoked grant still reads the page")
+    except PageNotFound:
+        pass
 
 
 def picture() -> bytes:
@@ -183,6 +279,8 @@ async def main() -> None:
         )
         assert asked == f"[Plan B](page:{page_id})\nWhat is the answer?", asked
 
+        await revisions(fixture, host.runtime, page_id)
+
         await fixture.request("DELETE", f"/pages/{page_id}")
         assert (await client.get(f"/api/pages/{page_id}")).status_code == 404
     finally:
@@ -193,7 +291,8 @@ async def main() -> None:
         await fixture.client.aclose()
         await fixture.runtime.close()
     print(
-        "PASS v2 page routes: list, page, settings, state, apps, pictures, link viewer, asset, ask"
+        "PASS v2 page routes: list, page, settings, state, apps, pictures, link viewer, asset, grants,"
+        " comments, revision, ask"
     )
 
 

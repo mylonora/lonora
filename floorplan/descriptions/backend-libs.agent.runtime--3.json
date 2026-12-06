@@ -583,6 +583,14 @@
     "packages/agent-runtime/src/lonora_agent/pages/mcp_app.py": {
       "name": "MCP app documents",
       "description": "The app block's shell and app documents: declared connect and resource domains cleaned (public https only, no IP literals, internal, broker, venue or excluded hosts, at most 32), one CSP for shell and app, the app in a srcdoc frame sandboxed to scripts and forms, and a relay script that answers nothing itself."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/revisions.py": {
+      "name": "Page grants, comments and revisions",
+      "description": "Grants to installation users (at most 50, from the current version, bound on first open), idempotent section comments (30 per hour per author), revision requests with daily limits and a billing-hold refusal, the page.revise job (one metered model call with no tools, fence stripping, secret scan and page check, up to three drafts) and the owner's publish as a new version that resolves the comment."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/page_revision_prompt.py": {
+      "name": "Page revision prompt",
+      "description": "PAGE_REVISION_INSTRUCTIONS with the page kit guide, and the JSON prompt of source, reviewed section and feedback."
     }
   }
 }

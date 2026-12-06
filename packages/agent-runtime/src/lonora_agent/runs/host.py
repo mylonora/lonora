@@ -146,6 +146,8 @@ class RunHost:
     db: Database
     starter: RunStarter
     registry: ProviderRegistry
+    # The Worker's model runtime, also used by jobs that make one model call (page revisions).
+    runtime: AgentRuntime
 
     async def start_local(self, run_id: str, wake_at: datetime | None = None) -> bool:
         return await self.starter.start(run_id, wake_at)
@@ -185,6 +187,7 @@ def create_run_host(
     runtime: AgentRuntime | None = None,
 ) -> RunHost:
     registry = ProviderRegistry()
+    runtime = runtime or PiAgentRuntime(registry.stream)
     starter: RunStarter | None = None
 
     async def start_local(run_id: str, wake_at: datetime | None) -> bool:
@@ -194,7 +197,7 @@ def create_run_host(
     executor = RunExecutor(
         db,
         signals,
-        runtime or PiAgentRuntime(registry.stream),
+        runtime,
         cipher,
         worker_id=worker_id,
         prepare=prepare or RunAssembly(db, cipher).prepare,
@@ -203,4 +206,4 @@ def create_run_host(
         authorize=approval_gate(db),
     )
     starter = RunStarter(db, executor.execute)
-    return RunHost(db, starter, registry)
+    return RunHost(db, starter, registry, runtime)

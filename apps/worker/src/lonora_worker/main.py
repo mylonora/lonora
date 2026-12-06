@@ -25,6 +25,7 @@ from lonora_agent.models.credits.ledger import lock_account
 from lonora_agent.models.credits.reconciler import reconcile_tick
 from lonora_agent.pages.apps import PAGE_APP_UNUSED_JOB, remove_unused_page_app
 from lonora_agent.pages.checker import PageChecker
+from lonora_agent.pages.revisions import PAGE_REVISE_JOB, PageReviser
 from lonora_agent.runs.assembly import RunAssembly
 from lonora_agent.runs.claim import Claim
 from lonora_agent.runs.host import create_run_host
@@ -160,6 +161,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
     box = SecretBox(settings.encryption_key.get_secret_value())
     oauth = McpOAuthBroker(db, box, settings.allowed_origin.rstrip("/") + MCP_CALLBACK_PATH)
     computers = computer_service(settings, db)
+    checker = PageChecker()
     host = create_run_host(
         db,
         signals,
@@ -174,7 +176,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             computers=computers,
             searxng_url=settings.searxng_url,
             browser_url=settings.browser_url,
-            page_checker=PageChecker(),
+            page_checker=checker,
             page_objects=home_store(),
         ).prepare,
     )
@@ -202,6 +204,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             "resume_after_hold": resume,
             "computer_cancel_run_work": cancel_run_work,
             PAGE_APP_UNUSED_JOB: lambda payload: remove_unused_page_app(db, payload),
+            PAGE_REVISE_JOB: PageReviser(db, host.runtime, checker, box),
         },
         worker_id=gateway.identity,
         periodic=[
