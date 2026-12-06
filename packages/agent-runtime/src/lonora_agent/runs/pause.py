@@ -19,6 +19,7 @@ from ..approvals import effects
 from ..approvals.cards import APPROVAL_ACTIONS, card_expires, unattended_expire_after_ms
 from ..approvals.rules import Rule, effective_target, save_rule, tool_allows_standing_approval
 from ..models.billing.hold import current_billing_hold
+from ..notifications import push
 from ..notifications.billing_notice import post_billing_notice
 from ..prompts.runtime_prompt import APPROVAL_EXPIRED_RESULT
 from ..tools.secrets import save_secret
@@ -133,6 +134,20 @@ async def pause_run(
         kind=f"run.{target}",
         payload={"message_id": message_id},
     )
+    if isinstance(event, TakeoverEvent):
+        await push.notify_run(
+            session, run, "takeover", body=event.reason, delivery_id=f"takeover:{message_id}"
+        )
+    else:
+        secret = event.secret is not None
+        await push.notify_run(
+            session,
+            run,
+            "help",
+            key="help.secret" if secret else "help.approval" if event.approval_effect_id else None,
+            body=push.SECRET_BODY if secret else event.text,
+            delivery_id=f"help:{message_id}",
+        )
     return await create_pending_steering_run(session, run)
 
 

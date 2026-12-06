@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models.billing.hold import HoldState, current_billing_hold, owner_ids
 from ..models.billing.subscription import read_subscription, subscription_active
 from ..models.config import load_current_config
+from ..notifications import push
 from ..runs.jobs import record_marker
 from ..runs.service import insert_terminal_history_run
 from .routines import ROUTINE_FIELDS, timing_of
@@ -217,11 +218,15 @@ async def resume_after_hold(db: Database, payload: Mapping[str, Any]) -> ResumeR
         after = rows[-1].id
     async with db.sessions.begin() as session:
         if await record_marker(session, receipt, asdict(totals)):
-            # Push delivery reads this record (11 §8); open apps re-read billing.
-            await record_marker(
+            # One push per resume (11 §8); open apps re-read billing.
+            owners = await owner_ids(session)
+            if await record_marker(
                 session,
                 f"billing:billing.resumed:{since}",
                 {"kind": "billing", "key": "billing.resumed"},
-            )
-            await publish_change(session, await owner_ids(session), "billing")
+            ):
+                await push.notify_owner(
+                    session, owners, key="billing.resumed", hold_reason=None, since=since
+                )
+            await publish_change(session, owners, "billing")
     return totals

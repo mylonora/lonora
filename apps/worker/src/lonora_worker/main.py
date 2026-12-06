@@ -23,6 +23,7 @@ from lonora_agent.models.billing.config_sync import billing_sync, load_dev_confi
 from lonora_agent.models.billing.hold import evaluate_hold
 from lonora_agent.models.credits.ledger import lock_account
 from lonora_agent.models.credits.reconciler import reconcile_tick
+from lonora_agent.notifications.push import PUSH_JOB, FcmPushProvider
 from lonora_agent.pages.apps import PAGE_APP_UNUSED_JOB, remove_unused_page_app
 from lonora_agent.pages.checker import PageChecker
 from lonora_agent.pages.revisions import PAGE_REVISE_JOB, PageReviser
@@ -40,7 +41,7 @@ from lonora_gateway.service import V1_ONLY_STEPS, Gateway
 from lonora_logging.logger import configure_logging
 from lonora_market.watchers import install_watch_checker
 from lonora_security.envelope import RecordCipher
-from lonora_security.secrets import SecretBox
+from lonora_security.secrets import SecretBox, SecretCipher
 from lonora_tools.context import ToolContext
 from lonora_trading.broker_events import install_broker_event_sink
 
@@ -195,6 +196,19 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         if computers is not None:
             await computer_idle(computers, db, gateway.identity)
 
+    async def push_disabled(payload: Mapping[str, Any]) -> None:
+        return None
+
+    push_send = (
+        FcmPushProvider(
+            db,
+            SecretCipher(settings.encryption_key.get_secret_value()),
+            settings.fcm_project_id,
+            settings.fcm_service_account_file,
+        )
+        if settings.fcm_project_id and settings.fcm_service_account_file
+        else push_disabled
+    )
     # Billing, resume and page jobs register their handlers here as their steps land.
     jobs = JobRunner(
         db,
@@ -205,6 +219,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             "computer_cancel_run_work": cancel_run_work,
             PAGE_APP_UNUSED_JOB: lambda payload: remove_unused_page_app(db, payload),
             PAGE_REVISE_JOB: PageReviser(db, host.runtime, checker, box),
+            PUSH_JOB: push_send,
         },
         worker_id=gateway.identity,
         periodic=[

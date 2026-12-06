@@ -43,6 +43,7 @@ from ..autonomy.completion import on_routine_run_complete
 from ..engine.tools import AgentToolResult
 from ..models.billing.hold import current_billing_hold
 from ..models.errors import BillingHold, ModelNotConfigured, ModelUnpriced
+from ..notifications import push
 from ..notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
 from ..pages.store import run_page_blocks
 from ..prompts.run_status_prompt import TAKEOVER_EXPIRED_RESULT
@@ -212,7 +213,21 @@ async def finalize_run(
         text("DELETE FROM ln_computer_execution_leases WHERE run_id = :id AND fence = :fence"),
         dict(id=run.id, fence=lease.fence),
     )
-    return await create_pending_steering_run(session, run)
+    follow_up = await create_pending_steering_run(session, run)
+    if error_code:
+        await push.notify_run(
+            session,
+            run.model_copy(update={"error_code": error_code}),
+            "failure",
+            body=push.FAILURE_BODY,
+            delivery_id=f"failure:{run.id}",
+        )
+    elif reply and follow_up is None:
+        # A run continued by the person's next words announces nothing: that run answers.
+        await push.notify_run(
+            session, run, "completion", body=reply, delivery_id=f"completion:{run.id}"
+        )
+    return follow_up
 
 
 class RunExecutor:
