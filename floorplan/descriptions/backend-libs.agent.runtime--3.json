@@ -547,6 +547,22 @@
     "packages/agent-runtime/src/lonora_agent/prompts/web_prompt.py": {
       "name": "Web tool texts",
       "description": "The descriptions and error texts of the web and page browser tools."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/store.py": {
+      "name": "Page store",
+      "description": "Keeps pages and their versions: create, new version only on the expected version, the owner's list with pinned pages first, reads for the owner and grantees, rename, pin, visibility and removal, telling readers when pages change."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/shares.py": {
+      "name": "Page links",
+      "description": "Gives a page shared by link a fresh token, keeps only its hash on the page and the sealed token in secrets, and swaps or drops it when visibility changes."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/images.py": {
+      "name": "Page pictures",
+      "description": "Turns a page picture upright, scales it to at most 1600 pixels, stores it once per page as WebP in the object store and records it."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/reader_state.py": {
+      "name": "Page reader state",
+      "description": "Saves each reader's small page state, checking keys and depth and dropping the oldest keys when it grows too big."
     }
   }
 }

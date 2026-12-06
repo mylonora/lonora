@@ -111,6 +111,14 @@
     "tests/fixtures/billing_config/valid_minimal.json": {
       "name": "Billing config sample",
       "description": "A billing config both the website and the installation must accept."
+    },
+    "tests/check_v2_pages.py": {
+      "name": "Page store check",
+      "description": "On PostgreSQL: versions, list order, grantee reads, the link token swap, pictures, reader state and removal."
+    },
+    "tests/test_page_parts.py": {
+      "name": "Page parts tests",
+      "description": "Page pictures become bounded WebP, other files are refused, and a full reader state drops its oldest keys."
     }
   }
 }

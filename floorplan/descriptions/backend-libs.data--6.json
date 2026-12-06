@@ -103,6 +103,10 @@
     "packages/db/migrations/versions/0219_computer_state_since.py": {
       "name": "Computer state time",
       "description": "Records when each computer entered its current state, so one stuck starting or going to sleep can be recovered."
+    },
+    "packages/db/migrations/versions/0220_pages.py": {
+      "name": "Pages tables",
+      "description": "Adds the eight page tables: pages, versions, pictures, grants, reader state, page apps, comments and revision requests."
     }
   }
 }
