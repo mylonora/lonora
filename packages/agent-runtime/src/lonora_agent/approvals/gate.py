@@ -27,6 +27,7 @@ from .rules import (
     resolve_actions,
     rules_for_mode,
     tool_allows_standing_approval,
+    unattended_watch,
 )
 
 GatePlan = Literal["deny", "allow", "judge", "ask"]
@@ -118,7 +119,9 @@ async def gate_tool_call(
         )
     )
     resolved = resolve_actions(rules_for_mode(approval.rules, approval.mode), [action])
-    mandatory = requires_explicit_approval(tool)
+    mandatory = requires_explicit_approval(tool) or (
+        tool.connector == "builtin" and unattended_watch(tool.name, args)
+    )
     plan = plan_action_gate(
         resolved=resolved,
         mode=approval.mode,

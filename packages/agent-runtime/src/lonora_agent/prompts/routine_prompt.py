@@ -40,9 +40,12 @@ def late_routine_run_instruction(due: datetime, now: datetime, zone: str) -> str
     )
 
 
+ROUTINE_WATCH_NOTE_START = "\n\nThis run was started because something you watch changed ("
+
+
 def routine_watch_note(watched: str, detail: str | None) -> str:
     return (
-        f"\n\nThis run was started because something you watch changed ({watched}).\n"
+        f"{ROUTINE_WATCH_NOTE_START}{watched}).\n"
         f"What changed since the last check:\n{detail or '(no detail)'}"
     )
 

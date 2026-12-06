@@ -2,6 +2,53 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Watches and broker events on v2 (6.2)",
+      "request": "Plan step 6.2: watch routines (http and market) and broker-event triggers on the v2 engine.",
+      "summary": "Routines can watch an https url or a market condition without the model and start a run when it changes; closed trades and outside account activity start a tainted broker_event run in the agent's chat. Creating an http watch always asks a person.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/watches.py",
+          "change": "added",
+          "note": "http watch check"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/market_watch.py",
+          "change": "added",
+          "note": "market watch evaluation, firing and merge"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/broker_events.py",
+          "change": "added",
+          "note": "broker_event run sink"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/routines.py",
+          "change": "changed",
+          "note": "watch argument on create, update and list"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/gate.py",
+          "change": "changed",
+          "note": "http and command watches always ask; broker_event gated like webhook"
+        },
+        {
+          "ref": "packages/market/src/lonora_market/watchers.py",
+          "change": "changed",
+          "note": "pure evaluation shared by v1 and v2, installable checker"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "installs the v2 market checker and broker-event sink"
+        },
+        {
+          "ref": "tests/check_v2_watches.py",
+          "change": "added",
+          "note": "DB check"
+        }
+      ]
+    },
+    {
       "title": "Routines on the v2 engine (6.1)",
       "request": "Continue the transformation plan: step 6.1, routines.",
       "summary": "Agents can schedule reminders and recurring jobs with schedule_create and manage them; each Worker arms timers for due routines and an occurrence fires one run, coalesced and idempotent; routine runs carry their notes and limited history, retry once on a transient failure, pause after five failures, and an in-chat routine hands over to a busy chat after five minutes.",

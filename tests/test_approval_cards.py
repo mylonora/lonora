@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any
 
 from lonora_agent.approvals.cards import (
     UNATTENDED_EXPIRE_DEFAULT_MS,
@@ -8,6 +9,7 @@ from lonora_agent.approvals.cards import (
 from lonora_agent.approvals.checker import AutoReviewRequest, Verdict, VerdictDecision
 from lonora_agent.approvals.gate import AskApproval, RunApproval, gate_tool_call
 from lonora_agent.approvals.rules import Rule, RunTaint
+from lonora_agent.autonomy.tools import schedule_create
 from lonora_agent.engine.tools import AgentToolResult
 from lonora_contracts.agent_runtime import ConnectorTool
 
@@ -82,3 +84,25 @@ def test_instruction_writes_are_held_for_the_user() -> None:
     assert decide("ask", {"name": "Atlas"}) == "mode"
     assert decide("ask", {"instructions": "x", "instructions_offset": 8000}) == "mode"
     assert decide("never", {"instructions": "Answer in Arabic."}) == "mode"
+
+
+def test_command_and_http_watches_always_ask_and_broker_events_gate_like_webhooks() -> None:
+    create = schedule_create(False)
+    taint = RunTaint()
+    allowed = [Rule("always_allow", "tool", "schedule_create")]
+    http: dict[str, Any] = {
+        "name": "w",
+        "prompt": "p",
+        "watch": {"kind": "http", "url": "https://x.test"},
+    }
+    market: dict[str, Any] = {"name": "w", "prompt": "p", "watch": {"kind": "market"}}
+    checker = Checker("pass")
+    auto = RunApproval("auto", allowed, "user", taint, checker=checker)
+    assert asyncio.run(gate_tool_call(auto, create, http)) == AskApproval(True)
+    assert asyncio.run(gate_tool_call(auto, create, market)) == "rule"
+    assert not checker.seen
+    event = RunApproval("ask", [], "broker_event", taint)
+    assert asyncio.run(gate_tool_call(event, create, market)) == AskApproval(False)
+    assert asyncio.run(gate_tool_call(RunApproval("ask", [], "user", taint), create, market)) == (
+        "mode"
+    )

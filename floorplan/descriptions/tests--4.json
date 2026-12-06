@@ -175,6 +175,10 @@
     "tests/check_v2_routines.py": {
       "name": "v2 routines",
       "description": "Schedule math, tool guards, one run per occurrence across Workers, coalescing, routine notes, completion, retry, failure pause and the in-chat handover."
+    },
+    "tests/check_v2_watches.py": {
+      "name": "v2 watches check",
+      "description": "DB check of watch routines: tool guards, http baseline, change, failure and broker pause, market fire once with untrusted framing, the cut-over merge, and broker_event runs."
     }
   }
 }

@@ -45,6 +45,7 @@ from lonora_session.idempotency import broker_operation_tag, stable_id
 from sqlalchemy import ColumnElement, and_, exists, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .broker_events import BrokerEvent, broker_event_sink
 from .trade_r import r_text, read_r_facts, session_at_open
 
 # Closed trades recorded this recently are woken for; older ones are history.
@@ -116,6 +117,29 @@ def close_text(trade: ClosedTradeRow, r: dict[str, Any]) -> str:
         + encoded
         + "\nWrite a short self-review of this trade to your memory with "
         "memory_write: what you expected, what happened, and what you keep or change."
+    )
+
+
+async def closed_event(
+    session: AsyncSession, trade: ClosedTradeRow, agent_id: str, key: str
+) -> BrokerEvent:
+    """A closed trade as v2's ``<broker_event>`` facts (10 §10.4)."""
+    r = (await read_r_facts(session, [trade]))[trade.id]
+    return BrokerEvent(
+        kind="position_closed",
+        agent_id=agent_id,
+        account_id=trade.account_id,
+        key=key,
+        facts={
+            "symbol": trade.symbol,
+            "ticket": trade.position_id,
+            "side": trade.side,
+            "volume": _amount(trade.volume),
+            "realized_pnl": _amount(trade.realized_pnl),
+            "currency": trade.currency,
+            "r": r_text(r["r_multiple"]),
+            "closed_at": trade.closed_at.isoformat(),
+        },
     )
 
 
@@ -254,9 +278,18 @@ async def wake_for_closes(db: Database, owner_id: str) -> int:
             .order_by(ClosedTradeRow.created_at)
             .limit(MAXIMUM_PER_PASS)
         )
+        sink = broker_event_sink()
         for trade in list(trades):
             key = WAKE_KEY + trade.id
             agent = await session.get(AgentRow, trade.agent_id)
+            if sink is not None:
+                # v2 (10 §10.4): one broker_event run in the agent's chat; an agent that
+                # is gone or archived is not woken.
+                if agent is not None and agent.owner_id == owner_id:
+                    await sink(session, await closed_event(session, trade, agent.id, key))
+                session.add(EffectReceiptRow(key=key, result={"broker_event": True}))
+                woken += 1
+                continue
             if agent is None or agent.owner_id != owner_id:
                 # The agent that owned it no longer exists: Lonora answers for the
                 # deleted agent's tickets (3.1.2), so Lonora is woken.
