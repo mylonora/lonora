@@ -11,6 +11,7 @@ from lonora_contracts.agent_runtime import ConnectorTool
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.client import Database
 from lonora_security.envelope import RecordCipher
+from lonora_security.secrets import SecretBox
 from sqlalchemy import text
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,6 +55,7 @@ from ..skills.builtin import builtin_skills
 from ..skills.library import catalog_entries
 from ..skills.tool_definitions import SKILL_READ
 from ..skills.tools import skill_read
+from ..tools import secrets as secret_tools
 from ..tools.builtin.trading import CONNECTOR as TRADING
 from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
 from ..tools.registry import assemble_toolset
@@ -123,6 +125,28 @@ def _agent_tools(reach: AgentReach) -> list[tuple[ConnectorTool, Handler]]:
     return offered
 
 
+async def _answered_by_person(run: ToolRun, args: ToolArgs) -> AgentToolResult:
+    raise AssertionError("request_secret pauses in the tool host")
+
+
+def _secret_tools(
+    handlers: dict[str, Handler], trigger: str | None
+) -> list[tuple[ConnectorTool, Handler]]:
+    offered = [
+        (tool, handlers[tool.name])
+        for tool in (
+            secret_tools.LIST_SECRETS,
+            secret_tools.GENERATE_SECRET,
+            secret_tools.SECRET_REQUEST,
+            secret_tools.FORGET_SECRET,
+        )
+    ]
+    # Only a person can type the value (09 §4.4).
+    if trigger in ("user", "follow_up"):
+        offered.append((secret_tools.REQUEST_SECRET, _answered_by_person))
+    return offered
+
+
 def _tools(
     my_chats: bool,
     *,
@@ -130,6 +154,7 @@ def _tools(
     fleet: bool,
     check_in: bool = False,
     reach: AgentReach | None = None,
+    secrets: dict[str, Handler] | None = None,
 ) -> dict[str, tuple[ConnectorTool, Handler]]:
     offered: list[tuple[ConnectorTool, Handler]] = [
         (memory_tools.remember_tool(), remember),
@@ -151,6 +176,8 @@ def _tools(
         offered.append((routine_tools.CREATE_CHILD_ROUTINE, routines.create_child_routine))
     if reach is not None:
         offered += _agent_tools(reach)
+    if secrets is not None:
+        offered += _secret_tools(secrets, None if reach is None else reach.trigger)
     hidden = routine_tools.ROUTINE_RUN_HIDDEN_TOOLS if routine else frozenset[str]()
     if reach is not None and reach.trigger == "helper":
         hidden |= agent_tools.SUBAGENT_HIDDEN_TOOLS
@@ -159,6 +186,12 @@ def _tools(
         for tool, handler in offered
         if tool.name not in hidden and (not check_in or tool.name in CHECK_IN_SAFE_TOOLS)
     }
+
+
+_UNUSED_SECRET_HANDLERS: dict[str, Handler] = {
+    name: _answered_by_person
+    for name in ("list_secrets", "generate_secret", "secret_request", "forget_secret")
+}
 
 
 def unavailable_reasons(
@@ -170,6 +203,7 @@ def unavailable_reasons(
         routine=False,
         fleet=True,
         reach=AgentReach("user", True, True, False, True, False),
+        secrets=_UNUSED_SECRET_HANDLERS,
     )
     reasons: dict[str, str] = {}
     for name in sorted(frozenset(every) | agent_tools.SUBAGENT_HIDDEN_TOOLS):
@@ -260,6 +294,8 @@ class RunAssembly:
     cipher: RecordCipher
     # Set in the Worker, which holds the brokers; without it no `trading` tool is offered.
     trading: TradingContexts | None = None
+    # Seals the agent's secrets; without it no secret tool is offered (09 §4).
+    secrets: SecretBox | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -340,6 +376,11 @@ class RunAssembly:
             accounts = trading is not None and bool(
                 await BrokerSessionRepository().list(session, agent.owner_id)
             )
+        secret_values = (
+            {}
+            if self.secrets is None
+            else await secret_tools.secret_values(self.db, self.secrets, run.space_id, run.agent_id)
+        )
         memory, _plan = await load_agent_memory_context(
             self.db, STORE, space_id=run.space_id, agent_id=run.agent_id, now=now, run_id=run.id
         )
@@ -362,6 +403,7 @@ class RunAssembly:
                 in_groups=bool(my_groups),
                 check_in=check_in,
             ),
+            secrets=None if self.secrets is None else secret_tools.secret_handlers(self.secrets),
         )
         directory = "\n\n".join(
             part
@@ -423,6 +465,7 @@ class RunAssembly:
             time_zone=time_zone or "UTC",
             my_chats_allowed=my_chats,
             trigger=run.trigger,
+            secrets=secret_values,
         )
 
         toolset = assemble_toolset(
@@ -460,6 +503,7 @@ class RunAssembly:
             deferred_tools=tuple(tool.name for tool in toolset.deferred),
             unavailable_tools=dict(toolset.unavailable),
             tool_catalogs=dict(toolset.catalogs),
+            result_secrets=secret_values,
             summarize_call=trading.summarize if trading else None,
             reconcile_call=trading.reconcile if trading else None,
             model=model,

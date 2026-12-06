@@ -11,11 +11,12 @@ from lonora_contracts.agent_runtime import (
     AskEvent,
     ConnectorTool,
     RuntimeEvent,
+    SecretAsk,
     TakeoverEvent,
 )
 
 from ..engine.tools import AgentTool, AgentToolResult, ToolArgs, ToolUpdate, validate_tool_arguments
-from ..prompts import tools_prompt
+from ..prompts import secrets_prompt, tools_prompt
 from ..prompts.runtime_prompt import BAD_CHOICES, TAKEOVER_REQUESTED, WAITING_FOR_CHOICE
 from ..tools.registry import (
     DESCRIPTION_LIMIT,
@@ -23,6 +24,7 @@ from ..tools.registry import (
     TOOL_SEARCH_LIMIT,
     loaded_tool,
 )
+from ..tools.secrets import https_origin, valid_name
 from .port import AgentRunRequest, ToolOutcome, ToolRoute
 from .tool_results import ToolResultRecovery, result_json
 
@@ -166,6 +168,8 @@ class ToolHost:
         if tool.connector == "builtin":
             if tool.name == "ask_user":
                 return self._ask(args, execution_id)
+            if tool.name == "request_secret":
+                return self._request_secret(args, execution_id)
             if tool.name == "request_takeover":
                 reason = self.results.redact(str(args.get("reason", "")))
                 self._emit(TakeoverEvent(execution_id=execution_id, reason=reason))
@@ -208,6 +212,37 @@ class ToolHost:
             )
         )
         return ToolOutcome(text_result(WAITING_FOR_CHOICE, terminate=True), paused=True)
+
+    def _request_secret(self, args: ToolArgs, execution_id: str) -> ToolOutcome:
+        """Pause for the person to type the value; the run gets back only the name."""
+        name = str(args.get("name", ""))
+        if not valid_name(name):
+            return ToolOutcome(text_result(secrets_prompt.REQUEST_SECRET_BAD_NAME, is_error=True))
+        origin = None
+        if args.get("origin"):
+            origin = https_origin(str(args["origin"]))
+            if origin is None:
+                return ToolOutcome(
+                    text_result(secrets_prompt.REQUEST_SECRET_BAD_ORIGIN, is_error=True)
+                )
+        header = cast(dict[str, Any] | None, args.get("header"))
+        self._emit(
+            AskEvent(
+                execution_id=execution_id,
+                text=self.results.redact(str(args.get("purpose", "")).strip()),
+                secret=SecretAsk(
+                    name=name,
+                    origin=origin,
+                    header={key: str(value) for key, value in header.items()}
+                    if origin and header
+                    else None,
+                    one_time_code=bool(args.get("one_time_code")),
+                ),
+            )
+        )
+        return ToolOutcome(
+            text_result(secrets_prompt.WAITING_FOR_SECRET, terminate=True), paused=True
+        )
 
     async def _find(self, args: ToolArgs) -> ToolOutcome:
         """Load deferred tools by exact name (≤5) or by a query (top 10), from built-in

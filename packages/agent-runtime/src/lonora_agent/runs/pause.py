@@ -1,5 +1,6 @@
 """Persist asks and resume only the exact pending tool call."""
 
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -9,6 +10,7 @@ from lonora_contracts.agent_runtime import AskEvent, TakeoverEvent, ToolEvent
 from lonora_core.run_state import assert_transition
 from lonora_core.user_error import LonoraError
 from lonora_security.envelope import RecordCipher, SealedRecord
+from lonora_security.secrets import SecretBox
 from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +21,7 @@ from ..approvals.rules import Rule, effective_target, save_rule, tool_allows_sta
 from ..models.billing.hold import current_billing_hold
 from ..notifications.billing_notice import post_billing_notice
 from ..prompts.runtime_prompt import APPROVAL_EXPIRED_RESULT
+from ..tools.secrets import save_secret
 from .checkpoints import load_checkpoint, save_checkpoint
 from .claim import Claim, load_run, lock_run_thread, require_active_lease
 from .jobs import enqueue_job
@@ -63,7 +66,10 @@ async def pause_run(
         block["detail"] = event.detail
         if event.approval_effect_id:
             block["approval_effect_id"] = event.approval_effect_id
-        if event.actions:
+        if event.secret is not None:
+            block["input"] = "secret"
+            block["secret"] = event.secret.model_dump(exclude_none=True)
+        elif event.actions:
             block["actions"] = [action.model_dump() for action in event.actions]
         else:
             block["input"] = "text"
@@ -337,5 +343,49 @@ async def answer_run(
     saved = saved.model_copy(update={"answer": answer_text})
     sealed = cipher.seal(saved.model_dump_json().encode(), run.id)
     block.update(status="answered", answer=answer_text)
+    await _requeue_with_block(session, run, message_id, blocks, block, sealed)
+    return run.id
+
+
+async def answer_secret(
+    session: AsyncSession,
+    *,
+    thread_id: str,
+    run_id: str,
+    message_id: str,
+    user_id: str,
+    value: str,
+    cipher: RecordCipher,
+    box: SecretBox,
+) -> str:
+    """Store the value a person typed into a `request_secret` ask and resume the run with
+    only the secret's name (09 §4.4); the value never enters the run or its messages."""
+    run, blocks = await _answerable(
+        session, thread_id=thread_id, run_id=run_id, message_id=message_id, user_id=user_id
+    )
+    block = dict(blocks[0])
+    ask = block.get("secret")
+    if block.get("status") != "pending" or block.get("input") != "secret" or not ask:
+        raise LonoraError("ask_not_answerable", 409)
+    saved = await load_checkpoint(session, run.id, cipher)
+    if saved is None or saved.checkpoint.pending_tool_call_id is None:
+        raise LonoraError("run_answer_checkpoint_missing", 409)
+    origin = ask.get("origin")
+    await save_secret(
+        session,
+        box,
+        space_id=run.space_id,
+        agent_id=run.agent_id,
+        kind="api_key" if origin else "command_variable",
+        name=ask["name"],
+        value=value,
+        origin=origin,
+        auth=ask.get("header") or ({"kind": "bearer"} if origin else None),
+    )
+    reply = json.dumps({"saved": ask["name"]})
+    sealed = cipher.seal(
+        saved.model_copy(update={"answer": reply}).model_dump_json().encode(), run.id
+    )
+    block.update(status="answered", answer="saved")
     await _requeue_with_block(session, run, message_id, blocks, block, sealed)
     return run.id

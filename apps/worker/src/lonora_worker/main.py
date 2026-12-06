@@ -29,6 +29,7 @@ from lonora_gateway.service import V1_ONLY_STEPS, Gateway
 from lonora_logging.logger import configure_logging
 from lonora_market.watchers import install_watch_checker
 from lonora_security.envelope import RecordCipher
+from lonora_security.secrets import SecretBox
 from lonora_tools.context import ToolContext
 from lonora_trading.broker_events import install_broker_event_sink
 
@@ -142,7 +143,12 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         signals,
         cipher,
         worker_id=gateway.identity,
-        prepare=RunAssembly(db, cipher, trading=trading_context).prepare,
+        prepare=RunAssembly(
+            db,
+            cipher,
+            trading=trading_context,
+            secrets=SecretBox(settings.encryption_key.get_secret_value()),
+        ).prepare,
     )
 
     async def reconcile() -> None:

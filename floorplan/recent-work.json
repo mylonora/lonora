@@ -1,6 +1,63 @@
 {
-  "updatedAt": "2026-12-06T19:16:15Z",
+  "updatedAt": "2026-12-06T19:28:09Z",
   "tasks": [
+    {
+      "title": "Agent secrets sealed to their row (7.3)",
+      "request": "Plan step 7.3: secrets.",
+      "summary": "Secrets are sealed with AES-256-GCM bound to their row id (legacy Fernet still readable). request_secret pauses the run with a secret ask; the app posts the value to the thread's secret route, which stores it and resumes the run with only the name. Runs get list_secrets, generate_secret, secret_request and forget_secret, and every value an agent may meet is redacted from tool results as [secret:NAME].",
+      "items": [
+        {
+          "ref": "packages/security/src/lonora_security/secrets.py",
+          "change": "changed",
+          "note": "SecretBox"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/secrets.py",
+          "change": "added",
+          "note": "secret tools and storage"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/secrets_prompt.py",
+          "change": "added",
+          "note": "tool texts"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/pause.py",
+          "change": "changed",
+          "note": "secret ask block and answer_secret"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/tool_wrapper.py",
+          "change": "changed",
+          "note": "request_secret pauses"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/tool_results.py",
+          "change": "changed",
+          "note": "named redaction"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "secret tools and values per run"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "changed",
+          "note": "POST /threads/{id}/secret"
+        },
+        {
+          "ref": "packages/db/migrations/versions/0217_secret_scope_optional.py",
+          "change": "added",
+          "note": "scope optional"
+        },
+        {
+          "ref": "tests/check_v2_secrets.py",
+          "change": "added",
+          "note": "secrets on PostgreSQL"
+        }
+      ]
+    },
     {
       "title": "Run tools in two tiers with find_tool (7.1)",
       "request": "Plan step 7.1: the v2 tool registry.",

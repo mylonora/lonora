@@ -91,6 +91,10 @@
     "packages/db/migrations/versions/0216_effect_annotations.py": {
       "name": "Effect annotations migration",
       "description": "Adds the column where a recorded tool effect keeps what its handler worked out before acting, such as the trade operations it is about to send."
+    },
+    "packages/db/migrations/versions/0217_secret_scope_optional.py": {
+      "name": "Secret scope optional",
+      "description": "Makes ln_secrets.scope optional so v2 secrets, keyed by kind, space and agent, carry no v1 scope; v1 code never sees them."
     }
   }
 }

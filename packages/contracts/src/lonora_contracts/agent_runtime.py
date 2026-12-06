@@ -129,6 +129,15 @@ class AskChoice(ModelMessageContract):
     label: str
 
 
+class SecretAsk(ModelMessageContract):
+    """What `request_secret` asks the person to type; the value never enters the run."""
+
+    name: str
+    origin: str | None = None
+    header: dict[str, str] | None = None
+    one_time_code: bool = False
+
+
 class AskEvent(ModelMessageContract):
     type: Literal["ask"] = "ask"
     execution_id: str
@@ -136,6 +145,7 @@ class AskEvent(ModelMessageContract):
     detail: str | None = None
     actions: list[AskChoice] = Field(default_factory=list[AskChoice])
     approval_effect_id: str | None = None
+    secret: SecretAsk | None = None
 
 
 class TakeoverEvent(ModelMessageContract):
