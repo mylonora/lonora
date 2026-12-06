@@ -487,6 +487,14 @@
     "packages/agent-runtime/src/lonora_agent/prompts/tools_prompt.py": {
       "name": "Tool finder texts",
       "description": "Descriptions of find_tool, use_tool, read_tool_result and connector catalogs, and the reasons a tool is off in a run."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/secrets.py": {
+      "name": "Agent secret tools",
+      "description": "An agent's API credentials and command variables: saving sealed to the row id, listing names only, generate_secret, forget_secret and secret_request, which sends a credential only to its saved origin without following redirects and redacts echoes. Broker and provider secrets are readable only by their own reader."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/secrets_prompt.py": {
+      "name": "Secret tool texts",
+      "description": "Descriptions of request_secret, generate_secret, list_secrets, secret_request and forget_secret, and their refusal texts."
     }
   }
 }

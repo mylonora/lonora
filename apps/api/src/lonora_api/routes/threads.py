@@ -1,11 +1,11 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
-from lonora_agent.runs.pause import answer_run, refused_on_hold
+from lonora_agent.runs.pause import answer_run, answer_secret, refused_on_hold
 from lonora_agent.runs.service import start_after_commit
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import ThreadCreate, ThreadOptions
-from lonora_contracts.runs import AskAnswer
+from lonora_contracts.runs import AskAnswer, AskSecretValue
 from lonora_contracts.thread_prefs import (
     ReadCursor,
     ThreadPrefsBulkUpdate,
@@ -35,6 +35,7 @@ from lonora_db.threads import (
 )
 from lonora_db.transactions import owned_thread
 from lonora_security.envelope import RecordCipher
+from lonora_security.secrets import SecretBox
 
 from ..middleware.auth import require_owner, runtime
 
@@ -162,6 +163,45 @@ async def answer_ask(
                 user_id=owner.id,
                 answer=body.answer,
                 cipher=cipher,
+            )
+        await start_after_commit(session, run_id)
+    return {"run_id": run_id}
+
+
+@router.post("/{thread_id}/secret")
+async def answer_secret_ask(
+    thread_id: str,
+    body: AskSecretValue,
+    request: Request,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, str]:
+    """Save the value typed into a run's `request_secret` ask and resume the run."""
+    rt = runtime(request)
+    if rt.settings.engine != "v2":
+        raise LonoraError("run_not_found", 404)
+    key = rt.settings.encryption_key.get_secret_value()
+    async with rt.db.sessions() as session:
+        async with session.begin():
+            refused = await refused_on_hold(
+                session,
+                thread_id=thread_id,
+                run_id=body.run_id,
+                message_id=body.message_id,
+                user_id=owner.id,
+                answer="secret",
+            )
+        if refused:
+            raise LonoraError("billing_hold", 409)
+        async with session.begin():
+            run_id = await answer_secret(
+                session,
+                thread_id=thread_id,
+                run_id=body.run_id,
+                message_id=body.message_id,
+                user_id=owner.id,
+                value=body.value.get_secret_value(),
+                cipher=RecordCipher(key),
+                box=SecretBox(key),
             )
         await start_after_commit(session, run_id)
     return {"run_id": run_id}

@@ -143,7 +143,8 @@ class AgentRunRequest(ModelMessageContract):
     deferred_tools: tuple[str, ...] = ()
     unavailable_tools: dict[str, str] = Field(default_factory=dict[str, str])
     tool_catalogs: dict[str, str] = Field(default_factory=dict[str, str])
-    result_secrets: tuple[str, ...] = Field(default=(), exclude=True, repr=False)
+    # Values a run may meet in tool results, by secret name; redacted before the model (P-9).
+    result_secrets: dict[str, str] = Field(default_factory=dict[str, str], exclude=True, repr=False)
     model: AgentRunModel
     fallback_models: list[ModelRef] = Field(default_factory=list[ModelRef])
     resolve_fallback_model: ResolveModel | None = Field(default=None, exclude=True, repr=False)

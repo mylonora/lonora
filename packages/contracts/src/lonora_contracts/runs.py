@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 
 from .domain import Contract
 
@@ -67,3 +67,11 @@ class AskAnswer(Contract):
     run_id: str = Field(min_length=1, max_length=64)
     message_id: str = Field(min_length=1, max_length=64)
     answer: str = Field(min_length=1, max_length=4_000)
+
+
+class AskSecretValue(Contract):
+    """The value a person types into a `request_secret` ask; stored, never shown to a run."""
+
+    run_id: str = Field(min_length=1, max_length=64)
+    message_id: str = Field(min_length=1, max_length=64)
+    value: SecretStr = Field(min_length=1, max_length=16_000)

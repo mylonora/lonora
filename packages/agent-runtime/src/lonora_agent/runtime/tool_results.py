@@ -3,12 +3,14 @@
 """Bound tool text while keeping an attempt-local reading cursor for larger results."""
 
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from secrets import token_urlsafe
 from typing import Any
 
 from lonora_contracts.agent_errors import sanitize_sensitive_text
 from lonora_contracts.agent_messages import TextContent, VisibleContent
+from lonora_security.secrets import SecretScan
 
 from ..engine.tools import AgentToolResult
 from ..prompts.runtime_prompt import (
@@ -28,20 +30,23 @@ def result_json(value: Any) -> str:
 
 
 class ToolResultRecovery:
-    def __init__(self, secrets: tuple[str, ...] = ()) -> None:
+    def __init__(self, secrets: Mapping[str, str] | None = None) -> None:
         self._results: dict[str, str] = {}
-        # Match both the literal value and its spelling inside a JSON string.
-        self._redacted_values = tuple(
-            dict.fromkeys(
-                form for secret in secrets if secret for form in (secret, result_json(secret)[1:-1])
-            )
-        )
+        named = {name: value for name, value in (secrets or {}).items() if value}
+        # Each value and its encodings become [secret:NAME]; its JSON-string spelling too.
+        self._scan = SecretScan(named)
+        self._escaped = {
+            escaped: name
+            for name, value in named.items()
+            if (escaped := result_json(value)[1:-1]) != value
+        }
         self._bytes = 0
 
     def redact(self, text: str) -> str:
-        for secret in self._redacted_values:
-            text = text.replace(secret, "[redacted]")
-        return sanitize_sensitive_text(text)
+        text = self._scan.text(sanitize_sensitive_text(text))
+        for escaped, name in self._escaped.items():
+            text = text.replace(escaped, f"[secret:{name}]")
+        return text
 
     def _retain(self, text: str) -> str | None:
         size = len(text.encode())

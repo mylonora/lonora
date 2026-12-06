@@ -195,6 +195,14 @@
     "tests/test_tool_registry.py": {
       "name": "Tool registry tests",
       "description": "Name sanitizing, the two tiers, find_tool by names and query with unavailable reasons, use_tool, and connector catalogs with their name conflicts."
+    },
+    "tests/test_secret_box.py": {
+      "name": "Secret sealing tests",
+      "description": "AES-256-GCM sealing bound to the row id, legacy Fernet values still readable, and broker and provider secrets refused to every other reader."
+    },
+    "tests/check_v2_secrets.py": {
+      "name": "v2 secrets check",
+      "description": "On PostgreSQL: request_secret pauses and the typed value never reaches the run, messages or events; sealing, listing without values or broker secrets, generate, forget, and secret_request's origin, redirect, redaction and broker-host rules."
     }
   }
 }
