@@ -7,6 +7,8 @@ from urllib.parse import urlparse, urlsplit, urlunsplit
 
 from lonora_core.user_error import LonoraError
 
+from .egress import refuse_broker_host
+
 
 async def validate_public_url(url: str) -> str:
     parsed = urlparse(url)
@@ -19,6 +21,7 @@ async def validate_public_url(url: str) -> str:
         or parsed.port not in {None, 443}
     ):
         raise LonoraError("unsafe_remote_url")
+    refuse_broker_host(parsed.hostname)
     try:
         addresses = await asyncio.to_thread(
             socket.getaddrinfo, parsed.hostname, 443, type=socket.SOCK_STREAM
