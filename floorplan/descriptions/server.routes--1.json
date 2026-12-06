@@ -123,6 +123,10 @@
     "apps/api/src/lonora_api/routes/telegram_account.py": {
       "name": "Telegram account requests",
       "description": "Links the owner's Telegram account step by step, keeps its session in the vault, lets the owner choose the channels agents may read, and unlinks it."
+    },
+    "apps/api/src/lonora_api/routes/agent_instructions.py": {
+      "name": "Instruction history routes",
+      "description": "Lists, edits and restores versions of an agent's instructions."
     }
   },
   "routes": {

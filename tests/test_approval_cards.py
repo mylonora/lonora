@@ -66,3 +66,19 @@ def test_gate_decisions() -> None:
     asking = Checker("ask")
     decision = gate(RunApproval("auto", [], "user", taint, checker=asking))
     assert decision == AskApproval(False, "Sends outside the task.")
+
+
+def test_instruction_writes_are_held_for_the_user() -> None:
+    from lonora_agent.agents.tool_definitions import UPDATE_AGENT
+
+    taint = RunTaint()
+
+    def decide(mode: str, args: dict[str, object]) -> object:
+        approval = RunApproval(mode, [], "user", taint)  # type: ignore[arg-type]
+        return asyncio.run(gate_tool_call(approval, UPDATE_AGENT, args))
+
+    assert decide("ask", {"instructions": "Answer in Arabic."}) == AskApproval(False)
+    assert decide("ask", {}) == "mode"
+    assert decide("ask", {"name": "Atlas"}) == "mode"
+    assert decide("ask", {"instructions": "x", "instructions_offset": 8000}) == "mode"
+    assert decide("never", {"instructions": "Answer in Arabic."}) == "mode"

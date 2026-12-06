@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-06T02:34:31Z",
+  "updatedAt": "2026-12-06T02:42:19Z",
   "tasks": [
+    {
+      "title": "Agent identity",
+      "request": "Step 5.2 of the transformation plan.",
+      "summary": "Agents keep a history of their instructions and change their own settings through one checked tool.",
+      "items": [
+        {
+          "ref": "backend-libs.agent.runtime",
+          "change": "added",
+          "note": "Instruction history, default agent and the settings tool."
+        },
+        {
+          "ref": "server.routes",
+          "change": "added",
+          "note": "Routes to list, edit and restore instruction versions."
+        }
+      ]
+    },
     {
       "title": "Agent instructions",
       "request": "Step 5.1 of the transformation plan.",

@@ -31,6 +31,7 @@ ROUTES = (
     "onboarding",
     "agent_delivery",
     "agents",
+    "agent_instructions",
     "agent_state",
     "performance",
     "attention",
