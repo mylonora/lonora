@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T18:16:35Z",
+  "updatedAt": "2026-12-06T18:33:25Z",
   "tasks": [
+    {
+      "title": "Skip autonomy during a billing hold (6.5)",
+      "request": "Plan step 6.5: hold skip for routines, one-shots, watches and returns.",
+      "summary": "While billing is on hold, routines skip their occurrences with one history row per episode, due one-shots are marked missed, watch and market-watch fires are suppressed without being consumed, and agent-message returns with nothing to return stop being rescanned.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/hold.py",
+          "change": "added",
+          "note": "hold checks"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/wake.py",
+          "change": "changed",
+          "note": "skips and suppresses during a hold"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/market_watch.py",
+          "change": "changed",
+          "note": "fire suppressed during a hold"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/agents/returns.py",
+          "change": "changed",
+          "note": "claims a message with nothing to return"
+        },
+        {
+          "ref": "tests/check_v2_hold.py",
+          "change": "added",
+          "note": "DB check"
+        }
+      ]
+    },
     {
       "title": "Agents, subagents, agent messages and groups on v2 (6.4)",
       "request": "Plan step 6.4: create, archive and list agents, subagents, agent messages, groups and handoffs.",

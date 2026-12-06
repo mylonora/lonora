@@ -30,6 +30,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..models.billing.hold import current_billing_hold
 from ..prompts.market_prompt import market_watch_note
 from ..runs.service import create_run, start_after_commit
 from .schedule import ScheduleError
@@ -242,7 +243,16 @@ async def check_market_watch(
             if evaluation is None:
                 return 0
             state = evaluation.state
-            if evaluation.fire:
+            hold = await current_billing_hold(session) if evaluation.fire else None
+            if hold is not None:
+                # Imported here: hold imports the routine tools, which import this module.
+                from .hold import record_hold_skip
+                from .wake import routine_thread_id
+
+                # Suppressed, not consumed: no cooldown, seen events or receipt are written.
+                if thread_id := await routine_thread_id(session, locked):
+                    await record_hold_skip(session, locked, thread_id, now, hold)
+            elif evaluation.fire:
                 public = _public(
                     locked,
                     config,
