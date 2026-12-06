@@ -87,6 +87,10 @@
     "packages/db/migrations/versions/0215_effect_card_facts.py": {
       "name": "Approval card facts migration",
       "description": "Adds the column where a recorded tool effect keeps the facts its approval card showed: the quote and the positions the person approved."
+    },
+    "packages/db/migrations/versions/0216_effect_annotations.py": {
+      "name": "Effect annotations migration",
+      "description": "Adds the column where a recorded tool effect keeps what its handler worked out before acting, such as the trade operations it is about to send."
     }
   }
 }

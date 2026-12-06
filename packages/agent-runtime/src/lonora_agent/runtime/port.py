@@ -91,6 +91,21 @@ ToolDispatch = Callable[
 ToolSearch = Callable[[str], Awaitable[Sequence[ConnectorTool]]]
 # A connector's card for one gated call; the third argument is the call's effect key.
 SummarizeCall = Callable[[ConnectorTool, ToolArgs, str], Awaitable[CardSummary | None]]
+
+
+@dataclass(frozen=True)
+class Reconciled:
+    """What an uncertain effect's outcome is known to be; ``settled`` when every part is final."""
+
+    result: AgentToolResult
+    settled: bool
+
+
+# The outcome of a call that may already have acted, from the effect key and what its
+# handler recorded before acting; never runs the call again (10 §8.3).
+ReconcileCall = Callable[
+    [ConnectorTool, ToolArgs, str, dict[str, Any]], Awaitable[Reconciled | None]
+]
 ToolCompleted = Callable[[ToolAudit], Awaitable[None]]
 SaveCheckpoint = Callable[[Callable[[], TurnCheckpoint], str, bool], Awaitable[None]]
 SaveTranscript = Callable[[TurnTranscript], Awaitable[None]]
@@ -120,6 +135,7 @@ class AgentRunRequest(ModelMessageContract):
     execute_tool: ToolDispatch | None = Field(default=None, exclude=True, repr=False)
     search_tools: ToolSearch | None = Field(default=None, exclude=True, repr=False)
     summarize_call: SummarizeCall | None = Field(default=None, exclude=True, repr=False)
+    reconcile_call: ReconcileCall | None = Field(default=None, exclude=True, repr=False)
     on_tool_completed: ToolCompleted | None = Field(default=None, exclude=True, repr=False)
     verbatim_mcp_servers: frozenset[str] = frozenset()
     result_secrets: tuple[str, ...] = Field(default=(), exclude=True, repr=False)

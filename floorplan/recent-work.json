@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T02:01:31Z",
+  "updatedAt": "2026-12-06T02:09:02Z",
   "tasks": [
+    {
+      "title": "No duplicate orders (4.8)",
+      "request": "Continue the transformation plan: step 4.8, duplicate prevention for agent orders.",
+      "summary": "An agent's order is never sent twice. A replayed call returns the first answer; the same order with new wording is the same order; and when a run stops mid-send, the next attempt looks up what the broker did instead of sending again, telling the agent to wait while it is still unknown. A close covers only the positions it first saw.",
+      "items": [
+        {
+          "ref": "packages/trading/src/lonora_trading/receipts.py",
+          "change": "added",
+          "note": "Receipts or one broker observation for uncertain operations."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/tool_execution.py",
+          "change": "changed",
+          "note": "An uncertain effect is reconciled, not refused blind."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/orders.py",
+          "change": "changed",
+          "note": "Operation ids recorded before sending; reconcile answer."
+        },
+        {
+          "ref": "packages/db/migrations/versions/0216_effect_annotations.py",
+          "change": "added",
+          "note": "Annotations column on recorded effects."
+        },
+        {
+          "ref": "tests/check_v2_trade_duplicates.py",
+          "change": "added",
+          "note": "T-U1 to T-U6."
+        }
+      ]
+    },
     {
       "title": "Owner trading limits (4.7)",
       "request": "Continue the transformation plan: step 4.7, the owner's trading limits with their API and enforcement at the trading door.",
