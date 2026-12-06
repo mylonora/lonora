@@ -49,6 +49,7 @@ CHECKS = (
     "check_v2_run_host.py",
     "check_approval_rules.py",
     "check_v2_computer.py",
+    "check_v2_pages.py",
     "check_model_context.py",
     "check_event_query_plans.py",
     "check_input_requests.py",

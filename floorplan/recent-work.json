@@ -2,6 +2,48 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Step 7.5: pages data and store",
+      "request": "Continue the transformation plan with step 7.5.",
+      "summary": "Added the page tables, the page store, link tokens, pictures and reader state, with checks.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0220_pages.py",
+          "change": "added",
+          "note": "The eight page tables."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/store.py",
+          "change": "added",
+          "note": "Page store."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/shares.py",
+          "change": "added",
+          "note": "Link tokens."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/images.py",
+          "change": "added",
+          "note": "Pictures."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/reader_state.py",
+          "change": "added",
+          "note": "Reader state."
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/pages.py",
+          "change": "changed",
+          "note": "All page limits."
+        },
+        {
+          "ref": "tests/check_v2_pages.py",
+          "change": "added",
+          "note": "PostgreSQL check."
+        }
+      ]
+    },
+    {
       "title": "Step 7.4 part 3: browser and web tools",
       "request": "Continue the transformation plan (09 §8).",
       "summary": "Agents get browser_navigate, browser_snapshot and browser_act on their running computer or the protected browser service, plus web_search and web_fetch, behind the outbound site gate.",

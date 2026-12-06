@@ -126,7 +126,7 @@
     },
     "packages/contracts/src/lonora_contracts/pages.py": {
       "name": "Page limits",
-      "description": "The page size limit the server shares with the page kit."
+      "description": "The page limits the server and page kit share: title, source, pictures, abilities, reader state, comments, link tokens and the share path."
     }
   }
 }
