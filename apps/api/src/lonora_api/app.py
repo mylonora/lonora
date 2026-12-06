@@ -83,7 +83,7 @@ ROUTES = (
 V1_ONLY_ROUTES = frozenset(
     {"agent_models", "providers", "model_router", "usage", "chatgpt_sign_in"}
 )
-V2_ROUTES = ("billing",)
+V2_ROUTES = ("billing", "mcp_servers")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

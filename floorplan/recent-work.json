@@ -1,6 +1,63 @@
 {
-  "updatedAt": "2026-12-06T19:28:09Z",
+  "updatedAt": "2026-12-06T19:42:31Z",
   "tasks": [
+    {
+      "title": "MCP servers and app connections (7.2)",
+      "request": "Plan step 7.2: MCP and connect_app.",
+      "summary": "An agent's remote MCP servers are discovered once per run and offered as mcp__{slug}__{tool}; a server with more than 20 tools becomes the connectors catalog. Each call re-checks the assignment, allowlist, enabled flag and the revision the approval card pinned. Servers sign in with OAuth (PKCE, dynamic registration, refresh by compare-and-swap). add_mcp_server, remove_mcp_server and connect_app are new tools.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/mcp/connector.py",
+          "change": "added",
+          "note": "discovery and calls"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/mcp/transport.py",
+          "change": "added",
+          "note": "streamable HTTP"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/mcp/oauth.py",
+          "change": "added",
+          "note": "sign-in broker"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/mcp/servers.py",
+          "change": "added",
+          "note": "storage"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/mcp/tools.py",
+          "change": "added",
+          "note": "add/remove tools"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/connections.py",
+          "change": "added",
+          "note": "connect_app"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "MCP tools, routing and cards"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/mcp_servers.py",
+          "change": "added",
+          "note": "sign-in routes"
+        },
+        {
+          "ref": "packages/db/migrations/versions/0218_mcp_tools_hash.py",
+          "change": "added",
+          "note": "tools hash"
+        },
+        {
+          "ref": "tests/check_v2_mcp.py",
+          "change": "added",
+          "note": "MCP on PostgreSQL"
+        }
+      ]
+    },
     {
       "title": "Agent secrets sealed to their row (7.3)",
       "request": "Plan step 7.3: secrets.",

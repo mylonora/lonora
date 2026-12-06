@@ -203,6 +203,10 @@
     "tests/check_v2_secrets.py": {
       "name": "v2 secrets check",
       "description": "On PostgreSQL: request_secret pauses and the typed value never reaches the run, messages or events; sealing, listing without values or broker secrets, generate, forget, and secret_request's origin, redirect, redaction and broker-host rules."
+    },
+    "tests/check_v2_mcp.py": {
+      "name": "v2 MCP check",
+      "description": "On PostgreSQL with a fake server: adding servers by secret name, http and broker endpoints refused, tool names and gating, resume always asks, money tools hidden, call-time allowlist and revision checks, stand-in backoff, the connectors catalog, OAuth PKCE with registration and refresh, token redaction, removal and connect_app."
     }
   }
 }
