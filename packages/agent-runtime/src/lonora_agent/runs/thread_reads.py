@@ -19,7 +19,9 @@ from sqlalchemy import text
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..models.billing.hold import current_billing_hold
 from .claim import cancel_run_locked, load_run
+from .service import create_run
 
 # The shipped app cannot answer an ask block: it reads the question and this line.
 UPDATE_TO_ANSWER = "(حدّث التطبيق للرد · Update the app to answer.)"
@@ -170,6 +172,49 @@ async def inbox_state(
 
 def _run_json(run: dict[str, Any]) -> dict[str, Any]:
     return {**run, "created_at": run["created_at"].isoformat()}
+
+
+async def retry_thread_run(session: AsyncSession, thread_id: str, run_id: str) -> str:
+    """A person's retry of a failed reply: one new run with the same input, only when the
+    failure stored ``retryable`` (no tool started, so no trade can repeat; 03 §7.15). A
+    repeated request returns the same retry."""
+    retry = await session.scalar(
+        text("SELECT id FROM ln_runs WHERE retry_of_run_id = :id"), {"id": run_id}
+    )
+    if retry is not None:
+        return str(retry)
+    run = await load_run(session, run_id)
+    if run is None or run.thread_id != thread_id:
+        raise LonoraError("run_not_found", 404)
+    retryable = await session.scalar(
+        text("SELECT retryable AND status = 'failed' FROM ln_runs WHERE id = :id FOR UPDATE"),
+        {"id": run_id},
+    )
+    if not retryable:
+        raise LonoraError("run_not_retryable", 409)
+    if await current_billing_hold(session) is not None:
+        raise LonoraError("billing_hold", 409)
+    new = await create_run(
+        session,
+        thread_id=thread_id,
+        agent_id=run.agent_id,
+        user_id=run.user_id,
+        trigger=run.trigger,
+        prompt=run.prompt,
+        source_message_id=run.source_message_id,
+        client_nonce=f"retry:{run.id}",
+        model_pin=run.model_pin,
+    )
+    await session.execute(
+        text("UPDATE ln_runs SET retry_of_run_id = :origin WHERE id = :id"),
+        dict(origin=run.id, id=new.id),
+    )
+    if run.source_message_id is not None:
+        await session.execute(
+            text("UPDATE ln_messages SET run_id = :run WHERE id = :id"),
+            dict(run=new.id, id=run.source_message_id),
+        )
+    return new.id
 
 
 async def legacy_projection(session: AsyncSession, items: list[dict[str, Any]]) -> None:
