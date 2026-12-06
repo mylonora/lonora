@@ -214,7 +214,7 @@
     },
     "tests/check_v2_thread_api.py": {
       "name": "v2 thread API check",
-      "description": "On PostgreSQL: protocol 2 message pages, the chat snapshot, event replay, both inboxes, the legacy projection, follow-up, stop, read/unread/snooze and notification preferences."
+      "description": "On PostgreSQL: protocol 2 message pages, the chat snapshot, event replay, both inboxes, the legacy projection, follow-up, stop, read/unread/snooze, notification preferences and the retired endpoints."
     }
   }
 }

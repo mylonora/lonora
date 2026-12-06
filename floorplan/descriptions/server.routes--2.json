@@ -94,7 +94,7 @@
     },
     "apps/api/src/lonora_api/routes/version.py": {
       "name": "App version",
-      "description": "Reports the server's version, shown in the app's settings."
+      "description": "Reports the server's version, the oldest app version it serves (from the image's release manifest) and the events protocol, which a protocol 2 app checks before connecting."
     },
     "apps/api/src/lonora_api/routes/voice.py": {
       "name": "Voice sessions",
@@ -135,6 +135,10 @@
     "apps/api/src/lonora_api/protocol.py": {
       "name": "Client protocol",
       "description": "protocol_2(request): whether the client reads protocol 2 shapes (X-Lonora-Protocol: 2)."
+    },
+    "apps/api/src/lonora_api/routes/retired.py": {
+      "name": "Retired endpoints (v2)",
+      "description": "On the v2 server, answers 410 endpoint_retired for the endpoints 11 §10.2 deletes, and an empty list for the shipped app's GET /attention and GET /owner-actions; removed with the shim."
     }
   },
   "routes": {
