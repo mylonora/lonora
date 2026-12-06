@@ -87,3 +87,25 @@ async def store_image(
         await objects.put(key, spilled)
         await asyncio.to_thread(spilled.unlink, missing_ok=True)
     return image.hash
+
+
+def _read_spilled(path: Path) -> bytes:
+    try:
+        return path.read_bytes()
+    finally:
+        path.unlink(missing_ok=True)
+
+
+async def read_image(
+    session: AsyncSession, objects: AgentHomeStore, page_id: str, digest: str
+) -> bytes | None:
+    """A stored picture of the page, or None when the page has no picture with that hash."""
+    key = await session.scalar(
+        text("SELECT storage_key FROM ln_page_images WHERE page_id = :page AND hash = :hash"),
+        {"page": page_id, "hash": digest},
+    )
+    if key is None:
+        return None
+    spilled = await asyncio.to_thread(_spill, b"")
+    await objects.get(key, spilled)
+    return await asyncio.to_thread(_read_spilled, spilled)

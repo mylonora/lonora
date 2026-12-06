@@ -123,6 +123,10 @@
     "apps/api/src/lonora_api/routes/mcp_servers.py": {
       "name": "MCP sign-in routes",
       "description": "v2: POST /mcp/servers/{id}/sign-in returns the provider URL; GET /mcp/oauth/callback completes the sign-in by its state."
+    },
+    "apps/api/src/lonora_api/routes/pages.py": {
+      "name": "Pages routes",
+      "description": "The owner's page list and page, rename, visibility, pin, removal, reader state, pictures and asks; pages shared with the person; the public shared page JSON and pictures with no-store headers and a rate limit; the page runtime asset with an ETag; and the /p link viewer with a sandboxed CSP."
     }
   },
   "routes": {

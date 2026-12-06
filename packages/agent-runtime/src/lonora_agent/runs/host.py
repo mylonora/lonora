@@ -11,10 +11,12 @@ from lonora_bus.signals import PostgresSignals
 from lonora_contracts.agent_runtime import ConnectorTool
 from lonora_db.client import Database
 from lonora_security.envelope import RecordCipher
+from sqlalchemy import text
 
 from ..approvals.checker import ApprovalChecker
 from ..approvals.gate import AskApproval, GateDecision, RunApproval, gate_tool_call
 from ..approvals.rules import (
+    PAGE_ASK_NONCE_PREFIX,
     RunTaint,
     effective_rules,
     effective_target,
@@ -70,6 +72,20 @@ def billing_admission(db: Database) -> AdmitRun:
     return admit
 
 
+async def steered_by_page(db: Database, run_id: str) -> bool:
+    """A page's ask that reached the run as steering taints it like one that started it."""
+    async with db.sessions() as session:
+        return bool(
+            await session.scalar(
+                text("""SELECT EXISTS (SELECT 1 FROM ln_steering s
+                    JOIN ln_messages m ON m.id = s.message_id
+                    WHERE s.run_id = :run AND s.claimed_at IS NOT NULL
+                      AND m.client_nonce LIKE :prefix)"""),
+                {"run": run_id, "prefix": PAGE_ASK_NONCE_PREFIX + "%"},
+            )
+        )
+
+
 def approval_gate(db: Database, checker: ApprovalChecker | None = None) -> AuthorizeRun:
     """Read the run's mode and rules at each call, so a rule saved by a card applies at once."""
 
@@ -81,8 +97,10 @@ def approval_gate(db: Database, checker: ApprovalChecker | None = None) -> Autho
                 target = await effective_target(session, user_id=run.user_id, space_id=run.space_id)
                 mode = mode_from_preference(await load_preference(session, target))
                 rules = await effective_rules(session, target)
-            marked = run_starts_tainted(run.trigger, run.client_nonce) or any(
-                tool_result_taints_run(audit.name) or audit.outside for audit in completed
+            marked = (
+                run_starts_tainted(run.trigger, run.client_nonce)
+                or any(tool_result_taints_run(audit.name) or audit.outside for audit in completed)
+                or await steered_by_page(db, run.id)
             )
             taint = RunTaint(marked=marked, attempt_number=claim.attempt_number)
             sites = await load_trust(db, run.id, run.prompt)

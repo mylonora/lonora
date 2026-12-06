@@ -51,6 +51,7 @@ CHECKS = (
     "check_v2_computer.py",
     "check_v2_pages.py",
     "check_v2_save_page.py",
+    "check_v2_page_routes.py",
     "check_model_context.py",
     "check_event_query_plans.py",
     "check_input_requests.py",

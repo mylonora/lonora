@@ -567,6 +567,14 @@
     "packages/agent-runtime/src/lonora_agent/pages/tools.py": {
       "name": "save_page tool",
       "description": "The save_page tool: help, list, read, icon, create and edit with the page check, secret scan, pictures and version compare; the card for a page others can see."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/viewer.py": {
+      "name": "Page viewer document",
+      "description": "The viewer HTML the link viewer serves and the Android host mirrors: the sandboxed page CSP, the inlined runtime with closing script tags escaped, boot data with < escaped, the touch/reply/ask/confirm flags and bottom inset; and the bridge parsers for reply, ask, copy, link, state and review anchors."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/ask.py": {
+      "name": "Page asks",
+      "description": "A page's question to its agent: the chat it goes to, the busy check for someone else's run, the run that answers it, and an NDJSON stream of working heartbeats and the answer, following the run through event notifications."
     }
   }
 }
