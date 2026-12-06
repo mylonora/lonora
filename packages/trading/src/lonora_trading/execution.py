@@ -41,6 +41,7 @@ from .agent_permission import acting_agent, require_operation_permission
 from .execution_quality import actual_execution, evaluate_execution, execution_policy
 from .idempotency import trade_fingerprint
 from .journal import execution_evidence
+from .limits import LimitVerdict, account_limits, evaluate_limits, realized_today
 from .manual_activity import material_state
 from .operation_events import operation_event
 from .ownership import management_target
@@ -173,6 +174,25 @@ async def require_task_authority(
 class ExecutionService:
     def __init__(self, db: Database, brokers: BrokerManager):
         self.db, self.brokers = db, brokers
+
+    async def _limits(
+        self, owner_id: str, request: TradeRequest, snapshot: ExecutionSnapshot, reducing: bool
+    ) -> LimitVerdict:
+        """Read the limits fresh each time: a change after the card still binds."""
+        async with self.db.sessions() as session:
+            stored = None if reducing else await account_limits(session, request.account_id)
+            realized = (
+                await realized_today(session, owner_id, request.account_id, stored.timezone)
+                if stored is not None and stored.limits.max_daily_loss is not None
+                else Decimal(0)
+            )
+        return evaluate_limits(
+            request,
+            snapshot,
+            stored.limits if stored else None,
+            reducing=reducing,
+            realized_today=realized,
+        )
 
     async def execute(
         self,
@@ -383,6 +403,15 @@ class ExecutionService:
                     before_send=observed,
                 )
                 raise LonoraError(quality.reasons[0], 409)
+            if lease:
+                # The owner's limits bind every agent send, however it was allowed (10 §7.3).
+                verdict = await self._limits(owner_id, request, snapshot, reducing)
+                if verdict.code is not None:
+                    await record_block(
+                        {"limit_block": {"code": verdict.code, **verdict.evidence}},
+                        before_send=observed,
+                    )
+                    raise LonoraError(verdict.code, 409)
             try:
                 await final_admission(snapshot, reducing, observed, quality)
             except AdmissionBlocked as blocked:

@@ -115,6 +115,10 @@
     "tests/check_v2_trading_door.py": {
       "name": "New-path trading door checks",
       "description": "Checks on a test database that agent and owner orders are told apart, that an approved order is sent and recorded with how it was allowed, and that a moved price or a changed position stops it unsent."
+    },
+    "tests/check_trading_limits.py": {
+      "name": "Trading limit checks",
+      "description": "Checks on a test database that the owner's limits stop agent orders that break them, let closes and the owner's own orders through, count pending orders and today's loss, and refuse members."
     }
   }
 }

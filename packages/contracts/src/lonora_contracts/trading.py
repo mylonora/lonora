@@ -208,3 +208,12 @@ class OperationResolution(Contract):
     def substantive(self) -> "OperationResolution":
         self.statement = self.statement.strip() or OWNER_ATTESTATION
         return self
+
+
+class TradingLimits(Contract):
+    """The owner's own limits on one trading account (10 §7); None means no such limit."""
+
+    max_lots_per_order: Decimal | None = Field(default=None, gt=0)
+    max_open_lots: Decimal | None = Field(default=None, gt=0)
+    max_daily_loss: Decimal | None = Field(default=None, gt=0)
+    allowed_symbols: list[str] | None = Field(default=None, max_length=200)

@@ -171,6 +171,10 @@
     "packages/trading/src/lonora_trading/weekly_report.py": {
       "name": "Weekly report",
       "description": "Wakes every agent once per trading week to write its report of that week."
+    },
+    "packages/trading/src/lonora_trading/limits.py": {
+      "name": "Owner trading limits",
+      "description": "The limits the owner can set on each trading account (order size, open size, symbols, daily loss): stored per space, read fresh before every agent order, never applied to the owner's own orders or to closing and protecting positions."
     }
   }
 }

@@ -75,6 +75,12 @@ CATALOG: dict[str, tuple[str, bool, bool]] = {
 
 # Facts about brokers, contracts and results only: no modes, rules, cards or strategies.
 DESCRIPTIONS: dict[str, str] = {
+    "account_read": (
+        "Read real balance, equity, margin, positions and orders of one account (account_id "
+        "from list_accounts). limits are the user's own limits on orders for this account "
+        "and today's loss counted against them, null when the user set none; only the user "
+        "can change them."
+    ),
     "account_activity": (
         "Inspect bounded durable broker changes on any connected account, including manual "
         "positions and orders and which agent opened or manages each ticket."
