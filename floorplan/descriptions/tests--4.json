@@ -207,6 +207,10 @@
     "tests/check_v2_mcp.py": {
       "name": "v2 MCP check",
       "description": "On PostgreSQL with a fake server: adding servers by secret name, http and broker endpoints refused, tool names and gating, resume always asks, money tools hidden, call-time allowlist and revision checks, stand-in backoff, the connectors catalog, OAuth PKCE with registration and refresh, token redaction, removal and connect_app."
+    },
+    "tests/check_v2_push.py": {
+      "name": "v2 push check",
+      "description": "On PostgreSQL: push kinds by trigger, completion to every member and help to the run user, mute, preferences and snooze, payload limits and collapse key, one job per delivery, the billing push once per transition with no thread, and the FCM job against a fake transport."
     }
   }
 }

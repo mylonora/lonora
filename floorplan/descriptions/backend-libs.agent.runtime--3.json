@@ -595,6 +595,10 @@
     "packages/agent-runtime/src/lonora_agent/tools/conversation.py": {
       "name": "Conversation tools",
       "description": "ask_user and message_user definitions; message_user posts a capped interim message once per call."
+    },
+    "packages/agent-runtime/src/lonora_agent/notifications/push.py": {
+      "name": "Push over FCM",
+      "description": "Who a run's completion, failure, help or takeover notice reaches (trigger table, space members or the run user, preferences, mute and snooze), the billing push to the owners once per hold transition, one keyed job per phone, and the FCM HTTP v1 sender that removes unregistered phones."
     }
   }
 }

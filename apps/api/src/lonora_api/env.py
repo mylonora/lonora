@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # The owner's trusted MCP servers authorize their reviewed tools. False is the
     # operator's deny override: then only the declarations above authorize.
     mcp_owner_trust: bool = True
+    # Push over FCM (11 §8): both set or push is off. The file is a mounted secret.
+    fcm_project_id: str | None = None
+    fcm_service_account_file: Path | None = None
 
     @field_validator("searxng_url", "browser_url")
     @classmethod

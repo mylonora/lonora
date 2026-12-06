@@ -1,6 +1,53 @@
 {
-  "updatedAt": "2026-12-06T21:15:23Z",
+  "updatedAt": "2026-12-06T21:26:35Z",
   "tasks": [
+    {
+      "title": "Push notifications over FCM (8.2)",
+      "request": "Plan step 8.2: push via FCM.",
+      "summary": "Phones register with an FCM token, platform, presentation and app version. A finished, failed or paused run decides in its own transaction who is told and leaves one keyed job per phone; the billing hold pushes the owners once per transition. The worker sends data-only FCM messages and deletes unregistered phones; push is off until the FCM project and service account are set.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/push.py",
+          "change": "added",
+          "note": "who is told and the sender"
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/push.py",
+          "change": "changed",
+          "note": "FCM registration body"
+        },
+        {
+          "ref": "packages/db/src/lonora_db/push_devices.py",
+          "change": "changed",
+          "note": "provider, presentation, app version"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "completion and failure push"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/pause.py",
+          "change": "changed",
+          "note": "help and takeover push"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/billing/hold.py",
+          "change": "changed",
+          "note": "billing push"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "push job"
+        },
+        {
+          "ref": "tests/check_v2_push.py",
+          "change": "added",
+          "note": "push on PostgreSQL"
+        }
+      ]
+    },
     {
       "title": "Message blocks, message_user and reply modes (8.1)",
       "request": "Plan step 8.1: message block contracts, message_user, reply modes.",

@@ -14,6 +14,7 @@ from lonora_bus.v2_events import publish_change
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...notifications import push
 from ...notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
 from ...runs.jobs import enqueue_job, record_marker
 from ..config import load_current_config
@@ -42,13 +43,16 @@ async def owner_ids(session: AsyncSession) -> list[str]:
 
 async def notify_owner(session: AsyncSession, key: str, hold: HoldState) -> None:
     """Record the owner notification once per transition and tell open apps to re-read billing.
-    Push delivery reads these records (11 §8)."""
-    await record_marker(
+    The push goes with the first record of the transition (11 §8)."""
+    since = hold.since.isoformat()
+    owners = await owner_ids(session)
+    if await record_marker(
         session,
-        f"billing:{key}:{hold.since.isoformat()}",
+        f"billing:{key}:{since}",
         {"kind": "billing", "key": key, "hold_reason": hold.reason},
-    )
-    await publish_change(session, await owner_ids(session), "billing")
+    ):
+        await push.notify_owner(session, owners, key=key, hold_reason=hold.reason, since=since)
+    await publish_change(session, owners, "billing")
 
 
 async def cancel_queued_runs(session: AsyncSession, hold: HoldState) -> None:
