@@ -2,7 +2,7 @@ import asyncio
 import faulthandler
 import os
 import threading
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from time import monotonic
 from typing import Any
@@ -18,6 +18,8 @@ from lonora_agent.models.billing.config_sync import billing_sync, load_dev_confi
 from lonora_agent.models.billing.hold import evaluate_hold
 from lonora_agent.models.credits.ledger import lock_account
 from lonora_agent.models.credits.reconciler import reconcile_tick
+from lonora_agent.runs.assembly import RunAssembly
+from lonora_agent.runs.claim import Claim
 from lonora_agent.runs.host import create_run_host
 from lonora_agent.runs.jobs import JobRunner, PeriodicJob, run_periodic
 from lonora_api.env import Settings, get_settings, refuse_unsafe_billing
@@ -27,6 +29,7 @@ from lonora_gateway.service import V1_ONLY_STEPS, Gateway
 from lonora_logging.logger import configure_logging
 from lonora_market.watchers import install_watch_checker
 from lonora_security.envelope import RecordCipher
+from lonora_tools.context import ToolContext
 from lonora_trading.broker_events import install_broker_event_sink
 
 from .runtime import create_gateway
@@ -125,11 +128,21 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
     install_watch_checker(check_market_watches)
     install_broker_event_sink(start_broker_event_run)
     signals = PostgresSignals(db.engine.url)
+    cipher = RecordCipher(settings.encryption_key.get_secret_value())
+
+    def trading_context(owner_id: str, claim: Claim) -> Callable[[str], ToolContext]:
+        # The `trading` tools reach the owner's brokers through this Worker's gateway (10 §1.5).
+        context = gateway.service(owner_id).tool_context(
+            claim.run.agent_id, claim.run.thread_id, claim.lease, gateway.root
+        )
+        return context.for_call
+
     host = create_run_host(
         db,
         signals,
-        RecordCipher(settings.encryption_key.get_secret_value()),
+        cipher,
         worker_id=gateway.identity,
+        prepare=RunAssembly(db, cipher, trading=trading_context).prepare,
     )
 
     async def reconcile() -> None:

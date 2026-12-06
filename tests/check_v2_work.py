@@ -27,6 +27,7 @@ from lonora_agent.runs.assembly import RunAssembly
 from lonora_agent.runs.claim import Claim, load_run
 from lonora_agent.runs.service import create_run
 from lonora_agent.runs.stuck import StuckWorkPolicy
+from lonora_agent.runtime.port import ToolRoute
 from lonora_agent.tools.run import ToolRun
 from lonora_security.envelope import RecordCipher
 from sqlalchemy import text
@@ -92,7 +93,7 @@ async def main() -> None:
             thread_id=threads[lead["id"]],
         )
 
-        async def prepared(trigger: str, nonce: str) -> Any:
+        async def prepared(trigger: str, nonce: str, chosen: RunAssembly = assembly) -> Any:
             async with db.sessions.begin() as session:
                 run = await create_run(
                     session,
@@ -105,7 +106,7 @@ async def main() -> None:
                     client_nonce=nonce,
                 )
                 record = await load_run(session, run.id)
-            return await assembly.prepare(cast(Claim, SimpleNamespace(run=record)))
+            return await chosen.prepare(cast(Claim, SimpleNamespace(run=record)))
 
         # Scratchpad: items are the agent's own, the prompt carries the open ones.
         item = body(await scratchpad.scratchpad_add(tool_run, {"title": "Send the deck"}))["item"]
@@ -122,6 +123,16 @@ async def main() -> None:
         routine = await prepared("routine", "work-routine")
         assert FOLLOW_UP not in routine.instructions
         assert "Send the deck" in routine.instructions and "Send the deck" not in routine.prompt
+        assert "create_agent" in routine.unavailable_tools, routine.unavailable_tools
+
+        # Trading tools in the Worker: with no account all are found with find_tool (09 §1).
+        trading = RunAssembly(assembly.db, assembly.cipher, trading=lambda _o, _c: lambda _i: None)
+        offered = await prepared("user", "work-trading", trading)
+        listed = {tool.name for tool in offered.tools}
+        assert {"find_tool", "use_tool", "read_tool_result", "scratchpad_add"} <= listed
+        assert "trade_execute" not in listed and "trade_execute" in offered.deferred_tools
+        assert [tool.name for tool in await offered.search_tools("buy")][0] == "trade_execute"
+        assert offered.summarize_call is not None and offered.reconcile_call is not None
 
         # Check-in: stale open work gets one check-in a day that can do nothing but ask.
         now = datetime.now(UTC)
@@ -145,7 +156,9 @@ async def main() -> None:
         assert request.execute_tool is not None
         refused = cast(
             AgentToolResult,
-            await request.execute_tool("trade_execute", {}, "x", cast(Any, None), cast(Any, None)),
+            await request.execute_tool(
+                "trade_execute", {}, "x", ToolRoute("trading"), cast(Any, None)
+            ),
         )
         assert refused.is_error and CHECK_IN_TOOL_NOT_ALLOWED in str(refused.content)
 
