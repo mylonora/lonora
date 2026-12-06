@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..approvals.effects import deny_intended
 from .service import RUN_FIELDS, RunRecord
 
 log = logging.getLogger(__name__)
@@ -88,6 +89,7 @@ async def cancel_run_locked(
         return False
     await _close_open_attempt(session, run.id, error=reason, outcome="failed")
     await mark_executing_effects_uncertain(session, run_id=run.id, before_fence=fence)
+    await deny_intended(session, run.id)
     await session.execute(
         text("DELETE FROM ln_events WHERE run_id = :id AND transient"), {"id": run.id}
     )

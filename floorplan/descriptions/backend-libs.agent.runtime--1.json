@@ -175,6 +175,10 @@
     "packages/agent-runtime/src/lonora_agent/conversation_gate.py": {
       "name": "End-of-turn check",
       "description": "Decides whether an agent's reply really ends the owner's request, and records how a chosen option turned out."
+    },
+    "packages/agent-runtime/src/lonora_agent/approvals/effects.py": {
+      "name": "Effect ledger",
+      "description": "Keeps one record for each outside action an agent takes, so an action that already ran is never run twice and one whose result is unknown is never retried."
     }
   }
 }

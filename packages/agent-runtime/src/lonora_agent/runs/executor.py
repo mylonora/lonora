@@ -37,6 +37,7 @@ from lonora_security.envelope import RecordCipher
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..approvals.effects import deny_intended
 from ..engine.tools import AgentToolResult
 from ..prompts.run_status_prompt import TAKEOVER_EXPIRED_RESULT
 from ..runtime.history import TurnTranscript
@@ -68,13 +69,14 @@ from .steering import (
     create_pending_steering_run,
     release_steering,
 )
-from .tool_execution import bind_tool_execution
+from .tool_execution import Authorize, EffectLedger, bind_tool_execution
 
 PROGRESS_INTERVAL_S = 0.25
 MAX_REPLY_CHARS = 100_000
 PrepareRun = Callable[[Claim], Awaitable[AgentRunRequest]]
 AdmitRun = Callable[[RunRecord], Awaitable[None]]
 RecordUsage = Callable[[Claim, UsageEvent], Awaitable[None]]
+AuthorizeRun = Callable[[Claim], Authorize]
 
 
 @dataclass
@@ -154,6 +156,7 @@ async def finalize_run(
         dict(attempt=claim.attempt_id, status=target, error=error_code),
     )
     await mark_executing_effects_uncertain(session, run_id=run.id, before_fence=lease.fence + 1)
+    await deny_intended(session, run.id)
     await release_steering(session, run.id)
     if reply:
         await create_message(
@@ -199,6 +202,7 @@ class RunExecutor:
         start_local: LocalRunStart | None = None,
         admit: AdmitRun | None = None,
         record_usage: RecordUsage | None = None,
+        authorize: AuthorizeRun | None = None,
         yield_signal: asyncio.Event | None = None,
     ) -> None:
         self._db = db
@@ -210,6 +214,7 @@ class RunExecutor:
         self._start_local = start_local
         self._admit = admit
         self._record_usage = record_usage
+        self._authorize = authorize
         self._yield_signal = yield_signal or asyncio.Event()
 
     async def execute(self, run_id: str) -> None:
@@ -340,7 +345,12 @@ class RunExecutor:
             async with self._db.sessions.begin() as session:
                 await require_active_lease(session, claim.lease)
 
-        request = bind_tool_execution(request, before_dispatch=before_dispatch)
+        request = bind_tool_execution(
+            request,
+            before_dispatch=before_dispatch,
+            authorize=self._authorize(claim) if self._authorize else None,
+            ledger=EffectLedger(self._db, claim.lease, run.space_id),
+        )
         return request.model_copy(
             update=dict(
                 turn_checkpoint=saved.checkpoint if saved is not None else None,
