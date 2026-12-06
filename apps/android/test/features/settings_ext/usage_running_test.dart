@@ -1,4 +1,4 @@
-// Models, usage and «What is running»: what they read, what they write, live updates, and the
+// Usage and «What is running»: what they read, what they write, live updates, and the
 // goldens (light/dark × ar/en at 393×852, DPR 2).
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/settings_ext
@@ -15,11 +15,9 @@ import 'package:lonora/app/routes.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/core/realtime/lonora_event.dart';
-import 'package:lonora/design/design.dart'
-    show BlockButton, LnListTile, LnSize, LnSpace;
+import 'package:lonora/design/design.dart' show BlockButton, LnSize, LnSpace;
 import 'package:lonora/features/settings/integrations/ext_common.dart'
     show PillButton;
-import 'package:lonora/features/settings/models_screen.dart';
 import 'package:lonora/features/settings/running_screen.dart';
 import 'package:lonora/features/settings/usage/usage_widgets.dart'
     show UsageChartCard;
@@ -48,212 +46,6 @@ void main() {
     await tester.fling(pageScrollable, const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
   }
-
-  group('models', () {
-    Future<QueryApi> pumpModels(
-      WidgetTester tester, {
-      String locale = 'en',
-      AppThemeMode theme = AppThemeMode.light,
-      void Function(QueryApi api)? routes,
-    }) async {
-      final api = await setUpExtServices((api) {
-        modelsRoutes(api);
-        routes?.call(api);
-      });
-      final store = extStore(locale: locale, theme: theme, agents: agents);
-      await pumpExt(tester, store, const ModelsScreen());
-      return api;
-    }
-
-    testWidgets('rows that open a picker or page use the kit\'s own chevron', (
-      tester,
-    ) async {
-      await pumpModels(tester);
-      void expectKitChevrons() {
-        final rows = find.byWidgetPredicate(
-          (w) => w is LnListTile && w.onTap != null,
-        );
-        expect(rows, findsWidgets);
-        for (var i = 0; i < rows.evaluate().length; i++) {
-          final row = rows.at(i);
-          expect(tester.widget<LnListTile>(row).trailing, isNull);
-          expect(
-            find.descendant(
-              of: row,
-              matching: find.byIcon(FIcons.chevronRight),
-            ),
-            findsOneWidget,
-          );
-        }
-      }
-
-      expectKitChevrons();
-      await scrollTo(tester, find.text('Model providers'));
-      expectKitChevrons();
-    });
-
-    testWidgets('shows the routing, each agent model and the lists', (
-      tester,
-    ) async {
-      await pumpModels(tester);
-      expect(find.text('One model for text work'), findsOneWidget);
-      expect(find.textContaining('OpenAI · GPT-5'), findsWidgets);
-      expect(find.textContaining('gpt-live-1'), findsOneWidget);
-      // Save is enabled only once something changed.
-      expect(blockButton(tester, 'Save global routing').onPressed, isNull);
-      await tapAndSettle(tester, find.text('Route by capability'));
-      expect(blockButton(tester, 'Save global routing').onPressed, isNotNull);
-      await tapAndSettle(tester, find.text('One model for text work'));
-      expect(blockButton(tester, 'Save global routing').onPressed, isNull);
-      await scrollTo(tester, find.textContaining('Chosen by you'));
-      expect(find.textContaining('Chosen by you'), findsOneWidget);
-      await scrollTo(tester, find.textContaining('Available models'));
-      expect(find.textContaining('Available models (5)'), findsOneWidget);
-      expect(find.text('Capabilities unverified'), findsOneWidget);
-    });
-
-    testWidgets('ms:C15 the default model starts its line in sentence case', (
-      tester,
-    ) async {
-      await pumpModels(tester);
-      await scrollTo(tester, find.text('Your default model'));
-      expect(find.text('Your default model'), findsOneWidget);
-      expect(find.text('your default model'), findsNothing);
-    });
-
-    testWidgets('ms:C9 «global» is the catalog\'s «العام» in Arabic', (
-      tester,
-    ) async {
-      await pumpModels(tester, locale: 'ar');
-      expect(find.text('التوجيه العام'), findsOneWidget);
-      expect(find.textContaining('العالمي'), findsNothing);
-    });
-
-    testWidgets('routing by capability is saved after a confirmation', (
-      tester,
-    ) async {
-      final api = await pumpModels(
-        tester,
-        routes: (api) => api.on('PUT /settings/models', (body) => body),
-      );
-      await tapAndSettle(tester, find.text('Route by capability'));
-      expect(find.text('Conversation'), findsOneWidget);
-      await tapAndSettle(tester, find.text('Vision'));
-      // A model that cannot read images is not offered for Vision.
-      expect(find.textContaining('GPT-4\u2069'), findsNothing);
-      expect(find.textContaining('Claude Experimental'), findsOneWidget);
-      await tapAndSettle(tester, find.textContaining('Claude Opus 5'));
-      await scrollTo(tester, find.text('Save global routing'));
-      await tapAndSettle(tester, find.text('Save global routing'));
-      expect(find.text('Save the global routing?'), findsOneWidget);
-      await tapAndSettle(tester, find.text('Save'));
-      final put = api.callsTo('PUT', '/settings/models').single;
-      expect(put.body, {
-        'mode': 'custom',
-        'unified': {'provider': 'openai', 'model': 'gpt-5'},
-        'routes': {
-          'realtime_voice': {'provider': 'openai', 'model': 'gpt-live-1'},
-          'vision': {'provider': 'anthropic', 'model': 'claude-opus-5'},
-        },
-      });
-      await flushToasts(tester);
-    });
-
-    testWidgets('a cleared choice no longer reads as chosen by you', (
-      tester,
-    ) async {
-      await pumpModels(
-        tester,
-        routes: (api) => api.on(
-          'GET /agents/a-gold/model/summary',
-          (_) => {
-            'record': {
-              'revision': 3,
-              'preference': {'primary': null, 'fallbacks': []},
-              'chosen_by': 'owner',
-            },
-            'current': {
-              'provider': 'openai',
-              'model': 'gpt-5',
-              'name': 'GPT-5',
-            },
-          },
-        ),
-      );
-      await scrollTo(tester, find.textContaining('Research Desk'));
-      expect(find.textContaining('Chosen by you'), findsNothing);
-      // The personal agent still inherits its chosen model.
-      expect(
-        find.textContaining("Lonora's model when it was created"),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a refresh keeps an unsaved routing change', (tester) async {
-      final api = await pumpModels(tester);
-      await tapAndSettle(tester, find.text('Route by capability'));
-      await pullToRefresh(tester);
-      expect(api.callsTo('GET', '/settings/models'), hasLength(2));
-      expect(find.text('Conversation'), findsOneWidget);
-      expect(blockButton(tester, 'Save global routing').onPressed, isNotNull);
-    });
-
-    testWidgets('without a model list the routing is only shown', (
-      tester,
-    ) async {
-      final api = await pumpModels(
-        tester,
-        routes: (api) => api.on(
-          'GET /providers',
-          (_) => [
-            for (final p in providersJson) {...p, 'configured': false},
-          ],
-        ),
-      );
-      expect(
-        find.text('Models appear here after you add a model provider.'),
-        findsOneWidget,
-      );
-      expect(find.text('Mode'), findsOneWidget);
-      expect(find.text('Route by capability'), findsNothing);
-      expect(find.text('Save global routing'), findsNothing);
-      // The only global model cannot be cleared: its row opens no picker.
-      await tapAndSettle(tester, find.text('Unified model'));
-      expect(find.text('Unified model'), findsOneWidget);
-      expect(api.callsTo('PUT', '/settings/models'), isEmpty);
-      // The way to a provider stays.
-      await scrollTo(tester, find.text('Model providers'));
-      expect(find.text('Model providers'), findsOneWidget);
-    });
-
-    testWidgets('an agent row opens its settings', (tester) async {
-      await pumpModels(tester);
-      await scrollTo(tester, find.textContaining('Research Desk'));
-      await tapAndSettle(tester, find.textContaining('Research Desk'));
-      expect(find.text('stub:/agent/a-research/settings'), findsOneWidget);
-    });
-
-    testWidgets('offline read offers a retry', (tester) async {
-      await pumpModels(
-        tester,
-        routes: (api) =>
-            api.on('GET /settings/models', (_) => throw ApiError.network()),
-      );
-      expect(find.text('Retry'), findsOneWidget);
-    });
-
-    for (final v in goldenVariants) {
-      testWidgets('golden ${v.name}', (tester) async {
-        await withRealShadows(() async {
-          await pumpModels(tester, locale: v.locale, theme: v.theme);
-          await expectLater(
-            find.byType(WidgetsApp),
-            matchesGoldenFile('goldens/models_${v.name}.png'),
-          );
-        });
-      });
-    }
-  });
 
   group('usage', () {
     Future<QueryApi> pumpUsage(
@@ -739,9 +531,9 @@ void main() {
       await tester.pump();
       expect(reads(), first + 1);
       // Another page over this one: the polling pauses.
-      unawaited(tester.element(find.byType(RunningScreen)).push(Routes.models));
+      unawaited(tester.element(find.byType(RunningScreen)).push(Routes.agents));
       await tester.pumpAndSettle();
-      expect(find.text('stub:${Routes.models}'), findsOneWidget);
+      expect(find.text('stub:${Routes.agents}'), findsOneWidget);
       final covered = reads();
       await tester.pump(RunningScreen.refreshEvery * 3);
       await tester.pump();

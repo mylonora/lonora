@@ -113,7 +113,6 @@ void main() {
       'Charts',
       'What I know about you',
       'Integrations',
-      'Global model routing',
       'What is running',
       'Settings',
     ];

@@ -40,57 +40,6 @@ final agent = Agent.fromJson({
   'trading_account_id': accountId,
 });
 
-Json mandateCard({String status = 'pending', Json? result, String? reason}) => {
-  'id': '608be552-0f83-536d-808b-296a7875122f',
-  'kind': 'trading_mode',
-  'status': status,
-  'status_reason': reason,
-  'superseded_by': null,
-  'source': 'system',
-  'agent_id': agentId,
-  'thread_id': threadId,
-  'run_id': null,
-  'timeline_seq': 1,
-  'facts': {
-    'several_accounts': false,
-    'agent': {'exists': true, 'id': agentId, 'name': 'Lonora'},
-    'trading_mode': 'ask',
-    'active_grant': false,
-  },
-  'requires_passkey': false,
-  'result': result ?? <String, Object?>{},
-  'expires_at': '2036-11-24T02:11:09.161728+00:00',
-  'decided_at': null,
-  'decided_via': null,
-  'created_at': '2026-11-27T02:11:09.161728+00:00',
-  'updated_at': '2026-11-27T02:11:09.161728+00:00',
-};
-
-Json settleCard({String status = 'pending', Json? result}) => {
-  'id': 'settle-1',
-  'kind': 'settle_operation',
-  'status': status,
-  'status_reason': null,
-  'superseded_by': null,
-  'source': 'system',
-  'agent_id': agentId,
-  'thread_id': threadId,
-  'timeline_seq': 4,
-  'facts': {
-    'several_accounts': false,
-    'operation': {
-      'action': 'buy',
-      'volume': '0.10',
-      'symbol': 'XAUUSD',
-      'by_agent_name': 'Lonora',
-    },
-  },
-  'requires_passkey': false,
-  'result': result ?? <String, Object?>{},
-  'created_at': '2026-11-27T09:10:00Z',
-  'updated_at': '2026-11-27T09:10:00Z',
-};
-
 Json approval({
   String id = 'appr-1',
   String status = 'pending',
@@ -152,32 +101,6 @@ Message message(int seq, {String role = 'assistant', String? created}) =>
       'content': 'message $seq',
       'created_at': created ?? '2026-11-27T09:0$seq:30Z',
     });
-
-Json secretCard({String status = 'pending'}) => {
-  'id': 'secret-1',
-  'kind': 'secret',
-  'status': status,
-  'status_reason': null,
-  'superseded_by': null,
-  'source': 'agent',
-  'agent_id': agentId,
-  'thread_id': threadId,
-  'timeline_seq': 2,
-  'facts': {
-    'several_accounts': false,
-    'secret': {
-      'label': 'Weather API',
-      'agent_name': 'Lonora',
-      'fields': [
-        {'key': 'WEATHER_KEY', 'secret': true, 'required': true},
-      ],
-    },
-  },
-  'requires_passkey': false,
-  'result': <String, Object?>{},
-  'created_at': '2026-11-27T09:01:00Z',
-  'updated_at': '2026-11-27T09:01:00Z',
-};
 
 /// Records every request; answers from [routes] (`METHOD path` → value, a Future of one,
 /// or ApiError).

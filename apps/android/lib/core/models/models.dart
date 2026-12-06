@@ -361,8 +361,6 @@ class Message {
     this.createdAt,
     this.clientNonce,
     this.origin = 'owner',
-    this.uiSubmit,
-    this.uiState,
     this.suggestedReply,
     this.editedFrom,
     this.supersededBy,
@@ -392,8 +390,6 @@ class Message {
   final DateTime? createdAt;
   final String? clientNonce;
   final String origin;
-  final Json? uiSubmit;
-  final Json? uiState;
   final String? suggestedReply;
   final String? editedFrom;
   final String? supersededBy;
@@ -440,8 +436,6 @@ class Message {
       createdAt: asDate(j['created_at']),
       clientNonce: asString(j['client_nonce']),
       origin: asStr(j['origin'], 'owner'),
-      uiSubmit: j['ui_submit'] is Map ? asJson(j['ui_submit']) : null,
-      uiState: j['ui_state'] is Map ? asJson(j['ui_state']) : null,
       suggestedReply: asString(j['suggested_reply']),
       editedFrom: asString(j['edited_from']),
       supersededBy: asString(j['superseded_by']),

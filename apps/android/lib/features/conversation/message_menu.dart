@@ -9,7 +9,7 @@ import 'package:forui/forui.dart';
 import '../../core/models/models.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
-import '../rich/rich_content_view.dart';
+import 'message_body.dart';
 
 /// Opens the menu of the message drawn by [target] at [targetKey] (the same message, laid out at
 /// its size). [onReact] receives the new owner reaction (null removes it); leave it null to hide
@@ -143,13 +143,10 @@ Future<void> showSelectTextSheet(
                 alignment: AlignmentDirectional.centerStart,
                 child: DefaultTextStyle.merge(
                   style: ln.text.body.copyWith(color: ln.colors.fgWarm),
-                  child: RichContentView(
+                  child: MessageBody(
                     threadId: threadId,
                     text: message.content,
-                    richContent:
-                        RichContentView.drawsOwnBubbles(message.richContent)
-                        ? null
-                        : message.richContent,
+                    richContent: message.richContent,
                     onUserBubble: message.fromOwner,
                     selectable: true,
                   ),

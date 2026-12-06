@@ -21,12 +21,7 @@ import 'message_widgets.dart';
 Map<String, Object?> runJsonFor(Run run, LiveReplyStream? stream) => {
   ...run.raw,
   'status': run.status,
-  if (stream != null)
-    'stream': {
-      'phase': stream.phase,
-      'text': stream.text,
-      'rich_content': stream.richContent,
-    },
+  if (stream != null) 'stream': {'phase': stream.phase, 'text': stream.text},
 };
 
 /// A reply that has no words yet: the agent's 32 dp avatar in the run's phase (animated) at the

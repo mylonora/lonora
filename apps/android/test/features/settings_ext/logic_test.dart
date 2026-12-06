@@ -1,11 +1,10 @@
 // The non-trivial rules of the WP-A2 pages: cost formatting and chart scale (as the Web prints
-// them), the owner-zone wall clock, routing edits and model filters, broker bodies and
-// identities, domain and feed checks, MCP tool counts, runs in progress.
+// them), the owner-zone wall clock, broker bodies and identities, domain and feed checks, MCP
+// tool counts, runs in progress.
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/features/settings/integrations/integrations_data.dart';
-import 'package:lonora/features/settings/models/models_data.dart';
 import 'package:lonora/features/settings/running/running_data.dart';
 import 'package:lonora/features/settings/usage/usage_data.dart';
 import 'package:lonora/features/settings/usage/usage_widgets.dart'
@@ -99,66 +98,6 @@ void main() {
       expect(usageCount(1234567), '1.23M');
       expect(usageCount(18400000), '18.4M');
       expect(usageCount(2500000000), '2.5B');
-    });
-  });
-
-  group('routing', () {
-    final policy = RoutingPolicy.fromJson(routingJson);
-
-    test('one model for text work keeps only the voice routes', () {
-      final custom = policy
-          .withMode('custom')
-          .withRoute('vision', const ModelSelection('openai', 'gpt-5'));
-      expect(custom.routes.keys, containsAll(['vision', 'realtime_voice']));
-      final unified = custom.withMode('unified');
-      expect(unified.routes.keys, ['realtime_voice']);
-      expect(unified.toJson()['unified'], {
-        'provider': 'openai',
-        'model': 'gpt-5',
-      });
-    });
-
-    test('a cleared route is dropped; equality follows the routes', () {
-      final cleared = policy.withRoute('realtime_voice', null);
-      expect(cleared.routes, isEmpty);
-      expect(cleared == policy, isFalse);
-      expect(
-        policy.withRoute(
-              'realtime_voice',
-              const ModelSelection('openai', 'gpt-live-1'),
-            ) ==
-            policy,
-        isTrue,
-      );
-    });
-
-    test('each route offers the models that can do its work', () {
-      final models = [
-        ...openAiModels,
-        ...anthropicModels,
-      ].map(ModelDescriptor.fromJson).toList();
-      final vision = modelsFor('vision', models, speech: true);
-      expect(vision.map((m) => m.id), isNot(contains('gpt-4')));
-      // Unverified capabilities are always offered.
-      expect(vision.map((m) => m.id), contains('claude-experimental'));
-      expect(modelsFor('conversation', models, speech: true), hasLength(5));
-      expect(
-        modelsFor('realtime_voice', models, speech: true).map((m) => m.id),
-        ['gpt-live-1', 'gpt-live-1-mini'],
-      );
-      expect(modelsFor('tts', models, speech: false), isEmpty);
-    });
-
-    test('a selection reads by its listed name', () {
-      final models = openAiModels.map(ModelDescriptor.fromJson).toList();
-      expect(
-        selectionLabel(const ModelSelection('openai', 'gpt-5'), models),
-        'OpenAI · GPT-5',
-      );
-      expect(
-        selectionLabel(const ModelSelection('zai', 'glm-5'), models),
-        'Z.ai · glm-5',
-      );
     });
   });
 

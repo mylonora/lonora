@@ -1,17 +1,17 @@
-import '../../l10n/l10n.dart';
+import 'l10n.dart';
 
-final Expando<bool> _registered = Expando('rich-strings');
+final Expando<bool> _registered = Expando('message-strings');
 
-/// Android-only labels of the rich message renderer (everything else reuses Lonora's keys).
+/// Android-only labels of message bodies: code blocks, images and voice notes.
 /// The renderer calls it on first build with `context.l10n`; the lead may call
-/// `registerRichStrings(L10n.instance)` at startup instead.
-void registerRichStrings(L10n l10n) {
+/// `registerMessageStrings(L10n.instance)` at startup instead.
+void registerMessageStrings(L10n l10n) {
   if (_registered[l10n] == true) return;
   _registered[l10n] = true;
-  l10n.register(richStrings);
+  l10n.register(messageStrings);
 }
 
-const Map<String, List<String>> richStrings = {
+const Map<String, List<String>> messageStrings = {
   // Web's code block header: the language, else «code»; its copy button (Q36).
   'rich_code': ['كود', 'Code'],
   'rich_copyCode': ['نسخ الكود', 'Copy code'],

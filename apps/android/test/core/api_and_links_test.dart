@@ -203,7 +203,6 @@ void main() {
       expect(o({'content': 'hi'}).isPlain, isTrue);
       expect(o({'content': 'x', 'edited_from': 'm'}).isPlain, isFalse);
       expect(o({'content': 'x', 'input_answer': {}}).isPlain, isFalse);
-      expect(o({'ui_submit': {}}).isPlain, isFalse);
       expect(o({'voice': {}}).isPlain, isFalse);
     });
     test('a send in flight when the app died is restored as queued', () {

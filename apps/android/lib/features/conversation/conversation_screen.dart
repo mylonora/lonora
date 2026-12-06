@@ -29,10 +29,8 @@ import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
 import '../../state/reply_stream.dart';
-import '../cards/owner_action_card.dart' show TimelineCardJumpNotification;
 import '../cards/thread_cards.dart';
-import '../rich/rich_content_view.dart';
-import '../rich/rich_parts.dart' show CallPart, drawnSlots, validateRichContent;
+import '../../core/models/message_parts.dart' show callPartOf;
 import '../settings/integrations/integrations_data.dart'
     show legacyProviderAccount;
 import '../settings/integrations/provider_usage_view.dart';
@@ -44,6 +42,7 @@ import 'conversation_composer.dart';
 import 'conversation_header.dart';
 import 'conversation_strings.dart';
 import 'blocks/block_message.dart';
+import 'message_body.dart';
 import 'conversation_timeline.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
@@ -378,20 +377,13 @@ class _ConversationScreenState extends State<ConversationScreen>
     );
   }
 
-  /// «حسم»: this conversation rests on the card when it holds it (its own row, or the agent's
-  /// message that draws it as a slot); otherwise the card's conversation opens around it
-  /// (AgentSheet.tsx `openCard`), this one too when the card is outside the loaded page.
+  /// «حسم»: the card's conversation opens around it (AgentSheet.tsx `openCard`).
   void _resolve(ResolveCard card) {
     if (!mounted) return;
     final thread = asStr(card['thread_id']);
     final seq = asInt(card['timeline_seq']);
     if (thread.isEmpty) return;
     if (thread == _threadId) {
-      final key = _cardRow(asStr(card['id']));
-      if (key != null) {
-        _jumpTo(_rows, key);
-        return;
-      }
       if (seq != null && seq == widget.around) {
         // Already opened around it (the route would not change): land on it again.
         _jumpedAround = null;
@@ -401,22 +393,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       }
     }
     context.go(Routes.thread(thread, around: seq));
-  }
-
-  /// The row that shows owner-action card [id] here: its own row, or the agent's message
-  /// whose drawn slots hold it (thread_cards.dart `cardAnchors` gives that card no row).
-  String? _cardRow(String id) {
-    final own = 'c:owner_action:$id';
-    if (_rows.any((r) => r.item.key == own)) return own;
-    final t = _store?.state.threads[_threadId];
-    final undrawn = t == null ? const <String>{} : undrawnMessages(t);
-    final slots = {for (final slot in slotOwnerActionKinds.keys) '$slot:$id'};
-    for (final row in _rows) {
-      final item = row.item;
-      if (item is! MessageItem || undrawn.contains(item.message.id)) continue;
-      if (drawnSlots([item.message]).any(slots.contains)) return item.key;
-    }
-    return null;
   }
 
   void _load() {
@@ -1097,13 +1073,12 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   /// The agent's own suggested reply under its last answer: a conversational answer (no
-  /// generated interface, no question) that nothing came after (apps/mobile thread.tsx).
+  /// question) that nothing came after (apps/mobile thread.tsx).
   String? _suggestion(ThreadState t, List<TimelineItem> items) {
     if (items.isEmpty || items.last is! MessageItem) return null;
     final last = (items.last as MessageItem).message;
     final suggested = last.suggestedReply;
     if (!last.fromAgent || suggested == null || suggested.isEmpty) return null;
-    if (RichContentView.drawsOwnBubbles(last.richContent)) return null;
     if (threadQuestions(t.runs.values, _threadId).containsKey(last.id)) {
       return null;
     }
@@ -1373,22 +1348,28 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
 
     final count = rows.length + (older ? 1 : 0);
-    // «Show the latest» on a replaced card asks for the card that replaced it.
-    return NotificationListener<TimelineCardJumpNotification>(
-      onNotification: (n) {
-        _jumpTo(_rows, 'c:${n.key}');
-        return true;
-      },
-      child: ListViewObserver(
-        controller: _observer,
-        child: RawScrollbar(
+    return ListViewObserver(
+      controller: _observer,
+      child: RawScrollbar(
+        controller: _scroll,
+        thickness: 3,
+        radius: const Radius.circular(1.5),
+        thumbColor: context.ln.colors.fg.withValues(alpha: 0.45),
+        minThumbLength: 36,
+        fadeDuration: LnMotion.medium,
+        timeToFade: const Duration(milliseconds: 900),
+        padding: EdgeInsets.only(
+          top: conversationHeaderExtent(
+            context,
+            safety: _safetyShown,
+            status: _statusShown,
+          ),
+          bottom: LnSpace.md,
+        ),
+        child: ListView.builder(
           controller: _scroll,
-          thickness: 3,
-          radius: const Radius.circular(1.5),
-          thumbColor: context.ln.colors.fg.withValues(alpha: 0.45),
-          minThumbLength: 36,
-          fadeDuration: LnMotion.medium,
-          timeToFade: const Duration(milliseconds: 900),
+          reverse: true,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.only(
             top: conversationHeaderExtent(
               context,
@@ -1396,39 +1377,26 @@ class _ConversationScreenState extends State<ConversationScreen>
               status: _statusShown,
             ),
             bottom: LnSpace.md,
+            left: LnSpace.pageGutter,
+            right: LnSpace.pageGutter,
           ),
-          child: ListView.builder(
-            controller: _scroll,
-            reverse: true,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.only(
-              top: conversationHeaderExtent(
-                context,
-                safety: _safetyShown,
-                status: _statusShown,
-              ),
-              bottom: LnSpace.md,
-              left: LnSpace.pageGutter,
-              right: LnSpace.pageGutter,
-            ),
-            itemCount: count,
-            findChildIndexCallback: (key) {
-              if (key is! ValueKey<String>) return null;
-              final i = rows.indexWhere((r) => r.item.key == key.value);
-              return i < 0 ? null : rows.length - 1 - i;
-            },
-            itemBuilder: (context, index) {
-              if (index >= rows.length) {
-                return _olderFailed && !view.loadingOlder
-                    ? _OlderFailedRow(onRetry: _retryOlder)
-                    : const Padding(
-                        padding: EdgeInsets.symmetric(vertical: LnSpace.md),
-                        child: Center(child: LnSpinner(size: 18)),
-                      );
-              }
-              return build(rows[rows.length - 1 - index]);
-            },
-          ),
+          itemCount: count,
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<String>) return null;
+            final i = rows.indexWhere((r) => r.item.key == key.value);
+            return i < 0 ? null : rows.length - 1 - i;
+          },
+          itemBuilder: (context, index) {
+            if (index >= rows.length) {
+              return _olderFailed && !view.loadingOlder
+                  ? _OlderFailedRow(onRetry: _retryOlder)
+                  : const Padding(
+                      padding: EdgeInsets.symmetric(vertical: LnSpace.md),
+                      child: Center(child: LnSpinner(size: 18)),
+                    );
+            }
+            return build(rows[rows.length - 1 - index]);
+          },
         ),
       ),
     );
@@ -1441,11 +1409,10 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   static bool _isCallLog(Message m) =>
-      m.role == 'system' &&
-      (validateRichContent(m.richContent)?.any((p) => p is CallPart) ?? false);
+      m.role == 'system' && callPartOf(m) != null;
 
   /// Whether [m] draws as a text bubble at its top (an owner or agent message that is not a
-  /// generated interface, a question with choices or files alone): a bubble run joins it.
+  /// question with choices or files alone): a bubble run joins it.
   static bool _drawsBubble(
     BuildContext context,
     Message m,
@@ -1459,7 +1426,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           m.parts.isEmpty &&
           isAttachPlaceholder(context, m.content));
     }
-    return !RichContentView.drawsOwnBubbles(m.richContent);
+    return true;
   }
 
   Widget _messageRow(
@@ -1490,7 +1457,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (message.role == 'system') {
       // A voice call's log (server-written): the call row, a tap calls the agent back.
       if (callLog) {
-        return RichContentView(
+        return MessageBody(
           threadId: _threadId,
           text: message.content,
           richContent: message.richContent,
@@ -1591,15 +1558,14 @@ class _ConversationScreenState extends State<ConversationScreen>
     ];
     Widget? reply;
     if (p.visible && stream != null) {
-      final content = RichContentView(
-        threadId: _threadId,
-        text: stream.text,
-        richContent: stream.richContent,
-        streaming: stream.streaming,
+      reply = MessageBubble(
+        sender: BubbleSender.agent,
+        child: MessageBody(
+          threadId: _threadId,
+          text: stream.text,
+          streaming: stream.streaming,
+        ),
       );
-      reply = RichContentView.drawsOwnBubbles(stream.richContent)
-          ? content
-          : MessageBubble(sender: BubbleSender.agent, child: content);
     }
     return ValueListenableBuilder(
       valueListenable: _events,

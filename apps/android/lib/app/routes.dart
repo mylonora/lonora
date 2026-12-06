@@ -65,7 +65,6 @@ abstract final class Routes {
   static const recovery = '/settings/recovery';
   static const account = '/settings/account';
   static const integrations = '/settings/integrations';
-  static const models = '/settings/models';
   static const notifications = '/settings/notifications';
   static const voice = '/settings/voice';
   static const running = '/settings/running';

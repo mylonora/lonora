@@ -373,12 +373,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
                 if (mounted) await _load();
               },
             ),
-            LnListTile(
-              icon: FIcons.slidersHorizontal,
-              // The models page's own title, as the Me row names it.
-              title: context.t('models'),
-              onTap: () => context.push(Routes.models),
-            ),
             if (_providers == null && _providersError != null)
               _failureTile(context, _providersError!),
           ],

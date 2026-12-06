@@ -187,6 +187,10 @@
     "tests/test_egress_policy.py": {
       "name": "Broker egress checks",
       "description": "Broker hosts are refused by the public-URL validators and MCP transport, and the relay never sends an order."
+    },
+    "tests/test_no_genui_left.py": {
+      "name": "No GenUI left",
+      "description": "Guard: no tracked file in apps, packages, scripts or tests, and no block kind, is named genui, visual_response, rich_content or ui_submit, beyond the backfill, migrations and the v1 server paths that leave in 9.6."
     }
   }
 }

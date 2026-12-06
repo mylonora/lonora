@@ -372,14 +372,6 @@
       "name": "Execution receipt card",
       "description": "The Execution Receipt, laid out like the kit's ScheduleCard."
     },
-    "apps/android/lib/features/cards/fixed_cards.dart": {
-      "name": "Fixed cards",
-      "description": "The live fixed card a lonora-ui v2 trusted Slot names (docs/genui.md §4a)."
-    },
-    "apps/android/lib/features/cards/owner_action_card.dart": {
-      "name": "Owner action card",
-      "description": "The owner action card (permission card), drawn like the other fixed cards."
-    },
     "apps/android/lib/features/cards/peer_card.dart": {
       "name": "Peer card",
       "description": "A persisted exchange between two agents."
@@ -668,30 +660,6 @@
       "name": "Code block",
       "description": "The highlighter engine is flutter_highlighter's own dependency (same pinned version)."
     },
-    "apps/android/lib/features/rich/genui/card_icon.dart": {
-      "name": "Card icon",
-      "description": "One of Lonora's 24-unit stroke icons (packages/ui-tokens/src/icons.ts), as both card renderers draw them."
-    },
-    "apps/android/lib/features/rich/genui/card_icons.g.dart": {
-      "name": "Card icons",
-      "description": "Generated from packages/ui-tokens/src/icons.ts (Lonora's own 24-unit stroke icon set, drawn by the web and mobile card renderers)."
-    },
-    "apps/android/lib/features/rich/genui/expr.dart": {
-      "name": "Expr",
-      "description": "Port of packages/core/src/genui/expr.ts and limits.ts."
-    },
-    "apps/android/lib/features/rich/genui/functions.dart": {
-      "name": "Functions",
-      "description": "Port of packages/core/src/genui/functions.ts."
-    },
-    "apps/android/lib/features/rich/genui/spec.dart": {
-      "name": "Spec",
-      "description": "Ports of packages/core/src/genui/{spec,input,markdown,submit}.ts and packages/contracts/src/genui-catalog.ts."
-    },
-    "apps/android/lib/features/rich/genui/ui_card.dart": {
-      "name": "Ui card",
-      "description": "A lonora-ui v2 card on Android, natively."
-    },
     "apps/android/lib/features/rich/markdown_parse.dart": {
       "name": "Markdown parse",
       "description": "Lonora's Markdown dialect for agent text, parsed into a small block model the renderer draws."
@@ -699,34 +667,6 @@
     "apps/android/lib/features/rich/markdown_view.dart": {
       "name": "Markdown view",
       "description": "Renders Lonora Markdown (agent replies) in the conversation's visual language."
-    },
-    "apps/android/lib/features/rich/rich_actions.dart": {
-      "name": "Rich actions",
-      "description": "A lonora-ui v2 card send."
-    },
-    "apps/android/lib/features/rich/rich_content_view.dart": {
-      "name": "Rich content view",
-      "description": "Renders a message's body."
-    },
-    "apps/android/lib/features/rich/rich_parts.dart": {
-      "name": "Rich parts",
-      "description": "Port of `validateRichContent` (packages/core/src/visual-response.ts) and message-parts.ts."
-    },
-    "apps/android/lib/features/rich/rich_slider.dart": {
-      "name": "Rich slider",
-      "description": "A card slider in the kit's colours."
-    },
-    "apps/android/lib/features/rich/rich_strings.dart": {
-      "name": "Rich strings",
-      "description": "Part of the Android app's features/rich code."
-    },
-    "apps/android/lib/features/rich/visual/visual_document.dart": {
-      "name": "Visual document",
-      "description": "Port of the v1 half of packages/core/src/visual-response.ts."
-    },
-    "apps/android/lib/features/rich/visual/visual_view.dart": {
-      "name": "Visual view",
-      "description": "Legacy v1 visual documents (`rich_content` parts written before lonora-ui v2), drawn natively with the Lonora kit."
     },
     "apps/android/lib/features/rich/voice_note.dart": {
       "name": "Voice note",
@@ -807,22 +747,6 @@
     "apps/android/lib/features/settings/lock_section.dart": {
       "name": "Lock section",
       "description": "The Settings page's «قفل التطبيق» rows."
-    },
-    "apps/android/lib/features/settings/models/model_picker.dart": {
-      "name": "Model picker",
-      "description": "The model picker sheet of the models page."
-    },
-    "apps/android/lib/features/settings/models/models_data.dart": {
-      "name": "Models data",
-      "description": "Global model routing and Lonora's model lists."
-    },
-    "apps/android/lib/features/settings/models/models_strings.dart": {
-      "name": "Models strings",
-      "description": "Android-only labels of the models page."
-    },
-    "apps/android/lib/features/settings/models_screen.dart": {
-      "name": "Models screen",
-      "description": "«النماذج»."
     },
     "apps/android/lib/features/settings/notifications_screen.dart": {
       "name": "Notifications screen",
@@ -1255,6 +1179,30 @@
     "apps/android/lib/platform/push/push_notice.dart": {
       "name": "Push notice",
       "description": "One FCM data message as this phone shows it: kind, title, body, one notification per chat or for billing, and where its tap goes."
+    },
+    "apps/android/lib/core/models/message_parts.dart": {
+      "name": "Message parts",
+      "description": "Validates a message's stored `rich_content` (fail closed) into text, voice, call and command parts; a retired card part is skipped because the message's content carries its words."
+    },
+    "apps/android/lib/features/conversation/message_body.dart": {
+      "name": "Message body",
+      "description": "Draws a message's body: Markdown text, voice notes, the call-log row and slash-command chips; the owner's own text and the typing preview."
+    },
+    "apps/android/lib/l10n/message_strings.dart": {
+      "name": "Message strings",
+      "description": "The labels the message body uses (voice, call log, commands, link prompts) in every language."
+    },
+    "apps/android/test/core/message_parts_test.dart": {
+      "name": "Message parts test",
+      "description": "Validation of stored message parts: fail closed, voice peaks, call and command parts, retired card parts skipped."
+    },
+    "apps/android/test/features/conversation/message_body_test.dart": {
+      "name": "Message body test",
+      "description": "A retired card and malformed content fall back to the message text; voice, call and command parts draw."
+    },
+    "apps/android/test/features/settings_ext/usage_running_test.dart": {
+      "name": "Usage and running test",
+      "description": "Usage and «What is running»: reads, writes, live updates and goldens."
     }
   }
 }

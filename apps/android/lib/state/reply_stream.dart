@@ -14,17 +14,10 @@ class StreamChunk {
     required this.sequence,
     required this.text,
     required this.truncated,
-    this.richContent,
-    this.hasRich = false,
   });
   final int sequence;
   final String text;
   final bool truncated;
-  final Json? richContent;
-  final bool hasRich;
-
-  StreamChunk withoutRich() =>
-      StreamChunk(sequence: sequence, text: text, truncated: truncated);
 }
 
 class LiveReplyStream {
@@ -44,7 +37,6 @@ class LiveReplyStream {
     required this.chunks,
     this.messageId,
     this.inputSeq,
-    this.richContent,
   });
 
   final String runId;
@@ -61,7 +53,6 @@ class LiveReplyStream {
   final String phase;
   final String? messageId;
   final int? inputSeq;
-  final Json? richContent;
   final int cursor;
   final bool gap;
   final List<StreamChunk> chunks;
@@ -74,7 +65,6 @@ class LiveReplyStream {
     bool? truncated,
     String? phase,
     Object? messageId = _keep,
-    Object? richContent = _keep,
     int? inputSeq,
     int? cursor,
     bool? gap,
@@ -93,9 +83,6 @@ class LiveReplyStream {
     messageId: identical(messageId, _keep)
         ? this.messageId
         : messageId as String?,
-    richContent: identical(richContent, _keep)
-        ? this.richContent
-        : richContent as Json?,
     inputSeq: inputSeq ?? this.inputSeq,
     cursor: cursor ?? this.cursor,
     gap: gap ?? this.gap,
@@ -117,31 +104,23 @@ LiveReplyStream _append(LiveReplyStream current, StreamChunk chunk) {
   if (chunk.sequence <= current.sequence) return current;
   final gap = current.gap || chunk.sequence != current.sequence + 1;
   final text = gap ? current.text : _bounded(current.text + chunk.text);
-  final tail = chunk.hasRich
-      ? current.chunks.map((c) => c.withoutRich()).toList()
-      : current.chunks;
-  final chunks = [...tail, chunk];
+  final chunks = [...current.chunks, chunk];
   return current.copyWith(
     sequence: chunk.sequence,
     text: text,
     gap: gap,
     truncated: current.truncated || chunk.truncated,
-    richContent: chunk.hasRich ? chunk.richContent : LiveReplyStream._keep,
     chunks: chunks.length > _maxTailChunks
         ? chunks.sublist(chunks.length - _maxTailChunks)
         : chunks,
   );
 }
 
-Json? _validRich(Object? value) {
-  final json = asJson(value);
-  if (json.isEmpty) return null;
-  return json['parts'] is List ? json : null;
-}
-
 const streamKinds = {
   'run.reply_started',
   'run.delta',
+  // compat-shim(after v0.3.0): a v1 server's retired card stream still takes a sequence
+  // number; it counts as an empty chunk so the text after it is not a gap.
   'run.rich_partial',
   'run.reply_committed',
 };
@@ -208,15 +187,12 @@ LiveReplyStream? accumulateStream(LiveReplyStream? current, LonoraEvent event) {
   final inputSeq = asInt(p['input_seq']);
   if (inputSeq != null) stream = stream.copyWith(inputSeq: inputSeq);
   if (event.kind == 'run.delta' || event.kind == 'run.rich_partial') {
-    final rich = _validRich(p['rich_content']);
     stream = _append(
       stream,
       StreamChunk(
         sequence: sequence,
         text: event.kind == 'run.delta' ? asStr(p['text']) : '',
         truncated: p['truncated'] == true,
-        richContent: rich,
-        hasRich: rich != null,
       ),
     );
     return stream.copyWith(
@@ -228,7 +204,6 @@ LiveReplyStream? accumulateStream(LiveReplyStream? current, LonoraEvent event) {
   return stream.copyWith(
     sequence: sequence > stream.sequence ? sequence : stream.sequence,
     phase: discarded ? 'discarded' : 'committed',
-    richContent: discarded ? null : _validRich(p['rich_content']),
     messageId: asString(p['message_id']),
     cursor: event.cursor,
   );
@@ -265,7 +240,6 @@ LiveReplyStream? seedStream(LiveReplyStream? current, Run run) {
     phase: phase,
     messageId: asString(s['message_id']),
     inputSeq: asInt(s['input_seq']),
-    richContent: phase == 'discarded' ? null : _validRich(s['rich_content']),
     cursor: current?.cursor ?? 0,
     gap: false,
     chunks: const [],
@@ -283,7 +257,6 @@ LiveReplyStream? seedStream(LiveReplyStream? current, Run run) {
       rebased = rebased.copyWith(
         phase: current.phase,
         messageId: current.messageId,
-        richContent: current.richContent,
       );
     }
   }

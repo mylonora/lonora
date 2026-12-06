@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/features/conversation/composer_assist.dart';
-import 'package:lonora/features/rich/rich_parts.dart';
+import 'package:lonora/core/models/message_parts.dart';
 import 'package:lonora/features/skills/skills_data.dart';
 import 'package:lonora/l10n/l10n.dart';
 

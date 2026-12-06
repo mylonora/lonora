@@ -248,7 +248,6 @@ GoRouter testRouter(
     Routes.recovery,
     Routes.account,
     Routes.integrations,
-    Routes.models,
     Routes.notifications,
     Routes.voice,
     Routes.running,
