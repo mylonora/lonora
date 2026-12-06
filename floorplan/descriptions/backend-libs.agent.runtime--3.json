@@ -495,6 +495,42 @@
     "packages/agent-runtime/src/lonora_agent/prompts/secrets_prompt.py": {
       "name": "Secret tool texts",
       "description": "Descriptions of request_secret, generate_secret, list_secrets, secret_request and forget_secret, and their refusal texts."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/mcp/__init__.py": {
+      "name": "MCP package",
+      "description": "Remote MCP servers offered to runs as mcp__{slug}__{tool} tools."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/mcp/transport.py": {
+      "name": "MCP transport",
+      "description": "One streamable-HTTP MCP session: https-only endpoints that are never broker hosts, JSON or server-sent-event answers capped at 16 MB, initialize, tools/list with paging and tools/call with a 6-minute deadline; a failed call is never resent."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/mcp/permissions.py": {
+      "name": "MCP tool permissions",
+      "description": "Tool names mcp__{slug}__{tool}, the per-agent allowlist, gating by name where readOnlyHint only tightens, and the financial-tool classifier re-exported from the v1 adapter until 9.6."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/mcp/servers.py": {
+      "name": "MCP server storage",
+      "description": "Servers assigned to an agent or open to all agents, call-time re-reads, creating and removing servers, health and the tool-schema hash that bumps the revision, and header and OAuth credentials sealed in ln_secrets with a generation compare-and-swap."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/mcp/oauth.py": {
+      "name": "MCP sign-in broker",
+      "description": "OAuth for MCP servers: metadata discovery, dynamic client registration, PKCE S256, a sealed pending session consumed once by the callback, and token refresh that writes only over the generation it read."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/mcp/connector.py": {
+      "name": "MCP connector",
+      "description": "Discovers an agent's servers once per run (stand-in tool and backoff for a failing server, money tools hidden), cards that pin the server revision, and calls that re-check assignment, allowlist, enabled flag and revision, cap the result at 1 MB and redact credentials."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/mcp/tools.py": {
+      "name": "MCP server tools",
+      "description": "add_mcp_server (a credential only by saved secret name) and remove_mcp_server, both approval-gated."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/connections.py": {
+      "name": "connect_app",
+      "description": "connect_app over Lonora's own integration kinds: connected, unknown_app, or one pending ln_connections row the app shows as a connect card."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/mcp_prompt.py": {
+      "name": "MCP tool texts",
+      "description": "Descriptions of add_mcp_server, remove_mcp_server and connect_app, the unavailable stand-in text and MCP refusal texts."
     }
   }
 }

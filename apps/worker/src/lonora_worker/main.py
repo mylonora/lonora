@@ -22,6 +22,9 @@ from lonora_agent.runs.assembly import RunAssembly
 from lonora_agent.runs.claim import Claim
 from lonora_agent.runs.host import create_run_host
 from lonora_agent.runs.jobs import JobRunner, PeriodicJob, run_periodic
+from lonora_agent.tools.mcp.connector import McpConnector
+from lonora_agent.tools.mcp.oauth import CALLBACK_PATH as MCP_CALLBACK_PATH
+from lonora_agent.tools.mcp.oauth import McpOAuthBroker
 from lonora_api.env import Settings, get_settings, refuse_unsafe_billing
 from lonora_bus.signals import PostgresSignals
 from lonora_db.client import Database
@@ -138,6 +141,8 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         )
         return context.for_call
 
+    box = SecretBox(settings.encryption_key.get_secret_value())
+    oauth = McpOAuthBroker(db, box, settings.allowed_origin.rstrip("/") + MCP_CALLBACK_PATH)
     host = create_run_host(
         db,
         signals,
@@ -147,7 +152,8 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             db,
             cipher,
             trading=trading_context,
-            secrets=SecretBox(settings.encryption_key.get_secret_value()),
+            secrets=box,
+            mcp=McpConnector(db, box, oauth=oauth),
         ).prepare,
     )
 

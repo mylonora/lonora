@@ -95,6 +95,10 @@
     "packages/db/migrations/versions/0217_secret_scope_optional.py": {
       "name": "Secret scope optional",
       "description": "Makes ln_secrets.scope optional so v2 secrets, keyed by kind, space and agent, carry no v1 scope; v1 code never sees them."
+    },
+    "packages/db/migrations/versions/0218_mcp_tools_hash.py": {
+      "name": "MCP tools hash",
+      "description": "Adds ln_mcp_servers.tools_sha256, the hash of the last discovered tool schemas; a change bumps the server's revision."
     }
   }
 }

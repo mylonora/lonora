@@ -119,6 +119,10 @@
     "apps/api/src/lonora_api/routes/billing.py": {
       "name": "Billing routes",
       "description": "v2 Billing screen: subscription, balance, top-up options, payments, refresh, and charged usage by day, agent and operation."
+    },
+    "apps/api/src/lonora_api/routes/mcp_servers.py": {
+      "name": "MCP sign-in routes",
+      "description": "v2: POST /mcp/servers/{id}/sign-in returns the provider URL; GET /mcp/oauth/callback completes the sign-in by its state."
     }
   },
   "routes": {

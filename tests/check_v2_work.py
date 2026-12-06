@@ -16,6 +16,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from check_billing_sync import PURCHASE_ITEM, Site, config, page
 from check_v2_chat import V2Fixture, scalar
+from check_v2_mcp import ENDPOINT, FakeServer, any_url
 from jsonschema import Draft202012Validator
 from lonora_agent.autonomy import routines, scratchpad, tickets
 from lonora_agent.autonomy import tools as work_tools
@@ -28,8 +29,11 @@ from lonora_agent.runs.claim import Claim, load_run
 from lonora_agent.runs.service import create_run
 from lonora_agent.runs.stuck import StuckWorkPolicy
 from lonora_agent.runtime.port import ToolRoute
+from lonora_agent.tools.mcp.connector import McpConnector
+from lonora_agent.tools.mcp.servers import create_server
 from lonora_agent.tools.run import ToolRun
 from lonora_security.envelope import RecordCipher
+from lonora_security.secrets import SecretBox
 from sqlalchemy import text
 
 FOLLOW_UP = "Do not wait to be asked about open loops."
@@ -133,6 +137,29 @@ async def main() -> None:
         assert "trade_execute" not in listed and "trade_execute" in offered.deferred_tools
         assert [tool.name for tool in await offered.search_tools("buy")][0] == "trade_execute"
         assert offered.summarize_call is not None and offered.reconcile_call is not None
+
+        # MCP servers in the Worker: offered by their own names, routed and carded (09 §2).
+        box = SecretBox(fixture.settings.encryption_key.get_secret_value())
+        async with db.sessions.begin() as session:
+            server_id, _ = await create_server(
+                session, space_id=space, user_id=user, agent_id=lead["id"], name="Linear",
+                endpoint=ENDPOINT, header_names=[], assign_to_self=True,
+            )  # fmt: skip
+        mcp = McpConnector(db, box, client=FakeServer().client, check_url=any_url)
+        offered = await prepared("user", "work-mcp", RunAssembly(db, assembly.cipher, mcp=mcp))
+        listed = {tool.name for tool in offered.tools}
+        assert {"mcp__linear__get_issue", "mcp__linear__create_issue"} <= listed, listed
+        create = next(tool for tool in offered.tools if tool.name == "mcp__linear__create_issue")
+        assert offered.summarize_call is not None and offered.execute_tool is not None
+        card = await offered.summarize_call(create, {}, "key")
+        assert card is not None and card.facts == {"server_id": server_id, "revision": 1}
+        called = cast(
+            AgentToolResult,
+            await offered.execute_tool(
+                "mcp__linear__get_issue", {}, "x", ToolRoute("mcp"), cast(Any, None)
+            ),
+        )
+        assert "called get_issue" in str(called.content), called
 
         # Check-in: stale open work gets one check-in a day that can do nothing but ask.
         now = datetime.now(UTC)

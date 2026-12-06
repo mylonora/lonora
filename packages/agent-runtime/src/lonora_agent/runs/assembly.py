@@ -50,7 +50,7 @@ from ..prompts.system_prompt import build
 from ..prompts.turn_prompt import TurnPromptContext, build_turn_prompt
 from ..prompts.work_prompt import CHECK_IN_TOOL_NOT_ALLOWED
 from ..runtime.history import HistoryItem, TurnTranscript
-from ..runtime.port import AgentRunRequest, ToolRoute
+from ..runtime.port import AgentRunRequest, CardSummary, ToolRoute
 from ..skills.builtin import builtin_skills
 from ..skills.library import catalog_entries
 from ..skills.tool_definitions import SKILL_READ
@@ -58,6 +58,10 @@ from ..skills.tools import skill_read
 from ..tools import secrets as secret_tools
 from ..tools.builtin.trading import CONNECTOR as TRADING
 from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
+from ..tools.connections import CONNECT_APP, connect_app
+from ..tools.mcp.connector import CONNECTOR as MCP
+from ..tools.mcp.connector import McpConnector, McpRunTools
+from ..tools.mcp.tools import ADD_MCP_SERVER, REMOVE_MCP_SERVER, mcp_server_handlers
 from ..tools.registry import assemble_toolset
 from ..tools.run import ToolRun, tool_error
 from .claim import Claim
@@ -139,6 +143,8 @@ def _secret_tools(
             secret_tools.GENERATE_SECRET,
             secret_tools.SECRET_REQUEST,
             secret_tools.FORGET_SECRET,
+            ADD_MCP_SERVER,
+            REMOVE_MCP_SERVER,
         )
     ]
     # Only a person can type the value (09 §4.4).
@@ -163,6 +169,7 @@ def _tools(
         (memory_tools.READ_HISTORY, read_history),
         (UPDATE_AGENT, update_agent),
         (SKILL_READ, skill_read),
+        (CONNECT_APP, connect_app),
         (routine_tools.schedule_create(fleet), routines.schedule_create),
         (routine_tools.SCHEDULE_UPDATE, routines.schedule_update),
         (routine_tools.SCHEDULE_CANCEL, routines.schedule_cancel),
@@ -190,7 +197,14 @@ def _tools(
 
 _UNUSED_SECRET_HANDLERS: dict[str, Handler] = {
     name: _answered_by_person
-    for name in ("list_secrets", "generate_secret", "secret_request", "forget_secret")
+    for name in (
+        "list_secrets",
+        "generate_secret",
+        "secret_request",
+        "forget_secret",
+        "add_mcp_server",
+        "remove_mcp_server",
+    )
 }
 
 
@@ -296,6 +310,8 @@ class RunAssembly:
     trading: TradingContexts | None = None
     # Seals the agent's secrets; without it no secret tool is offered (09 §4).
     secrets: SecretBox | None = None
+    # The agent's MCP servers, discovered once per run (09 §2).
+    mcp: McpConnector | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -403,7 +419,12 @@ class RunAssembly:
                 in_groups=bool(my_groups),
                 check_in=check_in,
             ),
-            secrets=None if self.secrets is None else secret_tools.secret_handlers(self.secrets),
+            secrets=None
+            if self.secrets is None
+            else {
+                **secret_tools.secret_handlers(self.secrets),
+                **mcp_server_handlers(self.secrets),
+            },
         )
         directory = "\n\n".join(
             part
@@ -468,22 +489,44 @@ class RunAssembly:
             secrets=secret_values,
         )
 
-        toolset = assemble_toolset(
-            [tool for tool, _ in tools.values()] + (trading_tools() if trading else []),
-            trading_accounts=accounts,
-            unavailable=unavailable_reasons(
-                frozenset(tools),
-                routine=routine is not None,
-                helper=run.trigger == "helper",
-                check_in=check_in,
-            ),
+        mcp: McpRunTools | None = (
+            None
+            if self.mcp is None or check_in
+            else await self.mcp.discover(run.space_id, run.agent_id)
         )
+        toolset = assemble_toolset(
+            [tool for tool, _ in tools.values()]
+            + (trading_tools() if trading else [])
+            + (mcp.tools if mcp else []),
+            trading_accounts=accounts,
+            unavailable={
+                **unavailable_reasons(
+                    frozenset(tools),
+                    routine=routine is not None,
+                    helper=run.trigger == "helper",
+                    check_in=check_in,
+                ),
+                **(mcp.unavailable if mcp else {}),
+            },
+            catalog_labels={MCP: "Connectors"},
+        )
+
+        async def summarize(
+            definition: ConnectorTool, args: ToolArgs, effect_key: str
+        ) -> CardSummary | None:
+            if trading is not None and definition.connector == TRADING:
+                return await trading.summarize(definition, args, effect_key)
+            if mcp is not None and definition.connector == MCP:
+                return await mcp.summarize(definition, args, effect_key)
+            return None
 
         async def dispatch(
             name: str, args: ToolArgs, execution_id: str, route: ToolRoute, update: ToolUpdate
         ) -> AgentToolResult:
             if route.connector == TRADING and trading is not None:
                 return await trading(name, args, execution_id, route, update)
+            if route.connector == MCP and mcp is not None:
+                return await mcp.execute(name, args, route.effect)
             if not check_in_tool_allowed(run.client_nonce, name):
                 return tool_error(CHECK_IN_TOOL_NOT_ALLOWED)
             return await tools[name][1](replace(tool_run, call_id=execution_id), args)
@@ -504,7 +547,7 @@ class RunAssembly:
             unavailable_tools=dict(toolset.unavailable),
             tool_catalogs=dict(toolset.catalogs),
             result_secrets=secret_values,
-            summarize_call=trading.summarize if trading else None,
+            summarize_call=summarize if trading or mcp else None,
             reconcile_call=trading.reconcile if trading else None,
             model=model,
             # Private returns and group members may stay silent with NO_RESPONSE (03 §5.4).
