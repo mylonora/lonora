@@ -1,9 +1,12 @@
-"""The leader's routine pass: end routines past their end date (08 §3.6 (e)). Waking due
-routines needs no leader, since every Worker's timers fire an occurrence once."""
+"""The leader's routine pass: end routines past their end date (08 §3.6 (e)) and deliver
+outcome returns a billing hold deferred (08 §3.11.2 step 5). Waking due routines needs no
+leader, since every Worker's timers fire an occurrence once."""
 
 from lonora_db.client import Database
 from sqlalchemy import text
 
+from ..agents.outcomes import return_pending_outcomes
+from ..models.billing.hold import current_billing_hold
 from .routines import ROUTINE_FIELDS
 from .wake import end_routine
 
@@ -27,3 +30,5 @@ async def reconcile_routines(db: Database) -> None:
         ).all()
         for routine in ended:
             await end_routine(session, routine)
+        if await current_billing_hold(session) is None:
+            await return_pending_outcomes(session)
