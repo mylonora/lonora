@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T21:04:50Z",
+  "updatedAt": "2026-12-06T21:15:23Z",
   "tasks": [
+    {
+      "title": "Message blocks, message_user and reply modes (8.1)",
+      "request": "Plan step 8.1: message block contracts, message_user, reply modes.",
+      "summary": "Every message the server writes is checked against one block contract, and only the system can write trade receipts and billing notices. Agents can ask a multiple-choice question and post short progress updates, and an agent set to messages mode gets the matching reply guidance.",
+      "items": [
+        {
+          "ref": "packages/contracts/src/lonora_contracts/blocks.py",
+          "change": "added",
+          "note": "block union, validation, plain text, notice catalog"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/conversation.py",
+          "change": "added",
+          "note": "ask_user and message_user"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/messages.py",
+          "change": "changed",
+          "note": "validates blocks on write"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "offers the conversation tools, reads the reply mode"
+        },
+        {
+          "ref": "tests/test_blocks.py",
+          "change": "added",
+          "note": "block contract tests"
+        }
+      ]
+    },
     {
       "title": "Page grants, comments and revisions (7.9)",
       "request": "Plan step 7.9: revisions job.",

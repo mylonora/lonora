@@ -19,13 +19,18 @@ from lonora_agent.agents.outcomes import return_pending_outcomes, return_run_out
 from lonora_agent.agents.returns import HELPER_RESULT_LIMIT
 from lonora_agent.models.billing.config_sync import billing_sync
 from lonora_agent.prompts import agents_prompt
-from lonora_agent.prompts.reply_prompt import GROUP_UNADDRESSED_REPLY_GUIDANCE
+from lonora_agent.prompts.reply_prompt import (
+    GROUP_UNADDRESSED_REPLY_GUIDANCE,
+    messages_mode_reply_guidance,
+)
 from lonora_agent.runs.assembly import RunAssembly
 from lonora_agent.runs.claim import Claim, cancel_run_locked, load_run
 from lonora_agent.runs.service import create_run
+from lonora_agent.tools import conversation
 from lonora_agent.tools.run import ToolRun
 from lonora_security.envelope import RecordCipher
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
+from sqlalchemy.dialects.postgresql import JSONB
 
 AGENT_TOOLS = (
     agent_tools.CREATE_AGENT,
@@ -159,6 +164,28 @@ async def main() -> None:
             )
         hidden = {tool.name for tool in (await prepared(lead_run)).tools}
         assert not hidden & {"create_group", "update_group", "archive_agent"}, hidden
+
+        # message_user posts once per call, cut to its cap; the agent's reply mode is read.
+        assert {"ask_user", "message_user"} <= names, names
+        update = as_run(lead_run, lead["id"], thread, "user", "progress-1")
+        for _ in range(2):
+            await conversation.message_user(update, {"message": "Checking " + "x" * 600})
+        posted = await scalar(
+            fixture,
+            "SELECT array_agg(blocks->0->>'text') FROM ln_messages WHERE client_nonce = :n",
+            n=f"user-progress:{lead_run}:progress-1",
+        )
+        assert [len(item) for item in posted] == [500], posted
+        for mode, shown in (("messages", True), ("chat", False)):
+            async with db.sessions.begin() as session:
+                await session.execute(
+                    text("UPDATE ln_agents SET settings = settings || :mode").bindparams(
+                        bindparam("mode", type_=JSONB)
+                    ),
+                    {"mode": {"reply_mode": mode}},
+                )
+            guided = messages_mode_reply_guidance() in (await prepared(lead_run)).instructions
+            assert guided == shown, mode
 
         # run_subagent: hidden helper thread, a card in the chat, at most four at once.
         helper_ids: list[str] = []

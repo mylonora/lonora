@@ -15,7 +15,6 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from lonora_agent.computer.homes import AgentHomeStore, home_store
 from lonora_agent.models.billing.hold import current_billing_hold
-from lonora_agent.notifications.billing_notice import BILLING_NOTICE_TEXT
 from lonora_agent.pages.apps import install_page_app, open_page_app, remove_page_app
 from lonora_agent.pages.ask import (
     ASK_BUSY,
@@ -47,6 +46,7 @@ from lonora_agent.pages.store import Page, PageNotFound, PageStore, PageView
 from lonora_agent.pages.viewer import SANDBOXED_PAGE_CSP, page_viewer_document
 from lonora_agent.runs.service import start_after_commit
 from lonora_auth.identity import OwnerIdentity
+from lonora_contracts.blocks import BILLING_NOTICE_TEXT
 from lonora_contracts.domain import MessageCreate
 from lonora_contracts.pages import (
     PAGE_ABILITIES,

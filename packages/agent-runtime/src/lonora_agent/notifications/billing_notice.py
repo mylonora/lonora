@@ -9,39 +9,10 @@ from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..runs.messages import create_message
+
 Stopped = Literal["message", "run", "approval"]
 PERSON_TRIGGERS = frozenset({"user", "follow_up", "reaction"})
-
-# (reason, stopped) -> (i18n key, English default); the app renders its own string by key.
-BILLING_NOTICE_TEXT: dict[tuple[str, str], tuple[str, str]] = {
-    ("balance", "message"): (
-        "billing.notice.balance",
-        "Not started: your balance is too low. Top up to continue, then send your message again.",
-    ),
-    ("subscription", "message"): (
-        "billing.notice.subscription",
-        "Not started: your subscription has ended. Renew it to continue, then send your message "
-        "again.",
-    ),
-    ("balance", "run"): (
-        "billing.notice.balance.run",
-        "Stopped: your balance is too low. What was already done stays done. Top up, then send "
-        "your request again.",
-    ),
-    ("subscription", "run"): (
-        "billing.notice.subscription.run",
-        "Stopped: your subscription has ended. What was already done stays done. Renew it, then "
-        "send your request again.",
-    ),
-    ("balance", "approval"): (
-        "billing.notice.balance.approval",
-        "Not done yet: your balance is too low. Top up, then tap Allow again.",
-    ),
-    ("subscription", "approval"): (
-        "billing.notice.subscription.approval",
-        "Not done yet: your subscription has ended. Renew it, then tap Allow again.",
-    ),
-}
 
 
 def _nonce(stopped: Stopped, run_id: str | None, hold_since: datetime) -> str:
@@ -64,8 +35,6 @@ async def post_billing_notice(
     hold_since: datetime,
 ) -> str:
     """One system message in the thread, idempotent by its nonce; returns its id."""
-    from ..runs.messages import create_message  # runs.messages reads the catalog above
-
     return await create_message(
         session,
         thread_id=thread_id,

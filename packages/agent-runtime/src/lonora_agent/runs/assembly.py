@@ -46,7 +46,12 @@ from ..prompts.agents_prompt import (
     render_agent_group_directory,
     render_group_members_context,
 )
-from ..prompts.reply_prompt import run_allows_silent_empty, run_reply_guidance
+from ..prompts.reply_prompt import (
+    reply_guidance_for_offered_tools,
+    run_allows_silent_empty,
+    run_reply_guidance,
+    run_reply_mode,
+)
 from ..prompts.run_instructions_prompt import FLEET_WRITE_TOOLS, TurnInstructionContext
 from ..prompts.skills_prompt import format_skills_catalog_instruction
 from ..prompts.system_prompt import build
@@ -70,6 +75,7 @@ from ..tools.computer_tools import (
     shell_timeout_ms,
 )
 from ..tools.connections import CONNECT_APP, connect_app
+from ..tools.conversation import ASK_USER, message_user, message_user_tool
 from ..tools.mcp.connector import CONNECTOR as MCP
 from ..tools.mcp.connector import McpConnector, McpRunTools
 from ..tools.mcp.tools import ADD_MCP_SERVER, REMOVE_MCP_SERVER, mcp_server_handlers
@@ -142,7 +148,7 @@ def _agent_tools(reach: AgentReach) -> list[tuple[ConnectorTool, Handler]]:
 
 
 async def _answered_by_person(run: ToolRun, args: ToolArgs) -> AgentToolResult:
-    raise AssertionError("request_secret pauses in the tool host")
+    raise AssertionError("ask_user and request_secret pause in the tool host")
 
 
 def _secret_tools(
@@ -186,7 +192,11 @@ def _tools(
         (routine_tools.SCHEDULE_UPDATE, routines.schedule_update),
         (routine_tools.SCHEDULE_CANCEL, routines.schedule_cancel),
         (routine_tools.SCHEDULE_LIST, routines.schedule_list),
+        (ASK_USER, _answered_by_person),
     ]
+    # Background ticket work reports on the board, never in chat (09 §1.4).
+    if reach is None or reach.trigger != "tickets":
+        offered.append((message_user_tool(), message_user))
     offered += [
         (tool, WORK_HANDLERS[tool.name])
         for tool in (*routine_tools.SCRATCHPAD_TOOLS, *routine_tools.TICKET_TOOLS)
@@ -340,7 +350,7 @@ class RunAssembly:
             model = await resolve_run_model(session, run.id)
             agent = (
                 await session.execute(
-                    text("""SELECT name, description, instructions, owner_id
+                    text("""SELECT name, description, instructions, owner_id, settings
                         FROM ln_agents WHERE id = :id"""),
                     {"id": run.agent_id},
                 )
@@ -500,6 +510,9 @@ class RunAssembly:
             if part
         )
         person = run.trigger in ("user", "follow_up")
+        no_messages = frozenset[str]() if "message_user" in tools else frozenset({"message_user"})
+        settings = cast(dict[str, Any], agent.settings or {})
+        reply_mode = run_reply_mode(run.trigger, settings.get("reply_mode", "chat"), no_messages)
         instructions = build(
             TurnInstructionContext(
                 trigger=cast(Any, run.trigger),
@@ -528,7 +541,9 @@ class RunAssembly:
                 skills_line=format_skills_catalog_instruction(
                     catalog_entries(list(builtin_skills().values()))
                 ),
-                reply_guidance=run_reply_guidance(run.trigger, "chat"),
+                reply_guidance=reply_guidance_for_offered_tools(
+                    run_reply_guidance(run.trigger, reply_mode), no_messages
+                ),
                 current_turn_data_in_prompt=person,
                 memory_context=memory,
                 scratchpad_context=open_work,

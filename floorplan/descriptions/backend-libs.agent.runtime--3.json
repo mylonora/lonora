@@ -591,6 +591,10 @@
     "packages/agent-runtime/src/lonora_agent/prompts/page_revision_prompt.py": {
       "name": "Page revision prompt",
       "description": "PAGE_REVISION_INSTRUCTIONS with the page kit guide, and the JSON prompt of source, reviewed section and feedback."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/conversation.py": {
+      "name": "Conversation tools",
+      "description": "ask_user and message_user definitions; message_user posts a capped interim message once per call."
     }
   }
 }

@@ -68,7 +68,7 @@ async def pause_run(
             block["approval_effect_id"] = event.approval_effect_id
         if event.secret is not None:
             block["input"] = "secret"
-            block["secret"] = event.secret.model_dump(exclude_none=True)
+            block["credential"] = event.secret.model_dump(exclude_none=True)
         elif event.actions:
             block["actions"] = [action.model_dump() for action in event.actions]
         else:
@@ -364,7 +364,7 @@ async def answer_secret(
         session, thread_id=thread_id, run_id=run_id, message_id=message_id, user_id=user_id
     )
     block = dict(blocks[0])
-    ask = block.get("secret")
+    ask = block.get("credential")
     if block.get("status") != "pending" or block.get("input") != "secret" or not ask:
         raise LonoraError("ask_not_answerable", 409)
     saved = await load_checkpoint(session, run.id, cipher)
