@@ -24,6 +24,7 @@ ROUTES = (
     "device_authority",
     "device_connector",
     "push_devices",
+    "notification_prefs",
     "app_opens",
     "account_authority",
     "agent_permissions",

@@ -6,8 +6,10 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, Request
 from lonora_agent.models.billing.hold import current_billing_hold
 from lonora_agent.runs.service import start_after_commit
+from lonora_agent.runs.thread_reads import legacy_projection, message_page
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import MessageCreate
+from lonora_contracts.threads import FollowUp
 from lonora_db.genui_submit import decorate, expire_submits, unlock_card
 from lonora_db.messages import history, history_around, messages_data, send_message
 from lonora_db.reactions import owner_reaction
@@ -15,6 +17,7 @@ from lonora_db.thread_prefs import consumed, consumed_seq, hidden_floor, steered
 from lonora_db.transactions import owned_thread
 
 from ..middleware.auth import require_owner, runtime
+from ..protocol import protocol_2
 from ..v2_admission import admit_v2
 
 router = APIRouter()
@@ -29,13 +32,19 @@ async def messages(
     before: int | None = None,
     around: int | None = Query(default=None, ge=1),
     owner: OwnerIdentity = Depends(require_owner),
-) -> list[dict[str, Any]]:
+) -> Any:
     """The owner's view of the history: nothing before the «مسح» cursor; ``around`` centres
-    the page on one message (a search hit); owner messages carry ``consumed``."""
+    the page on one message (a search hit); owner messages carry ``consumed``. A protocol 2
+    client reads ``{messages, older_seq}`` with blocks (11 §10.1)."""
     async with runtime(request).db.sessions() as session, session.begin():
         floor = await hidden_floor(session, owner.id, thread_id)
-        # Rule L, settled lazily on read: a submission not started in 30 minutes expires.
         await owned_thread(session, owner.id, thread_id)
+        if protocol_2(request):
+            page = await message_page(
+                session, thread_id, floor=floor, limit=limit, before=before, around=around
+            )
+            return page.model_dump(mode="json")
+        # Rule L, settled lazily on read: a submission not started in 30 minutes expires.
         await expire_submits(session, thread_id)
         rows = (
             await history_around(session, owner.id, thread_id, around, limit, floor=floor)
@@ -50,6 +59,8 @@ async def messages(
         )
         for item in items:
             item["consumed"] = consumed(item, started, steered)
+        if runtime(request).settings.engine == "v2":
+            await legacy_projection(session, items)
         return items
 
 
@@ -90,6 +101,18 @@ async def unreact(
 ) -> dict[str, Any]:
     async with runtime(request).db.sessions() as session, session.begin():
         return await owner_reaction(session, owner.id, thread_id, message_id, None)
+
+
+@router.post("/threads/{thread_id}/follow-up", status_code=202)
+async def follow_up(
+    request: Request,
+    thread_id: str,
+    body: FollowUp,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    """Words for the agent at work: they steer its running run, else start one (03)."""
+    message = MessageCreate(content=body.text, client_nonce=body.client_nonce)
+    return await send(request, thread_id, message, owner)
 
 
 @router.post("/threads/{thread_id}/messages", status_code=202)
