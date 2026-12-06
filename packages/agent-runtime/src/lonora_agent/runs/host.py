@@ -23,6 +23,7 @@ from ..approvals.rules import (
     run_starts_tainted,
     tool_result_taints_run,
 )
+from ..approvals.sites import load_trust
 from ..engine.tools import ToolArgs
 from ..models.credits.admission import admit_run
 from ..models.providers.registry import ProviderRegistry
@@ -81,7 +82,10 @@ def approval_gate(db: Database, checker: ApprovalChecker | None = None) -> Autho
                 tool_result_taints_run(audit.name) for audit in completed
             )
             taint = RunTaint(marked=marked, attempt_number=claim.attempt_number)
-            approval = RunApproval(mode, rules, run.trigger, taint, run.prompt, checker=checker)
+            sites = await load_trust(db, run.id, run.prompt)
+            approval = RunApproval(
+                mode, rules, run.trigger, taint, run.prompt, checker=checker, sites=sites
+            )
             return await gate_tool_call(approval, tool, args)
 
         return authorize

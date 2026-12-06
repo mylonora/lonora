@@ -129,6 +129,21 @@ class SupervisorClient:
             headers=self.run_headers(run_id, fence),
         )
 
+    async def browser(
+        self,
+        computer_id: str,
+        body: Mapping[str, Any],
+        *,
+        run_id: str | None = None,
+        fence: int | None = None,
+    ) -> dict[str, Any]:
+        return await self.call(
+            "POST",
+            f"/computers/{computer_id}/browser",
+            json=dict(body),
+            headers=self.run_headers(run_id, fence),
+        )
+
     async def cancel_run_work(self, computer_id: str, run_id: str) -> None:
         await self.call(
             "POST", f"/computers/{computer_id}/cancel-run-work", json={"run_id": run_id}

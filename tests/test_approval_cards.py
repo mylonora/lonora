@@ -9,8 +9,10 @@ from lonora_agent.approvals.cards import (
 from lonora_agent.approvals.checker import AutoReviewRequest, Verdict, VerdictDecision
 from lonora_agent.approvals.gate import AskApproval, RunApproval, gate_tool_call
 from lonora_agent.approvals.rules import Rule, RunTaint
+from lonora_agent.approvals.sites import SiteTrust, named_sites
 from lonora_agent.autonomy.tools import schedule_create
 from lonora_agent.engine.tools import AgentToolResult
+from lonora_agent.tools.web_tools import WEB_FETCH
 from lonora_contracts.agent_runtime import ConnectorTool
 
 SEND = ConnectorTool(
@@ -106,3 +108,18 @@ def test_command_and_http_watches_always_ask_and_broker_events_gate_like_webhook
     assert asyncio.run(gate_tool_call(RunApproval("ask", [], "user", taint), create, market)) == (
         "mode"
     )
+
+
+def test_a_fetch_to_a_site_the_run_was_not_given_asks() -> None:
+    def fetch(url: str, sites: SiteTrust = SiteTrust(), mode: str = "ask") -> object:
+        approval = RunApproval(mode, [], "user", RunTaint(), sites=sites)  # type: ignore[arg-type]
+        return asyncio.run(gate_tool_call(approval, WEB_FETCH, {"url": url}))
+
+    page = "https://news.example.org/a#top"
+    assert fetch(page) == AskApproval(False)
+    assert fetch(page, SiteTrust(named=named_sites("read example.org today"))) == "mode"
+    found = SiteTrust(urls=frozenset({"https://news.example.org/a"}))
+    assert fetch(page, found) == "mode", "a search result's exact address is trusted"
+    assert fetch("https://news.example.org/b", found) == AskApproval(False)
+    assert fetch(page, SiteTrust(hosts=frozenset({"news.example.org"}))) == "mode"
+    assert fetch(page, mode="never") == "mode"

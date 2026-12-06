@@ -1,6 +1,43 @@
 {
-  "updatedAt": "2026-12-06T20:05:19Z",
+  "updatedAt": "2026-12-06T20:18:59Z",
   "tasks": [
+    {
+      "title": "Step 7.4 part 3: browser and web tools",
+      "request": "Continue the transformation plan (09 §8).",
+      "summary": "Agents get browser_navigate, browser_snapshot and browser_act on their running computer or the protected browser service, plus web_search and web_fetch, behind the outbound site gate.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/browser_tools.py",
+          "change": "added",
+          "note": "two backends, chosen once per run"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/web_tools.py",
+          "change": "added",
+          "note": "SearXNG and public https reads"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/sites.py",
+          "change": "added",
+          "note": "per-run trusted sites"
+        },
+        {
+          "ref": "packages/tools/src/lonora_tools/browser_service.py",
+          "change": "changed",
+          "note": "page sessions"
+        },
+        {
+          "ref": "infra/computer/bin/lonora-control",
+          "change": "changed",
+          "note": "page commands over CDP"
+        },
+        {
+          "ref": "packages/computer/src/lonora_computer/supervisor.py",
+          "change": "changed",
+          "note": "browser route"
+        }
+      ]
+    },
     {
       "title": "Agents' computers you can use (7.4, part 2)",
       "request": "Continue the transformation plan: the rest of step 7.4, the computer's desktop, its tools and its deployment.",

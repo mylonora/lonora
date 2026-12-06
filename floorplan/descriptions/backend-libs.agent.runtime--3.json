@@ -535,6 +535,18 @@
     "packages/agent-runtime/src/lonora_agent/tools/computer_tools.py": {
       "name": "Computer tools",
       "description": "The agent's tools for its own computer: run a command, read, write and list files, open a page or file, start an app, and see and use the screen. A sleeping computer's files are read without waking it, and repeating the same action on an unchanged screen is refused."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/browser_tools.py": {
+      "name": "Page browser tools",
+      "description": "browser_navigate, browser_snapshot and browser_act: one page per run, on the agent's computer when it is already running, otherwise in the protected browser service, with the same snapshot and action scripts on both."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/web_tools.py": {
+      "name": "Web search and fetch tools",
+      "description": "web_search over SearXNG and web_fetch of public https pages as text, with redirects checked again and the sites read added to the run's trusted sites."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/web_prompt.py": {
+      "name": "Web tool texts",
+      "description": "The descriptions and error texts of the web and page browser tools."
     }
   }
 }
