@@ -330,8 +330,15 @@ async def asking_run(
 
 
 async def send_message(
-    session: AsyncSession, owner_id: str, thread_id: str, request: MessageCreate
+    session: AsyncSession,
+    owner_id: str,
+    thread_id: str,
+    request: MessageCreate,
+    *,
+    admit: bool = True,
 ) -> dict[str, Any]:
+    """Store an owner message and start its runs; ``admit=False`` (a billing hold) stores it
+    without one."""
     thread = await owned_thread(session, owner_id, thread_id, lock=True)
     existing = await session.scalar(
         select(MessageRow).where(
@@ -560,10 +567,12 @@ async def send_message(
         thread.title = request.content[:80]
     session.add(message)
     await session.flush()
-    if request.voice:
+    if not admit:
+        run_ids: list[str] = []
+    elif request.voice:
         # The Agent never answers an empty message: Runs are admitted once the
         # transcript lands (lonora_db.voice_notes.settle_voice_note).
-        run_ids: list[str] = []
+        run_ids = []
         session.add(
             EffectReceiptRow(
                 key=VOICE_NOTE_PENDING + message.id,

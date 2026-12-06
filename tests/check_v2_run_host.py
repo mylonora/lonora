@@ -1,6 +1,7 @@
 """Serve v2 runs from the Worker's run host beside the v1 claim path."""
 
 import asyncio
+import os
 from collections.abc import AsyncIterator
 
 from check_streaming import test_settings
@@ -53,8 +54,8 @@ async def check_worker_lanes(db: Database, signals: PostgresSignals, cipher: Rec
     stop = asyncio.Event()
     serving = asyncio.create_task(host.serve(signals, stop))
     try:
-        # Until run assembly and the billing config land, a run fails without a model call.
-        assert await outcome(db, run.id) == ("failed", "model_unavailable")
+        # Before the first billing config, admission fails a run without a model call.
+        assert await outcome(db, run.id) == ("failed", "model_not_configured")
     finally:
         stop.set()
         await serving
@@ -79,6 +80,7 @@ async def check_local_start(db: Database, signals: PostgresSignals, cipher: Reco
             model=MODEL,
         )
 
+    os.environ["LONORA_BILLING"] = "dev-unmetered"  # admit without a billing config
     host = create_run_host(
         db, signals, cipher, worker_id="host-api", prepare=prepare, runtime=PiAgentRuntime(stream)
     )
@@ -94,6 +96,7 @@ async def check_local_start(db: Database, signals: PostgresSignals, cipher: Reco
             )
         assert content == "Hello from v2."
     finally:
+        del os.environ["LONORA_BILLING"]
         await host.close()
 
 

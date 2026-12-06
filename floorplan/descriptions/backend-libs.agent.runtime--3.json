@@ -334,7 +334,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/models/billing/hold.py": {
       "name": "Billing hold",
-      "description": "Reads and sets the installation's billing hold; subscription outranks balance."
+      "description": "Sets, switches and clears the installation's billing hold, cancels runs not yet started, records the owner notification and tells the app to re-read billing."
     },
     "packages/agent-runtime/src/lonora_agent/runtime/token_estimate.py": {
       "name": "Token estimates",
@@ -347,6 +347,18 @@
     "packages/agent-runtime/src/lonora_agent/models/billing/payments.py": {
       "name": "Payment submission",
       "description": "Sends a subscription or top-up transfer id to Lonora Cloud for staff to verify; never touches the balance."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/credits/admission.py": {
+      "name": "Run admission",
+      "description": "Before a run's first model call: admits it, refuses it for a missing billing config, or returns the hold that stops it."
+    },
+    "packages/agent-runtime/src/lonora_agent/notifications/__init__.py": {
+      "name": "Notifications",
+      "description": "Messages and notices the installation posts on its own, without a model call."
+    },
+    "packages/agent-runtime/src/lonora_agent/notifications/billing_notice.py": {
+      "name": "Billing notice",
+      "description": "The system message a thread gets when a billing hold stopped a message, a run or an Allow, with its text catalog."
     }
   }
 }

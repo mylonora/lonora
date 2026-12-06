@@ -8,6 +8,8 @@ from time import monotonic
 
 from lonora_adapter_kit.tokenization import cached_encoding
 from lonora_agent.models.billing.config_sync import billing_sync, load_dev_config
+from lonora_agent.models.billing.hold import evaluate_hold
+from lonora_agent.models.credits.ledger import lock_account
 from lonora_agent.models.credits.reconciler import reconcile_tick
 from lonora_agent.runs.host import create_run_host
 from lonora_agent.runs.jobs import JobRunner, PeriodicJob, run_periodic
@@ -90,11 +92,22 @@ async def serve() -> None:
         await db.close()
 
 
-def billing(db: Database) -> PeriodicJob:
+def billing(db: Database, *, holds: bool = False) -> PeriodicJob:
     async def sync() -> None:
-        await billing_sync(db, trigger="interval")
+        await billing_sync(db, trigger="interval", holds=holds)
 
     return PeriodicJob("billing_sync", 60, sync)
+
+
+def billing_hold_check(db: Database) -> PeriodicJob:
+    """Set or switch the hold without a sync, e.g. when the subscription period ends."""
+
+    async def check() -> None:
+        async with db.sessions.begin() as session:
+            await lock_account(session)
+            await evaluate_hold(session, after_sync=False)
+
+    return PeriodicJob("billing_hold_check", 60, check)
 
 
 async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
@@ -117,7 +130,11 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         {"approval_expire": host.expire_approval},
         worker_id=gateway.identity,
         periodic=[PeriodicJob("credit_reconcile", 60, reconcile)]
-        + ([] if settings.billing == "dev-unmetered" else [billing(db)]),
+        + (
+            []
+            if settings.billing == "dev-unmetered"
+            else [billing(db, holds=True), billing_hold_check(db)]
+        ),
     )
     try:
         await asyncio.gather(

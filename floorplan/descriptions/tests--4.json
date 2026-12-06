@@ -163,6 +163,10 @@
     "tests/check_billing_sync.py": {
       "name": "Billing sync checks",
       "description": "Purchases and adjustments applied once, concurrent syncs, refused answers, config versions, payment submission, usage totals, v2 routes and the development-only unmetered mode."
+    },
+    "tests/check_billing_hold.py": {
+      "name": "Billing hold checks",
+      "description": "Hold set by a sync, queued and slipped-through runs cancelled with notices, refused Allow and applied Deny, a run failed at its reservation, and clearing only on new money."
     }
   }
 }
