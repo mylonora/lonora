@@ -183,6 +183,10 @@
     "tests/test_workspace_program.py": {
       "name": "Workspace program run tests",
       "description": "Proves a program can send a reply and card and can trade in Ask after the exact approval."
+    },
+    "tests/test_egress_policy.py": {
+      "name": "Broker egress checks",
+      "description": "Broker hosts are refused by the public-URL validators and MCP transport, and the relay never sends an order."
     }
   }
 }

@@ -13,6 +13,8 @@ from dataclasses import dataclass
 import httpx
 from lonora_core.user_error import LonoraError
 
+from .egress import refuse_broker_host
+
 
 @dataclass(frozen=True)
 class PublicResponse:
@@ -35,6 +37,7 @@ async def public_address(url: str) -> tuple[httpx.URL, str]:
             raise ValueError
     except (ValueError, httpx.InvalidURL):
         raise LonoraError("unsafe_remote_url", 400) from None
+    refuse_broker_host(parsed.host)
     try:
         addresses = await asyncio.to_thread(
             socket.getaddrinfo, parsed.host, 443, type=socket.SOCK_STREAM
