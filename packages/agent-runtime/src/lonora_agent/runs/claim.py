@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..approvals.effects import deny_intended
 from ..prompts.routine_prompt import due_routine_handover_prompt
 from .messages import create_message
-from .service import RUN_FIELDS, RunRecord
+from .service import RETURNING_TRIGGERS, RUN_FIELDS, RunRecord
 
 log = logging.getLogger(__name__)
 LEASE_SECONDS = 300
@@ -105,6 +105,11 @@ async def cancel_run_locked(
                 WHERE run_id = :id AND NOT consumed"""),
         {"id": run.id},
     )
+    if run.trigger in RETURNING_TRIGGERS:
+        # Outcome returns create runs through modules that import this one.
+        from ..agents.outcomes import return_run_outcome
+
+        await return_run_outcome(session, run.id)
     await append_event(
         session,
         thread_id=run.thread_id,
@@ -154,7 +159,7 @@ async def _can_start(session: AsyncSession, run: RunRecord) -> bool:
 
 async def _waits_for_chat(session: AsyncSession, run: RunRecord) -> bool:
     # Alongside routines start on time, concurrently with chat work (08 §3.7).
-    if run.trigger == "agent_message":
+    if run.trigger in ("agent_message", "helper_result"):
         return True
     return run.trigger == "routine" and bool(
         await session.scalar(

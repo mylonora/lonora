@@ -25,6 +25,9 @@ class ToolRun:
     time_zone: str = "UTC"
     # Searching the agent's other chats is open only to direct runs of a person (06 §6.7).
     my_chats_allowed: bool = False
+    trigger: str = "user"
+    # The engine's id of the call being handled; idempotency keys derive from it.
+    call_id: str = ""
 
 
 def tool_result(body: dict[str, Any], *, is_error: bool = False) -> AgentToolResult:
