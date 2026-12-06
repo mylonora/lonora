@@ -12,7 +12,7 @@ from lonora_agent.runs.jobs import JobRunner
 from lonora_api.env import Settings, get_settings
 from lonora_bus.signals import PostgresSignals
 from lonora_db.client import Database
-from lonora_gateway.service import Gateway
+from lonora_gateway.service import V1_ONLY_STEPS, Gateway
 from lonora_logging.logger import configure_logging
 from lonora_security.envelope import RecordCipher
 
@@ -92,7 +92,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
     )
     try:
         await asyncio.gather(
-            gateway.serve(),
+            gateway.serve(V1_ONLY_STEPS),
             host.serve(signals, gateway.stop),
             jobs.serve(gateway.stop),
         )

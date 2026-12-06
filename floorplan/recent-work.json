@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-06T02:12:34Z",
+  "updatedAt": "2026-12-06T02:16:53Z",
   "tasks": [
+    {
+      "title": "No v1 trade reviews on v2 (4.10)",
+      "request": "Continue the transformation plan: step 4.10, stop scheduling activation reviews and approval drift for v2 deployments.",
+      "summary": "A deployment on the v2 engine no longer schedules activation reviews or trade-card drift checks; the approval gate decides on trades there. v1 deployments are unchanged.",
+      "items": [
+        {
+          "ref": "packages/gateway/src/lonora_gateway/service.py",
+          "change": "changed",
+          "note": "The Gateway can start without named steps; V1_ONLY_STEPS lists the two."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "serve_v2 skips the v1-only steps."
+        },
+        {
+          "ref": "tests/test_gateway_reliability.py",
+          "change": "changed",
+          "note": "v2 never starts the two steps."
+        }
+      ]
+    },
     {
       "title": "Broker hosts blocked everywhere (4.9)",
       "request": "Continue the transformation plan: step 4.9, no path around the trading door.",
