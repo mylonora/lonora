@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T01:22:46Z",
+  "updatedAt": "2026-12-06T01:40:13Z",
   "tasks": [
+    {
+      "title": "Approved orders reach the broker (4.6)",
+      "request": "Continue the transformation plan: step 4.6, the trading door for orders the new approval flow allowed.",
+      "summary": "An agent's order or close now reaches the broker once its approval allowed it, without the old trading permissions. The card shows the order and the quote; if the price moved past the agent's tolerance or a position changed since approval, nothing is sent. Every send records whether the agent or the owner placed it.",
+      "items": [
+        {
+          "ref": "packages/trading/src/lonora_trading/execution.py",
+          "change": "changed",
+          "note": "Origin check, gate-decided sends, price drift and approved positions."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/orders.py",
+          "change": "added",
+          "note": "Order, close and broker-management handlers and card summaries."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/tool_execution.py",
+          "change": "changed",
+          "note": "The approval card is summarized and its facts kept for the send."
+        },
+        {
+          "ref": "packages/db/migrations/versions/0215_effect_card_facts.py",
+          "change": "added",
+          "note": "Card facts column on recorded effects."
+        },
+        {
+          "ref": "tests/check_v2_trading_door.py",
+          "change": "added",
+          "note": "Origin, gated send, drift, stale position and the connector path."
+        }
+      ]
+    },
     {
       "title": "Built-in trading connector (4.5)",
       "request": "Continue the transformation plan: step 4.5, the built-in trading connector with its catalog, flags and descriptions.",

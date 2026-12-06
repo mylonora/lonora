@@ -177,6 +177,21 @@ async def approve(session: AsyncSession, effect_id: str) -> bool:
     return approved is not None
 
 
+async def save_card_facts(session: AsyncSession, effect_id: str, facts: dict[str, Any]) -> None:
+    """What a card showed (a quote, ticket states), for the door once a person approves."""
+    await session.execute(
+        text("""UPDATE ln_external_effects SET approval_facts = CAST(:facts AS jsonb),
+                    updated_at = now() WHERE id = :id AND state = 'intended'"""),
+        dict(id=effect_id, facts=json.dumps(facts, default=str)),
+    )
+
+
+async def card_facts(session: AsyncSession, effect_id: str) -> dict[str, Any] | None:
+    return await session.scalar(
+        text("SELECT approval_facts FROM ln_external_effects WHERE id = :id"), {"id": effect_id}
+    )
+
+
 async def show_card(session: AsyncSession, effect_id: str, message_id: str) -> None:
     await session.execute(
         text("""UPDATE ln_external_effects SET approval_message_id = :message, updated_at = now()

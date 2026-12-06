@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from lonora_contracts.agent_messages import ImageContent, ModelMessageContract, UserMessage
 from lonora_contracts.agent_runtime import (
@@ -36,9 +36,29 @@ class ModelRef:
 
 
 @dataclass(frozen=True)
+class ClaimedEffect:
+    """The ledger row a consequential call runs under, and how the gate allowed it."""
+
+    key: str
+    source: Literal["rule", "mode", "checker", "person"]
+    card_facts: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
 class ToolRoute:
     connector: str
     via_use_tool: bool = False
+    effect: ClaimedEffect | None = None
+
+
+@dataclass(frozen=True)
+class CardSummary:
+    """A connector's own card text for one call, built from the resolved request; ``facts``
+    is what the card captured (a quote, ticket states) for the door after approval."""
+
+    title: str
+    lines: tuple[str, ...] = ()
+    facts: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -69,6 +89,8 @@ ToolDispatch = Callable[
     [str, ToolArgs, str, ToolRoute, ToolUpdate], Awaitable[AgentToolResult | ToolOutcome]
 ]
 ToolSearch = Callable[[str], Awaitable[Sequence[ConnectorTool]]]
+# A connector's card for one gated call; the third argument is the call's effect key.
+SummarizeCall = Callable[[ConnectorTool, ToolArgs, str], Awaitable[CardSummary | None]]
 ToolCompleted = Callable[[ToolAudit], Awaitable[None]]
 SaveCheckpoint = Callable[[Callable[[], TurnCheckpoint], str, bool], Awaitable[None]]
 SaveTranscript = Callable[[TurnTranscript], Awaitable[None]]
@@ -97,6 +119,7 @@ class AgentRunRequest(ModelMessageContract):
     tools: list[ConnectorTool] = Field(default_factory=list[ConnectorTool])
     execute_tool: ToolDispatch | None = Field(default=None, exclude=True, repr=False)
     search_tools: ToolSearch | None = Field(default=None, exclude=True, repr=False)
+    summarize_call: SummarizeCall | None = Field(default=None, exclude=True, repr=False)
     on_tool_completed: ToolCompleted | None = Field(default=None, exclude=True, repr=False)
     verbatim_mcp_servers: frozenset[str] = frozenset()
     result_secrets: tuple[str, ...] = Field(default=(), exclude=True, repr=False)

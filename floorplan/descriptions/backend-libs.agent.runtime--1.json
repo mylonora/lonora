@@ -194,7 +194,11 @@
     },
     "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/__init__.py": {
       "name": "Trading connector",
-      "description": "The trading tools an agent sees: accounts, market data, charts, trade records and orders, with plain descriptions, which ones change money, and the runner that answers reads in the worker (a space with no account gets a clear answer)."
+      "description": "The trading tools an agent sees: accounts, market data, charts, trade records and orders, with plain descriptions and which ones change money. It answers reads in the worker, sends approved orders on, and builds their approval cards."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/orders.py": {
+      "name": "Trading orders",
+      "description": "Sends an agent's approved orders and position closes through the one trading door, checks sizes against the contract first, and writes what the approval card shows: the order, the quote and the positions to close."
     }
   }
 }

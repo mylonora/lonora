@@ -30,7 +30,8 @@ from lonora_tools import (
 from pydantic import BaseModel, ValidationError
 
 from ....engine.tools import AgentToolResult, ToolArgs, ToolUpdate
-from ....runtime.port import ToolRoute
+from ....runtime.port import CardSummary, ToolRoute
+from . import orders
 
 CONNECTOR = "trading"
 
@@ -254,14 +255,20 @@ def _result(body: dict[str, Any], *, is_error: bool = False) -> AgentToolResult:
     return AgentToolResult([TextContent(text=text)], is_error=is_error)
 
 
+CHANGES = {
+    "trade_execute": orders.execute_order,
+    "trade_close_positions": orders.close_positions,
+    "broker_manage": orders.manage_broker,
+    "broker_connect": orders.connect_broker,
+}
+
+
 @dataclass
 class TradingDispatch:
-    """Run one `trading` read through its domain handler, in the Worker that holds the brokers.
+    """Run one `trading` call through its domain handler, in the Worker that holds the brokers.
 
     `context` gives the run's handler context for a call (its lease is the v2 attempt lease,
-    fenced in ln_runs).
-    Order and account changes reach the door with the gate's decision in step 4.6; until then
-    they refuse here and send nothing.
+    fenced in ln_runs). Changes run only under the ledger's claimed effect.
     """
 
     context: HandlerContext
@@ -275,8 +282,9 @@ class TradingDispatch:
         tool = self._tools.get(name)
         if tool is None or route.connector != CONNECTOR:
             return _result({"error": "unknown_tool"}, is_error=True)
-        if CATALOG[name][1]:
-            return _result({"error": "trading_door_unavailable"}, is_error=True)
+        change = CHANGES.get(name)
+        if change is not None and route.effect is None:
+            return _result({"error": "unknown_tool"}, is_error=True)
         context = self.context(execution_id)
         if name not in ACCOUNT_FREE:
             async with context.db.sessions() as session:
@@ -287,8 +295,29 @@ class TradingDispatch:
         except ValidationError:
             return _result({"error": "tool_arguments_invalid"}, is_error=True)
         try:
+            if change is not None and route.effect is not None:
+                return _result(await change(context, arguments, route.effect))
             return _result(await tool.handler(context, arguments))
         except ToolRefusal as refusal:
             return _result({"error": refusal.code, **refusal.details}, is_error=True)
         except LonoraError as error:
             return _result({"error": error.code}, is_error=True)
+
+    async def summarize(
+        self, definition: ConnectorTool, args: ToolArgs, effect_key: str
+    ) -> CardSummary | None:
+        """The approval card of an order, built from the resolved request (10 §2.3)."""
+        if definition.connector != CONNECTOR or definition.name not in {
+            "trade_execute",
+            "trade_close_positions",
+        }:
+            return None
+        tool = self._tools[definition.name]
+        context = self.context(effect_key)
+        try:
+            arguments = tool.input_type.model_validate(dict(args)).model_dump(mode="json")
+            if definition.name == "trade_execute":
+                return await orders.order_card(context, arguments)
+            return await orders.close_card(context, arguments, effect_key)
+        except (ValidationError, LonoraError):
+            return None

@@ -10,6 +10,7 @@ from lonora_contracts.trading import (
     TradeRequest,
     TradeResult,
     judgment_label,
+    target_key,
 )
 from lonora_core.user_error import LonoraError, ToolRefusal
 from lonora_db.agent_binding import agent_binding
@@ -74,14 +75,6 @@ async def trading_permission_available(context: ToolContext) -> str | None:
         await agent_binding(session, context.owner_id, context.agent_id)
         level = await effective_permission(session, context.owner_id, context.agent_id)
     return "agent_analysis_only" if level == "analysis" else None
-
-
-def target_key(request: TradeRequest) -> str:
-    return (
-        request.account_id
-        + (":position:" if request.position_id else ":order:")
-        + str(request.position_id or request.order_id or "")
-    )
 
 
 async def management_targets(
