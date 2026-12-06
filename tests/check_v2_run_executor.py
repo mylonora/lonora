@@ -46,7 +46,7 @@ async def test_pause_resume(db: Database, signals: PostgresSignals, cipher: Reco
                     ToolCall(
                         id="ask-1",
                         name="ask_user",
-                        arguments={"text": QUESTION, "options": ["Morning", "Evening"]},
+                        arguments={"question": QUESTION, "options": ["Morning", "Evening"]},
                     )
                 ),
             )

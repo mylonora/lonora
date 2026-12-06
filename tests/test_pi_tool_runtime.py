@@ -203,7 +203,9 @@ async def test_ask_card_is_published_after_the_call_is_durable() -> None:
         model: ModelInfo, context: LlmContext, options: StreamOptions
     ) -> AsyncIterator[AssistantMessageEvent]:
         question = ToolCall(
-            id="ask", name="ask_user", arguments={"text": "Which report?", "options": ["A", "B"]}
+            id="ask",
+            name="ask_user",
+            arguments={"question": "Which report?", "options": ["A", "B"]},
         )
         yield StreamDone("tool_use", reply(question))
 

@@ -179,7 +179,9 @@ async def main() -> None:
         async with db.sessions() as session:
             record = await load_run(session, check_in)
         request = await assembly.prepare(cast(Claim, SimpleNamespace(run=record)))
-        assert request.tools == [] and FOLLOW_UP not in request.instructions
+        assert [tool.name for tool in request.tools] == [
+            "ask_user"
+        ] and FOLLOW_UP not in request.instructions
         assert request.execute_tool is not None
         refused = cast(
             AgentToolResult,

@@ -7,13 +7,13 @@ from typing import Any, cast
 
 from lonora_bus.signals import PostgresSignals
 from lonora_bus.v2_events import EVENT_CHANNEL
+from lonora_contracts.blocks import blocks_plain_text
 from lonora_contracts.pages import PAGE_ANSWER_MAX_LENGTH
 from lonora_core.run_state import TERMINAL
 from lonora_db.client import Database
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..runs.messages import blocks_plain_text
 from .store import Page
 
 PAGE_ASK_WAIT_SECONDS = 10 * 60

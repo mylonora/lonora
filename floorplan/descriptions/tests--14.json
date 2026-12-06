@@ -135,6 +135,10 @@
     "tests/test_mcp_app.py": {
       "name": "MCP app document tests",
       "description": "P-7: app CSP domains exclude broker hosts, IP literals, internal and excluded hosts and cap at 32; the shell sandboxes the frame without same-origin and offers no tools/call."
+    },
+    "tests/test_blocks.py": {
+      "name": "Block contract tests",
+      "description": "Every block kind validates and serializes, unknown kinds survive lenient reads, system kinds are refused outside system messages."
     }
   }
 }
