@@ -90,7 +90,7 @@
     },
     "packages/db/src/lonora_db/inbox.py": {
       "name": "Inbox projection",
-      "description": "Builds the inbox: the owner's conversations with their state and latest visible message."
+      "description": "Builds the inbox: the owner's conversations with their state and latest visible message, counting v2 agent messages as the assistant's."
     },
     "packages/db/src/lonora_db/integrations.py": {
       "name": "Integrations store",

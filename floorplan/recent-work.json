@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T21:32:30Z",
+  "updatedAt": "2026-12-06T21:38:02Z",
   "tasks": [
+    {
+      "title": "Thread API for protocol 2 (8.3, part 2)",
+      "request": "Plan step 8.3: chat snapshot, inbox state and event replay.",
+      "summary": "A protocol 2 client opens a chat with one read (cursor, last page, active runs, members), gets unread, waiting-question and active-run state in the inbox, and replays a chat's missed events after a cursor. The shipped app's inbox now shows v2 agent messages as the assistant's and counts them unread.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py",
+          "change": "changed",
+          "note": "snapshot, inbox state"
+        },
+        {
+          "ref": "packages/bus/src/lonora_bus/v2_events.py",
+          "change": "changed",
+          "note": "per-chat replay"
+        },
+        {
+          "ref": "packages/db/src/lonora_db/inbox.py",
+          "change": "changed",
+          "note": "agent role in legacy inbox"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "changed",
+          "note": "snapshot, events, inbox"
+        },
+        {
+          "ref": "tests/check_v2_thread_api.py",
+          "change": "changed",
+          "note": "new cases"
+        }
+      ]
+    },
     {
       "title": "Thread API for protocol 2 (8.3, part 1)",
       "request": "Plan step 8.3: v2 thread endpoints.",

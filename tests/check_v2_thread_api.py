@@ -112,6 +112,34 @@ async def main() -> None:
         assert by_id[ask["id"]]["content"] == f"Buy 0.1 lot?\n\n{UPDATE_TO_ANSWER}"
         assert by_id[ask["id"]]["rich_content"] is None
 
+        # test_snapshot: one read to open a chat, then follow events from its cursor.
+        snap = (await client.get(f"/api/threads/{tid}", headers=V2)).json()
+        assert snap["thread"]["id"] == tid and snap["seq"] == ask["seq"], snap
+        assert [m["id"] for m in snap["messages"]][-2:] == [reply["id"], ask["id"]]
+        assert snap["members"] == [] and snap["cursor"] > 0
+        assert {run["id"] for run in snap["active_runs"]} <= {run_id}
+        assert "options" in (await client.get(f"/api/threads/{tid}")).json()
+        replay = (await client.get(f"/api/threads/{tid}/events", headers=V2)).json()
+        assert replay["events"] and {e["thread_id"] for e in replay["events"]} == {tid}
+        assert replay["cursor"] >= max(e["cursor"] for e in replay["events"])
+        tail = await client.get(
+            f"/api/threads/{tid}/events", params={"after": replay["cursor"]}, headers=V2
+        )
+        assert tail.json() == {"events": [], "cursor": replay["cursor"], "more": False}
+
+        # test_inbox: an agent's message shows in both inboxes; protocol 2 adds the state.
+        (item,) = [
+            i for i in (await client.get("/api/threads/inbox")).json() if i["thread_id"] == tid
+        ]
+        assert item["last_message"]["role"] == "assistant", item
+        assert item["unread_count"] == 2, item
+        (item,) = [
+            i
+            for i in (await client.get("/api/threads/inbox", headers=V2)).json()
+            if i["thread_id"] == tid
+        ]
+        assert {"unread", "pending_ask", "active_run"} <= item.keys(), item
+
         # follow-up joins the same admission; stop cancels the thread's unfinished runs.
         follow = await client.post(f"/api/threads/{tid}/follow-up", json={"text": "Also GBPUSD."})
         assert follow.status_code == 202, follow.text
@@ -179,7 +207,10 @@ async def main() -> None:
             "/api/notifications/preferences", params={"space_id": "no-such-space"}
         )
         assert missing.status_code == 404
-        print("PASS v2 thread API: message pages, legacy projection, follow-up, stop, marks, prefs")
+        print(
+            "PASS v2 thread API: pages, snapshot, events, inbox, legacy projection,"
+            " follow-up, stop, marks, prefs"
+        )
     finally:
         await client.aclose()
 

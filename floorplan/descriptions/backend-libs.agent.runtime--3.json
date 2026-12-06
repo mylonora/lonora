@@ -602,7 +602,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py": {
       "name": "Thread reads and marks (protocol 2)",
-      "description": "Message pages with blocks for protocol 2 clients (before, around, older_seq), the legacy projection the shipped app reads (assistant role, plain text, asks ask to update), stopping a thread's runs and helpers, read/unread/snooze marks in ln_thread_reads, and a member's notification preferences."
+      "description": "Message pages with blocks for protocol 2 clients (before, around, older_seq), the chat snapshot (event cursor, last page, active runs, group members), per-chat inbox state (unread, waiting question, active run), the legacy projection the shipped app reads, stopping a thread's runs and helpers, read/unread/snooze marks and a member's notification preferences."
     }
   }
 }
