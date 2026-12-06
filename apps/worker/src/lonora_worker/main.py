@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from time import monotonic
 
 from lonora_adapter_kit.tokenization import cached_encoding
+from lonora_agent.autonomy.reconciler import RECONCILE_INTERVAL, reconcile_routines
+from lonora_agent.autonomy.wake import RoutineTimers
 from lonora_agent.models.billing.config_sync import billing_sync, load_dev_config
 from lonora_agent.models.billing.hold import evaluate_hold
 from lonora_agent.models.credits.ledger import lock_account
@@ -129,7 +131,10 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         signals,
         {"approval_expire": host.expire_approval},
         worker_id=gateway.identity,
-        periodic=[PeriodicJob("credit_reconcile", 60, reconcile)]
+        periodic=[
+            PeriodicJob("credit_reconcile", 60, reconcile),
+            PeriodicJob("routine_reconcile", RECONCILE_INTERVAL, lambda: reconcile_routines(db)),
+        ]
         + (
             []
             if settings.billing == "dev-unmetered"
@@ -141,6 +146,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             gateway.serve(V1_ONLY_STEPS),
             host.serve(signals, gateway.stop),
             jobs.serve(gateway.stop),
+            RoutineTimers(db).serve(gateway.stop),
         )
     finally:
         await host.close()

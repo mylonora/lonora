@@ -38,6 +38,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..approvals.effects import deny_intended
+from ..autonomy.completion import on_routine_run_complete
 from ..engine.tools import AgentToolResult
 from ..models.billing.hold import current_billing_hold
 from ..models.errors import BillingHold, ModelNotConfigured, ModelUnpriced
@@ -163,6 +164,9 @@ async def finalize_run(
     await mark_executing_effects_uncertain(session, run_id=run.id, before_fence=lease.fence + 1)
     await deny_intended(session, run.id)
     await release_steering(session, run.id)
+    if run.trigger == "routine":
+        did_work = bool(reply) or bool(tool_history and tool_history.get("tools"))
+        await on_routine_run_complete(session, run, error_code=error_code, did_work=did_work)
     if reply:
         await create_message(
             session,

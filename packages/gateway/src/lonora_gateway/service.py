@@ -103,8 +103,9 @@ STEPS = (
 )
 
 # Under LONORA_ENGINE=v2 the approval gate decides on trades: no activation review or
-# card drift is scheduled there (12 §14.1 step 3).
-V1_ONLY_STEPS = frozenset({"activation_reviews", "approval_drift"})
+# card drift is scheduled there (12 §14.1 step 3), and routines wake on the Worker's timers
+# (08 §3.6).
+V1_ONLY_STEPS = frozenset({"activation_reviews", "approval_drift", "routines"})
 
 
 class Gateway:

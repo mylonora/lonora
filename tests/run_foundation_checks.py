@@ -36,6 +36,7 @@ CHECKS = (
     "check_billing_sync.py",
     "check_billing_hold.py",
     "check_v2_chat.py",
+    "check_v2_routines.py",
     "check_v2_trade_duplicates.py",
     "check_v2_event_stream.py",
     "check_v2_jobs.py",
