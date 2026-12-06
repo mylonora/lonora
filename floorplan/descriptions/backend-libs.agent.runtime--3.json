@@ -235,6 +235,38 @@
     "packages/agent-runtime/src/lonora_agent/tools/run.py": {
       "name": "Tool run",
       "description": "The run a built-in tool works for, and the JSON result and error every built-in tool returns."
+    },
+    "packages/agent-runtime/src/lonora_agent/skills/skill_md.py": {
+      "name": "SKILL.md format",
+      "description": "Parses and builds SKILL.md: YAML frontmatter with name and description, then the body; size and depth limits."
+    },
+    "packages/agent-runtime/src/lonora_agent/skills/builtin.py": {
+      "name": "Built-in skills",
+      "description": "Loads the read-only built-in skills from resources/skills once per process; SkillRecord is a skill as the v2 tools see it."
+    },
+    "packages/agent-runtime/src/lonora_agent/skills/library.py": {
+      "name": "Skill library",
+      "description": "The skills a space sees (built-ins plus the space owner's own), lookup by name, create, update with @mention renames in routines, delete, catalog order."
+    },
+    "packages/agent-runtime/src/lonora_agent/skills/forced.py": {
+      "name": "Forced skills",
+      "description": "Rewrites a /Name or 'Use skill: Name' message into the forced-skill prompt, and expands @Name in routine prompts."
+    },
+    "packages/agent-runtime/src/lonora_agent/skills/tool_definitions.py": {
+      "name": "Skill tool definitions",
+      "description": "Names, descriptions and argument schemas of skill_read, skill_create, skill_update and skill_delete (deferred)."
+    },
+    "packages/agent-runtime/src/lonora_agent/skills/tools.py": {
+      "name": "Skill tool handlers",
+      "description": "Handlers of the four skill tools; built-ins are read-only and skills grant nothing."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/skills_prompt.py": {
+      "name": "Skills prompt",
+      "description": "The skills catalog instruction, the forced-skill message and the skill tools' error texts."
+    },
+    "packages/agent-runtime/resources/skills/lonora/SKILL.md": {
+      "name": "Lonora skill",
+      "description": "Built-in product help: agents, chats, approvals, trading accounts, pages, subscription and balance."
     }
   }
 }

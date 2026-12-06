@@ -74,6 +74,8 @@ def built_in_skills() -> dict[str, SkillDefinition]:
     root = resources_root() / "skills"
     result: dict[str, SkillDefinition] = {}
     for path in sorted(root.glob("*/SKILL.md")):
+        if not path.with_name("skill.json").exists():
+            continue  # compat-shim(after v0.3.0): a v2-only built-in (lonora_agent.skills.builtin)
         try:
             manifest = SkillManifest.model_validate_json(path.with_name("skill.json").read_text())
         except (OSError, ValueError, ValidationError) as error:

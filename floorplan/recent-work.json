@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-06T02:57:36Z",
+  "updatedAt": "2026-12-06T15:09:57Z",
   "tasks": [
+    {
+      "title": "Skills catalog and the Lonora skill (5.4)",
+      "request": "Plan step 5.4: skills catalog and built-in knowledge skills.",
+      "summary": "Agents can read, create, update and delete skills in the space owner's library; built-ins load from resources and are read-only; /Name and @Name load a skill.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/skills/library.py",
+          "change": "added",
+          "note": "Space library and rename of routine mentions"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/skills/tools.py",
+          "change": "added",
+          "note": "skill_read, skill_create, skill_update, skill_delete"
+        },
+        {
+          "ref": "packages/agent-runtime/resources/skills/lonora/SKILL.md",
+          "change": "added",
+          "note": "Built-in product help skill"
+        },
+        {
+          "ref": "tests/check_agent_skills.py",
+          "change": "added",
+          "note": "DB check of the skill tools"
+        }
+      ]
+    },
     {
       "title": "Agent memory and history (5.3)",
       "request": "Continue the transformation plan: step 5.3, memory documents, tools and history lookup.",
