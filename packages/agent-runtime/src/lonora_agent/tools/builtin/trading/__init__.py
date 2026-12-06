@@ -30,7 +30,7 @@ from lonora_tools import (
 from pydantic import BaseModel, ValidationError
 
 from ....engine.tools import AgentToolResult, ToolArgs, ToolUpdate
-from ....runtime.port import CardSummary, ToolRoute
+from ....runtime.port import CardSummary, Reconciled, ToolRoute
 from . import orders
 
 CONNECTOR = "trading"
@@ -327,3 +327,20 @@ class TradingDispatch:
             return await orders.close_card(context, arguments, effect_key)
         except (ValidationError, LonoraError):
             return None
+
+    async def reconcile(
+        self, definition: ConnectorTool, args: ToolArgs, effect_key: str, notes: dict[str, Any]
+    ) -> Reconciled | None:
+        """An uncertain order or close set: its receipts, never a second send (10 §8.3)."""
+        ids = notes.get("operation_ids")
+        if (
+            definition.connector != CONNECTOR
+            or definition.name not in {"trade_execute", "trade_close_positions"}
+            or not isinstance(ids, list)
+            or not ids
+        ):
+            return None
+        body, settled = await orders.reconcile(
+            self.context(effect_key), definition.name, [str(i) for i in cast(list[Any], ids)]
+        )
+        return Reconciled(_result(body), settled)

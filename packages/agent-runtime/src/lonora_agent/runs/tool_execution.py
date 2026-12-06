@@ -32,6 +32,7 @@ from ..prompts.runtime_prompt import (
 from ..runtime.port import (
     AgentRunRequest,
     ClaimedEffect,
+    ReconcileCall,
     SummarizeCall,
     ToolDispatch,
     ToolOutcome,
@@ -72,6 +73,7 @@ class EffectLedger:
     space_id: str
     occurrences: effects.OccurrenceCounter = field(default_factory=effects.OccurrenceCounter)
     summarize: SummarizeCall | None = None
+    reconcile: ReconcileCall | None = None
 
     async def execute(
         self,
@@ -129,11 +131,27 @@ class EffectLedger:
                     claimed = ClaimedEffect(
                         row.key, "person", await effects.card_facts(session, row.id)
                     )
+            notes: dict[str, Any] = {}
             if claimed is None:
                 await effects.mark_uncertain(session, row.id)
+                if self.reconcile is not None:
+                    notes = await effects.annotations(session, row.id)
+        if claimed is None:
+            # It may already have acted: read its outcome, never run it again (10 §8.3).
+            known = (
+                await self.reconcile(definition, args, row.key, notes)
+                if self.reconcile is not None and notes
+                else None
+            )
+            if known is None:
                 return _refused(
                     uncertain_result(definition.name, mutates_money=definition.mutates_money)
                 )
+            if known.settled:
+                async with self.db.sessions.begin() as session:
+                    await require_active_lease(session, self.lease)
+                    await effects.complete(session, row.id, _stored(known.result))
+            return known.result
         try:
             outcome = await run(claimed)
         except BaseException:

@@ -119,6 +119,10 @@
     "tests/check_trading_limits.py": {
       "name": "Trading limit checks",
       "description": "Checks on a test database that the owner's limits stop agent orders that break them, let closes and the owner's own orders through, count pending orders and today's loss, and refuse members."
+    },
+    "tests/check_v2_trade_duplicates.py": {
+      "name": "Duplicate order checks",
+      "description": "Checks on a test database that a replayed, reworded or interrupted order reaches the broker once, that a new key makes a new order, that changed arguments under the same key are refused, and that a close covers only the positions it first saw."
     }
   }
 }
