@@ -1218,7 +1218,7 @@
     },
     "apps/android/lib/features/pages/page_host.dart": {
       "name": "Page host",
-      "description": "One open page: reads the newest version, builds its document and answers its bridge messages."
+      "description": "One open page: reads the newest version (or a review's draft), builds its document and answers its bridge messages, including the review's headings."
     },
     "apps/android/lib/features/pages/page_runtime_cache.dart": {
       "name": "Page runtime cache",
@@ -1226,7 +1226,7 @@
     },
     "apps/android/lib/features/pages/pages_api.dart": {
       "name": "Pages API",
-      "description": "The owner's pages over HTTP: list, one page, settings, state, pictures and asks."
+      "description": "The owner's pages over HTTP: list, one page, settings, state, pictures, asks, shared pages, grants, comments and revisions."
     },
     "apps/android/lib/features/pages/page_screen.dart": {
       "name": "Page screen",
@@ -1235,6 +1235,30 @@
     "apps/android/lib/features/pages/pages_strings.dart": {
       "name": "Pages strings",
       "description": "The Pages screens' labels in Arabic and English."
+    },
+    "apps/android/lib/features/pages/pages_screen.dart": {
+      "name": "Pages list",
+      "description": "An agent's or a group's pages: pinned first, Show more paging, a long-press menu (open, rename, share, copy link, pin, delete) and a re-read after every change."
+    },
+    "apps/android/lib/features/pages/page_share_screen.dart": {
+      "name": "Page sharing",
+      "description": "The owner's sharing screen: only you, specific people (grants by email) or anyone with the link (copy or share sheet)."
+    },
+    "apps/android/lib/features/pages/shared_pages_screen.dart": {
+      "name": "Pages shared with you",
+      "description": "Pages other people of the installation shared with the person; a row opens the review."
+    },
+    "apps/android/lib/features/pages/page_review_screen.dart": {
+      "name": "Page review",
+      "description": "The page with headings marked and its comments: add, go to a section, resolve, ask for a revision, preview a ready draft and publish it."
+    },
+    "apps/android/lib/features/pages/page_card.dart": {
+      "name": "Page card",
+      "description": "A page block in a chat: a scaled live preview, title and sharing label; an older card of the same page shows its title only; a deleted page says so."
+    },
+    "apps/android/test/features/pages/pages_screens_test.dart": {
+      "name": "Pages screens tests",
+      "description": "The list, its menu, sharing, the shared list, the chat card and its newest-card rule, with goldens."
     }
   }
 }

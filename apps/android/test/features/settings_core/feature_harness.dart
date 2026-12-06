@@ -151,9 +151,10 @@ Future<ScriptedApi> setUpServices({
   Map<String, Object> prefs = const {},
   int permission = 1,
   StoredSession? stored,
+  ScriptedApi? scripted,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
-  final api = ScriptedApi();
+  final api = scripted ?? ScriptedApi();
   final secure = MemorySecureStore()
     ..session = stored
     ..server = stored?.server;

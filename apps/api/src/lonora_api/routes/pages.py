@@ -356,7 +356,7 @@ async def comments(
 ) -> dict[str, Any]:
     view = await pages(request).view(page_id, owner.id)
     async with runtime(request).db.sessions() as session:
-        return {"comments": await page_comments(session, view)}
+        return {"comments": await page_comments(session, view, owner.id)}
 
 
 @router.post("/pages/{page_id}/comments")

@@ -22,7 +22,11 @@ import '../features/conversation/conversation_screen.dart';
 import '../features/files/artifact_screen.dart';
 import '../features/files/artifacts_screen.dart';
 import '../features/files/image_viewer_screen.dart';
+import '../features/pages/page_review_screen.dart';
 import '../features/pages/page_screen.dart';
+import '../features/pages/page_share_screen.dart';
+import '../features/pages/pages_screen.dart';
+import '../features/pages/shared_pages_screen.dart';
 import '../features/groups/group_settings_screen.dart';
 import '../features/groups/new_group_screen.dart';
 import '../features/market/market_screen.dart';
@@ -231,6 +235,10 @@ GoRouter buildRouter(Store<AppState> store) {
             path: 'skills',
             builder: (_, s) => SkillsScreen(agentId: s.pathParameters['id']!),
           ),
+          GoRoute(
+            path: 'pages',
+            builder: (_, s) => PagesScreen(agentId: s.pathParameters['id']!),
+          ),
         ],
       ),
       GoRoute(
@@ -257,6 +265,11 @@ GoRouter buildRouter(Store<AppState> store) {
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
+        path: '/groups/:id/pages',
+        builder: (_, s) => PagesScreen(groupId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
         path: '/files',
         builder: (_, s) => ArtifactsScreen(
           threadId: s.uri.queryParameters['thread'],
@@ -277,6 +290,12 @@ GoRouter buildRouter(Store<AppState> store) {
           ),
         ],
       ),
+      // Before '/pages/:id', which would take «shared» for a page id.
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/pages/shared',
+        builder: (_, _) => const SharedPagesScreen(),
+      ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/pages/:id',
@@ -284,6 +303,17 @@ GoRouter buildRouter(Store<AppState> store) {
           pageId: s.pathParameters['id']!,
           threadId: s.uri.queryParameters['thread'],
         ),
+        routes: [
+          GoRoute(
+            path: 'share',
+            builder: (_, s) => PageShareScreen(pageId: s.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'review',
+            builder: (_, s) =>
+                PageReviewScreen(pageId: s.pathParameters['id']!),
+          ),
+        ],
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

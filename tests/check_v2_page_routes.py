@@ -126,6 +126,10 @@ async def revisions(fixture: V2Fixture, runtime: AgentRuntime, page_id: str) -> 
         await checker.close()
     draft = await fixture.request("GET", f"/pages/revisions/{revision_id}")
     assert draft["status"] == "ready" and draft["draft_source"] == REVISED, draft
+    # The owner finds the draft from the comment it was asked on.
+    listed = await fixture.request("GET", f"/pages/{page_id}/comments")
+    followed = {item["id"]: item["revision"] for item in listed["comments"]}
+    assert followed == {theirs["id"]: {"id": revision_id, "status": "ready"}, mine["id"]: None}
     assert await scalar(fixture, "SELECT balance_micros FROM ln_credit_accounts") < before
     published = await fixture.request("POST", f"/pages/revisions/{revision_id}/publish")
     assert published == {"version": 3}, published

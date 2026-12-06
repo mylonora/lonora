@@ -149,14 +149,30 @@ _COMMENT_COLUMNS = (
 )
 
 
-async def page_comments(session: AsyncSession, view: PageView) -> list[dict[str, Any]]:
-    """The comments on the versions this reader may see."""
+async def page_comments(
+    session: AsyncSession, view: PageView, user_id: str
+) -> list[dict[str, Any]]:
+    """The comments on the versions this reader may see, each with its newest revision request
+    this reader may follow (all of them for the owner, their own for a reviewer)."""
     rows = await session.execute(
-        text(f"""SELECT {_COMMENT_COLUMNS} FROM ln_page_comments
-            WHERE page_id = :page AND version >= :first ORDER BY created_at, id"""),
-        {"page": view.page.id, "first": view.first_version},
+        text("""SELECT c.id, c.author_id, c.version, c.section, c.section_occurrence, c.body,
+                c.created_at, c.resolved_at, r.id AS revision_id, r.status AS revision_status
+            FROM ln_page_comments c
+            LEFT JOIN LATERAL (SELECT id, status FROM ln_page_revision_requests
+                WHERE comment_id = c.id AND (:owner OR requester_id = :user)
+                ORDER BY created_at DESC, id LIMIT 1) r ON true
+            WHERE c.page_id = :page AND c.version >= :first ORDER BY c.created_at, c.id"""),
+        {"page": view.page.id, "first": view.first_version, "owner": view.owner, "user": user_id},
     )
-    return [_comment(row) for row in rows.mappings()]
+    return [
+        {
+            **_comment(row),
+            "revision": {"id": row["revision_id"], "status": row["revision_status"]}
+            if row["revision_id"]
+            else None,
+        }
+        for row in rows.mappings()
+    ]
 
 
 async def add_comment(

@@ -125,3 +125,124 @@ Future<void> pinPage(String id, bool pinned) =>
     api.put('${_path(id)}/pin', {'pinned': pinned});
 
 Future<void> deletePage(String id) => api.delete(_path(id));
+
+/// The page's share link: the server's path joined with its address.
+String? pageShareUrl(String? path) {
+  final server = api.server;
+  return path == null || server == null ? null : '$server$path';
+}
+
+/// A page someone else shared with the person (`GET /pages/shared`).
+@immutable
+class SharedPage extends PageSummary {
+  const SharedPage(super.raw);
+  String get ownerName => asStr(raw['owner_name']);
+}
+
+Future<List<SharedPage>> fetchSharedPages() async => [
+  for (final p in asJsonList(asJson(await api.get('/pages/shared'))['pages']))
+    SharedPage(p),
+];
+
+typedef PageGrant = ({String id, String email});
+
+Future<List<PageGrant>> fetchPageGrants(String id) async => [
+  for (final g in asJsonList(
+    asJson(await api.get('${_path(id)}/grants'))['grants'],
+  ))
+    (id: asStr(g['id']), email: asStr(g['email'])),
+];
+
+Future<void> grantPage(String id, String email) =>
+    api.post('${_path(id)}/grants', {'email': email});
+
+Future<void> revokePageGrant(String id, String grantId) =>
+    api.delete('${_path(id)}/grants/${Uri.encodeComponent(grantId)}');
+
+@immutable
+class PageComment {
+  const PageComment(this.raw);
+  final Json raw;
+
+  String get id => asStr(raw['id']);
+  String get authorId => asStr(raw['author_id']);
+  int get version => asInt(raw['version']) ?? 1;
+  String get section => asStr(raw['section']);
+  int? get occurrence => asInt(raw['section_occurrence']);
+  String get body => asStr(raw['body']);
+  DateTime? get createdAt => asDate(raw['created_at']);
+  bool get resolved => raw['resolved_at'] != null;
+
+  /// The newest revision asked from it that this reader may follow.
+  ({String id, String status})? get revision {
+    final r = asJson(raw['revision']);
+    final id = asString(r['id']);
+    return id == null ? null : (id: id, status: asStr(r['status']));
+  }
+}
+
+Future<List<PageComment>> fetchPageComments(String id) async => [
+  for (final c in asJsonList(
+    asJson(await api.get('${_path(id)}/comments'))['comments'],
+  ))
+    PageComment(c),
+];
+
+Future<PageComment> addPageComment(
+  String id, {
+  required int version,
+  required String section,
+  required int? occurrence,
+  required String body,
+  required String submissionId,
+}) async => PageComment(
+  asJson(
+    await api.post('${_path(id)}/comments', {
+      'version': version,
+      'section': section,
+      'section_occurrence': ?occurrence,
+      'body': body,
+      'submission_id': submissionId,
+    }),
+  ),
+);
+
+Future<void> resolvePageComment(String commentId) =>
+    api.post('/pages/comments/${Uri.encodeComponent(commentId)}/resolve');
+
+/// Asks the page's agent for a draft; a billing hold refuses it.
+Future<String> askPageRevision(String commentId) async => asStr(
+  asJson(
+    await api.post(
+      '/pages/comments/${Uri.encodeComponent(commentId)}/revision',
+    ),
+  )['id'],
+);
+
+/// `pending`, `ready`, `failed` or `published`; the draft only for the owner.
+typedef PageRevision = ({
+  String id,
+  String status,
+  String? draft,
+  int? version,
+});
+
+Future<PageRevision> fetchPageRevision(String revisionId) async {
+  final r = asJson(
+    await api.get('/pages/revisions/${Uri.encodeComponent(revisionId)}'),
+  );
+  return (
+    id: asStr(r['id']),
+    status: asStr(r['status']),
+    draft: asString(r['draft_source']),
+    version: asInt(r['result_version']),
+  );
+}
+
+Future<int?> publishPageRevision(String revisionId) async => asInt(
+  asJson(
+    await api.post(
+      '/pages/revisions/${Uri.encodeComponent(revisionId)}/publish',
+    ),
+  )['version'],
+);

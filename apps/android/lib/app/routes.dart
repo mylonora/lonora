@@ -36,12 +36,14 @@ abstract final class Routes {
   static String agentInstructions(String id) => '/agent/$id/instructions';
   static String agentTrades(String id) => '/agent/$id/trades';
   static String agentSkills(String id) => '/agent/$id/skills';
+  static String agentPages(String id) => '/agent/$id/pages';
   static String routines({String? agentId}) =>
       agentId == null ? '/routines' : '/routines?agent=$agentId';
   static String newGroup({List<String> members = const []}) => members.isEmpty
       ? '/groups/new'
       : '/groups/new?members=${members.join(',')}';
   static String groupSettings(String id) => '/groups/$id/settings';
+  static String groupPages(String id) => '/groups/$id/pages';
 
   static String artifacts({String? threadId, String? agentId}) {
     final q = {'thread': ?threadId, 'agent': ?agentId};
@@ -55,6 +57,11 @@ abstract final class Routes {
     path: '/pages/${Uri.encodeComponent(id)}',
     queryParameters: threadId == null ? null : {'thread': threadId},
   ).toString();
+  static String pageShare(String id) =>
+      '/pages/${Uri.encodeComponent(id)}/share';
+  static String pageReview(String id) =>
+      '/pages/${Uri.encodeComponent(id)}/review';
+  static const sharedPages = '/pages/shared';
   static String image(String id) => '/files/$id/image';
   static String charts({String? threadId, String? agentId, String? chartId}) {
     final q = {'thread': ?threadId, 'agent': ?agentId, 'chart': ?chartId};

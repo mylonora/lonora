@@ -27,6 +27,7 @@ import '../../state/actions/shell_actions.dart';
 import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
+import '../pages/pages_strings.dart';
 import '../routines/routines_data.dart';
 import '../routines/routines_strings.dart';
 import '../trading/trading_strings.dart';
@@ -351,6 +352,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
     registerAgentStrings(l10n);
     registerRoutinesStrings(l10n);
     registerTradingStrings(l10n);
+    registerPagesStrings(l10n);
     final ln = context.ln;
     final agent = context.select((AppState s) => s.shell.agents[_id]);
     final running = context.select(
@@ -490,6 +492,12 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
             title: l10n.t('sh_sFiles'),
             trailing: const TileChevron(),
             onTap: () => context.push(Routes.artifacts(agentId: agent.id)),
+          ),
+          WrapTile(
+            icon: FIcons.fileText,
+            title: l10n.t('pg_pages'),
+            trailing: const TileChevron(),
+            onTap: () => context.push(Routes.agentPages(agent.id)),
           ),
           WrapTile(
             icon: FIcons.chartCandlestick,

@@ -33,6 +33,7 @@ import '../cards/thread_cards.dart';
 import '../../core/models/message_parts.dart' show callPartOf;
 import '../settings/integrations/integrations_data.dart'
     show legacyProviderAccount;
+import '../pages/page_card.dart' show newestPageCards;
 import '../settings/integrations/provider_usage_view.dart';
 import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
@@ -1203,6 +1204,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   ) {
     final l10n = context.l10n;
     final byId = {for (final m in t.messages) m.id: m};
+    final newestPages = newestPageCards(t.messages);
     final questions = threadQuestions(t.runs.values, _threadId);
     final artifacts = {
       for (final a in asJsonList(t.side[artifactsSideKey])) asStr(a['id']): a,
@@ -1236,6 +1238,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           row: row,
           callLog: callLog,
           byId: byId,
+          newestPages: newestPages,
           view: view,
           questions: questions,
           answering: answering,
@@ -1434,6 +1437,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     required TimelineRow row,
     required bool callLog,
     required Map<String, Message> byId,
+    required Map<String, String> newestPages,
     required _View view,
     required Map<String, InputRequest> questions,
     required Map<String, String> answering,
@@ -1446,6 +1450,7 @@ class _ConversationScreenState extends State<ConversationScreen>
         message: message,
         threadId: _threadId,
         artifacts: artifacts,
+        newestPages: newestPages,
         textBubble: (textOnly) => MessageTile(
           message: textOnly,
           threadId: _threadId,

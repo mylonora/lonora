@@ -10,6 +10,7 @@ import '../../../core/models/models.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../cards/card_parts.dart';
+import '../../pages/page_card.dart';
 import '../conversation_timeline.dart' show plainLine;
 import '../message_widgets.dart';
 import 'ask_card.dart';
@@ -25,6 +26,7 @@ class BlockMessage extends StatelessWidget {
     required this.threadId,
     required this.textBubble,
     this.artifacts = const {},
+    this.newestPages = const {},
   });
 
   final Message message;
@@ -33,6 +35,9 @@ class BlockMessage extends StatelessWidget {
   /// The message's text blocks drawn as its usual bubble.
   final Widget Function(Message textOnly) textBubble;
   final Map<String, Json> artifacts;
+
+  /// Each page's newest card in the thread (`newestPageCards`); an older one is its title alone.
+  final Map<String, String> newestPages;
 
   @override
   Widget build(BuildContext context) {
@@ -125,13 +130,12 @@ class BlockMessage extends StatelessWidget {
         ),
       ),
       BillingNoticeBlock() => BillingNoticeRow(block: block),
-      PageBlock() => InlineEventRow(
-        icon: const Icon(FIcons.fileText),
-        label: plainLine(block.title),
-        alignment: InlineEventAlignment.start,
-        maxLines: 3,
-        onTap: () =>
-            context.push(Routes.page(block.pageId, threadId: threadId)),
+      PageBlock() => PageCard(
+        block: block,
+        threadId: threadId,
+        superseded:
+            (newestPages[block.pageId] ?? '${message.id}:${block.version}') !=
+            '${message.id}:${block.version}',
       ),
       AppBlock() => row(FIcons.appWindow, block.server),
       ChartBlock() => row(FIcons.chartLine, block.name),

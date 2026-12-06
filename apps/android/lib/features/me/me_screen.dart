@@ -15,6 +15,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/app_state.dart';
+import '../pages/pages_strings.dart';
 import '../settings/settings_common.dart';
 import 'me_data.dart';
 
@@ -75,6 +76,7 @@ class _MeScreenState extends State<MeScreen> {
   @override
   Widget build(BuildContext context) {
     ensureCoreSettingsStrings(context);
+    registerPagesStrings(context.l10n);
     final ln = context.ln;
     final owner = context.select((AppState s) => s.session.owner);
     void open(String route) => context.push(route);
@@ -134,6 +136,11 @@ class _MeScreenState extends State<MeScreen> {
                   icon: FIcons.chartCandlestick,
                   title: context.t('charts'),
                   onTap: () => open(Routes.charts()),
+                ),
+                LnListTile(
+                  icon: FIcons.fileText,
+                  title: context.t('pg_sharedWithYou'),
+                  onTap: () => open(Routes.sharedPages),
                 ),
                 LnListTile(
                   icon: FIcons.brain,
