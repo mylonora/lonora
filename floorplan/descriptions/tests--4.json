@@ -159,6 +159,10 @@
     "tests/check_credit_ledger.py": {
       "name": "Credit ledger checks",
       "description": "Reserve and settle, duplicate ends, the ledger guard, pinned prices, the reconciler, voice, development mode, holds and concurrent reservations."
+    },
+    "tests/check_billing_sync.py": {
+      "name": "Billing sync checks",
+      "description": "Purchases and adjustments applied once, concurrent syncs, refused answers, config versions, payment submission, usage totals, v2 routes and the development-only unmetered mode."
     }
   }
 }
