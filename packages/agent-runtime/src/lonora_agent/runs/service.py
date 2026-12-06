@@ -33,6 +33,8 @@ RunTrigger = Literal[
     "helper_result",
     "broker_event",
 ]
+# Runs whose outcome is returned to the run or agent that waits on it (08 §§11-12).
+RETURNING_TRIGGERS = frozenset({"helper", "agent_message"})
 LocalRunStart = Callable[[str, datetime | None], Awaitable[bool]]
 
 

@@ -19,7 +19,7 @@ def blocks_plain_text(blocks: list[dict[str, Any]]) -> str:
     lines: list[str] = []
     for block in blocks:
         kind = block.get("kind")
-        if kind in ("ask", "text"):
+        if kind in ("ask", "text", "agent_message_sent", "agent_message_received", "handoff"):
             lines.append(str(block.get("text", "")))
         if kind == "ask" and block.get("detail"):
             lines.append(str(block["detail"]))
