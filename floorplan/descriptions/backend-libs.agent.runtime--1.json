@@ -183,6 +183,18 @@
     "packages/agent-runtime/src/lonora_agent/approvals/cards.py": {
       "name": "Approval cards",
       "description": "Builds the card that asks you before an agent's action runs: what it wants to do, Allow once, Always allow and Deny, and how long an unattended card waits before it counts as denied."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/__init__.py": {
+      "name": "Built-in tools",
+      "description": "Home of the tools Lonora ships with every agent, grouped by connector."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/builtin/__init__.py": {
+      "name": "Built-in connectors",
+      "description": "One folder per built-in connector."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/__init__.py": {
+      "name": "Trading connector",
+      "description": "The trading tools an agent sees: accounts, market data, charts, trade records and orders, with plain descriptions, which ones change money, and the runner that answers reads in the worker (a space with no account gets a clear answer)."
     }
   }
 }
