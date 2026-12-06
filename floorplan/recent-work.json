@@ -1,6 +1,53 @@
 {
-  "updatedAt": "2026-12-06T21:43:00Z",
+  "updatedAt": "2026-12-06T21:50:42Z",
   "tasks": [
+    {
+      "title": "Android reads protocol 2 messages and live rows (8.4, part 1)",
+      "request": "Plan step 8.4: the app's models and event handling for protocol 2.",
+      "summary": "Behind the LONORA_EVENTS_PROTOCOL build flag (default 1), the app sends the protocol 2 header and reads messages as blocks, message pages with older_seq, and the chat snapshot. Protocol 2 events merge new and edited messages, move each run's live row on progress, thinking and tool calls, and drop it when the run's message arrives or the run ends. Protocol 1 keeps working unchanged.",
+      "items": [
+        {
+          "ref": "apps/android/lib/core/models/blocks.dart",
+          "change": "added",
+          "note": "block classes"
+        },
+        {
+          "ref": "apps/android/lib/core/models/models.dart",
+          "change": "changed",
+          "note": "Message blocks, author kind, messagePage"
+        },
+        {
+          "ref": "apps/android/lib/core/api/api_client.dart",
+          "change": "changed",
+          "note": "protocol flag and header"
+        },
+        {
+          "ref": "apps/android/lib/state/realtime.dart",
+          "change": "changed",
+          "note": "protocol 2 reducer"
+        },
+        {
+          "ref": "apps/android/lib/state/live_rows.dart",
+          "change": "added",
+          "note": "LiveRow"
+        },
+        {
+          "ref": "apps/android/lib/state/app_state.dart",
+          "change": "changed",
+          "note": "ThreadState.liveRows"
+        },
+        {
+          "ref": "apps/android/lib/state/actions/thread_actions.dart",
+          "change": "changed",
+          "note": "snapshot and page parsing"
+        },
+        {
+          "ref": "apps/android/test/state/realtime_v2_test.dart",
+          "change": "added",
+          "note": "blocks, pages, live rows"
+        }
+      ]
+    },
     {
       "title": "Retry and send answer for protocol 2 (8.3, part 4)",
       "request": "Plan step 8.3: POST /threads/{id}/retry and the send response.",
