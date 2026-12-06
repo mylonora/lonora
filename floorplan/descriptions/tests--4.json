@@ -155,6 +155,10 @@
     "tests/check_model_resolution.py": {
       "name": "Model resolution checks",
       "description": "A run resolves its model from stored config versions and keeps its pin until the offering is disabled."
+    },
+    "tests/check_credit_ledger.py": {
+      "name": "Credit ledger checks",
+      "description": "Reserve and settle, duplicate ends, the ledger guard, pinned prices, the reconciler, voice, development mode, holds and concurrent reservations."
     }
   }
 }

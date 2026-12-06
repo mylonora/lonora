@@ -15,6 +15,7 @@ from lonora_agent.approvals.checker import (
     review_timeout_s,
 )
 from lonora_agent.approvals.rules import Rule
+from lonora_agent.models.errors import BillingHold
 from lonora_agent.prompts.approval_checker_prompt import build_auto_review_prompt
 from lonora_contracts.agent_errors import TransientModelError
 
@@ -189,3 +190,10 @@ def test_arguments_are_redacted_for_review() -> None:
         "body": "token is [redacted] and [redacted]",
         "when": "[unserializable]",
     }
+
+
+def test_a_billing_hold_is_never_a_verdict() -> None:
+    checker, prompts = scripted(BillingHold("balance"))
+    with pytest.raises(BillingHold):
+        review(checker)
+    assert len(prompts) == 1
