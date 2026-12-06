@@ -33,6 +33,7 @@ class PageHost extends ChangeNotifier {
     required this.pageId,
     this.threadId,
     this.appToken,
+    this.review = false,
     PageSurface Function()? surface,
     this.stateDelay = const Duration(milliseconds: 600),
   }) : _create = surface ?? WebViewPageSurface.new;
@@ -44,6 +45,9 @@ class PageHost extends ChangeNotifier {
 
   /// The home-screen app the page was opened from (app mode).
   final String? appToken;
+
+  /// Drawn for review: headings carry comment anchors; no ask or reply.
+  final bool review;
   final PageSurface Function() _create;
   final Duration stateDelay;
 
@@ -67,6 +71,15 @@ class PageHost extends ChangeNotifier {
   PageStatus status = PageStatus.loading;
   PageDetail? page;
 
+  /// A ready revision's code, drawn in place of the newest version (the review's preview).
+  String? draft;
+
+  /// The heading a review scrolls to and marks.
+  ({String section, int occurrence})? anchor;
+
+  /// The headings the page reported, for a comment's anchor.
+  List<({String section, int occurrence})> sections = const [];
+
   /// The page shown is the copy kept on this phone; the server did not answer.
   bool offline = false;
   Object? error;
@@ -78,6 +91,7 @@ class PageHost extends ChangeNotifier {
   bool _disposed = false;
 
   bool get _askable =>
+      !review &&
       page != null &&
       page!.owner &&
       (page!.appAbilities ?? page!.abilities).contains('ask');
@@ -131,16 +145,16 @@ class PageHost extends ChangeNotifier {
       await surface.load(
         pageViewerDocument(
           runtimeJs: runtime,
-          code: shown.page.code,
+          code: draft ?? shown.page.code,
           theme: look.theme,
           lang: look.lang,
           images: shown.images,
           state: shown.page.readerState,
-          review: false,
-          reviewAnchor: null,
-          reviewAnchorOccurrence: null,
+          review: review,
+          reviewAnchor: review ? anchor?.section : null,
+          reviewAnchorOccurrence: review ? anchor?.occurrence : null,
           touch: true,
-          reply: threadId != null && onReply != null,
+          reply: !review && threadId != null && onReply != null,
           ask: _askable && !offline,
           confirmActions: false,
           bottomInsetPx: look.bottomInset,
@@ -180,8 +194,11 @@ class PageHost extends ChangeNotifier {
         unawaited(_copy(id, text));
       case PageOpenLink(:final url):
         unawaited(_link(url));
-      case PageHeight() || PageSections() || PageNotify():
-        // Sizing and anchors are for the card and the review; a notification only in app mode.
+      case PageSections(:final sections):
+        this.sections = sections;
+        notifyListeners();
+      case PageHeight() || PageNotify():
+        // Sizing is for the card; a notification only in app mode.
         break;
     }
   }

@@ -30,6 +30,7 @@ import '../chats/chats_strings.dart';
 import 'group_actions.dart';
 import 'leave_guard.dart';
 import 'member_picker.dart';
+import '../pages/pages_strings.dart';
 
 class GroupSettingsScreen extends StatefulWidget {
   const GroupSettingsScreen({super.key, required this.groupId});
@@ -239,6 +240,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     final ln = context.ln;
     final c = ln.colors;
     final l10n = context.l10n;
+    registerPagesStrings(l10n);
     final agents = context.select((AppState s) => s.shell.agents);
     final shellGroup = context.select(
       (AppState s) => s.shell.groups[widget.groupId],
@@ -449,6 +451,16 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                 onTap: () => _chooseLead(agents),
               ),
           ],
+          PickRow(
+            avatar: SizedBox.square(
+              dimension: 40,
+              child: Icon(FIcons.fileText, size: 20, color: c.fgMuted),
+            ),
+            title: l10n.t('pg_pages'),
+            // Lucide chevrons mirror themselves in RTL (matchTextDirection).
+            trailing: Icon(FIcons.chevronRight, size: 18, color: c.fgMuted),
+            onTap: () => context.push(Routes.groupPages(widget.groupId)),
+          ),
           sectionTitle(l10n.t('participation')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: LnSpace.pageGutter),

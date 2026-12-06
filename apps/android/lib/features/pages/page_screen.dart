@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/deep_links.dart' show SharedPayload, pendingShare;
@@ -175,6 +176,21 @@ class _PageScreenState extends State<PageScreen> with WidgetsBindingObserver {
       fallback: widget.threadId == null
           ? Routes.chats
           : Routes.thread(widget.threadId!),
+      trailing: [
+        if (page != null && _host.status == PageStatus.ready) ...[
+          CircleIconButton(
+            icon: const Icon(FIcons.messageSquare),
+            semanticLabel: l10n.t('pg_review'),
+            onTap: () => unawaited(context.push(Routes.pageReview(page.id))),
+          ),
+          if (page.owner)
+            CircleIconButton(
+              icon: const Icon(FIcons.share2),
+              semanticLabel: l10n.t('pg_share'),
+              onTap: () => unawaited(context.push(Routes.pageShare(page.id))),
+            ),
+        ],
+      ],
       body: body,
     );
   }

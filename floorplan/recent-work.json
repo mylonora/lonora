@@ -2,6 +2,28 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Android Pages screens, part 2 (8.6)",
+      "request": "Phase 8 step 8.6: list, share, shared, review screens and the chat card.",
+      "summary": "Adds the pages list, share, shared-with-you and review screens, the live page card in chats, their routes and entry rows; the comments list now carries each comment's newest revision.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/",
+          "change": "added",
+          "note": "Five screens and the card."
+        },
+        {
+          "ref": "apps/android/lib/app/router.dart",
+          "change": "changed",
+          "note": "Routes for the new screens; /pages/shared before /pages/:id."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/revisions.py",
+          "change": "changed",
+          "note": "Comments carry the newest revision the reader may follow."
+        }
+      ]
+    },
+    {
       "title": "Android Pages host, part 1 (8.6)",
       "request": "Open a page from chat in a sandboxed WebView, as the plan's step 8.6 says.",
       "summary": "The app builds the same viewer document as the server, loads it in a locked WebView, answers the page bridge after a tap, keeps the last version offline, and opens pages from chat and lonora://pages links. GET /pages filters by agent or group.",
