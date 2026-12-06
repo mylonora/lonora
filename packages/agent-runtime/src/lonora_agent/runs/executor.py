@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agents.outcomes import return_run_outcome
 from ..approvals.effects import deny_intended
+from ..artifacts import run_artifact_blocks
 from ..autonomy.completion import on_routine_run_complete
 from ..engine.tools import AgentToolResult
 from ..models.billing.hold import current_billing_hold
@@ -171,6 +172,7 @@ async def finalize_run(
         did_work = bool(reply) or bool(tool_history and tool_history.get("tools"))
         await on_routine_run_complete(session, run, error_code=error_code, did_work=did_work)
     pages = await run_page_blocks(session, run.id, routine=run.trigger == "routine")
+    pages += await run_artifact_blocks(session, run.id)
     if reply or pages:
         await create_message(
             session,

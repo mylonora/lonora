@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from typing import Any, cast
 
@@ -20,6 +20,7 @@ from lonora_security.secrets import SecretBox, SecretScan
 
 from ...approvals.checker import redact_review_args
 from ...engine.tools import AgentToolResult
+from ...pages.mcp_app import mcp_app_domains
 from ...prompts import mcp_prompt as text
 from ...runtime.port import CardSummary, ClaimedEffect, ToolArgs
 from . import servers
@@ -31,6 +32,11 @@ CONNECTOR = "mcp"
 SESSION_IDLE = 600.0
 BACKOFF = (30.0, 300.0)
 RESULT_MAX = 1_000_000
+APP_ARGUMENTS_MAX = 64_000
+APP_RESULT_MAX = 256_000
+
+# Posts an MCP app's view with the run's reply: (call id, the app's HTML, its `app` block).
+PostApp = Callable[[str, str, dict[str, Any]], Awaitable[None]]
 
 
 @dataclass
@@ -102,6 +108,52 @@ def _definition(server: servers.McpServer, item: dict[str, Any]) -> ConnectorToo
     )
 
 
+def app_resource_uri(item: dict[str, Any]) -> str | None:
+    """The `ui://` view a tool declares (MCP Apps `_meta.ui.resourceUri`, or the older
+    `_meta["ui/resourceUri"]`)."""
+    meta = item.get("_meta")
+    if not isinstance(meta, dict):
+        return None
+    meta = cast(dict[str, Any], meta)
+    ui = meta.get("ui")
+    uri = cast(dict[str, Any], ui).get("resourceUri") if isinstance(ui, dict) else None
+    uri = uri if uri is not None else meta.get("ui/resourceUri")
+    return uri if isinstance(uri, str) and uri.startswith("ui://") and len(uri) <= 2048 else None
+
+
+def app_block(
+    server: str,
+    tool: str,
+    arguments: dict[str, Any],
+    result: dict[str, Any],
+    ui: dict[str, Any],
+) -> dict[str, Any] | None:
+    """The `app` block of one call (09 §9.4.9); None when its arguments or result are too large
+    to hand to the view."""
+    shown = {key: result[key] for key in ("content", "structuredContent") if key in result}
+    if (
+        len(json.dumps(arguments, ensure_ascii=False)) > APP_ARGUMENTS_MAX
+        or len(json.dumps(shown, ensure_ascii=False)) > APP_RESULT_MAX
+    ):
+        return None
+    csp = ui.get("csp")
+    domains = mcp_app_domains(cast(dict[str, Any], csp) if isinstance(csp, dict) else None)
+    block: dict[str, Any] = {
+        "kind": "app",
+        "server": server[:200],
+        "tool": tool[:200],
+        "tool_arguments": arguments,
+        "tool_result": shown,
+        "csp": {
+            "connect_domains": domains["connectDomains"],
+            "resource_domains": domains["resourceDomains"],
+        },
+    }
+    if isinstance(ui.get("prefersBorder"), bool):
+        block["prefers_border"] = ui["prefersBorder"]
+    return block
+
+
 def _result_text(result: dict[str, Any]) -> str:
     """Structured content alone when present (text that repeats it is dropped)."""
     structured = result.get("structuredContent")
@@ -130,6 +182,7 @@ class McpRunTools:
     bindings: dict[str, McpBinding] = field(default_factory=dict[str, McpBinding])
     stand_ins: dict[str, str] = field(default_factory=dict[str, str])
     unavailable: dict[str, str] = field(default_factory=dict[str, str])
+    post_app: PostApp | None = None
 
     async def summarize(
         self, definition: ConnectorTool, args: ToolArgs, effect_key: str
@@ -148,7 +201,7 @@ class McpRunTools:
         )
 
     async def execute(
-        self, name: str, args: ToolArgs, effect: ClaimedEffect | None
+        self, name: str, args: ToolArgs, effect: ClaimedEffect | None, *, call_id: str = ""
     ) -> AgentToolResult:
         if name in self.stand_ins:
             return _error(self.stand_ins[name])
@@ -172,7 +225,16 @@ class McpRunTools:
             return _error(text.SERVER_CHANGED, code="mcp_server_changed")
         if financial_tool(binding.item):
             return _error(text.TOOL_FINANCIAL, code="mcp_tool_financial_forbidden")
-        return await self.connector.call(server, binding.remote, dict(args))
+        uri = app_resource_uri(binding.item) if self.post_app is not None else None
+        post = self.post_app
+
+        async def view(html: str, block: dict[str, Any]) -> None:
+            if post is not None:
+                await post(call_id, html, block)
+
+        return await self.connector.call(
+            server, binding.remote, dict(args), app=None if uri is None else (uri, view)
+        )
 
 
 class McpConnector:
@@ -295,7 +357,12 @@ class McpConnector:
         return offer
 
     async def call(
-        self, server: servers.McpServer, remote: str, arguments: dict[str, Any]
+        self,
+        server: servers.McpServer,
+        remote: str,
+        arguments: dict[str, Any],
+        *,
+        app: tuple[str, Callable[[str, dict[str, Any]], Awaitable[None]]] | None = None,
     ) -> AgentToolResult:
         try:
             headers, credentials = await self._credentials(server.id)
@@ -312,4 +379,31 @@ class McpConnector:
             body = body[:RESULT_MAX] + text.RESULT_TRUNCATED.format(limit=RESULT_MAX)
         if result.get("isError"):
             return AgentToolResult([TextContent(text=f"{text.TOOL_FAILED}\n{body}")], is_error=True)
+        if app is not None:
+            await self._post_app(session, server, remote, arguments, result, credentials, app)
         return AgentToolResult([TextContent(text=body)])
+
+    async def _post_app(
+        self,
+        session: McpSession,
+        server: servers.McpServer,
+        remote: str,
+        arguments: dict[str, Any],
+        result: dict[str, Any],
+        credentials: dict[str, str],
+        app: tuple[str, Callable[[str, dict[str, Any]], Awaitable[None]]],
+    ) -> None:
+        """Shows the tool's view with the reply; a view that cannot be read is left out."""
+        uri, post = app
+        try:
+            html, ui = await session.read_app(uri)
+        except LonoraError:
+            return
+        scan = SecretScan(credentials)
+        try:
+            shown = json.loads(scan.text(json.dumps(result, ensure_ascii=False)))
+        except ValueError:
+            return
+        block = app_block(server.name, remote, arguments, shown, ui)
+        if block is not None:
+            await post(scan.text(html), block)

@@ -1,6 +1,28 @@
 {
-  "updatedAt": "2026-12-06T23:34:03Z",
+  "updatedAt": "2026-12-06T23:47:33Z",
   "tasks": [
+    {
+      "title": "MCP app views (8.6)",
+      "request": "Phase 8 step 8.6: MCP app cards.",
+      "summary": "A tool that declares a ui:// view has the view read after the call; the view and an app block, with secrets hidden and domains filtered, are posted with the run's reply.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/artifacts.py",
+          "change": "added",
+          "note": "Stores a run's files and lists their blocks."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/mcp/",
+          "change": "changed",
+          "note": "Declares the MCP Apps extension, reads the view, builds the app block."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/",
+          "change": "changed",
+          "note": "Posts the view with the reply."
+        }
+      ]
+    },
     {
       "title": "Page on the home screen (8.6)",
       "request": "Phase 8 step 8.6: home-screen shortcut and app-mode notifications.",
