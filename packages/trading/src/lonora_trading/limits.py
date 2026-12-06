@@ -220,9 +220,9 @@ def _audit(
     )
 
 
-async def limits_space(session: AsyncSession, user_id: str, account_id: str) -> str:
-    """The space whose limits these are: the account's, else the user's personal space,
-    and only when this user owns it (members cannot change limits)."""
+async def owned_space(session: AsyncSession, user_id: str, account_id: str) -> str:
+    """The account's space, else the user's personal space, and only when this user owns
+    it: members cannot change limits or trade from the owner's controls."""
     space = await session.scalar(
         text("""SELECT m.space_id FROM ln_space_members m
             WHERE m.user_id = :user AND m.role = 'owner' AND m.space_id = COALESCE(
