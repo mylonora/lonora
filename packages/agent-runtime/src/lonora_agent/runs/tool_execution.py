@@ -11,6 +11,8 @@ from lonora_db.client import Database
 from pydantic import TypeAdapter
 
 from ..approvals import effects
+from ..approvals.cards import approval_ask
+from ..approvals.gate import AskApproval, GateDecision
 from ..engine.tools import (
     AgentTool,
     AgentToolResult,
@@ -24,15 +26,14 @@ from ..prompts.runtime_prompt import (
     INVALID_RUN_TOOL_ARGUMENTS,
     READ_ONLY_RUN_TOOL,
     UNKNOWN_RUN_TOOL,
+    WAITING_FOR_APPROVAL,
     uncertain_result,
 )
 from ..runtime.port import AgentRunRequest, ToolDispatch, ToolOutcome, ToolRoute
 from .claim import require_active_lease
 
-# The approval gate (4.4) decides a consequential call: an approval source, or its own result.
-Authorize = Callable[
-    [ConnectorTool, ToolArgs], Awaitable[effects.ApprovalSource | AgentToolResult | ToolOutcome]
-]
+# The approval gate decides a new consequential call: an approval source, a card, or a refusal.
+Authorize = Callable[[ConnectorTool, ToolArgs], Awaitable[GateDecision]]
 _CONTENT = TypeAdapter(list[VisibleContent])
 
 
@@ -68,30 +69,47 @@ class EffectLedger:
         self,
         definition: ConnectorTool,
         args: ToolArgs,
-        source: effects.ApprovalSource,
+        execution_id: str,
+        authorize: Authorize,
         run: Callable[[], Awaitable[AgentToolResult | ToolOutcome]],
     ) -> AgentToolResult | ToolOutcome:
+        run_id = self.lease.run_id
+        occurrence = self.occurrences.next(definition.name, args)
+        async with self.db.sessions.begin() as session:
+            await require_active_lease(session, self.lease)
+            known = await effects.find_effect(
+                session, effects.effect_key(run_id, definition.name, args, occurrence)
+            )
+        decision: GateDecision | None = None
+        # Only a new call is gated: an answered card or an earlier attempt already decided.
+        if known is None or effects.resolve_duplicate(known) in ("execute", "paused"):
+            decision = await authorize(definition, args)
+            if not isinstance(decision, (str, AskApproval)):
+                return decision
         async with self.db.sessions.begin() as session:
             await require_active_lease(session, self.lease)
             row = await effects.record_effect(
                 session,
-                run_id=self.lease.run_id,
+                run_id=run_id,
                 space_id=self.space_id,
                 tool=definition.name,
                 connector=definition.connector,
                 args=args,
                 request={"tool": definition.name, "connector": definition.connector, "args": args},
-                occurrence=self.occurrences.next(definition.name, args),
+                occurrence=occurrence,
             )
             action = effects.resolve_duplicate(row)
             if action == "return" and row.result is not None:
                 return _restored(row.result)
             if action == "refuse":
-                return _refused(DENIED_ACTION_ERROR)
+                return _restored(row.result) if row.result else _refused(DENIED_ACTION_ERROR)
+            if action in ("execute", "paused") and isinstance(decision, AskApproval):
+                ask = approval_ask(execution_id, row.id, definition, args, decision)
+                return ToolOutcome(_refused(WAITING_FOR_APPROVAL), paused=True, ask=ask)
             claimed = False
-            if action == "execute":
+            if action in ("execute", "paused") and isinstance(decision, str):
                 claimed = await effects.claim_intended(
-                    session, row.id, lease=self.lease, source=source
+                    session, row.id, lease=self.lease, source=decision
                 )
             elif action == "claim_approved":
                 claimed = await effects.claim_approved(session, row.id, lease=self.lease)
@@ -151,10 +169,7 @@ async def execute_tool(
     if not consequential:
         return await run()
     assert authorize is not None and ledger is not None
-    decision = await authorize(definition, arguments)
-    if not isinstance(decision, str):
-        return decision
-    return await ledger.execute(definition, arguments, decision, run)
+    return await ledger.execute(definition, arguments, execution_id, authorize, run)
 
 
 def bind_tool_execution(

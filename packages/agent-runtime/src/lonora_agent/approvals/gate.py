@@ -3,9 +3,30 @@
 Derived from Rakazo (Apache-2.0): packages/core/src/runs/action-approval.ts
 """
 
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal
 
-from .rules import ApprovalMode, Resolved
+from lonora_contracts.agent_messages import TextContent
+from lonora_contracts.agent_runtime import ConnectorTool
+
+from ..engine.tools import AgentToolResult, ToolArgs
+from ..prompts.runtime_prompt import DENIED_BY_RULE, DENIED_IN_NEVER_MODE
+from .checker import ApprovalChecker, AutoReviewRequest, redact_review_args
+from .effects import ApprovalSource
+from .rules import (
+    ApprovalMode,
+    Resolved,
+    Rule,
+    RunTaint,
+    classify,
+    outside_run_tool_requires_approval,
+    requires_explicit_approval,
+    resolve_actions,
+    rules_for_mode,
+    tool_allows_standing_approval,
+)
 
 GatePlan = Literal["deny", "allow", "judge", "ask"]
 
@@ -49,3 +70,75 @@ def apply_judge_decision(
     if decision == "ask":
         return "ask"
     return "ask" if consequential else "allow"
+
+
+@dataclass(frozen=True)
+class AskApproval:
+    """The gate's plan `ask`: the ledger records the effect, then shows its card."""
+
+    once_only: bool
+    review_reason: str | None = None
+
+
+@dataclass
+class RunApproval:
+    """What the gate needs to know about one run, loaded when the run is claimed."""
+
+    mode: ApprovalMode
+    rules: Sequence[Rule]
+    trigger: str
+    taint: RunTaint
+    user_task: str = ""
+    agent_description: str = ""
+    secrets: Sequence[str] = ()
+    checker: ApprovalChecker | None = None
+
+
+GateDecision = ApprovalSource | AgentToolResult | AskApproval
+
+
+def _deny(message: str) -> AgentToolResult:
+    body = {"error": "approval_denied", "message": message}
+    return AgentToolResult([TextContent(text=json.dumps(body))], is_error=True)
+
+
+async def gate_tool_call(
+    approval: RunApproval, tool: ConnectorTool, args: ToolArgs
+) -> GateDecision:
+    """Port of gateToolCall for one action; sites, batches and routine flags join with 7.x/6.x."""
+    action = classify(tool)
+    consequential = action.consequential or outside_run_tool_requires_approval(
+        approval.trigger, tool.name
+    )
+    resolved = resolve_actions(rules_for_mode(approval.rules, approval.mode), [action])
+    mandatory = requires_explicit_approval(tool)
+    plan = plan_action_gate(
+        resolved=resolved,
+        mode=approval.mode,
+        consequential=consequential,
+        checker_configured=approval.mode == "auto"
+        and approval.checker is not None
+        and not mandatory,
+        mandatory=mandatory,
+        steerable=approval.taint.tainted() and consequential,
+    )
+    once_only = mandatory or not tool_allows_standing_approval(tool.name)
+    if plan == "deny":
+        return _deny(DENIED_BY_RULE if resolved.decision == "deny" else DENIED_IN_NEVER_MODE)
+    if plan == "allow":
+        return "rule" if resolved.source == "always_allow" else "mode"
+    if plan == "ask" or approval.checker is None:
+        return AskApproval(once_only)
+    verdict = await approval.checker.review(
+        AutoReviewRequest(
+            tool_name=tool.name,
+            connector_kind=tool.connector,
+            args=redact_review_args(args, approval.secrets),
+            user_task=approval.user_task,
+            agent_description=approval.agent_description,
+            matching_rules=resolved.matching,
+        )
+    )
+    if apply_judge_decision(verdict.decision, consequential) == "allow":
+        return "checker"
+    return AskApproval(once_only, verdict.reason)

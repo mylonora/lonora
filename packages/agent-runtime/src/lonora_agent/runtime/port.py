@@ -10,6 +10,7 @@ from typing import Literal, Protocol
 
 from lonora_contracts.agent_messages import ImageContent, ModelMessageContract, UserMessage
 from lonora_contracts.agent_runtime import (
+    AskEvent,
     ConnectorTool,
     RuntimeEvent,
     TurnCheckpoint,
@@ -52,6 +53,7 @@ class ToolOutcome:
     result: AgentToolResult
     paused: bool = False
     terminated_reply: str | None = None
+    ask: AskEvent | None = None
 
 
 @dataclass(frozen=True)

@@ -59,3 +59,11 @@ class Lease(Contract):
     run_id: str
     owner: str
     fence: int
+
+
+class AskAnswer(Contract):
+    """An answer to a run's pending ask: a choice id, free text, or an approval action."""
+
+    run_id: str = Field(min_length=1, max_length=64)
+    message_id: str = Field(min_length=1, max_length=64)
+    answer: str = Field(min_length=1, max_length=4_000)

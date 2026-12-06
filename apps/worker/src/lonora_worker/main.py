@@ -87,7 +87,9 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         worker_id=gateway.identity,
     )
     # Billing, resume and page jobs register their handlers here as their steps land.
-    jobs = JobRunner(db, signals, {}, worker_id=gateway.identity)
+    jobs = JobRunner(
+        db, signals, {"approval_expire": host.expire_approval}, worker_id=gateway.identity
+    )
     try:
         await asyncio.gather(
             gateway.serve(),

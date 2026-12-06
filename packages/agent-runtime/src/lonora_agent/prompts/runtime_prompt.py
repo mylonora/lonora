@@ -47,3 +47,12 @@ DENIED_ACTION_ERROR = (
     "The user denied this action. Do not retry or rephrase it; tell the user and ask what they "
     "want instead."
 )
+DENIED_BY_RULE = "An approval rule blocks this action."
+DENIED_IN_NEVER_MODE = (
+    "Never ask mode refused this call because outside content could have requested it."
+)
+WAITING_FOR_APPROVAL = "Waiting for approval."
+APPROVAL_EXPIRED_RESULT = (
+    '{"error": "Nobody answered the approval request in time, so this was not done. '
+    'Don\'t retry in this run; mention it in your reply.", "expired": true}'
+)
