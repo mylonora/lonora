@@ -1,6 +1,43 @@
 {
-  "updatedAt": "2026-12-06T16:40:45Z",
+  "updatedAt": "2026-12-06T17:08:12Z",
   "tasks": [
+    {
+      "title": "Routines on the v2 engine (6.1)",
+      "request": "Continue the transformation plan: step 6.1, routines.",
+      "summary": "Agents can schedule reminders and recurring jobs with schedule_create and manage them; each Worker arms timers for due routines and an occurrence fires one run, coalesced and idempotent; routine runs carry their notes and limited history, retry once on a transient failure, pause after five failures, and an in-chat routine hands over to a busy chat after five minutes.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy",
+          "change": "added",
+          "note": "Schedule math, tools, wake path, reconciler, completion."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "Routine notes, history reach and tools."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/claim.py",
+          "change": "changed",
+          "note": "In-chat handover after five minutes."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "Routine completion hook."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "Routine timers and reconciler under v2."
+        },
+        {
+          "ref": "tests/check_v2_routines.py",
+          "change": "added",
+          "note": "Routine checks."
+        }
+      ]
+    },
     {
       "title": "End-to-end v2 chat",
       "request": "Continue the transformation plan: the end-to-end v2 chat with memory writes, metered against a site stub.",

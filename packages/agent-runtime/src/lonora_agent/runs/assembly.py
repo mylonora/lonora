@@ -2,7 +2,7 @@
 credit meter (03 §2.4, 04 §5). Every model call it allows is charged through the meter."""
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -11,10 +11,15 @@ from lonora_contracts.agent_runtime import ConnectorTool
 from lonora_db.client import Database
 from lonora_security.envelope import RecordCipher
 from sqlalchemy import text
+from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agents.settings_tool import update_agent
 from ..agents.tool_definitions import UPDATE_AGENT
+from ..autonomy import routines
+from ..autonomy import tools as routine_tools
+from ..autonomy.routines import fleet_management
+from ..autonomy.run_context import routine_turn
 from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
 from ..memory import tool_definitions as memory_tools
 from ..memory.context import load_agent_memory_context
@@ -40,37 +45,68 @@ from .claim import Claim
 
 Handler = Callable[[ToolRun, ToolArgs], Awaitable[AgentToolResult]]
 ROLES = {"user": "user", "agent": "assistant", "system": "system"}
+ROUTINE_RECENT_MESSAGES = 10
+ROUTINE_EARLIER_RESULTS = 2
+ROUTINE_RECENT_HISTORY_CHARS = 16_000
 
 
-def _tools(my_chats: bool) -> dict[str, tuple[ConnectorTool, Handler]]:
-    return {
-        tool.name: (tool, handler)
-        for tool, handler in (
-            (memory_tools.remember_tool(), remember),
-            (memory_tools.DELETE_SHARED_MEMORY, delete_shared_memory),
-            (memory_tools.search_history_tool(my_chats), search_history),
-            (memory_tools.READ_HISTORY, read_history),
-            (UPDATE_AGENT, update_agent),
-            (SKILL_READ, skill_read),
-        )
-    }
+def _tools(
+    my_chats: bool, *, routine: bool, fleet: bool
+) -> dict[str, tuple[ConnectorTool, Handler]]:
+    offered: list[tuple[ConnectorTool, Handler]] = [
+        (memory_tools.remember_tool(), remember),
+        (memory_tools.DELETE_SHARED_MEMORY, delete_shared_memory),
+        (memory_tools.search_history_tool(my_chats), search_history),
+        (memory_tools.READ_HISTORY, read_history),
+        (UPDATE_AGENT, update_agent),
+        (SKILL_READ, skill_read),
+        (routine_tools.schedule_create(fleet), routines.schedule_create),
+        (routine_tools.SCHEDULE_UPDATE, routines.schedule_update),
+        (routine_tools.SCHEDULE_CANCEL, routines.schedule_cancel),
+        (routine_tools.SCHEDULE_LIST, routines.schedule_list),
+    ]
+    if fleet:
+        offered.append((routine_tools.CREATE_CHILD_ROUTINE, routines.create_child_routine))
+    hidden = routine_tools.ROUTINE_RUN_HIDDEN_TOOLS if routine else frozenset[str]()
+    return {tool.name: (tool, handler) for tool, handler in offered if tool.name not in hidden}
+
+
+def routine_reach[R: Row[Any] | Any](rows: Sequence[R], routine_id: str) -> list[R]:
+    """An alongside routine sees the chat's latest messages and its own earlier results,
+    within a character budget (08 §3.7)."""
+    recent = {row.id for row in rows[-ROUTINE_RECENT_MESSAGES:]}
+    own = [row for row in rows if row.routine_id == routine_id and row.role == "agent"]
+    recent |= {row.id for row in own[-ROUTINE_EARLIER_RESULTS:]}
+    kept = [row for row in rows if row.id in recent]
+    while kept and sum(len(row.content) for row in kept) > ROUTINE_RECENT_HISTORY_CHARS:
+        kept.pop(0)
+    return kept
 
 
 async def load_history(
-    session: AsyncSession, thread_id: str, before_seq: int | None, cipher: RecordCipher
+    session: AsyncSession,
+    thread_id: str,
+    before_seq: int | None,
+    cipher: RecordCipher,
+    *,
+    alongside_routine: str | None = None,
 ) -> list[HistoryItem]:
     """The thread's messages before the run's input, with each stored turn's transcript."""
     rows = (
         await session.execute(
-            text("""SELECT id, created_at, role, content, blocks, tool_history FROM ln_messages
-                WHERE thread_id = :thread
-                  AND (CAST(:before AS integer) IS NULL OR seq <= :before)
-                  AND id NOT IN (SELECT edited_from FROM ln_messages
+            text("""SELECT m.id, m.created_at, m.role, m.content, m.blocks, m.tool_history,
+                    r.routine_id
+                FROM ln_messages m LEFT JOIN ln_runs r ON r.id = m.run_id
+                WHERE m.thread_id = :thread
+                  AND (CAST(:before AS integer) IS NULL OR m.seq <= :before)
+                  AND m.id NOT IN (SELECT edited_from FROM ln_messages
                                  WHERE thread_id = :thread AND edited_from IS NOT NULL)
-                ORDER BY seq"""),
+                ORDER BY m.seq"""),
             dict(thread=thread_id, before=before_seq),
         )
     ).all()
+    if alongside_routine is not None:
+        rows = routine_reach(rows, alongside_routine)
     items: list[HistoryItem] = []
     for row in rows:
         transcript = None
@@ -116,7 +152,18 @@ class RunAssembly:
                     {"id": run.id},
                 )
             ).one()
-            history = await load_history(session, run.thread_id, source.input_seq, self.cipher)
+            routine = await routine_turn(session, run, now)
+            history = await load_history(
+                session,
+                run.thread_id,
+                source.input_seq,
+                self.cipher,
+                alongside_routine=routine.routine_id if routine and not routine.in_chat else None,
+            )
+            fleet = await fleet_management(session, run.agent_id)
+            time_zone = await session.scalar(
+                text("SELECT timezone FROM ln_users WHERE id = :id"), {"id": run.user_id}
+            )
             config = await load_current_config(session)
             offering = None if config is None else config.offering(model.offering_id)
         memory, _plan = await load_agent_memory_context(
@@ -128,7 +175,7 @@ class RunAssembly:
             source_role=source.role,
             source_in_thread=source.role is not None,
         )
-        tools = _tools(my_chats)
+        tools = _tools(my_chats, routine=routine is not None, fleet=fleet)
         person = run.trigger in ("user", "follow_up")
         instructions = build(
             TurnInstructionContext(
@@ -155,6 +202,9 @@ class RunAssembly:
                 now=now,
                 durable_memory=memory,
                 current_turn_data_in_prompt=person,
+                user_time_zone=time_zone,
+                routine_note=routine.note if routine else None,
+                late_routine_note=routine.late_note if routine else None,
             )
         )
         tool_run = ToolRun(
@@ -166,6 +216,7 @@ class RunAssembly:
             helper=False,
             model_name=None if offering is None else offering.display_name,
             thread_id=run.thread_id,
+            time_zone=time_zone or "UTC",
             my_chats_allowed=my_chats,
         )
 
