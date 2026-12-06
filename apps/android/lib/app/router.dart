@@ -302,6 +302,7 @@ GoRouter buildRouter(Store<AppState> store) {
         builder: (_, s) => PageScreen(
           pageId: s.pathParameters['id']!,
           threadId: s.uri.queryParameters['thread'],
+          appId: s.uri.queryParameters['app'],
         ),
         routes: [
           GoRoute(

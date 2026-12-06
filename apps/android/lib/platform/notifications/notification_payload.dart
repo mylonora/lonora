@@ -50,11 +50,12 @@ enum NotificationTarget {
   update,
   recovery,
   billing,
+  page,
 }
 
 /// The data a notification tap brings back.
 class NotificationPayload {
-  const NotificationPayload._(this.target, {this.id, this.around});
+  const NotificationPayload._(this.target, {this.id, this.around, this.app});
 
   const NotificationPayload.thread(String threadId, {int? around})
     : this._(NotificationTarget.thread, id: threadId, around: around);
@@ -78,12 +79,19 @@ class NotificationPayload {
   /// A billing hold or its end (push kind `billing`): the tap opens the usage screen.
   const NotificationPayload.billing() : this._(NotificationTarget.billing);
 
+  /// A page's notification in app mode: the tap opens the page from its home-screen [app].
+  const NotificationPayload.page(String pageId, {required String app})
+    : this._(NotificationTarget.page, id: pageId, app: app);
+
   final NotificationTarget target;
   final String? id;
   final int? around;
 
+  /// The home-screen app of a page notification.
+  final String? app;
+
   String encode() =>
-      jsonEncode({'t': target.name, 'id': ?id, 'around': ?around});
+      jsonEncode({'t': target.name, 'id': ?id, 'around': ?around, 'app': ?app});
 
   /// Null for anything that is not a payload this app wrote (or carries an unsafe id).
   static NotificationPayload? decode(String? raw) {
@@ -115,6 +123,11 @@ class NotificationPayload {
       NotificationTarget.update => const NotificationPayload.update(),
       NotificationTarget.recovery => NotificationPayload.recovery(account: id),
       NotificationTarget.billing => const NotificationPayload.billing(),
+      NotificationTarget.page => switch (asString(j['app'])) {
+        final String app when id != null && _safeId.hasMatch(app) =>
+          NotificationPayload.page(id, app: app),
+        _ => null,
+      },
     };
   }
 
@@ -127,6 +140,7 @@ class NotificationPayload {
     NotificationTarget.agent => Routes.agent(id!),
     NotificationTarget.recovery => recoveryLocation(account: id),
     NotificationTarget.billing => Routes.usage,
+    NotificationTarget.page => Routes.page(id!, appId: app),
     NotificationTarget.call || NotificationTarget.update => null,
   };
 
@@ -135,10 +149,11 @@ class NotificationPayload {
       other is NotificationPayload &&
       other.target == target &&
       other.id == id &&
-      other.around == around;
+      other.around == around &&
+      other.app == app;
 
   @override
-  int get hashCode => Object.hash(target, id, around);
+  int get hashCode => Object.hash(target, id, around, app);
 
   @override
   String toString() => 'NotificationPayload(${encode()})';
@@ -166,3 +181,5 @@ int threadNotificationId(String threadId) =>
 
 int attentionNotificationId(String attentionId) =>
     notificationIdFor('attention:$attentionId');
+
+int pageNotificationId(String pageId) => notificationIdFor('page:$pageId');

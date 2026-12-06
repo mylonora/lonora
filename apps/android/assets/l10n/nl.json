@@ -1958,7 +1958,12 @@
   "pg_draft": "Conceptrevisie",
   "pg_publish": "Revisie publiceren",
   "pg_published": "Revisie gepubliceerd",
-  "pg_backToLatest": "Terug naar nieuwste"
+  "pg_backToLatest": "Terug naar nieuwste",
+  "pg_addToHome": "Toevoegen aan startscherm",
+  "pg_removeFromHome": "Verwijderen van startscherm",
+  "pg_addedToHome": "Toegevoegd aan startscherm",
+  "pg_removedFromHome": "Verwijderd van startscherm",
+  "pg_cannotPin": "Deze telefoon staat geen snelkoppelingen toe"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Deze agent kan analyseren en bewaken, maar niet handelen. Kies een ruimere bevoegdheid om handelen toe te staan.",

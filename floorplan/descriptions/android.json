@@ -1230,7 +1230,7 @@
     },
     "apps/android/lib/features/pages/page_screen.dart": {
       "name": "Page screen",
-      "description": "One page full screen, following its newest version; gone when deleted or revoked."
+      "description": "One page full screen in the sandboxed host; in app mode (opened from its home-screen shortcut) the page may post a local notification. The owner's menu shares the page or adds it to, or removes it from, the home screen."
     },
     "apps/android/lib/features/pages/pages_strings.dart": {
       "name": "Pages strings",
@@ -1259,6 +1259,14 @@
     "apps/android/test/features/pages/pages_screens_test.dart": {
       "name": "Pages screens tests",
       "description": "The list, its menu, sharing, the shared list, the chat card and its newest-card rule, with goldens."
+    },
+    "apps/android/lib/features/pages/page_app_shortcut.dart": {
+      "name": "Page on the home screen",
+      "description": "Adds a page to the home screen: creates the page app, keeps its token in secure storage under the app id, pins the shortcut through the platform channel; removal deletes the app and disables the shortcut."
+    },
+    "apps/android/test/features/pages/page_app_shortcut_test.dart": {
+      "name": "Page shortcut tests",
+      "description": "The token stays per app and page, the shortcut opens the page from its app, and a phone that cannot pin removes the app."
     }
   }
 }

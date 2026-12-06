@@ -14,8 +14,12 @@ import '../../app/routes.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/realtime.dart';
+import '../../platform/notifications/local_notifications.dart';
 import '../market/market_kit.dart';
+import '../settings/settings_common.dart';
+import 'page_app_shortcut.dart';
 import 'page_host.dart';
+import 'pages_api.dart';
 import 'pages_strings.dart';
 import 'sandboxed_web_view.dart';
 
@@ -24,13 +28,15 @@ class PageScreen extends StatefulWidget {
     super.key,
     required this.pageId,
     this.threadId,
-    this.appToken,
+    this.appId,
     this.surface,
   });
 
   final String pageId;
   final String? threadId;
-  final String? appToken;
+
+  /// The home-screen app it was opened from: the page opens in app mode.
+  final String? appId;
 
   /// The WebView in the app; a fake in tests.
   final PageSurface Function()? surface;
@@ -43,7 +49,6 @@ class _PageScreenState extends State<PageScreen> with WidgetsBindingObserver {
   late final PageHost _host = PageHost(
     pageId: widget.pageId,
     threadId: widget.threadId,
-    appToken: widget.appToken,
     surface: widget.surface,
   );
   StreamSubscription<String>? _changes;
@@ -58,6 +63,7 @@ class _PageScreenState extends State<PageScreen> with WidgetsBindingObserver {
       ..confirmLink = _confirmLink
       ..openLink = _openLink
       ..onAskFailed = _askFailed
+      ..onNotify = _notify
       ..onReply = widget.threadId == null ? null : _reply;
     try {
       _changes = realtime.changes.listen((kind) {
@@ -74,7 +80,25 @@ class _PageScreenState extends State<PageScreen> with WidgetsBindingObserver {
     registerPagesStrings(context.l10n);
     if (_opened) return;
     _opened = true;
-    unawaited(_host.open(_look()));
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    final appId = widget.appId;
+    if (appId != null) {
+      _host.appToken = await PageApps.token(appId, widget.pageId);
+    }
+    if (!mounted) return;
+    await _host.open(_look());
+    // The server no longer knows the app (removed, or never opened within the hour).
+    if (appId != null &&
+        _host.appToken != null &&
+        _host.status == PageStatus.ready &&
+        !_host.offline &&
+        !_host.appMode) {
+      _host.appToken = null;
+      await PageApps.forget(appId);
+    }
   }
 
   PageLook _look() {
@@ -120,6 +144,84 @@ class _PageScreenState extends State<PageScreen> with WidgetsBindingObserver {
 
   void _askFailed(String text) {
     if (mounted) LnToast.show(context, text, kind: LnToastKind.notice);
+  }
+
+  void _notify(String title, String body) {
+    final appId = widget.appId;
+    if (appId == null || !mounted) return;
+    unawaited(
+      LnNotifications.showPage(
+        pageId: widget.pageId,
+        appId: appId,
+        title: title,
+        body: body,
+        l10n: context.l10n,
+      ),
+    );
+  }
+
+  Future<void> _menu(PageDetail page) async {
+    final l10n = context.l10n;
+    final installed = _host.appMode && widget.appId != null;
+    final action = await showLnActionMenu<String>(
+      context,
+      title: page.title,
+      actions: [
+        LnMenuAction(
+          label: l10n.t('pg_share'),
+          icon: FIcons.share2,
+          value: 'share',
+        ),
+        if (installed)
+          LnMenuAction(
+            label: l10n.t('pg_removeFromHome'),
+            icon: FIcons.squareMinus,
+            value: 'remove',
+          )
+        else
+          LnMenuAction(
+            label: l10n.t('pg_addToHome'),
+            icon: FIcons.squarePlus,
+            value: 'add',
+          ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'share':
+        unawaited(context.push(Routes.pageShare(page.id)));
+      case 'add':
+        await _addToHome(page);
+      case 'remove':
+        await _removeFromHome(widget.appId!);
+    }
+  }
+
+  Future<void> _addToHome(PageDetail page) async {
+    final l10n = context.l10n;
+    try {
+      final pinned = await PageApps.add(page);
+      if (!mounted) return;
+      LnToast.show(
+        context,
+        l10n.t(pinned ? 'pg_addedToHome' : 'pg_cannotPin'),
+        kind: pinned ? LnToastKind.positive : LnToastKind.notice,
+      );
+    } catch (e) {
+      if (mounted) showErrorToast(context, e);
+    }
+  }
+
+  Future<void> _removeFromHome(String appId) async {
+    final l10n = context.l10n;
+    try {
+      await PageApps.remove(appId);
+      _host.appToken = null;
+      await _host.reload();
+      if (mounted) LnToast.show(context, l10n.t('pg_removedFromHome'));
+    } catch (e) {
+      if (mounted) showErrorToast(context, e);
+    }
   }
 
   void _reply(String text) {
@@ -185,9 +287,9 @@ class _PageScreenState extends State<PageScreen> with WidgetsBindingObserver {
           ),
           if (page.owner)
             CircleIconButton(
-              icon: const Icon(FIcons.share2),
-              semanticLabel: l10n.t('pg_share'),
-              onTap: () => unawaited(context.push(Routes.pageShare(page.id))),
+              icon: const Icon(FIcons.ellipsis),
+              semanticLabel: l10n.t('actions'),
+              onTap: () => unawaited(_menu(page)),
             ),
         ],
       ],

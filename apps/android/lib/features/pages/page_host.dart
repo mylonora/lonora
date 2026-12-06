@@ -44,7 +44,7 @@ class PageHost extends ChangeNotifier {
   final String? threadId;
 
   /// The home-screen app the page was opened from (app mode).
-  final String? appToken;
+  String? appToken;
 
   /// Drawn for review: headings carry comment anchors; no ask or reply.
   final bool review;
@@ -64,6 +64,9 @@ class PageHost extends ChangeNotifier {
 
   /// A page's ask that did not run, with the server's sentence (a billing hold's notice).
   ValueChanged<String>? onAskFailed;
+
+  /// Posts a page's local notification; called only in app mode.
+  void Function(String title, String body)? onNotify;
 
   PageSurface? _surface;
   PageSurface get surface => _surface ??= _create();
@@ -89,6 +92,9 @@ class PageHost extends ChangeNotifier {
   Map<String, Object?>? _pendingState;
   Timer? _stateTimer;
   bool _disposed = false;
+
+  /// Opened from its home-screen app, which the server still knows.
+  bool get appMode => page?.appAbilities != null;
 
   bool get _askable =>
       !review &&
@@ -197,8 +203,12 @@ class PageHost extends ChangeNotifier {
       case PageSections(:final sections):
         this.sections = sections;
         notifyListeners();
-      case PageHeight() || PageNotify():
-        // Sizing is for the card; a notification only in app mode.
+      case PageNotify(:final title, :final body):
+        if (appMode && page!.appAbilities!.contains('notify')) {
+          onNotify?.call(title, body);
+        }
+      case PageHeight():
+        // Sizing is for the card.
         break;
     }
   }

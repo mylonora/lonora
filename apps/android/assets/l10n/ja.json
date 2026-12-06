@@ -1958,7 +1958,12 @@
   "pg_draft": "修正の下書き",
   "pg_publish": "修正を公開",
   "pg_published": "修正を公開しました",
-  "pg_backToLatest": "最新に戻る"
+  "pg_backToLatest": "最新に戻る",
+  "pg_addToHome": "ホーム画面に追加",
+  "pg_removeFromHome": "ホーム画面から削除",
+  "pg_addedToHome": "ホーム画面に追加しました",
+  "pg_removedFromHome": "ホーム画面から削除しました",
+  "pg_cannotPin": "この端末ではショートカットを追加できません"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",

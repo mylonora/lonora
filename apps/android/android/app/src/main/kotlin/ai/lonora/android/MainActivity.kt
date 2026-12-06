@@ -99,6 +99,19 @@ class MainActivity : FlutterFragmentActivity() {
                     LockKey.delete()
                     result.success(null)
                 }
+                // A page on the home screen (PageShortcuts.kt).
+                "pinPageShortcut" -> result.success(
+                    PageShortcuts.pin(
+                        this,
+                        call.argument<String>("id"),
+                        call.argument<String>("label"),
+                        call.argument<String>("uri"),
+                    ),
+                )
+                "disablePageShortcut" -> {
+                    PageShortcuts.disable(this, call.argument<String>("id"))
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }

@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../core/api/api_client.dart';
 import '../core/json.dart';
 import '../features/auth/cloud.dart' show pendingTelegramProof;
+import '../features/pages/page_app_shortcut.dart' show pageAppIdPattern;
 import '../state/app_state.dart';
 import 'routes.dart';
 
@@ -162,7 +163,12 @@ class DeepLinks {
       case 'chats':
         return Routes.chats;
       case 'pages':
-        return segments.isEmpty ? null : Routes.page(segments.first);
+        if (segments.isEmpty) return null;
+        final app = uri.queryParameters['app'];
+        return Routes.page(
+          segments.first,
+          appId: app != null && pageAppIdPattern.hasMatch(app) ? app : null,
+        );
       default:
         return null;
     }

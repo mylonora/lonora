@@ -1958,7 +1958,12 @@
   "pg_draft": "Черновик правки",
   "pg_publish": "Опубликовать правку",
   "pg_published": "Правка опубликована",
-  "pg_backToLatest": "К последней версии"
+  "pg_backToLatest": "К последней версии",
+  "pg_addToHome": "Добавить на главный экран",
+  "pg_removeFromHome": "Убрать с главного экрана",
+  "pg_addedToHome": "Добавлено на главный экран",
+  "pg_removedFromHome": "Убрано с главного экрана",
+  "pg_cannotPin": "Этот телефон не разрешает ярлыки"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Этот агент может анализировать и наблюдать, но не может торговать. Выберите более широкое разрешение, чтобы разрешить торговлю.",

@@ -17,6 +17,7 @@ class _Api extends ApiClient {
   _Api() : super(userAgent: 'test');
 
   bool gone = false;
+  List<String>? appAbilities;
   final calls = <String>[];
   final bodies = <Object?>[];
 
@@ -37,7 +38,14 @@ class _Api extends ApiClient {
       'abilities': ['ask'],
       'owner': true,
       'reader_state': {'tab': 'a'},
+      'app_abilities': appAbilities,
     };
+  }
+
+  @override
+  Future<dynamic> getWith(String path, Map<String, String> headers) async {
+    calls.add('GET $path app=${headers['X-Lonora-Page-App']}');
+    return get(path);
   }
 
   @override
@@ -186,6 +194,47 @@ void main() {
     });
     host.dispose();
   });
+
+  test(
+    'a notification posts only in app mode with the notify ability',
+    () async {
+      final notify = jsonEncode({
+        'type': 'lonora-page:notify',
+        'title': 'Gold',
+        'body': 'Above 2,400',
+      });
+      final posted = <String>[];
+      void post(String title, String body) => posted.add('$title|$body');
+
+      final plain = PageHost(pageId: 'p1', surface: () => surface)
+        ..onNotify = post;
+      await plain.open(_look);
+      plain.receive(notify);
+      expect(plain.appMode, isFalse);
+      expect(posted, isEmpty);
+      plain.dispose();
+
+      api.appAbilities = ['ask'];
+      final noAbility = PageHost(pageId: 'p1', surface: () => _Surface())
+        ..appToken = 'lnpa_x'
+        ..onNotify = post;
+      await noAbility.open(_look);
+      noAbility.receive(notify);
+      expect(noAbility.appMode, isTrue);
+      expect(posted, isEmpty);
+      noAbility.dispose();
+
+      api.appAbilities = ['notify'];
+      final app = PageHost(pageId: 'p1', surface: () => _Surface())
+        ..appToken = 'lnpa_x'
+        ..onNotify = post;
+      await app.open(_look);
+      app.receive(notify);
+      expect(api.calls, contains('GET /pages/p1 app=lnpa_x'));
+      expect(posted, ['Gold|Above 2,400']);
+      app.dispose();
+    },
+  );
 
   test('a deleted page reads as gone', () async {
     api.gone = true;

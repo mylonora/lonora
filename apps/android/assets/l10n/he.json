@@ -1958,7 +1958,12 @@
   "pg_draft": "טיוטת תיקון",
   "pg_publish": "פרסם תיקון",
   "pg_published": "התיקון פורסם",
-  "pg_backToLatest": "חזרה לגרסה האחרונה"
+  "pg_backToLatest": "חזרה לגרסה האחרונה",
+  "pg_addToHome": "הוסף למסך הבית",
+  "pg_removeFromHome": "הסר ממסך הבית",
+  "pg_addedToHome": "נוסף למסך הבית",
+  "pg_removedFromHome": "הוסר ממסך הבית",
+  "pg_cannotPin": "הטלפון הזה לא מאפשר קיצורי דרך"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "הסוכן הזה יכול לנתח ולעקוב, אבל לא לסחור. בחר הרשאה רחבה יותר כדי לאפשר מסחר.",

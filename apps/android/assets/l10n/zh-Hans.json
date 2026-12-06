@@ -1958,7 +1958,12 @@
   "pg_draft": "修改草稿",
   "pg_publish": "发布修改",
   "pg_published": "修改已发布",
-  "pg_backToLatest": "返回最新版本"
+  "pg_backToLatest": "返回最新版本",
+  "pg_addToHome": "添加到主屏幕",
+  "pg_removeFromHome": "从主屏幕移除",
+  "pg_addedToHome": "已添加到主屏幕",
+  "pg_removedFromHome": "已从主屏幕移除",
+  "pg_cannotPin": "此手机不允许添加快捷方式"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",

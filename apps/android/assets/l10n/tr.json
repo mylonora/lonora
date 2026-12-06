@@ -1958,7 +1958,12 @@
   "pg_draft": "Düzeltme taslağı",
   "pg_publish": "Düzeltmeyi yayımla",
   "pg_published": "Düzeltme yayımlandı",
-  "pg_backToLatest": "En yeniye dön"
+  "pg_backToLatest": "En yeniye dön",
+  "pg_addToHome": "Ana ekrana ekle",
+  "pg_removeFromHome": "Ana ekrandan kaldır",
+  "pg_addedToHome": "Ana ekrana eklendi",
+  "pg_removedFromHome": "Ana ekrandan kaldırıldı",
+  "pg_cannotPin": "Bu telefon kısayollara izin vermiyor"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",
