@@ -31,6 +31,10 @@
     "packages/security/src/lonora_security/secrets.py": {
       "name": "Secret scrubbing",
       "description": "Finds and replaces a secret's value — in all its encoded forms — anywhere it might appear in text, so secrets never leak out."
+    },
+    "packages/security/src/lonora_security/egress.py": {
+      "name": "Broker host block",
+      "description": "One broker-host policy for every server-side outbound path: broker and trading-venue domains are refused by suffix before any DNS lookup."
     }
   }
 }

@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-06T02:09:02Z",
+  "updatedAt": "2026-12-06T02:12:34Z",
   "tasks": [
+    {
+      "title": "Broker hosts blocked everywhere (4.9)",
+      "request": "Continue the transformation plan: step 4.9, no path around the trading door.",
+      "summary": "Web reads, the browser service, MCP servers, webhooks and every other server-side fetch now refuse broker and trading-venue hosts before resolving them, so only the trading door can reach a broker.",
+      "items": [
+        {
+          "ref": "packages/security/src/lonora_security/egress.py",
+          "change": "added",
+          "note": "Broker-host policy by domain suffix."
+        },
+        {
+          "ref": "packages/security/src/lonora_security/network.py",
+          "change": "changed",
+          "note": "validate_public_url refuses broker hosts."
+        },
+        {
+          "ref": "packages/security/src/lonora_security/public_http.py",
+          "change": "changed",
+          "note": "public_address refuses broker hosts."
+        },
+        {
+          "ref": "tests/test_egress_policy.py",
+          "change": "added",
+          "note": "Egress and relay refusals."
+        }
+      ]
+    },
     {
       "title": "No duplicate orders (4.8)",
       "request": "Continue the transformation plan: step 4.8, duplicate prevention for agent orders.",
