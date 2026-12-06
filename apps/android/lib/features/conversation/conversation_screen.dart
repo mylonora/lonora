@@ -43,6 +43,7 @@ import 'conversation_actions.dart';
 import 'conversation_composer.dart';
 import 'conversation_header.dart';
 import 'conversation_strings.dart';
+import 'blocks/block_message.dart';
 import 'conversation_timeline.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
@@ -575,7 +576,11 @@ class _ConversationScreenState extends State<ConversationScreen>
   Future<void> _runControl(Run run, String control) async {
     if (_busyRuns.contains(run.id)) return;
     setState(() => _busyRuns.add(run.id));
-    final action = ConversationRunControlAction(run.id, control);
+    final action = ConversationRunControlAction(
+      run.id,
+      control,
+      threadId: _threadId,
+    );
     await _store?.dispatchAndWait(action);
     if (!mounted) return;
     setState(() {
@@ -594,7 +599,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     final targets = stopTargets(t.runs.values, _threadId);
     if (targets.isEmpty) return;
     _stopping = true;
-    final action = StopConversationRunsAction([for (final r in targets) r.id]);
+    final action = StopConversationRunsAction([
+      for (final r in targets) r.id,
+    ], threadId: _threadId);
     await _store?.dispatchAndWait(action);
     _stopping = false;
     _toast(action.errorCode);
@@ -1444,7 +1451,8 @@ class _ConversationScreenState extends State<ConversationScreen>
     Message m,
     Map<String, InputRequest> questions,
   ) {
-    if (m.role != 'user' && m.role != 'assistant') return false;
+    if (!m.fromOwner && !m.fromAgent) return false;
+    if (hasOwnBlockViews(m)) return m.blocks.firstOrNull is TextBlock;
     if ((questions[m.id]?.choices.isNotEmpty ?? false)) return false;
     if (m.fromOwner) {
       return !(m.attachmentIds.isNotEmpty &&
@@ -1466,6 +1474,19 @@ class _ConversationScreenState extends State<ConversationScreen>
     required String? taskAgentId,
     VoidCallback? callBack,
   }) {
+    if (hasOwnBlockViews(message)) {
+      return BlockMessage(
+        message: message,
+        threadId: _threadId,
+        artifacts: artifacts,
+        textBubble: (textOnly) => MessageTile(
+          message: textOnly,
+          threadId: _threadId,
+          artifacts: artifacts,
+          joinTop: row.joinTop,
+        ),
+      );
+    }
     if (message.role == 'system') {
       // A voice call's log (server-written): the call row, a tap calls the agent back.
       if (callLog) {

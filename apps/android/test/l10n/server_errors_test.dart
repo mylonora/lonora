@@ -9,6 +9,8 @@ import 'package:lonora/features/trading/trade_text.dart';
 import 'package:lonora/l10n/l10n.dart';
 
 const _codes = [
+  'billing_hold',
+  'card_already_answered',
   'maintenance',
   'task_resume_required',
   'workspace_unavailable',

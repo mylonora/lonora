@@ -1235,6 +1235,18 @@
     "apps/android/lib/state/live_rows.dart": {
       "name": "Live rows",
       "description": "The live row of a working run under protocol 2: thinking, busy with a tool, and the latest progress text."
+    },
+    "apps/android/lib/features/conversation/blocks/blocks_strings.dart": {
+      "name": "Block strings",
+      "description": "Arabic and English words for protocol 2 blocks: approval actions, trade order facts, settle answers, secret asks and the six billing notice sentences."
+    },
+    "apps/android/lib/features/conversation/blocks/ask_card.dart": {
+      "name": "Ask card",
+      "description": "A protocol 2 ask: question with choices, approval (Allow once, Always allow, Deny), trade approval with the order's facts, settle card, or a secret request with a masked sheet. A tap waits for the answered card; a billing hold puts it back with a notice."
+    },
+    "apps/android/lib/features/conversation/blocks/block_message.dart": {
+      "name": "Block message",
+      "description": "Draws a protocol 2 message block by block: text in one bubble, then ask cards, fact cards, files, trade receipts, the billing notice with Top up or Renew, and small rows; hidden and unknown kinds draw nothing."
     }
   }
 }

@@ -4,6 +4,7 @@ import '../features/auth/auth_strings.dart';
 import '../features/cards/cards_strings.dart';
 import '../features/charts/charts_strings.dart';
 import '../features/chats/chats_strings.dart';
+import '../features/conversation/blocks/blocks_strings.dart';
 import '../features/conversation/conversation_strings.dart';
 import '../features/files/files_strings.dart';
 import '../features/lock/lock_strings.dart';
@@ -44,6 +45,7 @@ void registerAllStrings() {
   registerRunningStrings(l10n);
   registerChatsStrings();
   registerConversationStrings(l10n);
+  registerBlockStrings(l10n);
   registerRichStrings(l10n);
   registerCardsStrings(l10n);
   registerAgentStrings(l10n);
