@@ -1,6 +1,53 @@
 {
-  "updatedAt": "2026-12-06T15:54:19Z",
+  "updatedAt": "2026-12-06T16:20:45Z",
   "tasks": [
+    {
+      "title": "Billing hold (5.9)",
+      "request": "Continue the transformation plan: step 5.9, the billing hold.",
+      "summary": "Under v2, a low balance or an ended subscription now puts the installation on a billing hold: no new AI work starts, waiting runs are cancelled with a notice in their thread, Allow on an approval card is refused while Deny still applies, and the hold clears when a sync brings new money or a renewal.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/billing/hold.py",
+          "change": "changed",
+          "note": "set_hold, evaluate_hold, queued-run cancellation and the owner notification record."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/credits/admission.py",
+          "change": "added",
+          "note": "admit_run."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/billing_notice.py",
+          "change": "added",
+          "note": "post_billing_notice and its texts."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "billing admission before the first model call."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/pause.py",
+          "change": "changed",
+          "note": "refused_on_hold for answers during a hold."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/messages.py",
+          "change": "changed",
+          "note": "A message sent during a hold is stored with no run."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "billing_hold_check every minute under v2."
+        },
+        {
+          "ref": "tests/check_billing_hold.py",
+          "change": "added",
+          "note": "Hold checks on Postgres."
+        }
+      ]
+    },
     {
       "title": "Billing sync, payments and API (5.8)",
       "request": "Continue the transformation plan: step 5.8, sync, subscription, payments and API.",

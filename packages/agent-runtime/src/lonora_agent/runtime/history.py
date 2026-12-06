@@ -194,7 +194,9 @@ def to_history(
         if (
             item.role == "system"
             and item.blocks
-            and all(block.get("type") == "billing_notice" for block in item.blocks)
+            and all(
+                block.get("kind", block.get("type")) == "billing_notice" for block in item.blocks
+            )
         ):
             chunks.append((item.id, []))
             continue

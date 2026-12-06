@@ -142,7 +142,7 @@ async def check_adjustments(db: Database) -> None:
     cursor = f"2026-12-06T10:00:01.000Z|{MINUS}"
     site = Site([page(adjustments=adjustments, cursor=cursor)] * 2)
     for _ in range(2):
-        assert (await billing_sync(db, trigger="interval", post=site)).ok
+        assert (await billing_sync(db, trigger="interval", holds=True, post=site)).ok
     assert await balance(db) == 0
     row = await one(
         db, f"SELECT actor, reason FROM ln_credit_entries WHERE source = 'adjust:{PLUS}'"

@@ -129,14 +129,14 @@ async def payments(
     async with db.sessions() as session:
         config = await load_current_config(session)
     payment = await submit_payment(config, body.kind, body.option_id, body.tx)
-    await billing_sync(db, trigger="on_demand")
+    await billing_sync(db, trigger="on_demand", holds=True)
     return {"payment": _payment(payment)}
 
 
 @router.post("/billing/refresh")
 async def refresh(request: Request, owner: OwnerIdentity = Depends(require_owner)) -> Any:
     db = runtime(request).db
-    result = await billing_sync(db, trigger="on_demand")
+    result = await billing_sync(db, trigger="on_demand", holds=True)
     async with db.sessions() as session:
         state = await billing_state(session)
     if result.ok:
