@@ -63,7 +63,7 @@ async def lock_account(session: AsyncSession) -> Any:
     return (
         await session.execute(
             text(
-                """SELECT balance_micros, held_micros, hold_reason
+                """SELECT balance_micros, held_micros, hold_reason, config_version
                 FROM ln_credit_accounts WHERE id = 'customer' FOR UPDATE"""
             )
         )

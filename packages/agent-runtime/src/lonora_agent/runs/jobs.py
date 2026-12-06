@@ -79,6 +79,19 @@ async def record_marker(session: AsyncSession, key: str, result: Mapping[str, An
     )
 
 
+async def run_periodic(job: PeriodicJob, stop: asyncio.Event) -> None:
+    """Run now, then every ``job.seconds`` until stopped; a failure waits for the next turn."""
+    while not stop.is_set():
+        try:
+            await job.run()
+        except Exception as error:  # noqa: BLE001 - the next interval tries again
+            log.error("periodic_job_failed name=%s error_type=%s", job.name, type(error).__name__)
+        try:
+            await asyncio.wait_for(stop.wait(), job.seconds)
+        except TimeoutError:
+            pass
+
+
 _PENDING = """key LIKE 'job:%' AND result->>'state' IN ('queued', 'running')"""
 
 
@@ -102,7 +115,7 @@ class JobRunner:
         self._tasks: set[asyncio.Task[None]] = set()
 
     async def serve(self, stop: asyncio.Event) -> None:
-        loops = [asyncio.create_task(self._every(job, stop)) for job in self._periodic]
+        loops = [asyncio.create_task(run_periodic(job, stop)) for job in self._periodic]
         try:
             await self._listen(stop)
         finally:
@@ -144,19 +157,6 @@ class JobRunner:
                 log.warning("job_listener_failed error_type=%s", type(error).__name__)
             try:
                 await asyncio.wait_for(stop.wait(), JOB_SCAN_S)
-            except TimeoutError:
-                pass
-
-    async def _every(self, job: PeriodicJob, stop: asyncio.Event) -> None:
-        while not stop.is_set():
-            try:
-                await job.run()
-            except Exception as error:  # noqa: BLE001 - the next interval tries again
-                log.error(
-                    "periodic_job_failed name=%s error_type=%s", job.name, type(error).__name__
-                )
-            try:
-                await asyncio.wait_for(stop.wait(), job.seconds)
             except TimeoutError:
                 pass
 

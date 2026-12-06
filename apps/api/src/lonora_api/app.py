@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from lonora_core.user_error import LonoraError
 
 from .chart_renderer import install_chart_renderer
-from .env import Settings, get_settings
+from .env import Settings, get_settings, refuse_unsafe_billing
 from .errors import install_errors
 from .health import router as health_router
 from .health import watch_gateway
@@ -79,10 +79,16 @@ ROUTES = (
     "webhook",
     "events",
 )
+# Customers connect no provider and pick no model under v2: billing replaces these (07 §4.15).
+V1_ONLY_ROUTES = frozenset(
+    {"agent_models", "providers", "model_router", "usage", "chatgpt_sign_in"}
+)
+V2_ROUTES = ("billing",)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     configuration = settings or get_settings()
+    refuse_unsafe_billing(configuration)
     rt = ApiRuntime.create(configuration)
 
     @asynccontextmanager
@@ -126,7 +132,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     install_errors(app)
     app.include_router(health_router)
-    for name in ROUTES:
+    v2 = configuration.engine == "v2"
+    names = [n for n in ROUTES if not (v2 and n in V1_ONLY_ROUTES)] + list(V2_ROUTES if v2 else ())
+    for name in names:
         module = importlib.import_module("lonora_api.routes." + name)
         app.include_router(module.router, prefix="/api")
     for name in ["events", "market", "voice"]:

@@ -1,5 +1,6 @@
 """Cold offline encoding setup precedes conversation readiness."""
 
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -22,7 +23,7 @@ async def test_tokenizer_setup_finishes_before_the_gateway_accepts_work(
         assert warmed == ["cl100k_base", "o200k_base"]
 
     db = SimpleNamespace(close=AsyncMock())
-    gateway = SimpleNamespace(serve=serve, request_stop=lambda: None)
+    gateway = SimpleNamespace(serve=serve, request_stop=lambda: None, stop=asyncio.Event())
 
     def ignore(_value: object) -> None:
         return None
@@ -31,7 +32,11 @@ async def test_tokenizer_setup_finishes_before_the_gateway_accepts_work(
         return db, gateway
 
     monkeypatch.setattr(
-        main, "get_settings", lambda: SimpleNamespace(log_level="WARNING", engine="v1")
+        main,
+        "get_settings",
+        lambda: SimpleNamespace(
+            log_level="WARNING", engine="v1", billing="credits", dev_billing_config=None, env=None
+        ),
     )
     monkeypatch.setattr(main, "configure_logging", ignore)
     monkeypatch.setattr(main, "install_signals", ignore)
