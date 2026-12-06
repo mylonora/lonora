@@ -116,6 +116,15 @@ async def record_effect(
     return EffectRow(*row)
 
 
+async def find_effect(session: AsyncSession, key: str) -> EffectRow | None:
+    row = (
+        await session.execute(
+            text(f"SELECT {_FIELDS} FROM ln_external_effects WHERE key = :key"), {"key": key}
+        )
+    ).one_or_none()
+    return None if row is None else EffectRow(*row)
+
+
 _LEASE_HELD = """EXISTS (SELECT 1 FROM ln_runs r WHERE r.id = ln_external_effects.run_id
     AND r.status = 'running' AND r.lease_owner = :owner AND r.lease_fence = :fence
     AND r.lease_expires_at > now())"""
@@ -166,6 +175,14 @@ async def approve(session: AsyncSession, effect_id: str) -> bool:
         {"id": effect_id},
     )
     return approved is not None
+
+
+async def show_card(session: AsyncSession, effect_id: str, message_id: str) -> None:
+    await session.execute(
+        text("""UPDATE ln_external_effects SET approval_message_id = :message, updated_at = now()
+                WHERE id = :id AND state = 'intended'"""),
+        dict(id=effect_id, message=message_id),
+    )
 
 
 async def deny(

@@ -1,6 +1,43 @@
 {
-  "updatedAt": "2026-12-06T00:58:36Z",
+  "updatedAt": "2026-12-06T01:14:18Z",
   "tasks": [
+    {
+      "title": "Approval cards for agent actions (4.4)",
+      "request": "Continue the transformation plan: step 4.4, approval cards as ask blocks with an answer endpoint, unattended expiry and an always-allow rule.",
+      "summary": "An action that needs you now pauses the agent behind a card. Allow runs it once, Always allow also saves a rule, Deny tells the agent not to retry, and an unattended card is denied after 30 minutes.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/cards.py",
+          "change": "added",
+          "note": "Card text, actions and the unattended expiry setting."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/gate.py",
+          "change": "changed",
+          "note": "gate_tool_call decides one call from the mode, rules and checker."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/tool_execution.py",
+          "change": "changed",
+          "note": "Only a new call is gated; a card pauses the run on its intended effect."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/pause.py",
+          "change": "changed",
+          "note": "Cards record their message, schedule expiry, and answers approve, save a rule or deny."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "Reads the run's approval settings for each call and runs the expiry job."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "changed",
+          "note": "POST /threads/{id}/answer answers a v2 run's pending ask or card."
+        }
+      ]
+    },
     {
       "title": "Record every consequential action in the effect ledger",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 4.3",

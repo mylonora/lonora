@@ -125,7 +125,7 @@ class ToolEvent(ModelMessageContract):
 
 
 class AskChoice(ModelMessageContract):
-    id: str = Field(pattern=r"^choice-[0-9]+$")
+    id: str = Field(pattern=r"^(choice-[0-9]+|allow|always|deny)$")
     label: str
 
 
@@ -135,6 +135,7 @@ class AskEvent(ModelMessageContract):
     text: str
     detail: str | None = None
     actions: list[AskChoice] = Field(default_factory=list[AskChoice])
+    approval_effect_id: str | None = None
 
 
 class TakeoverEvent(ModelMessageContract):

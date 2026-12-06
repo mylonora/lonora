@@ -203,7 +203,20 @@ class ToolHost:
         value = await dispatch(
             tool.name, args, execution_id, ToolRoute(tool.connector, via_use_tool), update
         )
-        return value if isinstance(value, ToolOutcome) else ToolOutcome(value)
+        if not isinstance(value, ToolOutcome):
+            return ToolOutcome(value)
+        if value.ask is not None:
+            redact = self.results.redact
+            detail = value.ask.detail
+            self._emit(
+                value.ask.model_copy(
+                    update={
+                        "text": redact(value.ask.text),
+                        "detail": None if detail is None else redact(detail),
+                    }
+                )
+            )
+        return value
 
     def settle(self, tool: ConnectorTool, outcome: ToolOutcome) -> AgentToolResult:
         self.paused |= outcome.paused

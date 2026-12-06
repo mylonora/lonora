@@ -70,7 +70,7 @@
     },
     "apps/api/src/lonora_api/routes/threads.py": {
       "name": "Conversations",
-      "description": "Lists, opens, creates and deletes conversations, reads the inbox, marks threads read, sets per-chat options such as web search, and clears a conversation's history for the owner."
+      "description": "Lists, opens, creates and deletes conversations, reads the inbox, marks threads read, sets per-chat options such as web search, clears a conversation's history, and answers a run's pending question or approval card for the owner."
     },
     "apps/api/src/lonora_api/routes/tickets.py": {
       "name": "Tickets",

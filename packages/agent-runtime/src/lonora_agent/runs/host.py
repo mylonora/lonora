@@ -2,25 +2,66 @@
 the Worker also scans the lanes and recovers what any process left behind (02 §2.1)."""
 
 import asyncio
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from lonora_bus.signals import PostgresSignals
 from lonora_contracts.agent_errors import AccountModelError
+from lonora_contracts.agent_runtime import ConnectorTool
 from lonora_db.client import Database
 from lonora_security.envelope import RecordCipher
 
+from ..approvals.checker import ApprovalChecker
+from ..approvals.gate import GateDecision, RunApproval, gate_tool_call
+from ..approvals.rules import (
+    RunTaint,
+    effective_rules,
+    effective_target,
+    load_preference,
+    mode_from_preference,
+    run_starts_tainted,
+    tool_result_taints_run,
+)
+from ..engine.tools import ToolArgs
 from ..models.providers.registry import ProviderRegistry
 from ..runtime.pi_runtime import PiAgentRuntime
-from ..runtime.port import AgentRunRequest, AgentRuntime
+from ..runtime.port import AgentRunRequest, AgentRuntime, ToolAudit
 from .claim import Claim
-from .executor import PrepareRun, RunExecutor
+from .executor import AuthorizeRun, PrepareRun, RunExecutor
+from .pause import expire_approval_card
 from .recovery import RunStarter, reconcile_runs, watch_ready_runs
+from .service import start_after_commit
+from .tool_execution import Authorize
 
 
 async def model_not_configured(claim: Claim) -> AgentRunRequest:
     # Run assembly arrives with the system prompt (5.1) and the billing config (5.x).
     raise AccountModelError("No model is configured for this installation")
+
+
+def approval_gate(db: Database, checker: ApprovalChecker | None = None) -> AuthorizeRun:
+    """Read the run's mode and rules at each call, so a rule saved by a card applies at once."""
+
+    def bind(claim: Claim, completed: Sequence[ToolAudit]) -> Authorize:
+        run = claim.run
+
+        async def authorize(tool: ConnectorTool, args: ToolArgs) -> GateDecision:
+            async with db.sessions.begin() as session:
+                target = await effective_target(session, user_id=run.user_id, space_id=run.space_id)
+                mode = mode_from_preference(await load_preference(session, target))
+                rules = await effective_rules(session, target)
+            marked = run_starts_tainted(run.trigger, run.client_nonce) or any(
+                tool_result_taints_run(audit.name) for audit in completed
+            )
+            taint = RunTaint(marked=marked, attempt_number=claim.attempt_number)
+            approval = RunApproval(mode, rules, run.trigger, taint, run.prompt, checker=checker)
+            return await gate_tool_call(approval, tool, args)
+
+        return authorize
+
+    return bind
 
 
 @dataclass
@@ -31,6 +72,19 @@ class RunHost:
 
     async def start_local(self, run_id: str, wake_at: datetime | None = None) -> bool:
         return await self.starter.start(run_id, wake_at)
+
+    async def expire_approval(self, payload: Mapping[str, Any]) -> None:
+        """Job `approval_expire`: deny an unattended card nobody answered, then wake the run."""
+        async with self.db.sessions.begin() as session:
+            run_id = await expire_approval_card(
+                session,
+                run_id=payload["run_id"],
+                message_id=payload["message_id"],
+                effect_id=payload["effect_id"],
+            )
+        if run_id is not None:
+            async with self.db.sessions() as session:
+                await start_after_commit(session, run_id, start_local=self.start_local)
 
     async def serve(self, signals: PostgresSignals, stop: asyncio.Event) -> None:
         """Worker only: pick up runs no API process started and recover abandoned ones."""
@@ -68,6 +122,7 @@ def create_run_host(
         worker_id=worker_id,
         prepare=prepare,
         start_local=start_local,
+        authorize=approval_gate(db),
     )
     starter = RunStarter(db, executor.execute)
     return RunHost(db, starter, registry)

@@ -1,14 +1,18 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
+from lonora_agent.runs.pause import answer_run
+from lonora_agent.runs.service import start_after_commit
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import ThreadCreate, ThreadOptions
+from lonora_contracts.runs import AskAnswer
 from lonora_contracts.thread_prefs import (
     ReadCursor,
     ThreadPrefsBulkUpdate,
     ThreadPrefsUpdate,
     ThreadSettings,
 )
+from lonora_core.user_error import LonoraError
 from lonora_db.authority_lock import authority_lock
 from lonora_db.inbox import inbox_projection
 from lonora_db.management_task import ensure_management_task
@@ -30,6 +34,7 @@ from lonora_db.threads import (
     thread_data,
 )
 from lonora_db.transactions import owned_thread
+from lonora_security.envelope import RecordCipher
 
 from ..middleware.auth import require_owner, runtime
 
@@ -125,6 +130,30 @@ async def delete(
         for agent_id in handover:
             await ensure_management_task(session, owner.id, agent_id)
     return {"deleted": True}
+
+
+@router.post("/{thread_id}/answer")
+async def answer_ask(
+    thread_id: str, body: AskAnswer, request: Request, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, str]:
+    """Answer a v2 run's pending ask; approval cards take `allow`, `always` or `deny`."""
+    rt = runtime(request)
+    if rt.settings.engine != "v2":
+        raise LonoraError("run_not_found", 404)
+    cipher = RecordCipher(rt.settings.encryption_key.get_secret_value())
+    async with rt.db.sessions() as session:
+        async with session.begin():
+            run_id = await answer_run(
+                session,
+                thread_id=thread_id,
+                run_id=body.run_id,
+                message_id=body.message_id,
+                user_id=owner.id,
+                answer=body.answer,
+                cipher=cipher,
+            )
+        await start_after_commit(session, run_id)
+    return {"run_id": run_id}
 
 
 @router.put("/{thread_id}/options")

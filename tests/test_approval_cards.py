@@ -1,0 +1,68 @@
+import asyncio
+
+from lonora_agent.approvals.cards import (
+    UNATTENDED_EXPIRE_DEFAULT_MS,
+    approval_ask,
+    unattended_expire_after_ms,
+)
+from lonora_agent.approvals.checker import AutoReviewRequest, Verdict, VerdictDecision
+from lonora_agent.approvals.gate import AskApproval, RunApproval, gate_tool_call
+from lonora_agent.approvals.rules import Rule, RunTaint
+from lonora_agent.engine.tools import AgentToolResult
+from lonora_contracts.agent_runtime import ConnectorTool
+
+SEND = ConnectorTool(
+    name="send_note",
+    label="Send note",
+    connector="fixture",
+    category="tests",
+    execution_mode="sequential",
+    parameters={"type": "object"},
+    description="Send a note",
+    consequential=True,
+    mutates_money=False,
+)
+
+
+class Checker:
+    def __init__(self, decision: VerdictDecision) -> None:
+        self.decision: VerdictDecision = decision
+        self.seen: list[AutoReviewRequest] = []
+
+    async def review(self, request: AutoReviewRequest) -> Verdict:
+        self.seen.append(request)
+        return Verdict(self.decision, "Sends outside the task.", "fixture")
+
+
+def gate(approval: RunApproval, args: dict[str, object] | None = None) -> object:
+    return asyncio.run(gate_tool_call(approval, SEND, args or {"to": "dana"}))
+
+
+def test_expiry_setting_falls_back_outside_its_range() -> None:
+    assert unattended_expire_after_ms("120000") == 120_000
+    for raw in ("", "abc", "59999", str(31 * 24 * 3600 * 1000)):
+        assert unattended_expire_after_ms(raw) == UNATTENDED_EXPIRE_DEFAULT_MS
+
+
+def test_once_only_cards_offer_no_standing_approval() -> None:
+    card = approval_ask("call", "effect", SEND, {"to": "dana", "token": "x"}, AskApproval(True))
+    assert [action.id for action in card.actions] == ["allow", "deny"]
+    assert card.approval_effect_id == "effect" and '"x"' not in (card.detail or "")
+
+
+def test_gate_decisions() -> None:
+    taint = RunTaint()
+    denied = gate(RunApproval("ask", [Rule("deny", "tool", "send_note")], "user", taint))
+    assert isinstance(denied, AgentToolResult) and denied.is_error
+    assert gate(RunApproval("ask", [], "user", taint)) == AskApproval(False)
+    assert gate(RunApproval("never", [], "user", taint)) == "mode"
+    steered = gate(RunApproval("never", [], "user", RunTaint(marked=True)))
+    assert isinstance(steered, AgentToolResult)
+    allowed = [Rule("always_allow", "tool", "send_note")]
+    assert gate(RunApproval("ask", allowed, "user", taint)) == "rule"
+    passing = Checker("pass")
+    assert gate(RunApproval("auto", [], "user", taint, checker=passing)) == "checker"
+    assert passing.seen[0].args == {"to": "dana"}
+    asking = Checker("ask")
+    decision = gate(RunApproval("auto", [], "user", taint, checker=asking))
+    assert decision == AskApproval(False, "Sends outside the task.")

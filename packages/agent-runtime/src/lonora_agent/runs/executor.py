@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -76,7 +76,7 @@ MAX_REPLY_CHARS = 100_000
 PrepareRun = Callable[[Claim], Awaitable[AgentRunRequest]]
 AdmitRun = Callable[[RunRecord], Awaitable[None]]
 RecordUsage = Callable[[Claim, UsageEvent], Awaitable[None]]
-AuthorizeRun = Callable[[Claim], Authorize]
+AuthorizeRun = Callable[[Claim, Sequence[ToolAudit]], Authorize]
 
 
 @dataclass
@@ -348,7 +348,7 @@ class RunExecutor:
         request = bind_tool_execution(
             request,
             before_dispatch=before_dispatch,
-            authorize=self._authorize(claim) if self._authorize else None,
+            authorize=self._authorize(claim, turn.audit) if self._authorize else None,
             ledger=EffectLedger(self._db, claim.lease, run.space_id),
         )
         return request.model_copy(
