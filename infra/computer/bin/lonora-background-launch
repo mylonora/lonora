@@ -1,0 +1,29 @@
+#!/bin/bash
+# Run one shell command for a run: stream its output until it ends or the deadline passes.
+# A command still running at the deadline keeps running in the background with a marker
+# (/tmp/lonora-background-<run>-<id>) that holds its process group and keeps the computer
+# awake; exit status 125 says it was handed off. Usage: <run> <id> <deadline seconds> <command>
+set -u
+run=$1 id=$2 deadline=$3 command=$4
+marker="/tmp/lonora-background-$run-$id"
+mkdir -p /tmp/lonora-output
+out="/tmp/lonora-output/$run-$id.log"
+: >"$out"
+(
+  setsid bash -lc "$command" </dev/null >>"$out" 2>&1 &
+  child=$!
+  echo "$child" >"$marker"
+  wait "$child"
+  echo $? >"$out.exit"
+  rm -f "$marker"
+) &
+wrapper=$!
+timeout "$deadline" tail -n +1 -s 0.2 -f --pid="$wrapper" "$out"
+if kill -0 "$wrapper" 2>/dev/null; then
+  echo "[lonora: still running in the background; output continues in $out]"
+  exit 125
+fi
+wait "$wrapper" 2>/dev/null
+code=$(cat "$out.exit" 2>/dev/null || echo 1)
+rm -f "$out" "$out.exit"
+exit "$code"

@@ -15,6 +15,30 @@
     "infra/compose/lonora-controls.sh": {
       "name": "Update controls",
       "description": "The owner-controlled `lonora update` command for a running server."
+    },
+    "infra/computer/Dockerfile": {
+      "name": "Agent computer image",
+      "description": "The image each agent's computer runs: a small desktop with a browser, a terminal, Python and Node, run as an ordinary user with no Lonora secret."
+    },
+    "infra/computer/netguard.Dockerfile": {
+      "name": "Computer guard image",
+      "description": "The small image of each computer's network guard, which keeps the computer away from private addresses, Lonora and brokers."
+    },
+    "infra/computer/bin/lonora-desktop": {
+      "name": "Computer desktop start",
+      "description": "Starts the computer's screen and window manager when the computer boots."
+    },
+    "infra/computer/bin/lonora-control": {
+      "name": "Computer screen controls",
+      "description": "Takes screenshots and runs mouse and keyboard actions, and opens files, pages and apps, on the computer's screen."
+    },
+    "infra/computer/bin/lonora-background-launch": {
+      "name": "Long command hand-off",
+      "description": "Runs a command and, if it is still going when the time runs out, leaves it running in the background with its output in a file."
+    },
+    "infra/computer/bin/lonora-background-cancel": {
+      "name": "Stop a run's background work",
+      "description": "Stops everything a cancelled run left running on the computer."
     }
   }
 }

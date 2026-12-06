@@ -1,6 +1,7 @@
-"""Prove the computer lifecycle on PostgreSQL (09 §5): lazy start, one boot under concurrent
-callers, the fenced execution lease, idle sleep with home checkpoints, one automatic
-recovery, quarantine and replacement. The supervisor is a recorded stand-in."""
+"""Prove the computer lifecycle on PostgreSQL (09 §5–§7): lazy start, one boot under
+concurrent callers, the fenced execution lease, idle sleep with home checkpoints, one automatic
+recovery, quarantine and replacement, stuck-state recovery, run-cancel stopping the run's work,
+and the computer tools. The supervisor is a recorded stand-in."""
 
 import asyncio
 import tempfile
@@ -29,11 +30,17 @@ from lonora_agent.computer.service import (
     LazyComputer,
     RunRef,
 )
+from lonora_agent.engine.tools import AgentToolResult
+from lonora_agent.runs.claim import cancel_run_locked, load_run
+from lonora_agent.tools.computer_tools import RunComputer, computer_handlers
+from lonora_agent.tools.run import ToolRun
+from lonora_contracts.agent_messages import TextContent
 from lonora_db.client import Database
 from sqlalchemy import text
 
 COMPUTER = "computer-1"
 HOME = b"home archive bytes" * 5000
+SCREEN = {"image": "c2NyZWVu", "mime": "image/png", "width": 1, "height": 1}
 
 
 class RecordedSupervisor(SupervisorClient):
@@ -45,6 +52,7 @@ class RecordedSupervisor(SupervisorClient):
         self.markers: list[str] = []  # background markers the next execs report
         self.restored = b""
         self.race = False
+        self.shell: list[Any] = []  # the events the next shell command reports
 
     async def provision(self, **values: Any) -> dict[str, Any]:
         self.calls.append("provision")
@@ -55,9 +63,29 @@ class RecordedSupervisor(SupervisorClient):
 
     async def exec(self, computer_id: str, argv: list[str], **values: Any) -> AsyncIterator[Any]:
         self.calls.append("exec")
+        if self.shell:
+            for event in self.shell:
+                yield event
+            self.shell = []
+            return
         marker = self.markers.pop(0) if self.markers else ""
         yield {"type": "stdout", "data": marker}
         yield {"type": "exit", "code": 0}
+
+    async def act(self, computer_id: str, body: Mapping[str, Any], **values: Any) -> dict[str, Any]:
+        self.calls.append("act")
+        return {"done": len(body["actions"]), "observation": SCREEN}
+
+    async def observe(self, computer_id: str, **values: Any) -> dict[str, Any]:
+        self.calls.append("observe")
+        return SCREEN
+
+    async def read(self, path: str, **values: Any) -> dict[str, Any] | bytes:
+        self.calls.append("read_home" if values.get("agent_id") else "read")
+        return b"line one\nline two\n"
+
+    async def cancel_run_work(self, computer_id: str, run_id: str) -> None:
+        self.calls.append(f"cancel:{run_id}")
 
     async def stop(self, computer_id: str) -> None:
         self.calls.append("stop")
@@ -261,6 +289,81 @@ async def check_replace(service: ComputerService, homes: AgentHomes) -> None:
     assert (await state(db))["revision"] == "9"
 
 
+async def check_stuck(service: ComputerService) -> None:
+    db, recorded = service.db, service.client
+    assert isinstance(recorded, RecordedSupervisor)
+    async with db.sessions.begin() as session:
+        await session.execute(
+            text("UPDATE ln_computers SET state = 'booting', state_since = now()")
+        )
+    assert await service.recover_stuck() == [], "a boot in progress is left alone"
+    async with db.sessions.begin() as session:
+        await session.execute(
+            text("UPDATE ln_computers SET state_since = now() - interval '11 minutes'")
+        )
+    assert await service.recover_stuck() == [COMPUTER]
+    current = await state(db)
+    assert (current["state"], current["error"]) == ("error", "boot_interrupted")
+    await set_state(db, "suspending")
+    async with db.sessions.begin() as session:
+        await session.execute(text("UPDATE ln_computers SET state_since = NULL"))
+    before = recorded.calls.count("stop")
+    assert await service.recover_stuck() == [COMPUTER]
+    assert (await state(db))["state"] == "stopped"
+    assert recorded.calls.count("stop") == before + 1, "the container cannot outlive the sleep"
+
+
+def said(result: AgentToolResult) -> str:
+    return "".join(part.text for part in result.content if isinstance(part, TextContent))
+
+
+async def check_tools(service: ComputerService, run: RunRef) -> None:
+    db, recorded = service.db, service.client
+    assert isinstance(recorded, RecordedSupervisor)
+    async with db.sessions.begin() as session:
+        await session.execute(text("DELETE FROM ln_computer_execution_leases"))
+    await set_state(db, "suspended")
+    computer = RunComputer(service, LazyComputer(service, AGENT, run))
+    tools = computer_handlers(computer)
+    tool_run = ToolRun(db, run.run_id, AGENT, "space", None, helper=False)
+    read = await tools["read_file"](tool_run, {"path": "notes.txt", "offset": 2})
+    assert recorded.calls[-1] == "read_home", "a sleeping computer's home is read in place"
+    assert "line two" in said(read) and "line one" not in said(read)
+    recorded.shell = [
+        {"type": "stdout", "data": "building\n"},
+        {"type": "stdout", "data": "[lonora: still running in the background; output "},
+        {"type": "stdout", "data": "continues in /tmp/lonora-output/r-1.log]\n"},
+        {"type": "exit", "code": 125},
+    ]
+    handed = await tools["shell"](tool_run, {"command": "make"})
+    assert '"running_in_background"' in said(handed), handed.content
+    assert "/tmp/lonora-output/r-1.log" in said(handed)
+    assert (await state(db))["state"] == "running", "a shell command starts the computer"
+    act = {"actions": [{"kind": "click", "x": 1, "y": 1}]}
+    for _ in range(2):
+        acted = await tools["computer_act"](tool_run, act)
+        assert not acted.is_error, said(acted)
+    refused = await tools["computer_act"](tool_run, act)
+    assert refused.is_error, "the same act on an unchanged screen is refused the third time"
+    assert not (await tools["computer_observe"](tool_run, {})).is_error
+    assert not (await tools["computer_act"](tool_run, act)).is_error, "a fresh look resets it"
+
+
+async def check_cancel_stops_work(db: Database, run: RunRef) -> None:
+    async with db.sessions.begin() as session:
+        record = await load_run(session, run.run_id)
+        assert record is not None
+        assert await cancel_run_locked(session, run=record, reason="owner_stop")
+        jobs = await session.execute(
+            text("""SELECT result->>'kind', result->'payload' FROM ln_effect_receipts
+                WHERE result->>'kind' = 'computer_cancel_run_work'""")
+        )
+        rows = [(kind, dict(payload)) for kind, payload in jobs]
+    assert rows == [
+        ("computer_cancel_run_work", {"computer_id": COMPUTER, "run_id": run.run_id})
+    ], rows
+
+
 async def main() -> None:
     db = Database.connect(test_settings().database_url)
     try:
@@ -279,7 +382,13 @@ async def main() -> None:
             await check_idle_sleep(service, store)
             await check_recovery(service)
             await check_replace(service, homes)
-        print("PASS v2 computer lazy start, lease, idle sleep, recovery, quarantine and homes")
+            await check_stuck(service)
+            await check_tools(service, run)
+            await check_cancel_stops_work(db, run)
+        print(
+            "PASS v2 computer lazy start, lease, idle sleep, recovery, quarantine, homes, "
+            "stuck states, run-cancel and the computer tools"
+        )
     finally:
         await db.close()
 

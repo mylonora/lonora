@@ -18,6 +18,8 @@ from .leases import LIVE_LEASE, acquire_lease
 
 RECOVERY_LIMIT = 3
 BOOT_WAIT_SECONDS = 120.0
+# A computer left booting or suspending this long lost the process that was moving it.
+STUCK_AFTER = "10 minutes"
 BACKGROUND_MARKERS = "/tmp/lonora-background-"
 
 
@@ -67,6 +69,20 @@ class ComputerService:
             ).first()
         return None if row is None else ComputerRef(row[0], row[1], row[2])
 
+    async def sleeping_state(self, agent_id: str) -> str | None:
+        """The state of the agent's computer when its home can be read without starting it."""
+        async with self.db.sessions() as session:
+            return await session.scalar(
+                text("""SELECT state FROM ln_computers WHERE agent_id = :agent AND kind = 'docker'
+                    AND state IN ('stopped','suspended') AND NOT restore_pending"""),
+                {"agent": agent_id},
+            )
+
+    async def cancel_run_work(self, computer_id: str, run_id: str) -> None:
+        """Stop what a cancelled run left running in the background (its markers)."""
+        if await self._state(computer_id) == "running":
+            await self.client.cancel_run_work(computer_id, run_id)
+
     async def _set(self, computer_id: str, sql: str, **values: object) -> str | None:
         async with self.db.sessions.begin() as session:
             return await session.scalar(
@@ -96,7 +112,8 @@ class ComputerService:
                     return
                 async with self.db.sessions.begin() as session:
                     restore = await session.scalar(
-                        text("""UPDATE ln_computers SET state = 'booting', error = NULL
+                        text("""UPDATE ln_computers SET state = 'booting', error = NULL,
+                                state_since = now()
                             WHERE id = :id AND state IN ('stopped','suspended','error')
                             RETURNING restore_pending"""),
                         {"id": computer.computer_id},
@@ -213,7 +230,8 @@ class ComputerService:
             return "held"
         claimed = await self._set(
             computer_id,
-            f"state = 'suspending' WHERE c.id = :id AND c.state = 'running' AND NOT {LIVE_LEASE}",
+            f"""state = 'suspending', state_since = now()
+            WHERE c.id = :id AND c.state = 'running' AND NOT {LIVE_LEASE}""",
         )
         if claimed is None:
             return "held"
@@ -230,6 +248,29 @@ class ComputerService:
             raise
         await self._set(computer_id, "state = 'suspended', running_since = NULL WHERE c.id = :id")
         return "suspended"
+
+    async def recover_stuck(self) -> list[str]:
+        """Computers whose boot or sleep lost its process: a boot ends in error, so the next
+        run boots again; a sleep ends stopped (the home stays on the host) after one more
+        stop, so the container cannot outlive it."""
+        stale = f"(state_since IS NULL OR state_since < now() - interval '{STUCK_AFTER}')"
+        async with self.db.sessions.begin() as session:
+            booting = await session.scalars(
+                text(f"""UPDATE ln_computers SET state = 'error', error = 'boot_interrupted',
+                        state_since = now() WHERE state = 'booting' AND {stale} RETURNING id""")
+            )
+            failed = list(booting)
+            suspending = await session.scalars(
+                text(f"""UPDATE ln_computers SET state = 'stopped', running_since = NULL,
+                        state_since = now() WHERE state = 'suspending' AND {stale} RETURNING id""")
+            )
+            stopped = list(suspending)
+        for computer_id in stopped:
+            try:
+                await self.client.stop(computer_id)
+            except SupervisorError:
+                pass  # a stopped computer boots again over its home either way
+        return failed + stopped
 
     async def replace(self, computer_id: str, mode: Literal["recover", "reset"]) -> None:
         """The owner's way out of error or quarantine: a fresh computer that restores the

@@ -28,6 +28,7 @@ from ..autonomy import tools as routine_tools
 from ..autonomy.check_in import CHECK_IN_SAFE_TOOLS, check_in_tool_allowed, is_check_in
 from ..autonomy.routines import fleet_management
 from ..autonomy.run_context import routine_turn
+from ..computer.service import ComputerService, LazyComputer, RunRef
 from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
 from ..memory import tool_definitions as memory_tools
 from ..memory.context import load_agent_memory_context
@@ -37,7 +38,7 @@ from ..models.billing.hold import dev_unmetered
 from ..models.config import load_current_config
 from ..models.credits.meter import CreditMeter
 from ..models.resolution import resolve_run_model
-from ..prompts import tools_prompt
+from ..prompts import computer_prompt, tools_prompt
 from ..prompts.agents_prompt import (
     render_agent_directory,
     render_agent_group_directory,
@@ -58,6 +59,13 @@ from ..skills.tools import skill_read
 from ..tools import secrets as secret_tools
 from ..tools.builtin.trading import CONNECTOR as TRADING
 from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
+from ..tools.computer_tools import (
+    FILE_TOOLS,
+    SCREEN_TOOLS,
+    RunComputer,
+    computer_handlers,
+    shell_timeout_ms,
+)
 from ..tools.connections import CONNECT_APP, connect_app
 from ..tools.mcp.connector import CONNECTOR as MCP
 from ..tools.mcp.connector import McpConnector, McpRunTools
@@ -312,6 +320,8 @@ class RunAssembly:
     secrets: SecretBox | None = None
     # The agent's MCP servers, discovered once per run (09 §2).
     mcp: McpConnector | None = None
+    # The agents' computers; without it no computer tool is offered (09 §§5–7).
+    computers: ComputerService | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -426,6 +436,28 @@ class RunAssembly:
                 **mcp_server_handlers(self.secrets),
             },
         )
+        computer = (
+            None
+            if self.computers is None or check_in
+            else await self.computers.computer_for(run.agent_id)
+        )
+        sees_images = "image" in model.input
+        computer_unavailable: dict[str, str] = {}
+        if computer is not None and self.computers is not None:
+            handlers = computer_handlers(
+                RunComputer(
+                    self.computers,
+                    LazyComputer(self.computers, run.agent_id, RunRef(run.id, claim.lease.fence)),
+                    env=secret_values,
+                    timeout_ms=shell_timeout_ms(),
+                )
+            )
+            for tool in FILE_TOOLS + (SCREEN_TOOLS if sees_images else ()):
+                tools[tool.name] = (tool, handlers[tool.name])
+            if not sees_images:
+                computer_unavailable = {
+                    tool.name: computer_prompt.MODEL_CANNOT_SEE for tool in SCREEN_TOOLS
+                }
         directory = "\n\n".join(
             part
             for part in (
@@ -444,6 +476,22 @@ class RunAssembly:
                 agent_description=agent.description or "",
                 agent_instructions=agent.instructions or "",
                 offered_builtins=frozenset(tools),
+                computer_instruction=""
+                if computer is None
+                else " ".join(
+                    (
+                        computer_prompt.COMPUTER_USE_INSTRUCTION,
+                        computer_prompt.GRAPHICAL_COMPUTER_INSTRUCTION
+                        if sees_images
+                        else computer_prompt.SANDBOX_COMPUTER_INSTRUCTION,
+                    )
+                ),
+                workspace_instruction=""
+                if computer is None
+                else computer_prompt.PRIVATE_WORKSPACE_INSTRUCTION,
+                agent_environment_instruction=None
+                if computer is None
+                else computer_prompt.agent_environment_instruction(list(secret_values)),
                 history_retrieval_enabled=True,
                 history_my_chats=my_chats,
                 skills_line=format_skills_catalog_instruction(
@@ -507,6 +555,7 @@ class RunAssembly:
                     check_in=check_in,
                 ),
                 **(mcp.unavailable if mcp else {}),
+                **computer_unavailable,
             },
             catalog_labels={MCP: "Connectors"},
         )

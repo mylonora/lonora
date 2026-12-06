@@ -99,6 +99,10 @@
     "packages/db/migrations/versions/0218_mcp_tools_hash.py": {
       "name": "MCP tools hash",
       "description": "Adds ln_mcp_servers.tools_sha256, the hash of the last discovered tool schemas; a change bumps the server's revision."
+    },
+    "packages/db/migrations/versions/0219_computer_state_since.py": {
+      "name": "Computer state time",
+      "description": "Records when each computer entered its current state, so one stuck starting or going to sleep can be recovered."
     }
   }
 }

@@ -531,6 +531,10 @@
     "packages/agent-runtime/src/lonora_agent/prompts/mcp_prompt.py": {
       "name": "MCP tool texts",
       "description": "Descriptions of add_mcp_server, remove_mcp_server and connect_app, the unavailable stand-in text and MCP refusal texts."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/computer_tools.py": {
+      "name": "Computer tools",
+      "description": "The agent's tools for its own computer: run a command, read, write and list files, open a page or file, start an app, and see and use the screen. A sleeping computer's files are read without waking it, and repeating the same action on an unchanged screen is refused."
     }
   }
 }

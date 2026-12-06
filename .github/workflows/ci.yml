@@ -35,3 +35,18 @@ jobs:
         run: .venv/bin/python -m playwright install --with-deps chromium
       - name: The one gate (VISION 14.1.2)
         run: bash scripts/gate.sh
+  computer:
+    # An agent's computer and its guard on a real Docker host (P-7, 09 §6).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: docker build -t lonora-netguard:ci -f infra/computer/netguard.Dockerfile .
+      - run: docker build -t lonora-computer:ci infra/computer
+      - run: python -m venv .venv && .venv/bin/pip install packages/contracts packages/core packages/computer
+      - name: The computer is locked down, guarded and usable
+        run: sudo --preserve-env=LONORA_COMPUTER_IMAGE,LONORA_NETGUARD_IMAGE .venv/bin/python tests/check_computer_docker.py
+        env:
+          LONORA_COMPUTER_IMAGE: lonora-computer:ci
+          LONORA_NETGUARD_IMAGE: lonora-netguard:ci

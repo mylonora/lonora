@@ -206,6 +206,7 @@ LONORA_POSTGRES_PASSWORD=$(random 24 | tr '+/' 'xy' | tr -d '=')
 LONORA_ENCRYPTION_KEY=$(random 32 | tr '+/' '-_')
 LONORA_BOOTSTRAP_TOKEN=$(random 32 | tr '+/' '-_' | tr -d '=')
 LONORA_WEBHOOK_SECRET=$(random 32 | tr '+/' '-_' | tr -d '=')
+LONORA_COMPUTER_SUPERVISOR_TOKEN=$(random 32 | tr '+/' '-_' | tr -d '=')
 # Optional overlays, space separated.
 LONORA_COMPOSE_OVERLAYS=
 # Resource limits (defaults shown; about 3.4 GB in all):

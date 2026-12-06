@@ -1,6 +1,53 @@
 {
-  "updatedAt": "2026-12-06T19:42:31Z",
+  "updatedAt": "2026-12-06T20:05:19Z",
   "tasks": [
+    {
+      "title": "Agents' computers you can use (7.4, part 2)",
+      "request": "Continue the transformation plan: the rest of step 7.4, the computer's desktop, its tools and its deployment.",
+      "summary": "Each agent's computer now has a desktop it can see and use, tools for commands and files, a hand-off for long commands that a cancelled run stops, recovery of computers stuck starting or sleeping, and a deployment with its own supervisor and images, proved on a real Docker host.",
+      "items": [
+        {
+          "ref": "infra/computer/",
+          "change": "added",
+          "note": "The computer and guard images and the scripts inside the computer."
+        },
+        {
+          "ref": "packages/computer/src/lonora_computer/supervisor.py",
+          "change": "changed",
+          "note": "Observe, actions, cancel-run-work and reading a sleeping home routes."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/computer_tools.py",
+          "change": "added",
+          "note": "The computer tools."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "Runs get the computer tools; screen tools only for models that see images."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/claim.py",
+          "change": "changed",
+          "note": "A cancelled run queues stopping its computer work."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/computer/service.py",
+          "change": "changed",
+          "note": "Stuck booting or suspending computers are recovered."
+        },
+        {
+          "ref": "infra/compose/docker-compose.prod.yml",
+          "change": "changed",
+          "note": "The computer supervisor service and its images."
+        },
+        {
+          "ref": "tests/check_computer_docker.py",
+          "change": "added",
+          "note": "The computer proved on a real Docker host (P-7)."
+        }
+      ]
+    },
     {
       "title": "MCP servers and app connections (7.2)",
       "request": "Plan step 7.2: MCP and connect_app.",

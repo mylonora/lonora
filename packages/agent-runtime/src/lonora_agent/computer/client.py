@@ -107,6 +107,73 @@ class SupervisorClient:
         except httpx.TransportError:
             raise SupervisorError(503, "supervisor_unreachable") from None
 
+    async def observe(
+        self, computer_id: str, *, run_id: str | None = None, fence: int | None = None
+    ) -> dict[str, Any]:
+        return await self.call(
+            "POST", f"/computers/{computer_id}/observe", headers=self.run_headers(run_id, fence)
+        )
+
+    async def act(
+        self,
+        computer_id: str,
+        body: Mapping[str, Any],
+        *,
+        run_id: str | None = None,
+        fence: int | None = None,
+    ) -> dict[str, Any]:
+        return await self.call(
+            "POST",
+            f"/computers/{computer_id}/actions",
+            json=dict(body),
+            headers=self.run_headers(run_id, fence),
+        )
+
+    async def cancel_run_work(self, computer_id: str, run_id: str) -> None:
+        await self.call(
+            "POST", f"/computers/{computer_id}/cancel-run-work", json={"run_id": run_id}
+        )
+
+    async def read(
+        self,
+        path: str,
+        *,
+        computer_id: str | None = None,
+        agent_id: str | None = None,
+        run_id: str | None = None,
+        fence: int | None = None,
+    ) -> dict[str, Any] | bytes:
+        """A directory's entries or a file's bytes, from a running computer or, given only
+        the agent, from a sleeping computer's home."""
+        url = f"/computers/{computer_id}/files" if computer_id else f"/homes/{agent_id}/files"
+        try:
+            response = await self.http.get(
+                url, params={"path": path}, headers=self.run_headers(run_id, fence)
+            )
+        except httpx.TransportError:
+            raise SupervisorError(503, "supervisor_unreachable") from None
+        await self.checked(response)
+        if response.headers.get("content-type", "").startswith("application/json"):
+            return response.json()
+        return response.content
+
+    async def write(
+        self,
+        computer_id: str,
+        path: str,
+        data: bytes,
+        *,
+        run_id: str | None = None,
+        fence: int | None = None,
+    ) -> dict[str, Any]:
+        return await self.call(
+            "POST",
+            f"/computers/{computer_id}/files",
+            params={"path": path},
+            content=data,
+            headers=self.run_headers(run_id, fence),
+        )
+
     async def stop(self, computer_id: str) -> None:
         await self.call("POST", f"/computers/{computer_id}/stop")
 
