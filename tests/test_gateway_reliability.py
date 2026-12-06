@@ -227,6 +227,33 @@ async def test_a_failing_step_never_stops_reconciliation_and_liveness_is_persist
 
 
 @pytest.mark.asyncio
+async def test_v2_never_schedules_activation_reviews_or_card_drift(
+    task_db: Fixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    db = task_db[0]
+    monkeypatch.setattr(
+        service,
+        "STEPS",
+        (
+            StepSpec("activation_reviews", 0.02, 1),
+            StepSpec("approval_drift", 0.02, 1),
+            StepSpec("heartbeat", 0.02, 1),
+        ),
+    )
+    gateway = service.Gateway(db, "unused-key", tmp_path, maximum_subagents=0)
+
+    async def idle(lane: str | None = None, name: str = "worker") -> None:
+        await gateway.stop.wait()
+
+    monkeypatch.setattr(gateway, "worker_loop", idle)
+    tasks = gateway.start(service.V1_ONLY_STEPS)
+    await asyncio.sleep(0.2)
+    gateway.request_stop()
+    await drain(tasks, 2)
+    assert set(gateway.liveness.steps) == {"heartbeat"}
+
+
+@pytest.mark.asyncio
 async def test_a_hung_iteration_times_out_and_the_step_keeps_running() -> None:
     stop, liveness, started = asyncio.Event(), Liveness(), [0]
 

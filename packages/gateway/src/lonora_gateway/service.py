@@ -102,6 +102,10 @@ STEPS = (
     StepSpec("watchdog", 30, 120),
 )
 
+# Under LONORA_ENGINE=v2 the approval gate decides on trades: no activation review or
+# card drift is scheduled there (12 §14.1 step 3).
+V1_ONLY_STEPS = frozenset({"activation_reviews", "approval_drift"})
+
 
 class Gateway:
     def __init__(
@@ -498,8 +502,8 @@ class Gateway:
             "watchdog": self.watchdog.tick,
         }
 
-    def start(self) -> list[asyncio.Task[None]]:
-        """Start every worker and every step, each in its own supervised task."""
+    def start(self, skip: frozenset[str] = frozenset()) -> list[asyncio.Task[None]]:
+        """Start every worker and every step but `skip`, each in its own supervised task."""
         loops: list[asyncio.Task[None]] = []
         for index in range(self.maximum_subagents + 1):
             name = "worker-" + str(index)
@@ -514,7 +518,7 @@ class Gateway:
 
         loops.append(asyncio.create_task(supervise("conversation", foreground, self.stop)))
         iterations = self.iterations()
-        for spec in STEPS:
+        for spec in (each for each in STEPS if each.name not in skip):
             loops.append(
                 asyncio.create_task(
                     supervise_step(spec, iterations[spec.name], self.stop, self.liveness)
@@ -522,9 +526,9 @@ class Gateway:
             )
         return loops
 
-    async def serve(self) -> None:
+    async def serve(self, skip: frozenset[str] = frozenset()) -> None:
         self.state = GatewayState.RUNNING
-        loops = self.start()
+        loops = self.start(skip)
         await self.stop.wait()
         self.run_drain.requested = True
         self.state = GatewayState.DRAINING
