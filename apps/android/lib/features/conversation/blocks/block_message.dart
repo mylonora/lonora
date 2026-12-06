@@ -13,6 +13,7 @@ import '../../cards/card_parts.dart';
 import '../../pages/page_card.dart';
 import '../conversation_timeline.dart' show plainLine;
 import '../message_widgets.dart';
+import 'app_card.dart';
 import 'ask_card.dart';
 import 'blocks_strings.dart';
 
@@ -137,7 +138,10 @@ class BlockMessage extends StatelessWidget {
             (newestPages[block.pageId] ?? '${message.id}:${block.version}') !=
             '${message.id}:${block.version}',
       ),
-      AppBlock() => row(FIcons.appWindow, block.server),
+      AppBlock() =>
+        block.artifactId.isEmpty
+            ? row(FIcons.appWindow, block.server)
+            : AppCard(block: block, threadId: threadId),
       ChartBlock() => row(FIcons.chartLine, block.name),
       MetaBlock() => row(FIcons.info, block.text),
       RowBlock() =>

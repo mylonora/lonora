@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import 'mcp_app_document.dart' show mcpAppHostChannel;
 import 'page_bridge.dart';
 
 /// Whether the page's WebView may go to [url]: the loaded document and, for an app shell's
@@ -61,11 +62,13 @@ class WebViewPageSurface implements PageSurface {
       await _web.enableZoom(false);
       await _web.setBackgroundColor(background);
       await _web.addJavaScriptChannel(
-        pageBridgeChannel,
+        appShell ? mcpAppHostChannel : pageBridgeChannel,
         onMessageReceived: (message) => onMessage(message.message),
       );
-      void forward(String _) =>
-          unawaited(_web.runJavaScript(pageForwardScript).catchError((_) {}));
+      // The app shell relays its frame's messages itself.
+      void forward(String _) => appShell
+          ? null
+          : unawaited(_web.runJavaScript(pageForwardScript).catchError((_) {}));
       await _web.setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (request) =>

@@ -2,6 +2,8 @@
 declares, never a broker, an address or Lonora itself, and the shell offers it no tools."""
 
 import html
+import json
+from pathlib import Path
 
 from lonora_agent.pages.mcp_app import mcp_app_domains, mcp_app_shell_document
 from lonora_agent.tools.mcp.connector import (
@@ -58,3 +60,11 @@ def test_mcp_app_view_uri_and_oversized_call_left_out() -> None:
     big = {"content": [{"type": "text", "text": "x" * (APP_RESULT_MAX + 1)}]}
     assert app_block("S", "t", {}, big, {}) is None
     assert app_block("S", "t", {"x": "y" * (APP_ARGUMENTS_MAX + 1)}, {}, {}) is None
+
+
+def test_shell_matches_the_fixture_the_app_builds_from() -> None:
+    """The Android host builds the same bytes (mcp_app_document_test.dart reads this file)."""
+    path = Path(__file__).parent / "fixtures/pages/mcp_app_documents.json"
+    for case in json.loads(path.read_text()):
+        inputs = case["inputs"]
+        assert mcp_app_shell_document(inputs["app_html"], inputs["domains"]) == case["html"]
