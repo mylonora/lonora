@@ -206,6 +206,26 @@ async def insert_version(
     await publish_change(session, await readers(session, page_id), "pages")
 
 
+async def run_page_blocks(
+    session: AsyncSession, run_id: str, *, routine: bool
+) -> list[dict[str, object]]:
+    """One `page` block per page the run saved, at its last version; a routine's refresh of a
+    page it did not create posts none."""
+    rows = await session.execute(
+        text("""SELECT DISTINCT ON (v.page_id) v.page_id, v.version, v.title
+            FROM ln_page_versions v
+            WHERE v.run_id = :run AND (NOT :routine OR EXISTS (
+                SELECT 1 FROM ln_page_versions first WHERE first.page_id = v.page_id
+                  AND first.version = 1 AND first.run_id = :run))
+            ORDER BY v.page_id, v.version DESC"""),
+        {"run": run_id, "routine": routine},
+    )
+    return [
+        {"kind": "page", "page_id": page_id, "version": version, "title": title}
+        for page_id, version, title in rows
+    ]
+
+
 class PageStore:
     def __init__(self, db: Database, box: SecretBox, objects: AgentHomeStore):
         self.db, self.box, self.objects = db, box, objects

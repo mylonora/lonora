@@ -119,6 +119,10 @@
     "tests/test_page_parts.py": {
       "name": "Page parts tests",
       "description": "Page pictures become bounded WebP, other files are refused, and a full reader state drops its oldest keys."
+    },
+    "tests/check_v2_save_page.py": {
+      "name": "save_page check",
+      "description": "On PostgreSQL: titles, edits all or nothing, reads taint, the list, the held card's pins for a shared page, and page blocks on the reply."
     }
   }
 }

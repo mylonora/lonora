@@ -44,6 +44,7 @@ from ..engine.tools import AgentToolResult
 from ..models.billing.hold import current_billing_hold
 from ..models.errors import BillingHold, ModelNotConfigured, ModelUnpriced
 from ..notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
+from ..pages.store import run_page_blocks
 from ..prompts.run_status_prompt import TAKEOVER_EXPIRED_RESULT
 from ..runtime.history import TurnTranscript
 from ..runtime.port import (
@@ -168,14 +169,15 @@ async def finalize_run(
     if run.trigger == "routine":
         did_work = bool(reply) or bool(tool_history and tool_history.get("tools"))
         await on_routine_run_complete(session, run, error_code=error_code, did_work=did_work)
-    if reply:
+    pages = await run_page_blocks(session, run.id, routine=run.trigger == "routine")
+    if reply or pages:
         await create_message(
             session,
             thread_id=run.thread_id,
             agent_id=run.agent_id,
             role="agent",
             run_id=run.id,
-            blocks=[{"kind": "text", "text": reply}],
+            blocks=([{"kind": "text", "text": reply}] if reply else []) + pages,
             client_nonce=f"reply:{run.id}",
             automated=run.trigger not in {"user", "follow_up", "resume"},
             cipher=cipher,

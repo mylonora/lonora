@@ -395,6 +395,8 @@ SITE_SENDING_TOOLS = frozenset({"web_fetch", "browser_navigate", "open_path"})
 MAX_FETCH_URL_LENGTH = 2048
 # Broker and market-watch payloads are third-party data from the first turn (05 §4.3 (a)).
 MARKET_WATCH_NONCE_PREFIX = "market-watch:"
+# A page's ask sends text the page's code chose, which may embed third-party data (05 §4.3 (d)).
+PAGE_ASK_NONCE_PREFIX = "page-ask:"
 
 
 def tool_result_taints_run(name: str) -> bool:
@@ -402,7 +404,9 @@ def tool_result_taints_run(name: str) -> bool:
 
 
 def run_starts_tainted(trigger: str, client_nonce: str | None) -> bool:
-    return trigger == "broker_event" or (client_nonce or "").startswith(MARKET_WATCH_NONCE_PREFIX)
+    return trigger == "broker_event" or (client_nonce or "").startswith(
+        (MARKET_WATCH_NONCE_PREFIX, PAGE_ASK_NONCE_PREFIX)
+    )
 
 
 @dataclass

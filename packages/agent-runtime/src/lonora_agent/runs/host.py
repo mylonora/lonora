@@ -13,7 +13,7 @@ from lonora_db.client import Database
 from lonora_security.envelope import RecordCipher
 
 from ..approvals.checker import ApprovalChecker
-from ..approvals.gate import GateDecision, RunApproval, gate_tool_call
+from ..approvals.gate import AskApproval, GateDecision, RunApproval, gate_tool_call
 from ..approvals.rules import (
     RunTaint,
     effective_rules,
@@ -28,14 +28,17 @@ from ..engine.tools import ToolArgs
 from ..models.credits.admission import admit_run
 from ..models.providers.registry import ProviderRegistry
 from ..notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
+from ..pages.tools import SAVE_PAGE, card_too_large, shared_page_card
+from ..prompts.tools_prompt import PAGE_CARD_TOO_LARGE
 from ..runtime.pi_runtime import PiAgentRuntime
 from ..runtime.port import AgentRuntime, ToolAudit
+from ..tools.run import ToolRun, tool_error
 from .assembly import RunAssembly
 from .claim import Claim, cancel_run_locked, lock_run_thread
 from .executor import AdmitRun, AuthorizeRun, PrepareRun, RunExecutor
 from .pause import expire_approval_card
 from .recovery import RunStarter, reconcile_runs, watch_ready_runs
-from .service import start_after_commit
+from .service import RunRecord, start_after_commit
 from .stuck import StuckWorkPolicy
 from .tool_execution import Authorize
 
@@ -79,18 +82,45 @@ def approval_gate(db: Database, checker: ApprovalChecker | None = None) -> Autho
                 mode = mode_from_preference(await load_preference(session, target))
                 rules = await effective_rules(session, target)
             marked = run_starts_tainted(run.trigger, run.client_nonce) or any(
-                tool_result_taints_run(audit.name) for audit in completed
+                tool_result_taints_run(audit.name) or audit.outside for audit in completed
             )
             taint = RunTaint(marked=marked, attempt_number=claim.attempt_number)
             sites = await load_trust(db, run.id, run.prompt)
             approval = RunApproval(
                 mode, rules, run.trigger, taint, run.prompt, checker=checker, sites=sites
             )
-            return await gate_tool_call(approval, tool, args)
+            decision = await gate_tool_call(approval, tool, args)
+            if tool.connector != "builtin" or tool.name != SAVE_PAGE.name:
+                return decision
+            return await hold_shared_page_save(db, run, mode, tool, args, decision)
 
         return authorize
 
     return bind
+
+
+async def hold_shared_page_save(
+    db: Database,
+    run: RunRecord,
+    mode: str,
+    tool: ConnectorTool,
+    args: ToolArgs,
+    decision: GateDecision,
+) -> GateDecision:
+    """A save to a page others can see asks the person unless the mode never asks; the card
+    must fit, or the save is refused (05 §6.4)."""
+    if not isinstance(decision, str) or mode == "never":
+        return decision
+    page_run = ToolRun(
+        db, run.id, run.agent_id, run.space_id, run.user_id, False, thread_id=run.thread_id
+    )
+    async with db.sessions() as session:
+        card = await shared_page_card(session, page_run, args)
+    if card is None:
+        return decision
+    if card_too_large(card):
+        return tool_error(PAGE_CARD_TOO_LARGE)
+    return AskApproval(once_only=True)
 
 
 @dataclass

@@ -28,6 +28,7 @@ from ..autonomy import tools as routine_tools
 from ..autonomy.check_in import CHECK_IN_SAFE_TOOLS, check_in_tool_allowed, is_check_in
 from ..autonomy.routines import fleet_management
 from ..autonomy.run_context import routine_turn
+from ..computer.homes import AgentHomeStore
 from ..computer.service import ComputerService, LazyComputer, RunRef
 from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
 from ..memory import tool_definitions as memory_tools
@@ -38,6 +39,7 @@ from ..models.billing.hold import dev_unmetered
 from ..models.config import load_current_config
 from ..models.credits.meter import CreditMeter
 from ..models.resolution import resolve_run_model
+from ..pages.tools import SAVE_PAGE, Checker, PageTools, page_handlers, shared_page_card
 from ..prompts import computer_prompt, tools_prompt
 from ..prompts.agents_prompt import (
     render_agent_directory,
@@ -327,6 +329,9 @@ class RunAssembly:
     # SearXNG for web_search and the protected browser service for the page tools (09 §8).
     searxng_url: str | None = None
     browser_url: str | None = None
+    # The page kit's check and the picture store; without them no save_page (09 §9.4).
+    page_checker: Checker | None = None
+    page_objects: AgentHomeStore | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -461,21 +466,29 @@ class RunAssembly:
                 pages = browser_handlers(RunBrowser(self.browser_url, self.computers, lazy, run.id))
                 for tool in BROWSER_TOOLS:
                     tools[tool.name] = (tool, pages[tool.name])
-        if lazy is not None and self.computers is not None:
-            handlers = computer_handlers(
-                RunComputer(
-                    self.computers,
-                    lazy,
-                    env=secret_values,
-                    timeout_ms=shell_timeout_ms(),
-                )
-            )
+        run_computer = (
+            None
+            if lazy is None or self.computers is None
+            else RunComputer(self.computers, lazy, env=secret_values, timeout_ms=shell_timeout_ms())
+        )
+        if run_computer is not None:
+            handlers = computer_handlers(run_computer)
             for tool in FILE_TOOLS + (SCREEN_TOOLS if sees_images else ()):
                 tools[tool.name] = (tool, handlers[tool.name])
             if not sees_images:
                 computer_unavailable = {
                     tool.name: computer_prompt.MODEL_CANNOT_SEE for tool in SCREEN_TOOLS
                 }
+        if self.page_checker is not None and self.page_objects is not None and not check_in:
+            page_tools = PageTools(
+                self.page_checker,
+                self.page_objects,
+                web_fetch="web_fetch" in tools,
+                read_path=None
+                if run_computer is None or "read_file" not in tools
+                else run_computer.read,
+            )
+            tools[SAVE_PAGE.name] = (SAVE_PAGE, page_handlers(page_tools)[SAVE_PAGE.name])
         directory = "\n\n".join(
             part
             for part in (
@@ -553,6 +566,7 @@ class RunAssembly:
             my_chats_allowed=my_chats,
             trigger=run.trigger,
             secrets=secret_values,
+            prompt=run.prompt,
         )
 
         mcp: McpRunTools | None = (
@@ -585,6 +599,9 @@ class RunAssembly:
                 return await trading.summarize(definition, args, effect_key)
             if mcp is not None and definition.connector == MCP:
                 return await mcp.summarize(definition, args, effect_key)
+            if definition.connector == "builtin" and definition.name == SAVE_PAGE.name:
+                async with self.db.sessions() as session:
+                    return await shared_page_card(session, tool_run, args)
             return None
 
         async def dispatch(
@@ -596,7 +613,9 @@ class RunAssembly:
                 return await mcp.execute(name, args, route.effect)
             if not check_in_tool_allowed(run.client_nonce, name):
                 return tool_error(CHECK_IN_TOOL_NOT_ALLOWED)
-            return await tools[name][1](replace(tool_run, call_id=execution_id), args)
+            return await tools[name][1](
+                replace(tool_run, call_id=execution_id, effect=route.effect), args
+            )
 
         return AgentRunRequest(
             space_id=run.space_id,
@@ -614,7 +633,7 @@ class RunAssembly:
             unavailable_tools=dict(toolset.unavailable),
             tool_catalogs=dict(toolset.catalogs),
             result_secrets=secret_values,
-            summarize_call=summarize if trading or mcp else None,
+            summarize_call=summarize,
             reconcile_call=trading.reconcile if trading else None,
             model=model,
             # Private returns and group members may stay silent with NO_RESPONSE (03 §5.4).
