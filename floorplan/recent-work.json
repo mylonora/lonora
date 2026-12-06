@@ -2,6 +2,28 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Page on the home screen (8.6)",
+      "request": "Phase 8 step 8.6: home-screen shortcut and app-mode notifications.",
+      "summary": "The page screen's menu adds a page to the home screen; its shortcut opens the page in app mode, the only mode where a page's notify posts a local notification.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/page_app_shortcut.dart",
+          "change": "added",
+          "note": "Install, token storage, pin and removal."
+        },
+        {
+          "ref": "apps/android/android/app/src/main/kotlin/ai/lonora/android/PageShortcuts.kt",
+          "change": "added",
+          "note": "Pins and disables the shortcut."
+        },
+        {
+          "ref": "apps/android/lib/platform/notifications/",
+          "change": "changed",
+          "note": "A page notification whose tap reopens the page from its app."
+        }
+      ]
+    },
+    {
       "title": "Android Pages screens, part 2 (8.6)",
       "request": "Phase 8 step 8.6: list, share, shared, review screens and the chat card.",
       "summary": "Adds the pages list, share, shared-with-you and review screens, the live page card in chats, their routes and entry rows; the comments list now carries each comment's newest revision.",

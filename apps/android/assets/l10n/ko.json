@@ -1958,7 +1958,12 @@
   "pg_draft": "수정 초안",
   "pg_publish": "수정 게시",
   "pg_published": "수정을 게시했습니다",
-  "pg_backToLatest": "최신으로 돌아가기"
+  "pg_backToLatest": "최신으로 돌아가기",
+  "pg_addToHome": "홈 화면에 추가",
+  "pg_removeFromHome": "홈 화면에서 제거",
+  "pg_addedToHome": "홈 화면에 추가했습니다",
+  "pg_removedFromHome": "홈 화면에서 제거했습니다",
+  "pg_cannotPin": "이 휴대폰은 바로가기를 허용하지 않습니다"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "이 에이전트는 분석과 감시는 할 수 있지만 거래는 할 수 없어요. 거래를 허용하려면 더 넓은 권한을 고르세요.",

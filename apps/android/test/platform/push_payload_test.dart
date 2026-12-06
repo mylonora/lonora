@@ -72,4 +72,14 @@ void main() {
     });
     expect(fcmOptions, isNull);
   });
+
+  test('a page notification reopens the page from its home-screen app', () {
+    const page = NotificationPayload.page('p1', app: 'a1');
+    expect(NotificationPayload.decode(page.encode()), page);
+    expect(page.location, '/pages/p1?app=a1');
+    expect(
+      NotificationPayload.decode('{"t":"page","id":"p1","app":"a/1"}'),
+      isNull,
+    );
+  });
 }

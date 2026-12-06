@@ -1958,7 +1958,12 @@
   "pg_draft": "Robocza poprawka",
   "pg_publish": "Opublikuj poprawkę",
   "pg_published": "Opublikowano poprawkę",
-  "pg_backToLatest": "Wróć do najnowszej"
+  "pg_backToLatest": "Wróć do najnowszej",
+  "pg_addToHome": "Dodaj do ekranu głównego",
+  "pg_removeFromHome": "Usuń z ekranu głównego",
+  "pg_addedToHome": "Dodano do ekranu głównego",
+  "pg_removedFromHome": "Usunięto z ekranu głównego",
+  "pg_cannotPin": "Ten telefon nie pozwala na skróty"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Ten agent może analizować i monitorować, ale nie może handlować. Wybierz szersze uprawnienie, aby zezwolić na handel.",

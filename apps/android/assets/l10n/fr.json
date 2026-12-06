@@ -1958,7 +1958,12 @@
   "pg_draft": "Brouillon de révision",
   "pg_publish": "Publier la révision",
   "pg_published": "Révision publiée",
-  "pg_backToLatest": "Revenir à la plus récente"
+  "pg_backToLatest": "Revenir à la plus récente",
+  "pg_addToHome": "Ajouter à l’écran d’accueil",
+  "pg_removeFromHome": "Retirer de l’écran d’accueil",
+  "pg_addedToHome": "Ajoutée à l’écran d’accueil",
+  "pg_removedFromHome": "Retirée de l’écran d’accueil",
+  "pg_cannotPin": "Ce téléphone n’autorise pas les raccourcis"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Cet agent peut analyser et surveiller, mais pas trader. Choisissez une autorisation plus large pour permettre le trading.",

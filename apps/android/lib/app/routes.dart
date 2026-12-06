@@ -53,10 +53,14 @@ abstract final class Routes {
   }
 
   static String artifact(String id) => '/files/$id';
-  static String page(String id, {String? threadId}) => Uri(
-    path: '/pages/${Uri.encodeComponent(id)}',
-    queryParameters: threadId == null ? null : {'thread': threadId},
-  ).toString();
+  static String page(String id, {String? threadId, String? appId}) {
+    final query = {'thread': ?threadId, 'app': ?appId};
+    return Uri(
+      path: '/pages/${Uri.encodeComponent(id)}',
+      queryParameters: query.isEmpty ? null : query,
+    ).toString();
+  }
+
   static String pageShare(String id) =>
       '/pages/${Uri.encodeComponent(id)}/share';
   static String pageReview(String id) =>

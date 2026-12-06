@@ -65,4 +65,15 @@ const Map<String, List<String>> _pagesStrings = {
   'pg_publish': ['نشر المراجعة', 'Publish revision'],
   'pg_published': ['نُشرت المراجعة', 'Revision published'],
   'pg_backToLatest': ['العودة إلى الأحدث', 'Back to latest'],
+  'pg_addToHome': ['أضف إلى الشاشة الرئيسية', 'Add to home screen'],
+  'pg_removeFromHome': ['أزل من الشاشة الرئيسية', 'Remove from home screen'],
+  'pg_addedToHome': ['أضيفت إلى الشاشة الرئيسية', 'Added to home screen'],
+  'pg_removedFromHome': [
+    'أزيلت من الشاشة الرئيسية',
+    'Removed from home screen',
+  ],
+  'pg_cannotPin': [
+    'لا يسمح هذا الهاتف بإضافة اختصارات',
+    "This phone doesn't allow shortcuts",
+  ],
 };

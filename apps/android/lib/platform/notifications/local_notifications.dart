@@ -314,6 +314,41 @@ abstract final class LnNotifications {
     } catch (_) {}
   }
 
+  /// A page's notification in app mode (one per page, replaced by the next); its tap opens
+  /// the page from its home-screen app.
+  static Future<void> showPage({
+    required String pageId,
+    required String appId,
+    required String title,
+    required String body,
+    required L10n l10n,
+  }) async {
+    if (!_ready) return;
+    try {
+      await plugin.show(
+        id: pageNotificationId(pageId),
+        title: title,
+        body: body.isEmpty ? null : body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            LnChannels.attention,
+            l10n.t('sh_updates'),
+            icon: 'ic_stat_lonora',
+            color: _accent,
+            importance: Importance.high,
+            priority: Priority.high,
+            styleInformation: BigTextStyleInformation(body),
+            autoCancel: true,
+            visibility: NotificationVisibility.private,
+          ),
+        ),
+        payload: NotificationPayload.page(pageId, app: appId).encode(),
+      );
+    } catch (_) {
+      // Posting is best effort (permission revoked, channel blocked).
+    }
+  }
+
   /// Everything Lonora posted (sign-out).
   static Future<void> cancelAll() async {
     if (!_ready) return;
