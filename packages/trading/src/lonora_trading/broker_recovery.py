@@ -23,6 +23,7 @@ from lonora_session.idempotency import stable_id
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .broker_events import BrokerEvent, broker_event_sink
 from .manual_activity import detect_activity
 from .picture import ticket_openers
 from .reconciliation import observe_operation, send_lock_key, settle
@@ -267,8 +268,35 @@ async def wake_for_activity(
                 },
             )
         groups.setdefault((agent.id, attributed), []).append(change.id)
+    sink = broker_event_sink()
     for (agent_id, attributed), pending_ids in groups.items():
         agent = agents[agent_id]
+        if sink is not None:
+            # v2 (10 §10.4): the attributed agent gets one broker_event run in its chat;
+            # unattributed activity is the owner's own and wakes no agent.
+            if attributed:
+                await sink(
+                    session,
+                    BrokerEvent(
+                        kind="external_activity",
+                        agent_id=agent.id,
+                        account_id=account_id,
+                        key=f"broker-activity:{account_id}:{revision}:{agent.id}",
+                        facts={
+                            "changes": [
+                                {
+                                    "resource": change.resource,
+                                    "change": change.change,
+                                    "symbol": change.symbol,
+                                    "ticket": change.ticket,
+                                }
+                                for change in external
+                                if change.id in pending_ids
+                            ]
+                        },
+                    ),
+                )
+            continue
         if agent.paused and not attributed:
             continue
         thread = await conversation_thread(session, owner_id, agent.id)

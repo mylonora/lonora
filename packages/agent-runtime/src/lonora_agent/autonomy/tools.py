@@ -1,5 +1,5 @@
 # Derived from Rakazo (Apache-2.0): packages/adapters/src/runs/tools/builtin-work.tool-definition.ts
-"""Definitions of the routine tools (08 §3.4)."""
+"""Definitions of the routine, scratchpad and ticket tools (08 §§3.4, 5, 7)."""
 
 from typing import Any
 
@@ -25,6 +25,19 @@ _TIMING: dict[str, Any] = {
         "description": text.ON_FIELD,
     },
 }
+_WATCH: dict[str, Any] = {
+    "type": "object",
+    "description": text.WATCH_FIELD,
+    "properties": {
+        "kind": {"type": "string", "enum": ["http", "market"]},
+        "url": {"type": "string", "maxLength": 2000},
+        "track": {"type": "array", "maxItems": 20, "items": {"type": "string", "maxLength": 200}},
+        "everyMinutes": {"type": "integer", "minimum": 5, "maximum": 1440},
+        "loud": {"type": "boolean"},
+        "market": {"type": "object"},
+    },
+    "required": ["kind"],
+}
 _TARGET: dict[str, Any] = {
     "agent_id": {"type": "string", "maxLength": 36},
     "agent_name": {"type": "string", "maxLength": 80},
@@ -42,12 +55,19 @@ _CREATE: dict[str, Any] = {
 }
 
 
-def _tool(name: str, label: str, description: str, properties: dict[str, Any], *required: str):
+def _tool(
+    name: str,
+    label: str,
+    description: str,
+    properties: dict[str, Any],
+    *required: str,
+    category: str = "routines",
+):
     return ConnectorTool(
         name=name,
         label=label,
         connector="builtin",
-        category="routines",
+        category=category,
         execution_mode="sequential",
         consequential=False,
         mutates_money=False,
@@ -66,7 +86,7 @@ def schedule_create(child_routine_offered: bool) -> ConnectorTool:
         "schedule_create",
         "Create routine",
         text.schedule_create_description(child_routine_offered),
-        _CREATE,
+        {**_CREATE, "watch": _WATCH},
         "name",
         "prompt",
     )
@@ -94,6 +114,7 @@ SCHEDULE_UPDATE = _tool(
         },
         "active": {"type": "boolean"},
         "everyMinutes": {"type": "integer", "minimum": 5, "maximum": 1440},
+        "watch": _WATCH,
         **_TIMING,
         **_TARGET,
     },
