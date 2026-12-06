@@ -419,6 +419,22 @@
     "packages/agent-runtime/src/lonora_agent/prompts/market_prompt.py": {
       "name": "Market and broker prompts",
       "description": "The market watch note and the broker-event run text, each wrapping its data in an escaped untrusted block."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/scratchpad.py": {
+      "name": "Scratchpad",
+      "description": "The agent's own open-work list for one person: list, add, update, complete and remove, and the open items as the prompt shows them within 4 KB and 40 items."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py": {
+      "name": "Tickets",
+      "description": "Board tickets for agents: the space board created lazily, LON-n numbering, read, create, update and comment, and one tickets run when work moves to another agent."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/check_in.py": {
+      "name": "Daily check-in",
+      "description": "Once a day an agent with stale open scratchpad work gets one run that may only remind or ask; forgotten work is parked after two weeks, failures back off a week, and nothing starts during a billing hold."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/work_prompt.py": {
+      "name": "Open-work prompts",
+      "description": "Scratchpad and ticket tool text, the open scratchpad context, the check-in prompt and the ticket wake prompt."
     }
   }
 }

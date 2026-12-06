@@ -6,6 +6,7 @@ from typing import Any
 from lonora_contracts.agent_runtime import ConnectorTool
 
 from ..prompts import autonomy_prompt as text
+from ..prompts import work_prompt as work
 
 ROUTINE_RUN_HIDDEN_TOOLS = frozenset({"schedule_update"})
 
@@ -138,4 +139,106 @@ CREATE_CHILD_ROUTINE = _tool(
     {**_CREATE, **_TARGET},
     "name",
     "prompt",
+)
+
+_ID = {"id": {"type": "string", "maxLength": 36}}
+_PAD_FIELDS: dict[str, Any] = {
+    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+    "notes": {"type": "string", "maxLength": 4000},
+}
+SCRATCHPAD_TOOLS = (
+    _tool(
+        "scratchpad_list",
+        "List scratchpad",
+        work.SCRATCHPAD_LIST,
+        {"includeDone": {"type": "boolean"}},
+        category="work",
+    ),
+    _tool(
+        "scratchpad_add",
+        "Add to scratchpad",
+        work.SCRATCHPAD_ADD,
+        {**_PAD_FIELDS, "status": {"type": "string", "enum": ["open", "parked"]}},
+        "title",
+        category="work",
+    ),
+    _tool(
+        "scratchpad_update",
+        "Update scratchpad item",
+        work.SCRATCHPAD_UPDATE,
+        {**_ID, **_PAD_FIELDS, "status": {"type": "string", "enum": ["open", "parked"]}},
+        "id",
+        category="work",
+    ),
+    _tool(
+        "scratchpad_complete",
+        "Complete scratchpad item",
+        work.SCRATCHPAD_COMPLETE,
+        _ID,
+        "id",
+        category="work",
+    ),
+    _tool(
+        "scratchpad_remove",
+        "Remove scratchpad item",
+        work.SCRATCHPAD_REMOVE,
+        _ID,
+        "id",
+        category="work",
+    ),
+)
+_STATUS = {"type": "string", "enum": ["todo", "doing", "review", "blocked", "done", "closed"]}
+_PRIORITY = {"type": "string", "enum": ["low", "normal", "high", "urgent"]}
+_TICKET_FIELDS: dict[str, Any] = {
+    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+    "description": {"type": "string", "maxLength": 20000},
+    "priority": _PRIORITY,
+    "owner_agent_id": {"type": "string", "maxLength": 36},
+}
+TICKET_TOOLS = (
+    _tool(
+        "board_tickets",
+        "List tickets",
+        work.BOARD_TICKETS,
+        {
+            "status": _STATUS,
+            "archived": {"type": "boolean"},
+            "owner_agent_id": {"type": "string", "maxLength": 36},
+            "cursor": {"type": "string", "maxLength": 64},
+        },
+        category="work",
+    ),
+    _tool(
+        "ticket_get",
+        "Read ticket",
+        work.TICKET_GET,
+        {"ref": {"type": "string", "maxLength": 36}},
+        "ref",
+        category="work",
+    ),
+    _tool(
+        "ticket_create",
+        "Create ticket",
+        work.TICKET_CREATE,
+        _TICKET_FIELDS,
+        "title",
+        category="work",
+    ),
+    _tool(
+        "ticket_update",
+        "Update ticket",
+        work.TICKET_UPDATE,
+        {**_ID, **_TICKET_FIELDS, "status": _STATUS, "archived": {"type": "boolean"}},
+        "id",
+        category="work",
+    ),
+    _tool(
+        "ticket_comment",
+        "Comment on ticket",
+        work.TICKET_COMMENT,
+        {**_ID, "body": {"type": "string", "minLength": 1, "maxLength": 10000}},
+        "id",
+        "body",
+        category="work",
+    ),
 )

@@ -8,6 +8,7 @@ from time import monotonic
 
 from lonora_adapter_kit.tokenization import cached_encoding
 from lonora_agent.autonomy.broker_events import start_broker_event_run
+from lonora_agent.autonomy.check_in import SWEEP_EVERY_SECONDS, check_in_sweep
 from lonora_agent.autonomy.market_watch import check_market_watches
 from lonora_agent.autonomy.reconciler import RECONCILE_INTERVAL, reconcile_routines
 from lonora_agent.autonomy.wake import RoutineTimers
@@ -141,6 +142,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         periodic=[
             PeriodicJob("credit_reconcile", 60, reconcile),
             PeriodicJob("routine_reconcile", RECONCILE_INTERVAL, lambda: reconcile_routines(db)),
+            PeriodicJob("check_in_sweep", SWEEP_EVERY_SECONDS, lambda: check_in_sweep(db)),
         ]
         + (
             []
