@@ -6,6 +6,7 @@ from lonora_contracts.domain import Contract
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.schema import EventRow
 from lonora_trading.accounts import account_snapshot
+from lonora_trading.limits import agent_limits
 from pydantic import Field, model_validator
 from sqlalchemy import select
 
@@ -77,7 +78,15 @@ async def read_account(brokers: BrokerManager, owner_id: str, account_id: str) -
 
 
 async def read(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
-    return await read_account(context.brokers, context.owner_id, args["account_id"])
+    account = await context.brokers.account(context.owner_id, args["account_id"])
+    snapshot = await account_snapshot(
+        await context.brokers.get(context.owner_id, args["account_id"]), account
+    )
+    async with context.db.sessions() as session:
+        snapshot["limits"] = await agent_limits(
+            session, context.owner_id, args["account_id"], account
+        )
+    return snapshot
 
 
 class ActivityInput(AccountInput):

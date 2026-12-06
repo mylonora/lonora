@@ -14,6 +14,7 @@ from lonora_contracts.trading import (
     TradeAnnotation,
     TradeRequest,
     TradeResult,
+    TradingLimits,
     judgment_label,
     target_key,
 )
@@ -25,14 +26,17 @@ from lonora_tools.symbols import canonical_broker_symbol, order_symbol
 from lonora_tools.trade import management_snapshot
 from lonora_trading.broker_manage import deploy, disconnect, set_enabled
 from lonora_trading.idempotency import operation_id
+from lonora_trading.limits import account_limits
 from lonora_trading.manual_activity import material_state
 
 from ....runs.claim import require_active_lease
 from ....runtime.port import CardSummary, ClaimedEffect
+from .errors import limit_message
 
 ORDER_SIZE_HINT = (
     "This contract takes sizes from {minimum} to {maximum} in steps of {step}. Nothing was sent."
 )
+LIMITS_APPLY = "Limits still apply when you allow this: {limits}"
 PRICE_DRIFTED_HINT = (
     "The price moved outside the tolerance since the user approved this. Nothing was sent."
 )
@@ -164,7 +168,10 @@ async def _send(
             code=error.code,
             details={"hint": hint} if hint else {},
         )
-    return result.model_dump(mode="json")
+    data = result.model_dump(mode="json")
+    if message := limit_message(data):
+        data["details"]["hint"] = message
+    return data
 
 
 async def execute_order(
@@ -301,7 +308,26 @@ async def order_card(context: Any, args: dict[str, Any]) -> CardSummary:
         facts["approved_targets"] = {k: v for k, v in targets.items() if v is not None}
     if annotation.reason:
         lines.append(f"Agent's reason: {annotation.reason}")
+    async with context.db.sessions() as session:
+        stored = await account_limits(session, request.account_id)
+    if stored is not None and (described := _limits_line(stored.limits)):
+        lines.append(described)
     return CardSummary(title, tuple(lines), facts)
+
+
+def _limits_line(limits: TradingLimits) -> str | None:
+    parts = [
+        f"{_price(limits.max_lots_per_order)} lots per order"
+        if limits.max_lots_per_order is not None
+        else "",
+        f"{_price(limits.max_open_lots)} open lots" if limits.max_open_lots is not None else "",
+        f"daily loss {_price(limits.max_daily_loss)}" if limits.max_daily_loss is not None else "",
+        "symbols " + ", ".join(limits.allowed_symbols)
+        if limits.allowed_symbols is not None
+        else "",
+    ]
+    shown = [part for part in parts if part]
+    return LIMITS_APPLY.format(limits="; ".join(shown)) if shown else None
 
 
 async def close_card(context: Any, args: dict[str, Any], effect_key: str) -> CardSummary:
