@@ -7,6 +7,7 @@ from lonora_agent.runs.thread_reads import (
     inbox_state,
     mark_thread_read,
     mark_thread_unread,
+    retry_thread_run,
     snooze_thread,
     stop_thread,
     thread_snapshot,
@@ -21,7 +22,7 @@ from lonora_contracts.thread_prefs import (
     ThreadPrefsUpdate,
     ThreadSettings,
 )
-from lonora_contracts.threads import Snooze
+from lonora_contracts.threads import RunRef, Snooze
 from lonora_core.user_error import LonoraError
 from lonora_db.authority_lock import authority_lock
 from lonora_db.inbox import inbox_projection
@@ -197,6 +198,19 @@ async def answer_ask(
                 answer=body.answer,
                 cipher=cipher,
             )
+        await start_after_commit(session, run_id)
+    return {"run_id": run_id}
+
+
+@router.post("/{thread_id}/retry", status_code=202)
+async def retry(
+    thread_id: str, body: RunRef, request: Request, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, str]:
+    """Retry a failed reply that no tool had touched (03 §7.15)."""
+    async with runtime(request).db.sessions() as session:
+        async with session.begin():
+            await owned_thread(session, owner.id, thread_id)
+            run_id = await retry_thread_run(session, thread_id, body.run_id)
         await start_after_commit(session, run_id)
     return {"run_id": run_id}
 

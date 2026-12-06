@@ -8,6 +8,7 @@ from lonora_agent.models.billing.hold import current_billing_hold
 from lonora_agent.runs.service import start_after_commit
 from lonora_agent.runs.thread_reads import legacy_projection, message_page
 from lonora_auth.identity import OwnerIdentity
+from lonora_bus.v2_events import current_v2_cursor
 from lonora_contracts.domain import MessageCreate
 from lonora_contracts.threads import FollowUp
 from lonora_db.genui_submit import decorate, expire_submits, unlock_card
@@ -136,6 +137,15 @@ async def send(
                 result["billing_hold"] = hold.reason
         for run_id in started_runs:
             await start_after_commit(session, run_id)
+        if protocol_2(request):
+            # Read after the commit, so the cursor covers the message's own events.
+            cursor = await current_v2_cursor(session, owner.id)
+            result |= {
+                "message_id": result["message"]["id"],
+                "run_id": next(iter(result["run_ids"]), None),
+                "seq": result["message"]["seq"],
+                "cursor": cursor,
+            }
     duration = round((perf_counter() - started) * 1000, 2)
     request.state.message_db_ms = duration
     # Correlate admission with the existing request/run IDs; user-controlled

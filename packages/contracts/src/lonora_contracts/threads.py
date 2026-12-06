@@ -50,3 +50,7 @@ class NotificationPreferences(Contract):
     finish: bool = True
     help: bool = True
     takeover: bool = True
+
+
+class RunRef(Contract):
+    run_id: str = Field(min_length=1, max_length=36)

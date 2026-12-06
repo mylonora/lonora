@@ -215,9 +215,35 @@ async def main() -> None:
             "/api/notifications/preferences", params={"space_id": "no-such-space"}
         )
         assert missing.status_code == 404
+
+        # test_retry: only a failure no tool touched; a second request gets the same run.
+        async with db.sessions.begin() as session:
+            await session.execute(
+                text("UPDATE ln_runs SET status = 'failed', retryable = true WHERE id = :id"),
+                {"id": run_id},
+            )
+        again = await fixture.request("POST", f"/threads/{tid}/retry", {"run_id": run_id})
+        assert again["run_id"] != run_id
+        assert await fixture.request("POST", f"/threads/{tid}/retry", {"run_id": run_id}) == again
+        assert (
+            await scalar(fixture, "SELECT run_id FROM ln_messages WHERE id = :id", id=user["id"])
+            == again["run_id"]
+        )
+        refused = await client.post(f"/api/threads/{tid}/retry", json={"run_id": follow_run})
+        assert refused.status_code == 409 and refused.json()["code"] == "run_not_retryable"
+
+        # Protocol 2 send answers with the message, its run, seq and the event cursor.
+        sent2 = await client.post(
+            f"/api/threads/{tid}/messages",
+            json={"text": "And gold?", "client_nonce": "a2"},
+            headers=V2,
+        )
+        assert sent2.status_code == 202, sent2.text
+        body2 = sent2.json()
+        assert body2["message_id"] and body2["seq"] > ask["seq"] and body2["cursor"] > 0, body2
         print(
             "PASS v2 thread API: pages, snapshot, events, inbox, legacy projection,"
-            " follow-up, stop, marks, prefs, retired paths"
+            " follow-up, stop, marks, prefs, retired paths, retry, send"
         )
     finally:
         await client.aclose()

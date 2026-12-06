@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T21:40:27Z",
+  "updatedAt": "2026-12-06T21:43:00Z",
   "tasks": [
+    {
+      "title": "Retry and send answer for protocol 2 (8.3, part 4)",
+      "request": "Plan step 8.3: POST /threads/{id}/retry and the send response.",
+      "summary": "A person retries a failed reply through POST /threads/{id}/retry: only when the failure was stored as retryable, once (a repeat returns the same run), and not during a billing hold; the source message points at the new run. A protocol 2 send also answers message_id, run_id, seq and the event cursor read after commit.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py",
+          "change": "changed",
+          "note": "retry"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "changed",
+          "note": "retry route"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/messages.py",
+          "change": "changed",
+          "note": "protocol 2 send answer"
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/threads.py",
+          "change": "changed",
+          "note": "RunRef"
+        },
+        {
+          "ref": "tests/check_v2_thread_api.py",
+          "change": "changed",
+          "note": "retry and send"
+        }
+      ]
+    },
     {
       "title": "Retired endpoints and version for protocol 2 (8.3, part 3)",
       "request": "Plan step 8.3: 410 table and the compatibility plan.",
