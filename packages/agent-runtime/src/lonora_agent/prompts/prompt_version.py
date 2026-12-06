@@ -10,6 +10,7 @@ from . import (
     automated_prompt,
     computer_prompt,
     current_time_prompt,
+    memory_prompt,
     reply_prompt,
     runtime_prompt,
     turn_prompt,
@@ -69,6 +70,8 @@ def _sample(trigger: Trigger, builtins: frozenset[str]) -> str:
 
 
 def parts() -> dict[str, object]:
+    from ..agents.tool_definitions import UPDATE_AGENT
+    from ..memory import tool_definitions as memory_tools
     from ..tools.builtin.trading import trading_tools
 
     triggers: tuple[Trigger, ...] = get_args(Trigger)
@@ -85,6 +88,7 @@ def parts() -> dict[str, object]:
                 automated_prompt,
                 computer_prompt,
                 current_time_prompt,
+                memory_prompt,
                 reply_prompt,
                 runtime_prompt,
                 turn_prompt,
@@ -92,7 +96,15 @@ def parts() -> dict[str, object]:
         },
         "tools": [
             tool.model_dump(include={"name", "description", "parameters"})
-            for tool in trading_tools()
+            for tool in [
+                *trading_tools(),
+                UPDATE_AGENT,
+                memory_tools.remember_tool(),
+                memory_tools.DELETE_SHARED_MEMORY,
+                *memory_tools.SEMANTIC_MEMORY_TOOLS,
+                memory_tools.search_history_tool(True),
+                memory_tools.READ_HISTORY,
+            ]
         ],
     }
 
