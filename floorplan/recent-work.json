@@ -1,6 +1,48 @@
 {
-  "updatedAt": "2026-12-05T23:00:00Z",
+  "updatedAt": "2026-12-06T00:58:36Z",
   "tasks": [
+    {
+      "title": "Record every consequential action in the effect ledger",
+      "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 4.3",
+      "summary": "Consequential tool calls pass through a ledger: recorded as intended, claimed under the run lease, completed with their result; a repeat returns the stored result, an interrupted one is reported as uncertain and never re-run, a denial stays final, and a stopped run denies what waited for an answer.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/effects.py",
+          "change": "new",
+          "note": "The ledger's key, states and fenced transitions."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/tool_execution.py",
+          "change": "changed",
+          "note": "Consequential calls run through the ledger once the approval gate allows them; without a gate they still refuse."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "Builds the ledger for each attempt and denies waiting actions when a run ends."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/claim.py",
+          "change": "changed",
+          "note": "Cancelling a run denies the actions still waiting for an answer."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/runtime_prompt.py",
+          "change": "changed",
+          "note": "What the agent is told when a person denied the same action."
+        },
+        {
+          "ref": "tests/check_v2_effect_ledger.py",
+          "change": "new",
+          "note": "Exercises the ledger on PostgreSQL."
+        },
+        {
+          "ref": "tests/test_effect_key.py",
+          "change": "new",
+          "note": "Keeps the effect key byte-stable."
+        }
+      ]
+    },
     {
       "title": "Let a checker decide routine actions in Auto mode",
       "request": "docs/transformation/14_DIRECT_IMPLEMENTATION_PLAN.md, step 4.2",

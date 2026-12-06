@@ -43,3 +43,7 @@ def uncertain_result(tool: str, *, mutates_money: bool) -> str:
 UNKNOWN_RUN_TOOL = "This tool is unavailable in this run."
 READ_ONLY_RUN_TOOL = "This run can only use read-only tools."
 INVALID_RUN_TOOL_ARGUMENTS = "The tool arguments do not match its schema."
+DENIED_ACTION_ERROR = (
+    "The user denied this action. Do not retry or rephrase it; tell the user and ask what they "
+    "want instead."
+)
