@@ -59,6 +59,35 @@ async def current_v2_cursor(session: AsyncSession, user_id: str) -> int:
     )
 
 
+_EVENTS = """SELECT e.cursor, e.public_cursor, e.seq, e.space_id,
+    e.thread_id, e.agent_id, e.run_id, e.kind, e.payload, e.created_at,
+    t.kind AS thread_kind, r.trigger
+FROM ln_events e JOIN ln_space_members m ON m.space_id = e.space_id
+LEFT JOIN ln_threads t ON t.id = e.thread_id AND t.space_id = e.space_id
+LEFT JOIN ln_runs r ON r.id = e.run_id AND r.space_id = e.space_id
+WHERE m.user_id = :user_id AND e.public_cursor > :cursor{thread}
+ORDER BY e.public_cursor LIMIT :limit"""
+
+
+async def thread_events(
+    session: AsyncSession, user_id: str, thread_id: str, after: int, limit: int
+) -> dict[str, Any]:
+    """One chat's events after a cursor, for a client that missed some (11 §10.2). The
+    cursor moves past events that are not shown, so the next page never repeats them."""
+    await publish_committed(session)
+    rows = (
+        await session.execute(
+            text(_EVENTS.format(thread=" AND e.thread_id = :thread_id")),
+            dict(user_id=user_id, cursor=after, thread_id=thread_id, limit=limit),
+        )
+    ).all()
+    return {
+        "events": [_frame(row)["event"] for row in rows if _forward(row)],
+        "cursor": rows[-1].public_cursor if rows else after,
+        "more": len(rows) == limit,
+    }
+
+
 async def _batch(db: Database, user_id: str, cursor: int) -> tuple[frozenset[str], list[Any]]:
     async with db.sessions() as session:
         await publish_committed(session)
@@ -70,14 +99,7 @@ async def _batch(db: Database, user_id: str, cursor: int) -> tuple[frozenset[str
         )
         rows = (
             await session.execute(
-                text("""SELECT e.cursor, e.public_cursor, e.seq, e.space_id,
-                    e.thread_id, e.agent_id, e.run_id, e.kind, e.payload, e.created_at,
-                    t.kind AS thread_kind, r.trigger
-                FROM ln_events e JOIN ln_space_members m ON m.space_id = e.space_id
-                LEFT JOIN ln_threads t ON t.id = e.thread_id AND t.space_id = e.space_id
-                LEFT JOIN ln_runs r ON r.id = e.run_id AND r.space_id = e.space_id
-                WHERE m.user_id = :user_id AND e.public_cursor > :cursor
-                ORDER BY e.public_cursor LIMIT :limit"""),
+                text(_EVENTS.format(thread="")),
                 dict(user_id=user_id, cursor=cursor, limit=EVENT_BATCH),
             )
         ).all()

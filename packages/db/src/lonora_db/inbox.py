@@ -51,7 +51,7 @@ async def inbox_projection(session: AsyncSession, owner_id: str) -> list[dict[st
         .outerjoin(prefs, prefs.c.thread_id == MessageRow.thread_id)
         .where(
             ThreadRow.owner_id == owner_id,
-            MessageRow.role.in_(["user", "assistant"]),
+            MessageRow.role.in_(["user", "assistant", "agent"]),
             MessageRow.seq > func.coalesce(prefs.c.hidden_before_seq, 0),
             or_(
                 MessageRow.content != "",
@@ -69,7 +69,7 @@ async def inbox_projection(session: AsyncSession, owner_id: str) -> list[dict[st
         .outerjoin(prefs, prefs.c.thread_id == MessageRow.thread_id)
         .where(
             ThreadRow.owner_id == owner_id,
-            MessageRow.role == "assistant",
+            MessageRow.role.in_(["assistant", "agent"]),
             MessageRow.seq > func.coalesce(prefs.c.last_read_seq, 0),
         )
         .group_by(MessageRow.thread_id)
@@ -152,7 +152,8 @@ async def inbox_projection(session: AsyncSession, owner_id: str) -> list[dict[st
             rich = row["rich_content"]
             message = {
                 "id": row["message_id"],
-                "role": row["role"],
+                # The shipped app knows an agent's message as "assistant".
+                "role": "assistant" if row["role"] == "agent" else row["role"],
                 "agent_id": row["message_agent_id"],
                 "content": row["content"][:500],
                 "created_at": row["message_at"].isoformat(),

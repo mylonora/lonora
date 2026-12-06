@@ -34,7 +34,7 @@
     },
     "packages/bus/src/lonora_bus/v2_events.py": {
       "name": "v2 event stream",
-      "description": "Streams a user's committed v2 events and content-free change signals, waking on a database notification instead of polling."
+      "description": "Streams a user's committed v2 events and content-free change signals, waking on a database notification instead of polling; also replays one chat's events after a cursor for a client that missed some."
     }
   }
 }

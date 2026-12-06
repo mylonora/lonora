@@ -4,6 +4,7 @@ app reads, stop, unread, snooze and notification preferences (11 §§3.4, 8.6, 1
 from datetime import datetime
 from typing import Any
 
+from lonora_bus.v2_events import current_v2_cursor
 from lonora_contracts.blocks import blocks_plain_text, parse_blocks_lenient
 from lonora_contracts.threads import (
     MESSAGE_PAGE_MAX,
@@ -13,6 +14,7 @@ from lonora_contracts.threads import (
 )
 from lonora_core.user_error import LonoraError
 from lonora_db.reactions import reactions_by_message
+from lonora_db.schema import GroupRow
 from sqlalchemy import text
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -103,6 +105,71 @@ async def message_page(
     return MessagePage(
         messages=[message_dto(row, reactions.get(row.id)) for row in rows], older_seq=older
     )
+
+
+async def thread_snapshot(
+    session: AsyncSession, user_id: str, thread_id: str, *, floor: int
+) -> dict[str, Any]:
+    """What a protocol 2 client opens a chat with: the event cursor to follow from, the
+    last page, and the runs at work (11 §10.1)."""
+    cursor = await current_v2_cursor(session, user_id)
+    thread = (
+        await session.execute(
+            text("SELECT next_seq - 1 AS seq, group_id FROM ln_threads WHERE id = :id"),
+            {"id": thread_id},
+        )
+    ).one()
+    page = await message_page(session, thread_id, floor=floor)
+    runs = [
+        dict(row)
+        for row in (
+            await session.execute(
+                text(f"""SELECT id, agent_id, status, trigger, created_at FROM ln_runs
+                WHERE thread_id = :thread AND status IN {ACTIVE} ORDER BY created_at, id"""),
+                {"thread": thread_id},
+            )
+        ).mappings()
+    ]
+    group = await session.get(GroupRow, thread.group_id) if thread.group_id else None
+    members = [str(m) for m in group.payload.get("member_ids", [])] if group else []
+    return {
+        "cursor": cursor,
+        "seq": thread.seq,
+        **page.model_dump(mode="json"),
+        "run": _run_json(runs[-1]) if runs else None,
+        "active_runs": [_run_json(run) for run in runs],
+        "members": members,
+    }
+
+
+async def inbox_state(
+    session: AsyncSession, user_id: str, thread_ids: list[str]
+) -> dict[str, dict[str, Any]]:
+    """Per chat: the unread mark, whether a question waits on the person, and the run at
+    work, for a protocol 2 inbox."""
+    if not thread_ids:
+        return {}
+    rows = await session.execute(
+        text(f"""SELECT t.id,
+                COALESCE(r.unread, false) AS unread,
+                EXISTS (SELECT 1 FROM ln_runs w WHERE w.thread_id = t.id
+                    AND w.status IN ('waiting_input', 'waiting_takeover')) AS pending_ask,
+                (SELECT json_build_object('id', a.id, 'status', a.status, 'agent_id', a.agent_id)
+                    FROM ln_runs a WHERE a.thread_id = t.id AND a.status IN {ACTIVE}
+                    ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS active_run
+            FROM ln_threads t
+            LEFT JOIN ln_thread_reads r ON r.thread_id = t.id AND r.user_id = :user
+            WHERE t.id = ANY(:ids)"""),
+        dict(user=user_id, ids=thread_ids),
+    )
+    return {
+        row.id: {"unread": row.unread, "pending_ask": row.pending_ask, "active_run": row.active_run}
+        for row in rows
+    }
+
+
+def _run_json(run: dict[str, Any]) -> dict[str, Any]:
+    return {**run, "created_at": run["created_at"].isoformat()}
 
 
 async def legacy_projection(session: AsyncSession, items: list[dict[str, Any]]) -> None:
