@@ -1932,7 +1932,9 @@
   "tr_unresolvedNote": "Der Broker hat nicht gezeigt, wie diese ausgegangen sind. Wenn Sie es wissen, sagen Sie es; nichts wird erneut gesendet.",
   "tr_attestExecuted": "Wurde ausgeführt",
   "tr_attestNotExecuted": "Wurde nicht ausgeführt",
-  "tr_attestUnknown": "Ich weiß es nicht"
+  "tr_attestUnknown": "Ich weiß es nicht",
+  "chats_fNeedsYou": "Wartet auf Sie",
+  "chats_noNeedsYou": "Nichts wartet auf Sie"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Dieser Agent kann analysieren und beobachten, aber nicht handeln. Wählen Sie eine umfassendere Berechtigung, um Handel zu erlauben.",

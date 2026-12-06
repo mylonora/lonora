@@ -42,7 +42,15 @@ abstract final class LnNotificationGroups {
   static const attention = 'ai.lonora.android.ATTENTION';
 }
 
-enum NotificationTarget { thread, attention, agent, call, update, recovery }
+enum NotificationTarget {
+  thread,
+  attention,
+  agent,
+  call,
+  update,
+  recovery,
+  billing,
+}
 
 /// The data a notification tap brings back.
 class NotificationPayload {
@@ -66,6 +74,9 @@ class NotificationPayload {
   /// A broker health problem: the tap opens «التعطل والاستعادة» on [account] when known.
   const NotificationPayload.recovery({String? account})
     : this._(NotificationTarget.recovery, id: account);
+
+  /// A billing hold or its end (push kind `billing`): the tap opens the usage screen.
+  const NotificationPayload.billing() : this._(NotificationTarget.billing);
 
   final NotificationTarget target;
   final String? id;
@@ -103,6 +114,7 @@ class NotificationPayload {
       NotificationTarget.call => const NotificationPayload.call(),
       NotificationTarget.update => const NotificationPayload.update(),
       NotificationTarget.recovery => NotificationPayload.recovery(account: id),
+      NotificationTarget.billing => const NotificationPayload.billing(),
     };
   }
 
@@ -114,6 +126,7 @@ class NotificationPayload {
       id == null ? Routes.attention : Routes.thread(id!, around: around),
     NotificationTarget.agent => Routes.agent(id!),
     NotificationTarget.recovery => recoveryLocation(account: id),
+    NotificationTarget.billing => Routes.usage,
     NotificationTarget.call || NotificationTarget.update => null,
   };
 
@@ -133,6 +146,8 @@ class NotificationPayload {
 
 /// Server ids are UUIDs; anything else never reaches the router.
 final _safeId = RegExp(r'^[A-Za-z0-9_-]{1,80}$');
+
+bool safeNotificationId(String id) => _safeId.hasMatch(id);
 
 /// A stable positive 31-bit id for [key] (FNV-1a), the same in every isolate and every run
 /// (`String.hashCode` is neither). Ids below 10 000 are reserved for [LnNotificationIds].

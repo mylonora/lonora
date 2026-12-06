@@ -1932,7 +1932,9 @@
   "tr_unresolvedNote": "El bróker no ha mostrado cómo terminaron. Si lo sabes, dilo; no se reenvía nada.",
   "tr_attestExecuted": "Se ejecutó",
   "tr_attestNotExecuted": "No se ejecutó",
-  "tr_attestUnknown": "No lo sé"
+  "tr_attestUnknown": "No lo sé",
+  "chats_fNeedsYou": "Te necesita",
+  "chats_noNeedsYou": "Nada te espera"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Este agente puede analizar y vigilar, pero no operar. Elige un permiso más amplio para permitir el trading.",

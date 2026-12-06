@@ -10,6 +10,9 @@ void registerChatsStrings() {
     // Row menu («Agent profile») and the selection entry.
     'chats_agentProfile': ['ملف الوكيل', 'Agent profile'],
     'chats_select': ['تحديد', 'Select'],
+    // Protocol 2: the chats where a question or approval waits on the owner.
+    'chats_fNeedsYou': ['يحتاج ردك', 'Needs you'],
+    'chats_noNeedsYou': ['لا شيء ينتظر ردك', 'Nothing is waiting on you'],
     // The chat drawer of the last-conversation home: its button, its close action and the row
     // that opens the full list.
     'chats_drawer': ['قائمة المحادثات', 'Chat list'],

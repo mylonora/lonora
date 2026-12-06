@@ -434,7 +434,7 @@
     },
     "apps/android/lib/features/chats/chat_rows.dart": {
       "name": "Chat rows",
-      "description": "The conversation list's rows, filters and selection arithmetic."
+      "description": "The conversation list's rows, filters (with «يحتاج ردك» under protocol 2) and selection arithmetic."
     },
     "apps/android/lib/features/chats/chat_text.dart": {
       "name": "Chat text",
@@ -1247,6 +1247,14 @@
     "apps/android/lib/features/conversation/blocks/block_message.dart": {
       "name": "Block message",
       "description": "Draws a protocol 2 message block by block: text in one bubble, then ask cards, fact cards, files, trade receipts, the billing notice with Top up or Renew, and small rows; hidden and unknown kinds draw nothing."
+    },
+    "apps/android/lib/platform/push/push.dart": {
+      "name": "Push",
+      "description": "FCM on this phone (11 §11.7): registration after sign-in under protocol 2 when the build carries the Firebase client options, removal before sign-out, and the background handler that shows a data message as a local notification."
+    },
+    "apps/android/lib/platform/push/push_notice.dart": {
+      "name": "Push notice",
+      "description": "One FCM data message as this phone shows it: kind, title, body, one notification per chat or for billing, and where its tap goes."
     }
   }
 }

@@ -1932,7 +1932,9 @@
   "tr_unresolvedNote": "ブローカーはこれらの結果を示していません。ご存じなら教えてください。何も再送信されません。",
   "tr_attestExecuted": "実行された",
   "tr_attestNotExecuted": "実行されなかった",
-  "tr_attestUnknown": "わからない"
+  "tr_attestUnknown": "わからない",
+  "chats_fNeedsYou": "あなた待ち",
+  "chats_noNeedsYou": "あなた待ちのものはありません"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",

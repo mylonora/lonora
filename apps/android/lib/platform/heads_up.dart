@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../app/router.dart' show rootNavigatorKey;
 import '../app/services.dart';
+import '../core/api/api_client.dart' show eventsProtocol;
 import '../design/design.dart';
 import '../features/voice/call_overlay.dart';
 import '../features/voice/incoming_call.dart';
@@ -29,6 +30,7 @@ import 'notifications/local_notifications.dart';
 import 'notifications/notification_payload.dart';
 import 'platform_bridge.dart';
 import 'platform_strings.dart';
+import 'push/push.dart';
 import 'updates/self_update.dart';
 import 'updates/update_service.dart';
 import 'updates/update_sheet.dart';
@@ -138,7 +140,12 @@ abstract final class PlatformServices {
     HeadsUpController.instance.start(app, realtime.events);
     IncomingCallController.instance.start(app, realtime.events);
     PlatformNavigation.flush();
-    await BackgroundSync.schedule();
+    // Protocol 2 pushes (FCM) instead of the background check's polling (11 §8.3).
+    if (eventsProtocol == 2) {
+      unawaited(Push.start());
+    } else {
+      await BackgroundSync.schedule();
+    }
     if (_inForeground) unawaited(AppOpens.report(app.state.session));
     await _heartbeat(app.state, force: true);
     await _askNotificationsOnce();

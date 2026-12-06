@@ -5,6 +5,7 @@
 // message (one still in this device's outbox counts the moment it is written; a chat with no
 // visible message sorts last), then the agents before the groups as the server lists them. Nothing
 // here is stored or fetched.
+import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/json.dart';
 import '../../core/models/models.dart';
 import '../../l10n/bidi.dart' show listSeparator;
@@ -12,8 +13,19 @@ import '../../state/app_state.dart';
 
 enum ChatRowKind { agent, group }
 
-/// The built-in filters of the list, then the owner's lists as `list:<id>`.
-const builtinFilters = ['all', 'unread', 'fav', 'agents', 'groups'];
+/// The built-in filters of the list, then the owner's lists as `list:<id>`; «يحتاج ردك» reads
+/// the protocol 2 inbox's `pending_ask`.
+const builtinFilters = [
+  'all',
+  if (eventsProtocol == 2) 'needsYou',
+  'unread',
+  'fav',
+  'agents',
+  'groups',
+];
+
+/// A question, approval or takeover waits on the owner in this chat (protocol 2 inbox).
+bool rowNeedsYou(ChatRow row) => row.entry?.raw['pending_ask'] == true;
 
 /// The pin limit the server enforces (409 `thread_pin_limit`), chat-rows.ts:23.
 const pinLimit = 3;
@@ -213,6 +225,7 @@ List<ChatRow> filterRows(
     if (isArchived(row)) return false;
     return switch (filter) {
       'all' => true,
+      'needsYou' => rowNeedsYou(row),
       'unread' => rowIsUnread(row),
       'fav' => isFavourite(row),
       'agents' => row.isAgent,
