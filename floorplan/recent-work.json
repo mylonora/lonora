@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T01:40:13Z",
+  "updatedAt": "2026-12-06T02:01:31Z",
   "tasks": [
+    {
+      "title": "Owner trading limits (4.7)",
+      "request": "Continue the transformation plan: step 4.7, the owner's trading limits with their API and enforcement at the trading door.",
+      "summary": "The owner can set, per trading account, a maximum order size, a maximum open size including pending orders, allowed symbols and a daily loss limit. Every agent order is checked against them just before sending, whatever approved it; closes, protections and the owner's own orders are never limited. The agent sees the limits and today's loss in its account read, and gets a plain message when a limit stops an order.",
+      "items": [
+        {
+          "ref": "packages/trading/src/lonora_trading/limits.py",
+          "change": "added",
+          "note": "Limit rules, storage and the space owner check."
+        },
+        {
+          "ref": "packages/trading/src/lonora_trading/execution.py",
+          "change": "changed",
+          "note": "Agent sends read the limits before the final admission."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/trading.py",
+          "change": "changed",
+          "note": "List, change and remove an account's limits."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/errors.py",
+          "change": "added",
+          "note": "Verbatim limit messages for the agent."
+        },
+        {
+          "ref": "tests/check_trading_limits.py",
+          "change": "added",
+          "note": "T-L1 to T-L8 and the member refusal."
+        }
+      ]
+    },
     {
       "title": "Approved orders reach the broker (4.6)",
       "request": "Continue the transformation plan: step 4.6, the trading door for orders the new approval flow allowed.",

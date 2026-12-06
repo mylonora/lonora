@@ -10,15 +10,25 @@ from lonora_contracts.trading import (
     TERMINAL_STATUSES,
     TradeRequest,
     TradeResult,
+    TradingLimits,
 )
 from lonora_core.user_error import LonoraError
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.execution_receipts import thread_receipts
 from lonora_db.trading_journal import journal_entries
 from lonora_db.transactions import owned_thread, resource_data
+from lonora_tools.symbols import order_symbol
 from lonora_trading.accounts import account_snapshot
 from lonora_trading.connections import connect_account
 from lonora_trading.journal import journal_data
+from lonora_trading.limits import (
+    account_limits,
+    limits_data,
+    limits_space,
+    remove_limits,
+    save_limits,
+    space_limits,
+)
 from lonora_trading.simulation import import_simulation
 
 from ..middleware.auth import require_owner, runtime
@@ -122,6 +132,53 @@ async def execute(
 
         return await execute_order(services.db, owner.id, body)
     return await services.trading.execute(owner.id, body, origin="owner_manual")
+
+
+@router.get("/limits")
+async def limits(
+    request: Request, owner: OwnerIdentity = Depends(require_owner)
+) -> list[dict[str, Any]]:
+    async with runtime(request).db.sessions() as session:
+        return await space_limits(session, owner.id)
+
+
+@router.put("/limits/{account_id}")
+async def set_limits(
+    request: Request,
+    account_id: str,
+    body: TradingLimits,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    """Change the given limits; an explicit null clears one, an absent field keeps it."""
+    rt = runtime(request)
+    async with rt.db.sessions() as session:
+        await BrokerSessionRepository().get(session, owner.id, account_id)
+        space_id = await limits_space(session, owner.id, account_id)
+        current = await account_limits(session, account_id)
+    changed = {name: getattr(body, name) for name in body.model_fields_set}
+    if changed.get("allowed_symbols"):
+        broker = await rt.services(owner.id).brokers.get(owner.id, account_id)
+        symbols: list[str] = []
+        for symbol in changed["allowed_symbols"]:
+            try:
+                symbols.append(await order_symbol(broker, symbol))
+            except LonoraError:
+                raise LonoraError("symbol_unknown", 422) from None
+        changed["allowed_symbols"] = sorted(set(symbols))
+    limits = (current.limits if current else TradingLimits()).model_copy(update=changed)
+    async with rt.db.sessions() as session, session.begin():
+        await save_limits(session, space_id, account_id, owner.id, limits)
+    return {"account_id": account_id, "space_id": space_id, **limits_data(limits)}
+
+
+@router.delete("/limits/{account_id}")
+async def delete_limits(
+    request: Request, account_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, bool]:
+    async with runtime(request).db.sessions() as session, session.begin():
+        space_id = await limits_space(session, owner.id, account_id)
+        await remove_limits(session, space_id, account_id, owner.id)
+    return {"deleted": True}
 
 
 @router.get("/journal")

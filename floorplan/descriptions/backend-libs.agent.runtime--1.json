@@ -199,6 +199,10 @@
     "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/orders.py": {
       "name": "Trading orders",
       "description": "Sends an agent's approved orders and position closes through the one trading door, checks sizes against the contract first, and writes what the approval card shows: the order, the quote and the positions to close."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/errors.py": {
+      "name": "Trading limit messages",
+      "description": "The exact words the agent reads when one of the owner's limits stopped an order."
     }
   }
 }
