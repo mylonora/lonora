@@ -82,7 +82,7 @@
     },
     "apps/api/src/lonora_api/routes/trading.py": {
       "name": "Trading",
-      "description": "Manages broker connections, reads account and journal, runs a simulation, carries out a trade, sets the owner's limits on each account, and handles the receipts and the owner's approvals that gate it."
+      "description": "Manages broker connections, reads account and journal, runs a simulation, carries out a trade, closes one or all positions for the owner, settles an order whose outcome is unknown, sets the owner's limits on each account, and handles the receipts and the owner's approvals that gate it."
     },
     "apps/api/src/lonora_api/routes/trusted_sources.py": {
       "name": "Trusted sources",

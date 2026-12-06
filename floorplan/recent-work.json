@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-06T02:16:53Z",
+  "updatedAt": "2026-12-06T02:22:14Z",
   "tasks": [
+    {
+      "title": "Owner close and attest (4.11)",
+      "request": "Continue the transformation plan: step 4.11, owner trading controls.",
+      "summary": "The owner can close one position or all positions on an account, without a run, an approval or a model call, and settle an order whose outcome is unknown straight from the trading screen. Retries never send twice and close-all only closes the positions it first saw.",
+      "items": [
+        {
+          "ref": "packages/trading/src/lonora_trading/owner_close.py",
+          "change": "added",
+          "note": "close_position and close_all through the door."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/trading.py",
+          "change": "changed",
+          "note": "Close, close-all and attest routes."
+        },
+        {
+          "ref": "packages/trading/src/lonora_trading/limits.py",
+          "change": "changed",
+          "note": "owned_space serves the owner's controls too."
+        },
+        {
+          "ref": "tests/check_owner_close.py",
+          "change": "added",
+          "note": "T-O1 to T-O6, T-O8, T-R7."
+        }
+      ]
+    },
     {
       "title": "No v1 trade reviews on v2 (4.10)",
       "request": "Continue the transformation plan: step 4.10, stop scheduling activation reviews and approval drift for v2 deployments.",

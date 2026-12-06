@@ -33,7 +33,7 @@ from lonora_db.schema import (
 )
 from lonora_tools.context import ToolContext
 from lonora_trading.execution import ExecutionService
-from lonora_trading.limits import agent_limits, limits_space, save_limits
+from lonora_trading.limits import agent_limits, owned_space, save_limits
 from lonora_trading.manual_activity import material_state
 from sqlalchemy import text
 
@@ -95,7 +95,7 @@ async def checks() -> None:
 
     async def limit(**values: object) -> None:
         async with db.sessions() as session, session.begin():
-            space = await limits_space(session, owner_id, account_id)
+            space = await owned_space(session, owner_id, account_id)
             await save_limits(
                 session, space, account_id, owner_id, TradingLimits.model_validate(values)
             )
@@ -239,7 +239,7 @@ async def checks() -> None:
         )
     async with db.sessions() as session:
         try:
-            await limits_space(session, "member", account_id)
+            await owned_space(session, "member", account_id)
             raise AssertionError("A member reached the limits")
         except LonoraError as error:
             assert (error.code, error.status) == ("space_owner_required", 403)

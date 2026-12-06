@@ -1,6 +1,8 @@
 from typing import Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from lonora_adapters.brokers.base import BrokerManager
 from lonora_adapters.brokers.hosted_provisioning import hosted, hosted_for
 from lonora_adapters.storage.broker_secrets import BrokerSecrets
 from lonora_auth.identity import OwnerIdentity
@@ -8,6 +10,7 @@ from lonora_contracts.broker import BrokerConnection
 from lonora_contracts.domain import Contract, utcnow
 from lonora_contracts.trading import (
     TERMINAL_STATUSES,
+    OperationResolution,
     TradeRequest,
     TradeResult,
     TradingLimits,
@@ -15,6 +18,7 @@ from lonora_contracts.trading import (
 from lonora_core.user_error import LonoraError
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.execution_receipts import thread_receipts
+from lonora_db.schema import TradingJournalRow
 from lonora_db.trading_journal import journal_entries
 from lonora_db.transactions import owned_thread, resource_data
 from lonora_tools.symbols import order_symbol
@@ -24,12 +28,15 @@ from lonora_trading.journal import journal_data
 from lonora_trading.limits import (
     account_limits,
     limits_data,
-    limits_space,
+    owned_space,
     remove_limits,
     save_limits,
     space_limits,
 )
+from lonora_trading.owner_close import OwnerTradingContext, close_all, close_position
+from lonora_trading.owner_controls import attest_operation
 from lonora_trading.simulation import import_simulation
+from pydantic import Field
 
 from ..middleware.auth import require_owner, runtime
 
@@ -40,6 +47,20 @@ class ConnectionCreate(BrokerConnection):
 
 class SimulationInput(Contract):
     snapshot: dict[str, Any]
+
+
+class OwnerCloseInput(Contract):
+    client_nonce: str = Field(max_length=64)
+
+    def nonce(self) -> str:
+        try:
+            return str(UUID(self.client_nonce))
+        except ValueError:
+            raise LonoraError("client_nonce_invalid", 422) from None
+
+
+class OwnerCloseAllInput(OwnerCloseInput):
+    symbol: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 router = APIRouter(prefix="/trading")
@@ -126,12 +147,80 @@ async def simulation(
 async def execute(
     request: Request, body: TradeRequest, owner: OwnerIdentity = Depends(require_owner)
 ) -> TradeResult:
-    services = runtime(request).services(owner.id)
-    if await services.brokers.relayed(owner.id, body.account_id):
+    return await _owner_send(request, owner.id, body)
+
+
+async def _owner_send(request: Request, owner_id: str, order: TradeRequest) -> TradeResult:
+    """The owner's order through the door: relayed to the Worker for MetaApi accounts."""
+    services = runtime(request).services(owner_id)
+    if await services.brokers.relayed(owner_id, order.account_id):
         from lonora_adapters.brokers.relay import execute_order
 
-        return await execute_order(services.db, owner.id, body)
-    return await services.trading.execute(owner.id, body, origin="owner_manual")
+        return await execute_order(services.db, owner_id, order)
+    return await services.trading.execute(owner_id, order, origin="owner_manual")
+
+
+async def _owner_trading(
+    request: Request, owner: OwnerIdentity, account_id: str
+) -> OwnerTradingContext:
+    rt = runtime(request)
+    async with rt.db.sessions() as session:
+        await BrokerSessionRepository().get(session, owner.id, account_id)
+        space_id = await owned_space(session, owner.id, account_id)
+
+    async def send(order: TradeRequest) -> TradeResult:
+        return await _owner_send(request, owner.id, order)
+
+    return OwnerTradingContext(rt.db, rt.services(owner.id).brokers, owner.id, space_id, send)
+
+
+@router.post("/accounts/{account_id}/positions/{position_id}/close")
+async def owner_close(
+    request: Request,
+    account_id: str,
+    position_id: str,
+    body: OwnerCloseInput,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> TradeResult:
+    ctx = await _owner_trading(request, owner, account_id)
+    return await close_position(ctx, account_id, position_id, body.nonce())
+
+
+@router.post("/accounts/{account_id}/positions/close-all")
+async def owner_close_all(
+    request: Request,
+    account_id: str,
+    body: OwnerCloseAllInput,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    ctx = await _owner_trading(request, owner, account_id)
+    symbol = None
+    if body.symbol is not None:
+        symbol = await _canonical_symbol(ctx.brokers, owner.id, account_id, body.symbol)
+    return await close_all(ctx, account_id, symbol, body.nonce())
+
+
+@router.post("/operations/{operation_id}/attest")
+async def attest(
+    request: Request,
+    operation_id: str,
+    body: OperationResolution,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    """The owner's answer for an operation broker evidence cannot settle (10 §5.3)."""
+    async with runtime(request).db.sessions() as session, session.begin():
+        row = await session.get(TradingJournalRow, operation_id)
+        if row is None or row.owner_id != owner.id:
+            raise LonoraError("operation_not_found", 404)
+        await owned_space(session, owner.id, row.account_id)
+        row = await attest_operation(
+            session,
+            owner.id,
+            operation_id,
+            body,
+            {"kind": "user", "user_id": owner.id, "via": "trading_screen"},
+        )
+        return {"operation_id": row.operation_id, "status": row.status}
 
 
 @router.get("/limits")
@@ -153,22 +242,30 @@ async def set_limits(
     rt = runtime(request)
     async with rt.db.sessions() as session:
         await BrokerSessionRepository().get(session, owner.id, account_id)
-        space_id = await limits_space(session, owner.id, account_id)
+        space_id = await owned_space(session, owner.id, account_id)
         current = await account_limits(session, account_id)
     changed = {name: getattr(body, name) for name in body.model_fields_set}
     if changed.get("allowed_symbols"):
-        broker = await rt.services(owner.id).brokers.get(owner.id, account_id)
-        symbols: list[str] = []
-        for symbol in changed["allowed_symbols"]:
-            try:
-                symbols.append(await order_symbol(broker, symbol))
-            except LonoraError:
-                raise LonoraError("symbol_unknown", 422) from None
-        changed["allowed_symbols"] = sorted(set(symbols))
+        brokers = rt.services(owner.id).brokers
+        changed["allowed_symbols"] = sorted(
+            {
+                await _canonical_symbol(brokers, owner.id, account_id, symbol)
+                for symbol in changed["allowed_symbols"]
+            }
+        )
     limits = (current.limits if current else TradingLimits()).model_copy(update=changed)
     async with rt.db.sessions() as session, session.begin():
         await save_limits(session, space_id, account_id, owner.id, limits)
     return {"account_id": account_id, "space_id": space_id, **limits_data(limits)}
+
+
+async def _canonical_symbol(
+    brokers: BrokerManager, owner_id: str, account_id: str, symbol: str
+) -> str:
+    try:
+        return await order_symbol(await brokers.get(owner_id, account_id), symbol)
+    except LonoraError:
+        raise LonoraError("symbol_unknown", 422) from None
 
 
 @router.delete("/limits/{account_id}")
@@ -176,7 +273,7 @@ async def delete_limits(
     request: Request, account_id: str, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, bool]:
     async with runtime(request).db.sessions() as session, session.begin():
-        space_id = await limits_space(session, owner.id, account_id)
+        space_id = await owned_space(session, owner.id, account_id)
         await remove_limits(session, space_id, account_id, owner.id)
     return {"deleted": True}
 
@@ -213,7 +310,7 @@ class ApprovalDecision(Contract):
 async def approvals(
     request: Request, thread_id: str, owner: OwnerIdentity = Depends(require_owner)
 ) -> list[dict[str, Any]]:
-    from lonora_db.schema import TradeApprovalRow, TradingJournalRow
+    from lonora_db.schema import TradeApprovalRow
     from lonora_db.trade_approvals import approval_data, settle_if_expired
     from lonora_db.transactions import owned_thread
     from sqlalchemy import select
