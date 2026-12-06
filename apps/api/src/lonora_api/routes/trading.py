@@ -121,7 +121,7 @@ async def execute(
         from lonora_adapters.brokers.relay import execute_order
 
         return await execute_order(services.db, owner.id, body)
-    return await services.trading.execute(owner.id, body)
+    return await services.trading.execute(owner.id, body, origin="owner_manual")
 
 
 @router.get("/journal")

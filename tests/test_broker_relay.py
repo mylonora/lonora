@@ -252,7 +252,9 @@ async def test_an_owner_order_on_a_metaapi_account_is_executed_by_the_gateway() 
             gateway.services.trading.execute = AsyncMock(return_value=done)
             api.trading.execute = AsyncMock()
             assert await execute_order(fixture.runtime.db, fixture.owner, order) == done
-            gateway.services.trading.execute.assert_awaited_once_with(fixture.owner, order)
+            gateway.services.trading.execute.assert_awaited_once_with(
+                fixture.owner, order, origin="owner_manual"
+            )
             # A request naming another connection than its own row is refused.
             from lonora_db import broker_relay
 

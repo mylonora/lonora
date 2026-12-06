@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -133,6 +134,30 @@ class AnnotatedTradeRequest(TradeRequest):
     # Any text: the tool turns it into a slug (``judgment_label``), so a label never
     # refuses an order.
     label: str = Field(default="", max_length=200, description="e.g. scale_in")
+
+
+class ApprovalFacts(Contract):
+    """How the v2 gate allowed an agent's call (05 §9), passed to the door with it.
+
+    A person's approval carries what the card showed: the quote when it asked and each
+    managed ticket's material state, keyed by ``target_key``."""
+
+    source: Literal["rule", "mode", "checker", "person"]
+    answered_at: datetime | None = None
+    reference_quote: dict[str, Any] | None = None
+    approved_targets: dict[str, dict[str, Any]] = Field(default_factory=dict[str, dict[str, Any]])
+
+
+ExecutionOrigin = Literal["agent", "owner_manual"]
+
+
+def target_key(request: "TradeRequest") -> str:
+    """The managed ticket a request names: ``account:position:id`` or ``account:order:id``."""
+    return (
+        request.account_id
+        + (":position:" if request.position_id else ":order:")
+        + str(request.position_id or request.order_id or "")
+    )
 
 
 # Durable operation lifecycle, distinct from any one broker's vocabulary:

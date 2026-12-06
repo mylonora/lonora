@@ -89,7 +89,8 @@ async def test_a_space_without_an_account_gets_the_no_account_answer(task_db: Fi
         True,
         NO_TRADING_ACCOUNT,
     )
-    assert (await call("trade_execute", {}))[1]["error"] == "trading_door_unavailable"
+    # A change runs only under a claimed effect, which the ledger gives after the gate.
+    assert (await call("trade_execute", {}))[1]["error"] == "unknown_tool"
     assert (await call("list_accounts", {}, "other"))[1]["error"] == "unknown_tool"
 
 
