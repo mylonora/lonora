@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..prompts.run_status_prompt import STEERING_CONTINUATION_PROMPT
 from ..runtime.port import SteeringItem
 from .claim import Claim, lock_run_thread, require_active_lease
-from .service import RunModelPin, RunRecord, RunTrigger, create_run
+from .service import RunModelPin, RunRecord, RunTrigger, create_run, supersede_queued
 
 PERSON_TRIGGERS = {"user", "follow_up", "resume", "call_end", "reaction"}
 
@@ -55,6 +55,46 @@ async def enqueue_steering(
             origin=origin,
         ),
     )
+
+
+async def admit_message(
+    session: AsyncSession,
+    *,
+    thread_id: str,
+    agent_id: str,
+    user_id: str,
+    message_id: str,
+    prompt: str,
+) -> RunRecord | None:
+    """A person's message steers the agent's running run, else starts a new one that
+    replaces earlier queued work; returns the new run."""
+    active = await session.scalar(
+        text("""SELECT id FROM ln_runs WHERE thread_id = :thread AND agent_id = :agent
+                  AND status IN ('leased','running') ORDER BY created_at DESC LIMIT 1"""),
+        dict(thread=thread_id, agent=agent_id),
+    )
+    if active is not None:
+        await enqueue_steering(
+            session,
+            thread_id=thread_id,
+            agent_id=agent_id,
+            user_id=user_id,
+            message_id=message_id,
+            run_id=active,
+        )
+        return None
+    run = await create_run(
+        session,
+        thread_id=thread_id,
+        agent_id=agent_id,
+        user_id=user_id,
+        trigger="user",
+        prompt=prompt,
+        source_message_id=message_id,
+        client_nonce=f"message:{message_id}",
+    )
+    await supersede_queued(session, thread_id=thread_id, agent_id=agent_id, new_run_id=run.id)
+    return run
 
 
 async def claim_steering(

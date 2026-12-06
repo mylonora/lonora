@@ -359,6 +359,10 @@
     "packages/agent-runtime/src/lonora_agent/notifications/billing_notice.py": {
       "name": "Billing notice",
       "description": "The system message a thread gets when a billing hold stopped a message, a run or an Allow, with its text catalog."
+    },
+    "packages/agent-runtime/src/lonora_agent/runs/assembly.py": {
+      "name": "Run assembly",
+      "description": "Builds a claimed v2 run's request: its pinned model, system and turn prompts, thread history, memory, memory and history tools, and the credit meter that charges every model call."
     }
   }
 }

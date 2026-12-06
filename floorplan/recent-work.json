@@ -2,6 +2,33 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "End-to-end v2 chat",
+      "request": "Continue the transformation plan: the end-to-end v2 chat with memory writes, metered against a site stub.",
+      "summary": "Under v2 a message now starts a run that the Worker assembles from the agent, the thread history and its memory; the agent can remember, search and read its history, read skills and update itself, and every model call is charged to the prepaid balance.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "added",
+          "note": "RunAssembly.prepare, the host's default."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/steering.py",
+          "change": "changed",
+          "note": "admit_message: steer the running run or start a new one."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/messages.py",
+          "change": "changed",
+          "note": "v2 send path."
+        },
+        {
+          "ref": "tests/check_v2_chat.py",
+          "change": "added",
+          "note": "The end-to-end chat on Postgres."
+        }
+      ]
+    },
+    {
       "title": "Billing hold (5.9)",
       "request": "Continue the transformation plan: step 5.9, the billing hold.",
       "summary": "Under v2, a low balance or an ended subscription now puts the installation on a billing hold: no new AI work starts, waiting runs are cancelled with a notice in their thread, Allow on an approval card is refused while Deny still applies, and the hold clears when a sync brings new money or a renewal.",

@@ -1,11 +1,14 @@
 import hashlib
+import json
 import logging
 from time import perf_counter
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from lonora_agent.models.billing.hold import current_billing_hold
+from lonora_agent.models.billing.hold import HoldState, current_billing_hold
 from lonora_agent.notifications.billing_notice import post_billing_notice
+from lonora_agent.runs.service import start_after_commit
+from lonora_agent.runs.steering import admit_message
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import MessageCreate
 from lonora_db.genui_submit import decorate, expire_submits, unlock_card
@@ -14,6 +17,7 @@ from lonora_db.reactions import owner_reaction
 from lonora_db.thread_prefs import consumed, consumed_seq, hidden_floor, steered_message_ids
 from lonora_db.transactions import owned_thread
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..middleware.auth import require_owner, runtime
 
@@ -92,6 +96,58 @@ async def unreact(
         return await owner_reaction(session, owner.id, thread_id, message_id, None)
 
 
+async def _admit_v2(
+    session: AsyncSession,
+    owner_id: str,
+    thread_id: str,
+    result: dict[str, Any],
+    hold: HoldState | None,
+) -> str | None:
+    """Start the thread agent's run for a v2 message; during a billing hold the message is
+    stored with a notice instead (07 §4.11.3)."""
+    message = result["message"]
+    # The message was written by the shared store; give it its v2 author, space and blocks.
+    agent_id = await session.scalar(
+        text("""UPDATE ln_messages m SET space_id = t.space_id, author_kind = 'user',
+                author_user_id = :owner, blocks = CAST(:blocks AS jsonb)
+            FROM ln_threads t WHERE m.id = :id AND t.id = m.thread_id RETURNING t.agent_id"""),
+        {
+            "id": message["id"],
+            "owner": owner_id,
+            "blocks": json.dumps([{"kind": "text", "text": message["content"]}]),
+        },
+    )
+    if agent_id is None:
+        return None
+    if hold is not None:
+        await post_billing_notice(
+            session,
+            thread_id=thread_id,
+            agent_id=agent_id,
+            reason=hold.reason,
+            stopped="message",
+            run_id=None,
+            hold_since=hold.since,
+        )
+        return None
+    run = await admit_message(
+        session,
+        thread_id=thread_id,
+        agent_id=agent_id,
+        user_id=owner_id,
+        message_id=message["id"],
+        prompt=message["content"],
+    )
+    if run is None:
+        return None
+    result["run_ids"] = [run.id]
+    await session.execute(
+        text("UPDATE ln_effect_receipts SET result = CAST(:result AS json) WHERE key = :key"),
+        {"key": "message:" + message["id"], "result": json.dumps({"run_ids": [run.id]})},
+    )
+    return run.id
+
+
 @router.post("/threads/{thread_id}/messages", status_code=202)
 async def send(
     request: Request,
@@ -101,24 +157,18 @@ async def send(
 ) -> dict[str, Any]:
     started = perf_counter()
     rt = runtime(request)
-    async with rt.db.sessions() as session, session.begin():
-        hold = await current_billing_hold(session) if rt.settings.engine == "v2" else None
-        result = await send_message(session, owner.id, thread_id, body, admit=hold is None)
-        if hold is not None:
-            result["billing_hold"] = hold.reason
-            agent_id = await session.scalar(
-                text("SELECT agent_id FROM ln_threads WHERE id = :id"), {"id": thread_id}
-            )
-            if agent_id is not None and not result["deduplicated"]:
-                await post_billing_notice(
-                    session,
-                    thread_id=thread_id,
-                    agent_id=agent_id,
-                    reason=hold.reason,
-                    stopped="message",
-                    run_id=None,
-                    hold_since=hold.since,
-                )
+    v2 = rt.settings.engine == "v2"
+    started_run: str | None = None
+    async with rt.db.sessions() as session:
+        async with session.begin():
+            hold = await current_billing_hold(session) if v2 else None
+            result = await send_message(session, owner.id, thread_id, body, admit=not v2)
+            if v2 and not result["deduplicated"]:
+                started_run = await _admit_v2(session, owner.id, thread_id, result, hold)
+            if hold is not None:
+                result["billing_hold"] = hold.reason
+        if started_run is not None:
+            await start_after_commit(session, started_run)
     duration = round((perf_counter() - started) * 1000, 2)
     request.state.message_db_ms = duration
     # Correlate admission with the existing request/run IDs; user-controlled
