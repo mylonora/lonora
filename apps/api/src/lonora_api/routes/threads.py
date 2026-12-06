@@ -3,6 +3,12 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from lonora_agent.runs.pause import answer_run, answer_secret, refused_on_hold
 from lonora_agent.runs.service import start_after_commit
+from lonora_agent.runs.thread_reads import (
+    mark_thread_read,
+    mark_thread_unread,
+    snooze_thread,
+    stop_thread,
+)
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import ThreadCreate, ThreadOptions
 from lonora_contracts.runs import AskAnswer, AskSecretValue
@@ -12,6 +18,7 @@ from lonora_contracts.thread_prefs import (
     ThreadPrefsUpdate,
     ThreadSettings,
 )
+from lonora_contracts.threads import Snooze
 from lonora_core.user_error import LonoraError
 from lonora_db.authority_lock import authority_lock
 from lonora_db.inbox import inbox_projection
@@ -227,7 +234,44 @@ async def read(
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
     async with runtime(request).db.sessions() as session, session.begin():
-        return await mark_read(session, owner.id, thread_id, body.seq)
+        marked = await mark_read(session, owner.id, thread_id, body.seq)
+        await mark_thread_read(session, thread_id, owner.id, body.seq)
+        return marked
+
+
+@router.post("/{thread_id}/unread")
+async def unread(
+    request: Request, thread_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, bool]:
+    async with runtime(request).db.sessions() as session, session.begin():
+        await owned_thread(session, owner.id, thread_id)
+        await mark_thread_unread(session, thread_id, owner.id)
+    return {"ok": True}
+
+
+@router.post("/{thread_id}/snooze")
+async def snooze(
+    request: Request,
+    thread_id: str,
+    body: Snooze,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, bool]:
+    """Holds completion pushes until ``until`` (null clears it); questions still come."""
+    async with runtime(request).db.sessions() as session, session.begin():
+        await owned_thread(session, owner.id, thread_id)
+        await snooze_thread(session, thread_id, owner.id, body.until)
+    return {"ok": True}
+
+
+@router.post("/{thread_id}/stop")
+async def stop(
+    request: Request, thread_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    """Stop the agent's work in this chat: every unfinished run and its helpers."""
+    async with runtime(request).db.sessions() as session, session.begin():
+        await owned_thread(session, owner.id, thread_id)
+        stopped = await stop_thread(session, thread_id)
+    return {"ok": True, "run_ids": stopped}
 
 
 @router.patch("/{thread_id}/prefs")

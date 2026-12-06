@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Literal, cast
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -146,6 +146,18 @@ class MessageCreate(Contract):
     # The / command this message is (chat.composer.slash-commands). The content stays the
     # owner's own words, "/name argument"; this says which command they are.
     command: MessageCommand | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def text_alias(cls, data: object) -> object:
+        # Protocol 2 names the words ``text``; ``content`` stays for the shipped app.
+        if not isinstance(data, dict):
+            return data
+        fields = cast(dict[str, Any], data)
+        if "text" not in fields or "content" in fields:
+            return fields
+        rest = {key: value for key, value in fields.items() if key != "text"}
+        return {**rest, "content": fields["text"]}
 
     @model_validator(mode="after")
     def content_or_voice(self) -> "MessageCreate":

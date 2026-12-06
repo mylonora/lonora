@@ -599,6 +599,10 @@
     "packages/agent-runtime/src/lonora_agent/notifications/push.py": {
       "name": "Push over FCM",
       "description": "Who a run's completion, failure, help or takeover notice reaches (trigger table, space members or the run user, preferences, mute and snooze), the billing push to the owners once per hold transition, one keyed job per phone, and the FCM HTTP v1 sender that removes unregistered phones."
+    },
+    "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py": {
+      "name": "Thread reads and marks (protocol 2)",
+      "description": "Message pages with blocks for protocol 2 clients (before, around, older_seq), the legacy projection the shipped app reads (assistant role, plain text, asks ask to update), stopping a thread's runs and helpers, read/unread/snooze marks in ln_thread_reads, and a member's notification preferences."
     }
   }
 }
