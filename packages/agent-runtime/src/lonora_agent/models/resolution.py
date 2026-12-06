@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .catalog import build_run_model
-from .config import BillingConfig, Role, config_at, load_current_config
+from .config import BillingConfig, Offering, Role, config_at, load_current_config
 from .errors import ModelNotConfigured, ModelUnpriced
 
 
@@ -35,10 +35,7 @@ async def resolve_run_model(
             pinned_config = await config_at(session, pin.model_config_version) or config
         pinned = pinned_config.offering(pin.offering_id) or current
         return build_run_model(pinned_config, pinned)
-    offering = config.offering(config.role_offering_id(role))
-    if offering is None or not offering.enabled:
-        raise ModelUnpriced
-    model = build_run_model(config, offering)
+    offering, model = role_model(config, role)
     await session.execute(
         text(
             """UPDATE ln_runs SET offering_id = :offering, model_provider = :provider,
@@ -61,3 +58,11 @@ async def resolve_run_model(
 def resolve_offering(config: BillingConfig, offering_id: str) -> AgentRunModel | None:
     offering = config.offering(offering_id)
     return build_run_model(config, offering) if offering and offering.enabled else None
+
+
+def role_model(config: BillingConfig, role: Role) -> tuple[Offering, AgentRunModel]:
+    """The role's offering and model in the current configuration."""
+    offering = config.offering(config.role_offering_id(role))
+    if offering is None or not offering.enabled:
+        raise ModelUnpriced
+    return offering, build_run_model(config, offering)

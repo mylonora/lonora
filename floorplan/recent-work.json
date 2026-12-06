@@ -1,6 +1,48 @@
 {
-  "updatedAt": "2026-12-06T20:58:36Z",
+  "updatedAt": "2026-12-06T21:04:50Z",
   "tasks": [
+    {
+      "title": "Page grants, comments and revisions (7.9)",
+      "request": "Plan step 7.9: revisions job.",
+      "summary": "Owners share pages with people of the installation, readers comment on sections, and the owner or a grantee can ask the page's agent to revise from a comment. The worker's page.revise job makes one metered model call with no tools, checks the draft, and the owner publishes it as a new version that resolves the comment. A billing hold refuses new revision requests.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/revisions.py",
+          "change": "added",
+          "note": "grants, comments, revisions"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/page_revision_prompt.py",
+          "change": "added",
+          "note": "revision prompt"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/pages.py",
+          "change": "changed",
+          "note": "grant, comment and revision routes"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/resolution.py",
+          "change": "changed",
+          "note": "role_model helper"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "RunHost exposes its runtime"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "page.revise job"
+        },
+        {
+          "ref": "tests/check_v2_page_routes.py",
+          "change": "changed",
+          "note": "grants, comments, revision"
+        }
+      ]
+    },
     {
       "title": "Page apps and MCP app documents (7.8 part 2)",
       "request": "Plan step 7.8: page-app tokens and the app block shell.",

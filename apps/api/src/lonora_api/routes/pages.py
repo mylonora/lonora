@@ -29,6 +29,19 @@ from lonora_agent.pages.ask import (
 )
 from lonora_agent.pages.images import read_image
 from lonora_agent.pages.reader_state import page_state, save_page_state
+from lonora_agent.pages.revisions import (
+    add_comment,
+    ask_revision,
+    bind_grant,
+    grant_page,
+    owned_page,
+    page_comments,
+    page_grants,
+    page_revision,
+    publish_revision,
+    resolve_comment,
+    revoke_grant,
+)
 from lonora_agent.pages.shares import shared_page_id
 from lonora_agent.pages.store import Page, PageNotFound, PageStore, PageView
 from lonora_agent.pages.viewer import SANDBOXED_PAGE_CSP, page_viewer_document
@@ -39,8 +52,11 @@ from lonora_contracts.pages import (
     PAGE_ABILITIES,
     PAGE_APP_TOKEN_RE,
     PAGE_ASK_MAX_LENGTH,
+    PAGE_COMMENT_MAX,
     PAGE_LIST_DEFAULT_LIMIT,
     PAGE_LIST_MAX_LIMIT,
+    PAGE_SECTION_MAX,
+    PAGE_SECTION_OCCURRENCE_MAX,
     PAGE_TITLE_MAX_LENGTH,
     SHARE_TOKEN_RE,
     PageVisibility,
@@ -87,6 +103,18 @@ class ReaderState(BaseModel):
 
 class AppInstall(BaseModel):
     abilities: list[str] = Field(default_factory=list, max_length=len(PAGE_ABILITIES))
+
+
+class Grant(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class Comment(BaseModel):
+    version: int = Field(ge=1)
+    section: str = Field(min_length=1, max_length=PAGE_SECTION_MAX)
+    section_occurrence: int | None = Field(default=None, ge=0, le=PAGE_SECTION_OCCURRENCE_MAX)
+    body: str = Field(min_length=1, max_length=PAGE_COMMENT_MAX)
+    submission_id: str = Field(min_length=8, max_length=100)
 
 
 class Ask(BaseModel):
@@ -207,6 +235,8 @@ async def get_page(
     token = await store.share_token(page_id, owner.id) if view.owner else None
     async with runtime(request).db.sessions.begin() as session:
         state = await page_state(session, page_id, owner.id)
+        if not view.owner:
+            await bind_grant(session, page_id, owner.id)
         # Opened from the home screen: the app's abilities, and the app counts as used.
         app_abilities = (
             await open_page_app(session, app_token, page_id, owner.id)
@@ -286,6 +316,95 @@ async def remove_app(
         if not await remove_page_app(session, app_id, owner.id):
             raise PageNotFound()
     return {"ok": True}
+
+
+@router.get("/pages/{page_id}/grants")
+async def grants(
+    request: Request, page_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions.begin() as session:
+        await owned_page(session, page_id, owner.id)
+        return {"grants": await page_grants(session, page_id)}
+
+
+@router.post("/pages/{page_id}/grants")
+async def grant(
+    request: Request, page_id: str, body: Grant, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions.begin() as session:
+        page = await owned_page(session, page_id, owner.id)
+        return await grant_page(session, page, body.email)
+
+
+@router.delete("/pages/{page_id}/grants/{grant_id}")
+async def revoke(
+    request: Request, page_id: str, grant_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions.begin() as session:
+        await owned_page(session, page_id, owner.id)
+        await revoke_grant(session, page_id, grant_id)
+    return {"ok": True}
+
+
+@router.get("/pages/{page_id}/comments")
+async def comments(
+    request: Request, page_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    view = await pages(request).view(page_id, owner.id)
+    async with runtime(request).db.sessions() as session:
+        return {"comments": await page_comments(session, view)}
+
+
+@router.post("/pages/{page_id}/comments")
+async def comment(
+    request: Request, page_id: str, body: Comment, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    view = await pages(request).view(page_id, owner.id)
+    async with runtime(request).db.sessions.begin() as session:
+        return await add_comment(
+            session,
+            view,
+            owner.id,
+            version=body.version,
+            section=body.section,
+            occurrence=body.section_occurrence,
+            body=body.body,
+            submission_id=body.submission_id,
+        )
+
+
+@router.post("/pages/comments/{comment_id}/resolve")
+async def resolve(
+    request: Request, comment_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions.begin() as session:
+        await resolve_comment(session, comment_id, owner.id)
+    return {"ok": True}
+
+
+@router.post("/pages/comments/{comment_id}/revision")
+async def revise(
+    request: Request, comment_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    """Asks the page's agent for a draft; a billing hold refuses it."""
+    async with runtime(request).db.sessions.begin() as session:
+        return {"id": await ask_revision(session, comment_id, owner.id)}
+
+
+@router.get("/pages/revisions/{revision_id}")
+async def revision(
+    request: Request, revision_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions() as session:
+        return await page_revision(session, revision_id, owner.id)
+
+
+@router.post("/pages/revisions/{revision_id}/publish")
+async def publish(
+    request: Request, revision_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions.begin() as session:
+        return {"version": await publish_revision(session, revision_id, owner.id)}
 
 
 @router.put("/pages/{page_id}/state")
