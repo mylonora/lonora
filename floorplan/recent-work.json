@@ -2,6 +2,48 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Scratchpad, check-ins and tickets on v2 (6.3)",
+      "request": "Plan step 6.3: scratchpad, follow-ups, daily check-in, stuck-work reminders, tickets and boards tools.",
+      "summary": "Agents keep an open-work scratchpad shown in their prompt, offer follow-ups on a person's turn, get one daily check-in for stale work that can only ask, and can create and hand over board tickets; stuck-work times can be overridden from the environment.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/scratchpad.py",
+          "change": "added",
+          "note": "scratchpad tools and prompt context"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "added",
+          "note": "ticket tools and wakes"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/check_in.py",
+          "change": "added",
+          "note": "daily check-in sweep and guard"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "offers the tools, the scratchpad context and the follow-up instruction; check-in guard"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/stuck.py",
+          "change": "changed",
+          "note": "environment overrides"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "hourly check-in sweep"
+        },
+        {
+          "ref": "tests/check_v2_work.py",
+          "change": "added",
+          "note": "DB check"
+        }
+      ]
+    },
+    {
       "title": "Watches and broker events on v2 (6.2)",
       "request": "Plan step 6.2: watch routines (http and market) and broker-event triggers on the v2 engine.",
       "summary": "Routines can watch an https url or a market condition without the model and start a run when it changes; closed trades and outside account activity start a tainted broker_event run in the agent's chat. Creating an http watch always asks a person.",

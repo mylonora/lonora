@@ -35,6 +35,7 @@ from .executor import AdmitRun, AuthorizeRun, PrepareRun, RunExecutor
 from .pause import expire_approval_card
 from .recovery import RunStarter, reconcile_runs, watch_ready_runs
 from .service import start_after_commit
+from .stuck import StuckWorkPolicy
 from .tool_execution import Authorize
 
 
@@ -114,7 +115,7 @@ class RunHost:
         """Worker only: pick up runs no API process started and recover abandoned ones."""
         await asyncio.gather(
             watch_ready_runs(self.db, signals, self.starter, stop),
-            reconcile_runs(self.db, self.starter, stop),
+            reconcile_runs(self.db, self.starter, stop, policy=StuckWorkPolicy.from_env()),
         )
 
     async def close(self) -> None:

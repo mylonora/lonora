@@ -16,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agents.settings_tool import update_agent
 from ..agents.tool_definitions import UPDATE_AGENT
-from ..autonomy import routines
+from ..autonomy import routines, scratchpad, tickets
 from ..autonomy import tools as routine_tools
+from ..autonomy.check_in import CHECK_IN_SAFE_TOOLS, check_in_tool_allowed, is_check_in
 from ..autonomy.routines import fleet_management
 from ..autonomy.run_context import routine_turn
 from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
@@ -34,13 +35,14 @@ from ..prompts.run_instructions_prompt import TurnInstructionContext
 from ..prompts.skills_prompt import format_skills_catalog_instruction
 from ..prompts.system_prompt import build
 from ..prompts.turn_prompt import TurnPromptContext, build_turn_prompt
+from ..prompts.work_prompt import CHECK_IN_TOOL_NOT_ALLOWED
 from ..runtime.history import HistoryItem, TurnTranscript
 from ..runtime.port import AgentRunRequest, ToolRoute
 from ..skills.builtin import builtin_skills
 from ..skills.library import catalog_entries
 from ..skills.tool_definitions import SKILL_READ
 from ..skills.tools import skill_read
-from ..tools.run import ToolRun
+from ..tools.run import ToolRun, tool_error
 from .claim import Claim
 
 Handler = Callable[[ToolRun, ToolArgs], Awaitable[AgentToolResult]]
@@ -48,10 +50,23 @@ ROLES = {"user": "user", "agent": "assistant", "system": "system"}
 ROUTINE_RECENT_MESSAGES = 10
 ROUTINE_EARLIER_RESULTS = 2
 ROUTINE_RECENT_HISTORY_CHARS = 16_000
+FOLLOW_UP_TOOLS = ("scratchpad_add", "scratchpad_complete", "schedule_create", "schedule_cancel")
+WORK_HANDLERS: dict[str, Handler] = {
+    "scratchpad_list": scratchpad.scratchpad_list,
+    "scratchpad_add": scratchpad.scratchpad_add,
+    "scratchpad_update": scratchpad.scratchpad_update,
+    "scratchpad_complete": scratchpad.scratchpad_complete,
+    "scratchpad_remove": scratchpad.scratchpad_remove,
+    "board_tickets": tickets.board_tickets,
+    "ticket_get": tickets.ticket_get,
+    "ticket_create": tickets.ticket_create,
+    "ticket_update": tickets.ticket_update,
+    "ticket_comment": tickets.ticket_comment,
+}
 
 
 def _tools(
-    my_chats: bool, *, routine: bool, fleet: bool
+    my_chats: bool, *, routine: bool, fleet: bool, check_in: bool = False
 ) -> dict[str, tuple[ConnectorTool, Handler]]:
     offered: list[tuple[ConnectorTool, Handler]] = [
         (memory_tools.remember_tool(), remember),
@@ -65,10 +80,18 @@ def _tools(
         (routine_tools.SCHEDULE_CANCEL, routines.schedule_cancel),
         (routine_tools.SCHEDULE_LIST, routines.schedule_list),
     ]
+    offered += [
+        (tool, WORK_HANDLERS[tool.name])
+        for tool in (*routine_tools.SCRATCHPAD_TOOLS, *routine_tools.TICKET_TOOLS)
+    ]
     if fleet:
         offered.append((routine_tools.CREATE_CHILD_ROUTINE, routines.create_child_routine))
     hidden = routine_tools.ROUTINE_RUN_HIDDEN_TOOLS if routine else frozenset[str]()
-    return {tool.name: (tool, handler) for tool, handler in offered if tool.name not in hidden}
+    return {
+        tool.name: (tool, handler)
+        for tool, handler in offered
+        if tool.name not in hidden and (not check_in or tool.name in CHECK_IN_SAFE_TOOLS)
+    }
 
 
 def routine_reach[R: Row[Any] | Any](rows: Sequence[R], routine_id: str) -> list[R]:
@@ -166,6 +189,9 @@ class RunAssembly:
             )
             config = await load_current_config(session)
             offering = None if config is None else config.offering(model.offering_id)
+            open_work = await scratchpad.open_scratchpad(
+                session, space_id=run.space_id, agent_id=run.agent_id, user_id=run.user_id
+            )
         memory, _plan = await load_agent_memory_context(
             self.db, STORE, space_id=run.space_id, agent_id=run.agent_id, now=now, run_id=run.id
         )
@@ -175,7 +201,8 @@ class RunAssembly:
             source_role=source.role,
             source_in_thread=source.role is not None,
         )
-        tools = _tools(my_chats, routine=routine is not None, fleet=fleet)
+        check_in = is_check_in(run.client_nonce)
+        tools = _tools(my_chats, routine=routine is not None, fleet=fleet, check_in=check_in)
         person = run.trigger in ("user", "follow_up")
         instructions = build(
             TurnInstructionContext(
@@ -192,6 +219,8 @@ class RunAssembly:
                 reply_guidance=run_reply_guidance(run.trigger, "chat"),
                 current_turn_data_in_prompt=person,
                 memory_context=memory,
+                scratchpad_context=open_work,
+                follow_ups_offered=person and all(name in tools for name in FOLLOW_UP_TOOLS),
                 has_historical_context=bool(history),
             )
         )
@@ -201,6 +230,7 @@ class RunAssembly:
                 base_prompt=run.prompt,
                 now=now,
                 durable_memory=memory,
+                open_scratchpad=open_work,
                 current_turn_data_in_prompt=person,
                 user_time_zone=time_zone,
                 routine_note=routine.note if routine else None,
@@ -223,6 +253,8 @@ class RunAssembly:
         async def dispatch(
             name: str, args: ToolArgs, _execution_id: str, _route: ToolRoute, _up: ToolUpdate
         ) -> AgentToolResult:
+            if not check_in_tool_allowed(run.client_nonce, name):
+                return tool_error(CHECK_IN_TOOL_NOT_ALLOWED)
             return await tools[name][1](tool_run, args)
 
         return AgentRunRequest(
