@@ -2,6 +2,38 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Android Pages host, part 1 (8.6)",
+      "request": "Open a page from chat in a sandboxed WebView, as the plan's step 8.6 says.",
+      "summary": "The app builds the same viewer document as the server, loads it in a locked WebView, answers the page bridge after a tap, keeps the last version offline, and opens pages from chat and lonora://pages links. GET /pages filters by agent or group.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/",
+          "change": "added",
+          "note": "Viewer document, bridge, sandboxed view, host, runtime cache, API, screen, strings."
+        },
+        {
+          "ref": "apps/android/lib/core/api/api_client.dart",
+          "change": "changed",
+          "note": "ETag revalidation, NDJSON POST stream, GET with extra headers."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/block_message.dart",
+          "change": "changed",
+          "note": "A page block opens its page."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/store.py",
+          "change": "changed",
+          "note": "PageStore.list takes agent_id and group_id."
+        },
+        {
+          "ref": "tests/fixtures/pages/viewer_documents.json",
+          "change": "added",
+          "note": "Shared fixture for the Python and Dart viewer document builders."
+        }
+      ]
+    },
+    {
       "title": "GenUI removal: Android (8.5)",
       "request": "Phase 8 step 8.5 of the transformation plan.",
       "summary": "The app no longer draws GenUI or v1 visual cards, owner-action cards or the model picker; messages draw through a smaller message body, and a guard test keeps GenUI names out.",

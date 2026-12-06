@@ -10,6 +10,7 @@ import '../features/files/files_strings.dart';
 import '../features/lock/lock_strings.dart';
 import '../features/market/market_strings.dart';
 import '../features/me/me_strings.dart';
+import '../features/pages/pages_strings.dart';
 import '../l10n/message_strings.dart';
 import '../features/routines/routines_strings.dart';
 import '../features/settings/integrations/integrations_strings.dart';
@@ -54,6 +55,7 @@ void registerAllStrings() {
   registerMarketStrings(l10n);
   registerChartsStrings(l10n);
   registerFilesStrings(l10n);
+  registerPagesStrings(l10n);
   registerVoiceStrings(l10n);
   registerLockStrings(l10n);
   registerPlatformStrings(l10n);

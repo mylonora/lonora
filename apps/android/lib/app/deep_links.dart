@@ -70,6 +70,7 @@ const _shares = EventChannel('ai.lonora.android/shares');
 /// - `lonora://connect?server=https://…[&token=…]` → connect confirmation
 /// - `lonora://thread/<id>[?around=<seq>]` → conversation (notification taps use the same)
 /// - `lonora://agent/<id>` → agent profile
+/// - `lonora://pages/<id>` → the page
 /// - `lonora://telegram#<Mini App data>` → the Telegram sign-in that waits for it
 class DeepLinks {
   DeepLinks({required this.store, required this.router});
@@ -160,6 +161,8 @@ class DeepLinks {
         return segments.isEmpty ? Routes.agents : Routes.agent(segments.first);
       case 'chats':
         return Routes.chats;
+      case 'pages':
+        return segments.isEmpty ? null : Routes.page(segments.first);
       default:
         return null;
     }

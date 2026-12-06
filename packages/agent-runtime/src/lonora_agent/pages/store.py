@@ -264,9 +264,15 @@ class PageStore:
         return page.current_version + 1
 
     async def list(
-        self, user_id: str, *, limit: int = PAGE_LIST_DEFAULT_LIMIT, cursor: str | None = None
+        self,
+        user_id: str,
+        *,
+        limit: int = PAGE_LIST_DEFAULT_LIMIT,
+        cursor: str | None = None,
+        agent_id: str | None = None,
+        group_id: str | None = None,
     ) -> tuple[list[Page], str | None]:
-        """The user's own pages: pinned first, then the most recently changed."""
+        """The user's own pages, optionally one agent's or group's: pinned first, then newest."""
         limit = max(1, min(limit, PAGE_LIST_MAX_LIMIT))
         offset = int(cursor) if cursor and cursor.isdigit() else 0
         async with self.db.sessions() as session:
@@ -274,9 +280,17 @@ class PageStore:
                 (
                     await session.execute(
                         text(f"""SELECT {PAGE_COLUMNS} FROM ln_pages p WHERE p.user_id = :user
+                            AND (CAST(:agent AS text) IS NULL OR p.agent_id = :agent)
+                            AND (CAST(:group AS text) IS NULL OR p.group_id = :group)
                             ORDER BY p.pinned_at DESC NULLS LAST, p.updated_at DESC, p.id
                             LIMIT :limit OFFSET :offset"""),
-                        {"user": user_id, "limit": limit + 1, "offset": offset},
+                        {
+                            "user": user_id,
+                            "agent": agent_id,
+                            "group": group_id,
+                            "limit": limit + 1,
+                            "offset": offset,
+                        },
                     )
                 )
                 .mappings()

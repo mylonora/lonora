@@ -1910,7 +1910,13 @@
   "tr_attestNotExecuted": "실행되지 않았어요",
   "tr_attestUnknown": "모르겠어요",
   "chats_fNeedsYou": "답변 필요",
-  "chats_noNeedsYou": "답변이 필요한 대화가 없어요"
+  "chats_noNeedsYou": "답변이 필요한 대화가 없어요",
+  "pg_page": "페이지",
+  "pg_gone": "이 페이지를 사용할 수 없습니다",
+  "pg_failed": "이 페이지를 표시할 수 없습니다.",
+  "pg_offline": "이 휴대폰에 저장된 사본을 표시하고 있습니다.",
+  "pg_openLinkQ": "이 링크를 열까요?",
+  "pg_openLink": "열기"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "이 에이전트는 분석과 감시는 할 수 있지만 거래는 할 수 없어요. 거래를 허용하려면 더 넓은 권한을 고르세요.",

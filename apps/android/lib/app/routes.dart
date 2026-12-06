@@ -51,6 +51,10 @@ abstract final class Routes {
   }
 
   static String artifact(String id) => '/files/$id';
+  static String page(String id, {String? threadId}) => Uri(
+    path: '/pages/${Uri.encodeComponent(id)}',
+    queryParameters: threadId == null ? null : {'thread': threadId},
+  ).toString();
   static String image(String id) => '/files/$id/image';
   static String charts({String? threadId, String? agentId, String? chartId}) {
     final q = {'thread': ?threadId, 'agent': ?agentId, 'chart': ?chartId};

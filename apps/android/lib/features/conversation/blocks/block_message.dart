@@ -125,7 +125,14 @@ class BlockMessage extends StatelessWidget {
         ),
       ),
       BillingNoticeBlock() => BillingNoticeRow(block: block),
-      PageBlock() => row(FIcons.fileText, block.title),
+      PageBlock() => InlineEventRow(
+        icon: const Icon(FIcons.fileText),
+        label: plainLine(block.title),
+        alignment: InlineEventAlignment.start,
+        maxLines: 3,
+        onTap: () =>
+            context.push(Routes.page(block.pageId, threadId: threadId)),
+      ),
       AppBlock() => row(FIcons.appWindow, block.server),
       ChartBlock() => row(FIcons.chartLine, block.name),
       MetaBlock() => row(FIcons.info, block.text),

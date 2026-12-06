@@ -1910,7 +1910,13 @@
   "tr_attestNotExecuted": "未成交",
   "tr_attestUnknown": "我不知道",
   "chats_fNeedsYou": "等你回复",
-  "chats_noNeedsYou": "没有等你回复的对话"
+  "chats_noNeedsYou": "没有等你回复的对话",
+  "pg_page": "页面",
+  "pg_gone": "此页面不可用",
+  "pg_failed": "无法显示此页面。",
+  "pg_offline": "正在显示保存在此手机上的副本。",
+  "pg_openLinkQ": "打开此链接？",
+  "pg_openLink": "打开"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",

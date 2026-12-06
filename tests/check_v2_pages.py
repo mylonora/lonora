@@ -92,6 +92,8 @@ async def main() -> None:
             await store.pin(first, OWNER, True)
             pages, _ = await store.list(OWNER, limit=1)
             assert [p.id for p in pages] == [first]
+            assert (await store.list(OWNER, agent_id="no-such-agent"))[0] == []
+            assert (await store.list(OWNER, group_id="no-such-group"))[0] == []
 
             try:
                 await store.add_version(first, 2, PageContent("x", "", ""))

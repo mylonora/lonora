@@ -137,6 +137,11 @@ void main() {
         '/agent/a1',
       );
       expect(
+        DeepLinks.locationFor(Uri.parse('lonora://pages/p1')),
+        '/pages/p1',
+      );
+      expect(DeepLinks.locationFor(Uri.parse('lonora://pages')), isNull);
+      expect(
         DeepLinks.locationFor(Uri.parse('https://evil.example/thread/t1')),
         isNull,
       );
