@@ -83,7 +83,7 @@ ROUTES = (
 V1_ONLY_ROUTES = frozenset(
     {"agent_models", "providers", "model_router", "usage", "chatgpt_sign_in"}
 )
-V2_ROUTES = ("billing", "mcp_servers")
+V2_ROUTES = ("billing", "mcp_servers", "pages")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -137,6 +137,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for name in names:
         module = importlib.import_module("lonora_api.routes." + name)
         app.include_router(module.router, prefix="/api")
+    if v2:
+        from .routes.pages import public_router as page_links
+
+        app.include_router(page_links)
     for name in ["events", "market", "voice"]:
         module = importlib.import_module("lonora_api.websocket." + name)
         app.include_router(module.router, prefix="/api")

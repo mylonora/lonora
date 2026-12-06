@@ -123,6 +123,14 @@
     "tests/check_v2_save_page.py": {
       "name": "save_page check",
       "description": "On PostgreSQL: titles, edits all or nothing, reads taint, the list, the held card's pins for a shared page, and page blocks on the reply."
+    },
+    "tests/check_v2_page_routes.py": {
+      "name": "v2 page routes check",
+      "description": "Over HTTP on PostgreSQL: page list and detail, rename, pin, reader state, pictures, link visibility with the /p viewer's headers and escaping, the shared JSON, a bad token, the runtime asset ETag, an ask answered by a scripted run, and removal."
+    },
+    "tests/test_page_viewer.py": {
+      "name": "Page viewer unit tests",
+      "description": "The viewer document's flags, bottom inset and script escaping, and the bridge parsers refusing bad links, long text and malformed anchors."
     }
   }
 }

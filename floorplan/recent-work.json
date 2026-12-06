@@ -1,6 +1,53 @@
 {
-  "updatedAt": "2026-12-06T20:38:57Z",
+  "updatedAt": "2026-12-06T20:54:15Z",
   "tasks": [
+    {
+      "title": "Pages API and link viewer (7.8 part 1)",
+      "request": "Plan step 7.8: page routes and the link viewer.",
+      "summary": "The owner's pages are served over /api/pages with rename, visibility, pin, state, pictures and removal. A page's ask sends the question to its agent's chat and streams the answer. Shared pages open at /p/<slug>-<token> in a sandboxed viewer with no-store, noindex headers, and the page runtime is served with an ETag. Runs steered by a page ask start tainted.",
+      "items": [
+        {
+          "ref": "apps/api/src/lonora_api/routes/pages.py",
+          "change": "added",
+          "note": "page routes and link viewer"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/viewer.py",
+          "change": "added",
+          "note": "viewer document"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/ask.py",
+          "change": "added",
+          "note": "asks"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/images.py",
+          "change": "changed",
+          "note": "read a picture"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "page-steered runs are tainted"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/middleware/owner.py",
+          "change": "added",
+          "note": "owner dependency without trading"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/v2_admission.py",
+          "change": "added",
+          "note": "shared admission"
+        },
+        {
+          "ref": "tests/check_v2_page_routes.py",
+          "change": "added",
+          "note": "routes on PostgreSQL"
+        }
+      ]
+    },
     {
       "title": "Step 7.7: save_page",
       "request": "Continue the transformation plan with step 7.7.",
