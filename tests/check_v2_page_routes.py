@@ -16,6 +16,7 @@ from check_billing_sync import PURCHASE_ITEM, Site, config, page
 from check_v2_chat import V2Fixture, scalar
 from lonora_agent.computer.homes import LocalAgentHomeStore
 from lonora_agent.models.billing.config_sync import billing_sync
+from lonora_agent.pages.apps import remove_unused_page_app
 from lonora_agent.pages.images import page_image, store_image
 from lonora_agent.pages.store import PageContent, PageStore
 from lonora_agent.runs.host import create_run_host
@@ -114,6 +115,19 @@ async def main() -> None:
         detail = await fixture.request("GET", f"/pages/{page_id}")
         assert detail["title"] == "Plan B" and detail["pinned_at"]
         assert detail["reader_state"] == {"tab": "b"}, detail
+        added = await fixture.request(
+            "POST", f"/pages/{page_id}/app", {"abilities": ["notify", "ask"]}
+        )
+        unused = await fixture.request("POST", f"/pages/{page_id}/app", {"abilities": []})
+        opened = await client.get(
+            f"/api/pages/{page_id}", headers={"X-Lonora-Page-App": added["token"]}
+        )
+        assert opened.json()["app_abilities"] == ["ask"], opened.json()
+        for app in (added, unused):
+            await remove_unused_page_app(db, {"app_id": app["id"]})
+        left = await scalar(fixture, "SELECT array_agg(id) FROM ln_page_apps")
+        assert left == [added["id"]], left
+        await fixture.request("DELETE", f"/pages/apps/{added['id']}")
         own_image = await client.get(f"/api/pages/{page_id}/images/{digest}")
         assert own_image.status_code == 200 and own_image.content.startswith(b"RIFF")
 
@@ -178,7 +192,9 @@ async def main() -> None:
         await signals.close()
         await fixture.client.aclose()
         await fixture.runtime.close()
-    print("PASS v2 page routes: list, page, settings, state, pictures, link viewer, asset, ask")
+    print(
+        "PASS v2 page routes: list, page, settings, state, apps, pictures, link viewer, asset, ask"
+    )
 
 
 if __name__ == "__main__":

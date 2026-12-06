@@ -11,11 +11,12 @@ from functools import cache
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from lonora_agent.computer.homes import AgentHomeStore, home_store
 from lonora_agent.models.billing.hold import current_billing_hold
 from lonora_agent.notifications.billing_notice import BILLING_NOTICE_TEXT
+from lonora_agent.pages.apps import install_page_app, open_page_app, remove_page_app
 from lonora_agent.pages.ask import (
     ASK_BUSY,
     ASK_FAILED,
@@ -35,6 +36,8 @@ from lonora_agent.runs.service import start_after_commit
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import MessageCreate
 from lonora_contracts.pages import (
+    PAGE_ABILITIES,
+    PAGE_APP_TOKEN_RE,
     PAGE_ASK_MAX_LENGTH,
     PAGE_LIST_DEFAULT_LIMIT,
     PAGE_LIST_MAX_LIMIT,
@@ -80,6 +83,10 @@ class Pin(BaseModel):
 
 class ReaderState(BaseModel):
     values: dict[str, Any]
+
+
+class AppInstall(BaseModel):
+    abilities: list[str] = Field(default_factory=list, max_length=len(PAGE_ABILITIES))
 
 
 class Ask(BaseModel):
@@ -192,13 +199,20 @@ async def get_page(
     request: Request,
     page_id: str,
     version: int | None = Query(default=None, ge=1),
+    app_token: str | None = Header(default=None, alias="X-Lonora-Page-App"),
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
     store = pages(request)
     view = await store.view(page_id, owner.id, version)
     token = await store.share_token(page_id, owner.id) if view.owner else None
-    async with runtime(request).db.sessions() as session:
+    async with runtime(request).db.sessions.begin() as session:
         state = await page_state(session, page_id, owner.id)
+        # Opened from the home screen: the app's abilities, and the app counts as used.
+        app_abilities = (
+            await open_page_app(session, app_token, page_id, owner.id)
+            if app_token and PAGE_APP_TOKEN_RE.match(app_token)
+            else None
+        )
     return {
         **_summary(view.page),
         "version": view.version.version,
@@ -212,6 +226,7 @@ async def get_page(
         "share_url": share_path(view.page.title, token) if token else None,
         "app_url": None,
         "reader_state": state,
+        "app_abilities": app_abilities,
     }
 
 
@@ -249,6 +264,27 @@ async def remove(
     request: Request, page_id: str, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, Any]:
     await pages(request).remove(page_id, owner.id)
+    return {"ok": True}
+
+
+@router.post("/pages/{page_id}/app")
+async def add_app(
+    request: Request, page_id: str, body: AppInstall, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    """Adds the page to the home screen; the token is shown once."""
+    view = await pages(request).view(page_id, owner.id)
+    async with runtime(request).db.sessions.begin() as session:
+        app_id, token = await install_page_app(session, view, owner.id, body.abilities)
+    return {"id": app_id, "token": token}
+
+
+@router.delete("/pages/apps/{app_id}")
+async def remove_app(
+    request: Request, app_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions.begin() as session:
+        if not await remove_page_app(session, app_id, owner.id):
+            raise PageNotFound()
     return {"ok": True}
 
 

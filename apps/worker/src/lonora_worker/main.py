@@ -23,6 +23,7 @@ from lonora_agent.models.billing.config_sync import billing_sync, load_dev_confi
 from lonora_agent.models.billing.hold import evaluate_hold
 from lonora_agent.models.credits.ledger import lock_account
 from lonora_agent.models.credits.reconciler import reconcile_tick
+from lonora_agent.pages.apps import PAGE_APP_UNUSED_JOB, remove_unused_page_app
 from lonora_agent.pages.checker import PageChecker
 from lonora_agent.runs.assembly import RunAssembly
 from lonora_agent.runs.claim import Claim
@@ -200,6 +201,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             "approval_expire": host.expire_approval,
             "resume_after_hold": resume,
             "computer_cancel_run_work": cancel_run_work,
+            PAGE_APP_UNUSED_JOB: lambda payload: remove_unused_page_app(db, payload),
         },
         worker_id=gateway.identity,
         periodic=[
