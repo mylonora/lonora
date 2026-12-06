@@ -127,6 +127,10 @@
     "tests/check_owner_close.py": {
       "name": "Owner close checks",
       "description": "The owner's close and close-all go through the door once per nonce, ignore agent limits, keep their frozen set, and an unknown outcome is settled from the trading screen."
+    },
+    "tests/check_agent_identity.py": {
+      "name": "Agent identity checks",
+      "description": "Checks the default agent, the instruction history and the settings tool against a test database."
     }
   }
 }

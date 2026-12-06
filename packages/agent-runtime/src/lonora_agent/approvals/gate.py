@@ -21,6 +21,7 @@ from .rules import (
     Rule,
     RunTaint,
     classify,
+    lasting_write_kind,
     outside_run_tool_requires_approval,
     requires_explicit_approval,
     resolve_actions,
@@ -107,8 +108,14 @@ async def gate_tool_call(
 ) -> GateDecision:
     """Port of gateToolCall for one action; sites, batches and routine flags join with 7.x/6.x."""
     action = classify(tool)
-    consequential = action.consequential or outside_run_tool_requires_approval(
-        approval.trigger, tool.name
+    # A change to the agent's own instructions is a lasting write held for the user (06 §8.2).
+    consequential = (
+        action.consequential
+        or outside_run_tool_requires_approval(approval.trigger, tool.name)
+        or (
+            tool.connector == "builtin"
+            and lasting_write_kind(tool.name, dict(args)) == "instructions"
+        )
     )
     resolved = resolve_actions(rules_for_mode(approval.rules, approval.mode), [action])
     mandatory = requires_explicit_approval(tool)
