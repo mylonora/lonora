@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 
 from lonora_contracts.agent_runtime import ConnectorTool
+from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.client import Database
 from lonora_security.envelope import RecordCipher
 from sqlalchemy import text
@@ -35,6 +36,7 @@ from ..models.billing.hold import dev_unmetered
 from ..models.config import load_current_config
 from ..models.credits.meter import CreditMeter
 from ..models.resolution import resolve_run_model
+from ..prompts import tools_prompt
 from ..prompts.agents_prompt import (
     render_agent_directory,
     render_agent_group_directory,
@@ -52,10 +54,15 @@ from ..skills.builtin import builtin_skills
 from ..skills.library import catalog_entries
 from ..skills.tool_definitions import SKILL_READ
 from ..skills.tools import skill_read
+from ..tools.builtin.trading import CONNECTOR as TRADING
+from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
+from ..tools.registry import assemble_toolset
 from ..tools.run import ToolRun, tool_error
 from .claim import Claim
 
 Handler = Callable[[ToolRun, ToolArgs], Awaitable[AgentToolResult]]
+# The Worker's trading handler context for one run: (owner id, claim) -> call id -> context.
+TradingContexts = Callable[[str, Claim], HandlerContext]
 ROLES = {"user": "user", "agent": "assistant", "system": "system"}
 ROUTINE_RECENT_MESSAGES = 10
 ROUTINE_EARLIER_RESULTS = 2
@@ -154,6 +161,31 @@ def _tools(
     }
 
 
+def unavailable_reasons(
+    offered: frozenset[str], *, routine: bool, helper: bool, check_in: bool
+) -> dict[str, str]:
+    """Why each built-in a direct person run could have is off in this run (09 §1.4)."""
+    every = _tools(
+        True,
+        routine=False,
+        fleet=True,
+        reach=AgentReach("user", True, True, False, True, False),
+    )
+    reasons: dict[str, str] = {}
+    for name in sorted(frozenset(every) | agent_tools.SUBAGENT_HIDDEN_TOOLS):
+        if name in offered:
+            continue
+        if check_in:
+            reasons[name] = tools_prompt.OFF_IN_CHECK_INS
+        elif routine and name in routine_tools.ROUTINE_RUN_HIDDEN_TOOLS:
+            reasons[name] = tools_prompt.OFF_IN_ROUTINE_RUNS
+        elif helper and name in agent_tools.SUBAGENT_HIDDEN_TOOLS:
+            reasons[name] = tools_prompt.OFF_FOR_HELPERS
+        else:
+            reasons[name] = tools_prompt.OFF_IN_THIS_RUN
+    return reasons
+
+
 def routine_reach[R: Row[Any] | Any](rows: Sequence[R], routine_id: str) -> list[R]:
     """An alongside routine sees the chat's latest messages and its own earlier results,
     within a character budget (08 §3.7)."""
@@ -226,6 +258,8 @@ async def load_history(
 class RunAssembly:
     db: Database
     cipher: RecordCipher
+    # Set in the Worker, which holds the brokers; without it no `trading` tool is offered.
+    trading: TradingContexts | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -234,7 +268,8 @@ class RunAssembly:
             model = await resolve_run_model(session, run.id)
             agent = (
                 await session.execute(
-                    text("SELECT name, description, instructions FROM ln_agents WHERE id = :id"),
+                    text("""SELECT name, description, instructions, owner_id
+                        FROM ln_agents WHERE id = :id"""),
                     {"id": run.agent_id},
                 )
             ).one()
@@ -296,6 +331,15 @@ class RunAssembly:
             open_work = await scratchpad.open_scratchpad(
                 session, space_id=run.space_id, agent_id=run.agent_id, user_id=run.user_id
             )
+            check_in = is_check_in(run.client_nonce)
+            trading = (
+                None
+                if self.trading is None or check_in or run.trigger == "created"
+                else TradingDispatch(self.trading(agent.owner_id, claim))
+            )
+            accounts = trading is not None and bool(
+                await BrokerSessionRepository().list(session, agent.owner_id)
+            )
         memory, _plan = await load_agent_memory_context(
             self.db, STORE, space_id=run.space_id, agent_id=run.agent_id, now=now, run_id=run.id
         )
@@ -305,7 +349,6 @@ class RunAssembly:
             source_role=source.role,
             source_in_thread=source.role is not None,
         )
-        check_in = is_check_in(run.client_nonce)
         tools = _tools(
             my_chats,
             routine=routine is not None,
@@ -382,9 +425,22 @@ class RunAssembly:
             trigger=run.trigger,
         )
 
+        toolset = assemble_toolset(
+            [tool for tool, _ in tools.values()] + (trading_tools() if trading else []),
+            trading_accounts=accounts,
+            unavailable=unavailable_reasons(
+                frozenset(tools),
+                routine=routine is not None,
+                helper=run.trigger == "helper",
+                check_in=check_in,
+            ),
+        )
+
         async def dispatch(
-            name: str, args: ToolArgs, execution_id: str, _route: ToolRoute, _up: ToolUpdate
+            name: str, args: ToolArgs, execution_id: str, route: ToolRoute, update: ToolUpdate
         ) -> AgentToolResult:
+            if route.connector == TRADING and trading is not None:
+                return await trading(name, args, execution_id, route, update)
             if not check_in_tool_allowed(run.client_nonce, name):
                 return tool_error(CHECK_IN_TOOL_NOT_ALLOWED)
             return await tools[name][1](replace(tool_run, call_id=execution_id), args)
@@ -398,8 +454,14 @@ class RunAssembly:
             prompt=prompt,
             instructions=instructions,
             history=history,
-            tools=[tool for tool, _ in tools.values()],
+            tools=list(toolset.listed),
             execute_tool=dispatch,
+            search_tools=toolset.search,
+            deferred_tools=tuple(tool.name for tool in toolset.deferred),
+            unavailable_tools=dict(toolset.unavailable),
+            tool_catalogs=dict(toolset.catalogs),
+            summarize_call=trading.summarize if trading else None,
+            reconcile_call=trading.reconcile if trading else None,
             model=model,
             # Private returns and group members may stay silent with NO_RESPONSE (03 §5.4).
             allow_silent_empty=run_allows_silent_empty(run.trigger)

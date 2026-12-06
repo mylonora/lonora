@@ -191,6 +191,10 @@
     "tests/check_v2_hold.py": {
       "name": "v2 billing hold check",
       "description": "DB check that a hold skips a recurring routine once per episode from now, misses a due one-shot and suppresses a watch's change without consuming it, and that resume waits for the hold, runs once per episode and lets the change fire."
+    },
+    "tests/test_tool_registry.py": {
+      "name": "Tool registry tests",
+      "description": "Name sanitizing, the two tiers, find_tool by names and query with unavailable reasons, use_tool, and connector catalogs with their name conflicts."
     }
   }
 }
