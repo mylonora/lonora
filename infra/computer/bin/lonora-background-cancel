@@ -1,0 +1,11 @@
+#!/bin/bash
+# Stop a run's background commands: every process group a marker of the run names.
+set -u
+run=$1
+for marker in /tmp/lonora-background-"$run"-*; do
+  [ -f "$marker" ] || continue
+  pid=$(cat "$marker" 2>/dev/null)
+  [ -n "$pid" ] && kill -TERM -- "-$pid" 2>/dev/null
+  rm -f "$marker"
+done
+exit 0

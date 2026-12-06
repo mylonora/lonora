@@ -10,6 +10,7 @@ from datetime import timedelta
 from lonora_db.client import Database
 from sqlalchemy import text
 
+from ..runs.jobs import claim_sweep
 from .service import ComputerService
 
 SWEEP_SECONDS = 30
@@ -38,6 +39,15 @@ async def due_computers(db: Database, idle: timedelta | None, active: timedelta)
             dict(idle=idle, active=active),
         )
         return list(found)
+
+
+async def computer_idle(service: ComputerService, db: Database, worker_id: str) -> None:
+    """The `computer_idle` step: one Worker at a time recovers stuck computers, then puts
+    idle ones to sleep."""
+    if not await claim_sweep(db, "computer_idle", worker_id, SWEEP_SECONDS * 4):
+        return
+    await service.recover_stuck()
+    await sleep_idle_computers(service, db)
 
 
 async def sleep_idle_computers(

@@ -97,9 +97,21 @@ async def cancel_run_locked(
     await session.execute(
         text("DELETE FROM ln_events WHERE run_id = :id AND transient"), {"id": run.id}
     )
-    await session.execute(
-        text("DELETE FROM ln_computer_execution_leases WHERE run_id = :id"), {"id": run.id}
+    leased = await session.scalars(
+        text("DELETE FROM ln_computer_execution_leases WHERE run_id = :id RETURNING computer_id"),
+        {"id": run.id},
     )
+    for computer_id in list(leased):
+        # The jobs module imports this one.
+        from .jobs import enqueue_job
+
+        # What the run left running on its computer stops with it (09 §6.4 cancel-run-work).
+        await enqueue_job(
+            session,
+            f"computer_cancel_run_work:{run.id}:{computer_id}",
+            "computer_cancel_run_work",
+            {"computer_id": computer_id, "run_id": run.id},
+        )
     await session.execute(
         text("""UPDATE ln_steering SET run_id = NULL, claimed_at = NULL, claimed_attempt = NULL
                 WHERE run_id = :id AND NOT consumed"""),

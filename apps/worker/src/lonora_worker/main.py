@@ -14,6 +14,11 @@ from lonora_agent.autonomy.hold import resume_after_hold
 from lonora_agent.autonomy.market_watch import check_market_watches
 from lonora_agent.autonomy.reconciler import RECONCILE_INTERVAL, reconcile_routines
 from lonora_agent.autonomy.wake import RoutineTimers
+from lonora_agent.computer.client import SupervisorClient
+from lonora_agent.computer.homes import AgentHomes, home_key, home_store
+from lonora_agent.computer.idle import SWEEP_SECONDS as COMPUTER_SWEEP_SECONDS
+from lonora_agent.computer.idle import computer_idle
+from lonora_agent.computer.service import ComputerService
 from lonora_agent.models.billing.config_sync import billing_sync, load_dev_config
 from lonora_agent.models.billing.hold import evaluate_hold
 from lonora_agent.models.credits.ledger import lock_account
@@ -115,6 +120,15 @@ def billing(db: Database, *, holds: bool = False) -> PeriodicJob:
     return PeriodicJob("billing_sync", 60, sync)
 
 
+def computer_service(settings: Settings, db: Database) -> ComputerService | None:
+    """Agents' computers, where a computer supervisor is configured (09 §6)."""
+    if not os.environ.get("LONORA_COMPUTER_SUPERVISOR_TOKEN") and settings.env != "dev":
+        return None
+    client = SupervisorClient.from_env()
+    key = home_key(settings.encryption_key.get_secret_value())
+    return ComputerService(db, client, AgentHomes(db, client, home_store(), key))
+
+
 def billing_hold_check(db: Database) -> PeriodicJob:
     """Set or switch the hold without a sync, e.g. when the subscription period ends."""
 
@@ -143,6 +157,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
 
     box = SecretBox(settings.encryption_key.get_secret_value())
     oauth = McpOAuthBroker(db, box, settings.allowed_origin.rstrip("/") + MCP_CALLBACK_PATH)
+    computers = computer_service(settings, db)
     host = create_run_host(
         db,
         signals,
@@ -154,6 +169,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             trading=trading_context,
             secrets=box,
             mcp=McpConnector(db, box, oauth=oauth),
+            computers=computers,
         ).prepare,
     )
 
@@ -163,16 +179,29 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
     async def resume(payload: Mapping[str, Any]) -> None:
         await resume_after_hold(db, payload)
 
+    async def cancel_run_work(payload: Mapping[str, Any]) -> None:
+        if computers is not None:
+            await computers.cancel_run_work(str(payload["computer_id"]), str(payload["run_id"]))
+
+    async def sleep_computers() -> None:
+        if computers is not None:
+            await computer_idle(computers, db, gateway.identity)
+
     # Billing, resume and page jobs register their handlers here as their steps land.
     jobs = JobRunner(
         db,
         signals,
-        {"approval_expire": host.expire_approval, "resume_after_hold": resume},
+        {
+            "approval_expire": host.expire_approval,
+            "resume_after_hold": resume,
+            "computer_cancel_run_work": cancel_run_work,
+        },
         worker_id=gateway.identity,
         periodic=[
             PeriodicJob("credit_reconcile", 60, reconcile),
             PeriodicJob("routine_reconcile", RECONCILE_INTERVAL, lambda: reconcile_routines(db)),
             PeriodicJob("check_in_sweep", SWEEP_EVERY_SECONDS, lambda: check_in_sweep(db)),
+            PeriodicJob("computer_idle", COMPUTER_SWEEP_SECONDS, sleep_computers),
         ]
         + (
             []

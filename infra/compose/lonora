@@ -126,9 +126,17 @@ compose() {
         [[ -f "$overlay" ]] || die "Overlay $overlay (LONORA_COMPOSE_OVERLAYS) is missing."
         files+=(-f "$overlay")
     done
+    computer_token
     local envs=(--env-file .env)
     if [[ -f "$STATE/image.env" ]]; then envs+=(--env-file "$STATE/image.env"); fi
     LONORA_WORKSPACE_HOST_ADDRESSES="$(host_addresses)" docker compose -p "$(project)" "${envs[@]}" "${files[@]}" "$@"
+}
+
+# The gateway's key to the computer supervisor: an installation made before it gets one.
+computer_token() {
+    [[ -f .env && -z "$(env_value LONORA_COMPUTER_SUPERVISOR_TOKEN)" ]] || return 0
+    [[ ! -s .env || -z "$(tail -c 1 .env)" ]] || printf '\n' >>.env
+    printf 'LONORA_COMPUTER_SUPERVISOR_TOKEN=%s\n' "$(head -c 32 /dev/urandom | base64 | tr -d '\n=' | tr '+/' '-_')" >>.env
 }
 
 # Every global address of this host: the workspace may reach none of them (7.1.4), so no
@@ -144,12 +152,15 @@ host_addresses() {
 CORE_SERVICES=(db api caddy gateway)
 RESEARCH_SERVICES=(searxng browser)
 WORKSPACE_SERVICES=(workspace-net workspace)
+COMPUTER_SERVICES=(computer-supervisor)
 up_all() {
     compose up -d --wait --remove-orphans "${CORE_SERVICES[@]}" || return 1
     compose up -d "${RESEARCH_SERVICES[@]}" >/dev/null 2>&1 ||
         say 'Web search or the research browser did not start; Lonora runs without them. Check: sudo lonora logs searxng; sudo lonora logs browser'
     compose up -d "${WORKSPACE_SERVICES[@]}" >/dev/null 2>&1 ||
         say 'The workspace did not start; Lonora runs without it. Check: sudo lonora logs workspace; sudo lonora logs workspace-net'
+    { compose --profile images pull -q computer-image netguard-image && compose up -d "${COMPUTER_SERVICES[@]}"; } >/dev/null 2>&1 ||
+        say "Agents' computers did not start; Lonora runs without them. Check: sudo lonora logs computer-supervisor"
 }
 
 current_image() { [[ -f "$STATE/image.env" ]] || return 0; sed -n 's/^LONORA_IMAGE=//p' "$STATE/image.env" | tail -n 1; }

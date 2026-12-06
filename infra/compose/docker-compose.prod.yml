@@ -81,7 +81,8 @@ services:
       # Overridable in .env, e.g. to use an existing SearXNG elsewhere.
       LONORA_SEARXNG_URL: ${LONORA_SEARXNG_URL:-http://searxng:8080}
       LONORA_BROWSER_URL: ${LONORA_BROWSER_URL:-http://browser:8090}
-    networks: [default, research]
+      LONORA_COMPUTER_SUPERVISOR_HOST: computer-supervisor
+    networks: [default, research, computers]
     command: ["gateway"]
     # The workspace supervisor's socket (root:10001 0750 directory): the Gateway's road in.
     volumes: ["artifacts:/app/.runtime/artifacts", "workspace-control:/run/lonora-workspace", "cli-socket:/app/.runtime/cli"]
@@ -225,10 +226,46 @@ services:
     cap_drop: ["ALL"]
     # The supervisor creates agent users and drops into them; agent processes have none.
     cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "FSETID", "KILL", "SETGID", "SETUID"]
+  # Agents' computers (09 §6, P-7): the supervisor starts one guard and one computer
+  # container per agent through the host's Docker. Only the gateway reaches it, with its own
+  # token. Computers hold no Lonora secret; their homes are on the host so the computers can
+  # mount them (the path is the same inside and outside).
+  computer-supervisor:
+    image: ${LONORA_IMAGE:-ghcr.io/mylonora/lonora:main}
+    restart: unless-stopped
+    user: "0:0"
+    command: ["python", "-m", "lonora_computer.supervisor"]
+    environment:
+      LONORA_COMPUTER_SUPERVISOR_TOKEN: ${LONORA_COMPUTER_SUPERVISOR_TOKEN:-}
+      LONORA_COMPUTER_SUPERVISOR_HOST: 0.0.0.0
+      LONORA_COMPUTER_HOMES: ${LONORA_COMPUTER_HOMES:-/var/lib/lonora/computer-homes}
+      LONORA_COMPUTER_IMAGE: ${LONORA_COMPUTER_IMAGE:-ghcr.io/mylonora/lonora-computer:main}
+      LONORA_NETGUARD_IMAGE: ${LONORA_NETGUARD_IMAGE:-ghcr.io/mylonora/lonora-netguard:main}
+      LONORA_COMPUTER_MEMORY: ${LONORA_COMPUTER_MEMORY:-2g}
+      LONORA_COMPUTER_CPUS: ${LONORA_COMPUTER_CPUS:-2}
+      LONORA_DOMAIN: ${LONORA_DOMAIN:?set public domain}
+      LONORA_WORKSPACE_BLOCKED_ADDRESSES: ${LONORA_WORKSPACE_BLOCKED_ADDRESSES:-}
+      LONORA_WORKSPACE_BLOCKED_DOMAINS: ${LONORA_WORKSPACE_BLOCKED_DOMAINS:-}
+      LONORA_WORKSPACE_HOST_ADDRESSES: ${LONORA_WORKSPACE_HOST_ADDRESSES:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${LONORA_COMPUTER_HOMES:-/var/lib/lonora/computer-homes}:${LONORA_COMPUTER_HOMES:-/var/lib/lonora/computer-homes}
+    networks: [computers]
+    mem_limit: 256m
+    cpus: 0.5
+    security_opt: ["no-new-privileges:true"]
+  # Pulled by `lonora` so the supervisor never waits on a download (profile: never started).
+  computer-image:
+    image: ${LONORA_COMPUTER_IMAGE:-ghcr.io/mylonora/lonora-computer:main}
+    profiles: ["images"]
+  netguard-image:
+    image: ${LONORA_NETGUARD_IMAGE:-ghcr.io/mylonora/lonora-netguard:main}
+    profiles: ["images"]
 networks:
   default:
   research:
   workspace:
+  computers:
 volumes:
   database:
   artifacts:
