@@ -27,6 +27,14 @@
     "tests/core/composer-mentions.test.ts": {
       "name": "Composer mentions tests",
       "description": "Automatic checks for composer mentions."
+    },
+    "tests/test_prompts.py": {
+      "name": "Agent instruction checks",
+      "description": "Compares the built instructions with saved copies and checks that they stay stable between turns."
+    },
+    "tests/prompts/snapshots": {
+      "name": "Saved instructions",
+      "description": "Reviewed copies of the instructions for each kind of run."
     }
   }
 }
