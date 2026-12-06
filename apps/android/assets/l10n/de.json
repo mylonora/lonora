@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "Noch nicht ausgeführt: Ihr Guthaben reicht nicht. Laden Sie auf und tippen Sie dann erneut auf «Erlauben».",
   "billing.notice.subscription.approval": "Noch nicht ausgeführt: Ihr Abonnement ist abgelaufen. Verlängern Sie es und tippen Sie dann erneut auf «Erlauben».",
   "blk_topUp": "Aufladen",
-  "blk_renew": "Verlängern"
+  "blk_renew": "Verlängern",
+  "rt_skippedHold": "Übersprungen: Lonora war wegen der Abrechnung pausiert",
+  "rt_missed": "Verpasst",
+  "tr_closeAll": "Alle Positionen schließen",
+  "tr_closeAllBody": "{0} offene Positionen werden nacheinander zum Marktpreis geschlossen. Das ist Ihre eigene Order, gesendet über den Ausführer.",
+  "tr_closeAllDone": "{0} von {1} geschlossen.",
+  "tr_closeAllOpen": "{0} haben noch kein bestätigtes Ergebnis und stehen unter «Ungeklärte Vorgänge».",
+  "tr_unresolved": "Ungeklärte Vorgänge",
+  "tr_unresolvedNote": "Der Broker hat nicht gezeigt, wie diese ausgegangen sind. Wenn Sie es wissen, sagen Sie es; nichts wird erneut gesendet.",
+  "tr_attestExecuted": "Wurde ausgeführt",
+  "tr_attestNotExecuted": "Wurde nicht ausgeführt",
+  "tr_attestUnknown": "Ich weiß es nicht"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Dieser Agent kann analysieren und beobachten, aber nicht handeln. Wählen Sie eine umfassendere Berechtigung, um Handel zu erlauben.",

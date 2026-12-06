@@ -930,7 +930,7 @@
     },
     "apps/android/lib/features/trading/trade_flows.dart": {
       "name": "Trade flows",
-      "description": "The owner's order flows."
+      "description": "The owner's order flows: close, close all, edit stop and target, cancel."
     },
     "apps/android/lib/features/trading/trade_numbers.dart": {
       "name": "Trade numbers",
@@ -954,11 +954,11 @@
     },
     "apps/android/lib/features/trading/trades_data.dart": {
       "name": "Trades data",
-      "description": "The owner's own orders."
+      "description": "The owner's own orders: held identities, the executor send, the owner close and close-all routes, and the owner's attest."
     },
     "apps/android/lib/features/trading/trades_screen.dart": {
       "name": "Trades screen",
-      "description": "«الصفقات» (Routes.agentTrades)."
+      "description": "«الصفقات» (Routes.agentTrades): positions, close all, pending orders, unresolved operations with attest, and the order log."
     },
     "apps/android/lib/features/trading/trading_strings.dart": {
       "name": "Trading strings",

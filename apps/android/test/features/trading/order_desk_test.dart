@@ -481,4 +481,49 @@ void main() {
       });
     },
   );
+
+  test('close all: one held nonce per account and symbol, kept until the set answers', () async {
+    const path = '/trading/accounts/acct-1/positions/close-all';
+    var n = 0;
+    tradeApi.on('POST $path', (body, _) {
+      if (++n == 1) throw ApiError.network('timeout');
+      return {
+        'set_id': 's1',
+        'results': [
+          {'operation_id': 'o1', 'status': 'confirmed'},
+          {'operation_id': 'o2', 'status': 'ambiguous'},
+        ],
+      };
+    });
+    Future<List<TicketOutcome>?> closeAll() =>
+        desk.closeAll(scope: testScope, accountId: 'acct-1', symbol: 'XAUUSD');
+    expect(await closeAll(), isNull);
+    final key = heldKey('close_all', 'acct-1', 'XAUUSD');
+    final held = desk.held(testScope, key)!;
+    final results = await closeAll();
+    expect(results!.map((r) => r.status), ['confirmed', 'ambiguous']);
+    final sent = [
+      for (final c in tradeApi.callsTo('POST', path)) asJson(c.body),
+    ];
+    expect(sent, hasLength(2));
+    expect(sent[0], {'client_nonce': held.operationId, 'symbol': 'XAUUSD'});
+    expect(sent[1], sent[0]);
+    expect(desk.held(testScope, key), isNull);
+  });
+
+  test(
+    'an attest posts the owner\'s answer and nothing to the executor',
+    () async {
+      tradeApi.on(
+        'POST /trading/operations/op%201/attest',
+        (body, _) => {'operation_id': 'op 1', 'status': 'resolved'},
+      );
+      await attestOperation('op 1', 'not_executed');
+      final c = tradeApi
+          .callsTo('POST', '/trading/operations/op%201/attest')
+          .single;
+      expect(c.body, {'outcome': 'not_executed'});
+      expect(tradeApi.executed, isEmpty);
+    },
+  );
 }

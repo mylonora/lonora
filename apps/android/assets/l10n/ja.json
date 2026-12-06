@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "まだ実行されていません: 残高が不足しています。チャージしてから、もう一度「許可」をタップしてください。",
   "billing.notice.subscription.approval": "まだ実行されていません: サブスクリプションが終了しています。更新してから、もう一度「許可」をタップしてください。",
   "blk_topUp": "チャージ",
-  "blk_renew": "更新"
+  "blk_renew": "更新",
+  "rt_skippedHold": "スキップ: 請求のため Lonora は一時停止中でした",
+  "rt_missed": "実行されませんでした",
+  "tr_closeAll": "すべてのポジションを決済",
+  "tr_closeAllBody": "{0} 件のポジションを成行で1件ずつ決済します。これはあなた自身の注文で、実行エンジンを通じて送信されます。",
+  "tr_closeAllDone": "{1} 件中 {0} 件を決済しました。",
+  "tr_closeAllOpen": "{0} 件はまだ結果が確認されておらず、「未解決の操作」に表示されます。",
+  "tr_unresolved": "未解決の操作",
+  "tr_unresolvedNote": "ブローカーはこれらの結果を示していません。ご存じなら教えてください。何も再送信されません。",
+  "tr_attestExecuted": "実行された",
+  "tr_attestNotExecuted": "実行されなかった",
+  "tr_attestUnknown": "わからない"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",

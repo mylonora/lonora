@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "Henüz yapılmadı: bakiyeniz yetersiz. Bakiye yükleyin, ardından «İzin ver»e yeniden dokunun.",
   "billing.notice.subscription.approval": "Henüz yapılmadı: aboneliğiniz sona erdi. Yenileyin, ardından «İzin ver»e yeniden dokunun.",
   "blk_topUp": "Bakiye yükle",
-  "blk_renew": "Yenile"
+  "blk_renew": "Yenile",
+  "rt_skippedHold": "Atlandı: Lonora faturalama nedeniyle duraklatılmıştı",
+  "rt_missed": "Kaçırıldı",
+  "tr_closeAll": "Tüm pozisyonları kapat",
+  "tr_closeAllBody": "{0} açık pozisyon piyasa fiyatından tek tek kapatılır. Bu sizin kendi emrinizdir ve yürütücü üzerinden gönderilir.",
+  "tr_closeAllDone": "{1} pozisyondan {0} tanesi kapatıldı.",
+  "tr_closeAllOpen": "{0} tanesinin henüz onaylanmış sonucu yok ve «Sonuçlanmamış işlemler» altında görünüyor.",
+  "tr_unresolved": "Sonuçlanmamış işlemler",
+  "tr_unresolvedNote": "Aracı kurum bunların nasıl sonuçlandığını göstermedi. Biliyorsanız söyleyin; hiçbir şey yeniden gönderilmez.",
+  "tr_attestExecuted": "Gerçekleşti",
+  "tr_attestNotExecuted": "Gerçekleşmedi",
+  "tr_attestUnknown": "Bilmiyorum"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",

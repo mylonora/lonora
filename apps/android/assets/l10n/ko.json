@@ -1921,7 +1921,18 @@
   "billing.notice.balance.approval": "아직 실행되지 않았어요: 잔고가 부족해요. 충전한 뒤 «허용»을 다시 눌러 주세요.",
   "billing.notice.subscription.approval": "아직 실행되지 않았어요: 구독이 끝났어요. 구독을 갱신한 뒤 «허용»을 다시 눌러 주세요.",
   "blk_topUp": "충전하기",
-  "blk_renew": "갱신하기"
+  "blk_renew": "갱신하기",
+  "rt_skippedHold": "건너뜀: 결제 문제로 Lonora가 일시 중지됐어요",
+  "rt_missed": "놓침",
+  "tr_closeAll": "모든 포지션 청산",
+  "tr_closeAllBody": "열린 포지션 {0}개를 시장가로 하나씩 청산해요. 직접 내리는 주문이며 실행기를 통해 전송돼요.",
+  "tr_closeAllDone": "{1}개 중 {0}개 청산했어요.",
+  "tr_closeAllOpen": "{0}개는 아직 확인된 결과가 없어 «미해결 작업»에 표시돼요.",
+  "tr_unresolved": "미해결 작업",
+  "tr_unresolvedNote": "브로커가 이 작업들의 결과를 보여주지 않았어요. 알고 있다면 알려 주세요. 다시 전송되는 것은 없어요.",
+  "tr_attestExecuted": "실행됐어요",
+  "tr_attestNotExecuted": "실행되지 않았어요",
+  "tr_attestUnknown": "모르겠어요"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "이 에이전트는 분석과 감시는 할 수 있지만 거래는 할 수 없어요. 거래를 허용하려면 더 넓은 권한을 고르세요.",
