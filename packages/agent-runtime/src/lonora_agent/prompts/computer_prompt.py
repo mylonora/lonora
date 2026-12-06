@@ -93,6 +93,11 @@ OPEN_PATH_URL = "An http or https address to open in the desktop browser."
 LAUNCH_APP = "Start an application on your computer's desktop: browser or terminal."
 LAUNCH_APP_APPLICATION = "browser or terminal."
 LAUNCH_APP_URI = "An address or file for the application to open."
+ATTACH_FILE = (
+    "Send the user a file from your computer's home folder: it appears with your reply and in "
+    "their Files. Up to 50 MB."
+)
+ATTACH_FILE_PATH = "Path of the file, absolute or relative to the home folder."
 COMPUTER_OBSERVE = "Take a screenshot of your computer's desktop and name the active window."
 COMPUTER_ACT = (
     "Use your computer's desktop with up to 24 mouse and keyboard actions in one call, then "

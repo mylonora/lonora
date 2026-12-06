@@ -7,13 +7,15 @@ import asyncio
 import tempfile
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from check_streaming import test_settings
-from check_v2_run_creation import AGENT, enqueue, populate
+from check_v2_run_creation import AGENT, THREAD, enqueue, populate
 from cryptography.fernet import Fernet
+from lonora_agent.artifacts import run_artifact_blocks
 from lonora_agent.computer.client import SupervisorClient, SupervisorError
 from lonora_agent.computer.homes import (
     AgentHomes,
@@ -346,6 +348,18 @@ async def check_tools(service: ComputerService, run: RunRef) -> None:
     read = await tools["read_file"](tool_run, {"path": "notes.txt", "offset": 2})
     assert recorded.calls[-1] == "read_home", "a sleeping computer's home is read in place"
     assert "line two" in said(read) and "line one" not in said(read)
+    # test_attach_file_artifact_block: the file is copied out and the reply gets its block.
+    with tempfile.TemporaryDirectory() as folder:
+        computer.artifact_root = Path(folder)
+        attach_run = replace(tool_run, thread_id=THREAD, call_id="attach-1")
+        attached = await tools["attach_file"](attach_run, {"path": "notes.txt"})
+        assert '"attached": "notes.txt"' in said(attached), said(attached)
+        async with db.sessions() as session:
+            blocks = await run_artifact_blocks(session, run.run_id)
+        assert [(b["kind"], b["name"], b["mime_type"]) for b in blocks] == [
+            ("file", "notes.txt", "text/plain")
+        ], blocks
+        computer.artifact_root = None
     recorded.shell = [
         {"type": "stdout", "data": "building\n"},
         {"type": "stdout", "data": "[lonora: still running in the background; output "},
