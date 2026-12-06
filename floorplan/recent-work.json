@@ -1,6 +1,18 @@
 {
-  "updatedAt": "2026-12-06T02:22:14Z",
+  "updatedAt": "2026-12-06T02:34:31Z",
   "tasks": [
+    {
+      "title": "Agent instructions",
+      "request": "Step 5.1 of the transformation plan.",
+      "summary": "The agent's standing instructions and per-turn message are built from fixed, tested text.",
+      "items": [
+        {
+          "ref": "backend-libs.agent.runtime",
+          "change": "added",
+          "note": "Instruction and turn message builders with snapshot tests."
+        }
+      ]
+    },
     {
       "title": "Owner close and attest (4.11)",
       "request": "Continue the transformation plan: step 4.11, owner trading controls.",

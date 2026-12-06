@@ -131,6 +131,42 @@
     "packages/agent-runtime/src/lonora_agent/pages/checker.py": {
       "name": "Page checker",
       "description": "Runs the page check in a long-lived Node process and restarts it once if it stops answering."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/run_instructions_prompt.py": {
+      "name": "Agent instructions",
+      "description": "Lists the 36 parts of an agent's standing instructions, each shown only when its tool or setting applies."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/system_prompt.py": {
+      "name": "Standing instructions",
+      "description": "Joins the agent's standing instructions into the fixed text that opens every run."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/turn_prompt.py": {
+      "name": "Turn message",
+      "description": "Builds the last message of a run: the request, the time, the reply target and the agent's notes."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/current_time_prompt.py": {
+      "name": "Current time",
+      "description": "Tells the agent today's date and time in the user's time zone."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/approval_continuation_prompt.py": {
+      "name": "Approved request resume",
+      "description": "Tells the agent to carry out exactly the request the user approved."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/prompt_version.py": {
+      "name": "Prompt version",
+      "description": "A short fingerprint of all instruction text, saved with each run."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/identity_prompt.py": {
+      "name": "Agent identity",
+      "description": "States the agent's name, description and private instructions."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/computer_prompt.py": {
+      "name": "Computer guidance",
+      "description": "Explains how the agent uses its computer, files and shell."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/reply_prompt.py": {
+      "name": "Reply guidance",
+      "description": "Says when the agent replies, stays silent or sends progress updates."
     }
   }
 }
