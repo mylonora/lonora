@@ -563,6 +563,10 @@
     "packages/agent-runtime/src/lonora_agent/pages/reader_state.py": {
       "name": "Page reader state",
       "description": "Saves each reader's small page state, checking keys and depth and dropping the oldest keys when it grows too big."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/tools.py": {
+      "name": "save_page tool",
+      "description": "The save_page tool: help, list, read, icon, create and edit with the page check, secret scan, pictures and version compare; the card for a page others can see."
     }
   }
 }

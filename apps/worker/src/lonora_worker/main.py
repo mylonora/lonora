@@ -23,6 +23,7 @@ from lonora_agent.models.billing.config_sync import billing_sync, load_dev_confi
 from lonora_agent.models.billing.hold import evaluate_hold
 from lonora_agent.models.credits.ledger import lock_account
 from lonora_agent.models.credits.reconciler import reconcile_tick
+from lonora_agent.pages.checker import PageChecker
 from lonora_agent.runs.assembly import RunAssembly
 from lonora_agent.runs.claim import Claim
 from lonora_agent.runs.host import create_run_host
@@ -172,6 +173,8 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             computers=computers,
             searxng_url=settings.searxng_url,
             browser_url=settings.browser_url,
+            page_checker=PageChecker(),
+            page_objects=home_store(),
         ).prepare,
     )
 

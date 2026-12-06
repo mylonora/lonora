@@ -83,6 +83,8 @@ class ToolAudit:
     route: ToolRoute
     duration_ms: int
     outcome: Literal["finished", "failed", "paused"]
+    # The result carried text others wrote, though the tool usually returns the agent's own.
+    outside: bool = False
 
 
 ToolDispatch = Callable[

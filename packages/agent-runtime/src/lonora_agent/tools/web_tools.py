@@ -141,10 +141,10 @@ def page_text(response: PublicResponse) -> tuple[str, str]:
     return "", body
 
 
-async def fetch_page(url: str) -> tuple[str, PublicResponse]:
+async def fetch_page(url: str, maximum_bytes: int = FETCH_BYTES) -> tuple[str, PublicResponse]:
     """Follows up to five redirects, each one checked again as a new address."""
     for _ in range(REDIRECTS + 1):
-        response = await public_get(url, maximum_bytes=FETCH_BYTES)
+        response = await public_get(url, maximum_bytes=maximum_bytes)
         location = response.headers.get("location") or response.headers.get("Location")
         if response.status in (301, 302, 303, 307, 308) and location:
             url = urljoin(url, location)

@@ -201,6 +201,7 @@ def test_classification() -> None:
 def test_broker_and_market_runs_start_tainted() -> None:
     assert run_starts_tainted("broker_event", None)
     assert run_starts_tainted("routine", "market-watch:r1")
+    assert run_starts_tainted("user", "page-ask:p1:n1")
     assert not run_starts_tainted("routine", None)
     assert not run_starts_tainted("agent_message", "chat-1")
 

@@ -9,6 +9,7 @@ from lonora_contracts.agent_messages import TextContent
 from lonora_db.client import Database
 
 from ..engine.tools import AgentToolResult
+from ..runtime.port import ClaimedEffect
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,10 @@ class ToolRun:
     trigger: str = "user"
     # The engine's id of the call being handled; idempotency keys derive from it.
     call_id: str = ""
+    # The ledger row a consequential call runs under, with what its approval card pinned.
+    effect: ClaimedEffect | None = None
+    # The person's request, which names the sites the run may trust (05 §5).
+    prompt: str = ""
 
 
 def tool_result(body: dict[str, Any], *, is_error: bool = False) -> AgentToolResult:

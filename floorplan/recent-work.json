@@ -2,6 +2,48 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Step 7.7: save_page",
+      "request": "Continue the transformation plan with step 7.7.",
+      "summary": "Added the save_page tool, its description and guide, the shared page card, page ask taint and page blocks on the reply.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/tools.py",
+          "change": "added",
+          "note": "The save_page tool."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/tools_prompt.py",
+          "change": "changed",
+          "note": "save_page texts and the page kit guide."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "Shared page saves ask the person."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "The reply carries page blocks."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "Offers save_page."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "Gives runs the page checker and picture store."
+        },
+        {
+          "ref": "tests/check_v2_save_page.py",
+          "change": "added",
+          "note": "PostgreSQL check."
+        }
+      ]
+    },
+    {
       "title": "Step 7.5: pages data and store",
       "request": "Continue the transformation plan with step 7.5.",
       "summary": "Added the page tables, the page store, link tokens, pictures and reader state, with checks.",
