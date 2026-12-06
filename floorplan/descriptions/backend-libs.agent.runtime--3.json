@@ -386,7 +386,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/autonomy/reconciler.py": {
       "name": "Routine reconciler",
-      "description": "The leader's pass that ends routines past their end date."
+      "description": "The leader's 30-second pass: ends routines past their end date and, outside a hold, delivers outcome returns a hold deferred."
     },
     "packages/agent-runtime/src/lonora_agent/autonomy/completion.py": {
       "name": "Routine run completion",
@@ -474,7 +474,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/autonomy/hold.py": {
       "name": "Billing hold for autonomy",
-      "description": "During a billing hold a routine occurrence is skipped with one history row per episode, a one-shot due then is missed, and a watch's change is suppressed without being consumed."
+      "description": "During a billing hold a routine occurrence is skipped with one history row per episode, a one-shot due then is missed, and a watch's change is suppressed without being consumed; the resume_after_hold job re-arms routines and watches from now once per episode and records one billing.resumed notice."
     }
   }
 }
