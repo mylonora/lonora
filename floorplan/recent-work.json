@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-06T23:52:30Z",
+  "updatedAt": "2026-12-06T23:56:34Z",
   "tasks": [
+    {
+      "title": "attach_file (7.4 follow-up)",
+      "request": "09 §7.4: attach_file copies a computer file to ln_artifacts and posts a file block.",
+      "summary": "attach_file reads a file from the computer's home (a sleeping computer without starting it), stores it as a run artifact up to 50 MB and the run's reply shows it as a file or image block.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/computer_tools.py",
+          "change": "changed",
+          "note": "attach_file."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "Offered when the artifact store is set."
+        }
+      ]
+    },
     {
       "title": "MCP app card (8.6)",
       "request": "Phase 8 step 8.6: MCP app cards on Android.",

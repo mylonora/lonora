@@ -70,6 +70,7 @@ from ..tools.browser_tools import BROWSER_TOOLS, RunBrowser, browser_handlers
 from ..tools.builtin.trading import CONNECTOR as TRADING
 from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
 from ..tools.computer_tools import (
+    ATTACH_FILE,
     FILE_TOOLS,
     SCREEN_TOOLS,
     RunComputer,
@@ -483,11 +484,18 @@ class RunAssembly:
         run_computer = (
             None
             if lazy is None or self.computers is None
-            else RunComputer(self.computers, lazy, env=secret_values, timeout_ms=shell_timeout_ms())
+            else RunComputer(
+                self.computers,
+                lazy,
+                env=secret_values,
+                timeout_ms=shell_timeout_ms(),
+                artifact_root=self.artifact_root,
+            )
         )
         if run_computer is not None:
             handlers = computer_handlers(run_computer)
-            for tool in FILE_TOOLS + (SCREEN_TOOLS if sees_images else ()):
+            attach = (ATTACH_FILE,) if self.artifact_root is not None else ()
+            for tool in FILE_TOOLS + attach + (SCREEN_TOOLS if sees_images else ()):
                 tools[tool.name] = (tool, handlers[tool.name])
             if not sees_images:
                 computer_unavailable = {

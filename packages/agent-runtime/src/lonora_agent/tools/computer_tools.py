@@ -8,18 +8,22 @@ gates sit at the side effects (05)."""
 
 import hashlib
 import json
+import mimetypes
 import os
 import re
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
 
 from lonora_contracts.agent_messages import ImageContent, TextContent
 from lonora_contracts.agent_runtime import ConnectorTool
+from lonora_core.user_error import LonoraError
 from lonora_security.egress import broker_host_denied
 
+from ..artifacts import RUN_ARTIFACT_MAX_BYTES, store_run_artifact
 from ..computer.client import SupervisorError
 from ..computer.service import ComputerRef, ComputerService, ComputerUnavailable, LazyComputer
 from ..engine.tools import AgentToolResult, ToolArgs
@@ -146,6 +150,12 @@ LAUNCH_APP = _tool(
     ),
     sequential=True,
 )
+ATTACH_FILE = _tool(
+    "attach_file",
+    text.ATTACH_FILE,
+    _object({"path": _string(text.ATTACH_FILE_PATH, minLength=1)}, "path"),
+    sequential=False,
+)
 COMPUTER_OBSERVE = _tool("computer_observe", text.COMPUTER_OBSERVE, _object({}), sequential=False)
 _ACTION = {
     "type": "object",
@@ -259,6 +269,8 @@ class RunComputer:
     lazy: LazyComputer
     env: Mapping[str, str] = field(default_factory=dict[str, str])
     timeout_ms: int = SHELL_TIMEOUT_MS
+    # Where attached files are kept; without it there is no attach_file.
+    artifact_root: Path | None = None
     # (actions, screenshot after them) of each computer_act, for the loop guard.
     acts: list[tuple[str, str | None]] = field(default_factory=list[tuple[str, str | None]])
 
@@ -409,6 +421,34 @@ def computer_handlers(computer: RunComputer) -> dict[str, Handler]:
 
         return await guarded(work)
 
+    async def attach_file(run: ToolRun, args: ToolArgs) -> AgentToolResult:
+        path = home_path(str(args.get("path") or ""))
+        root = computer.artifact_root
+        if root is None or run.thread_id is None:
+            return tool_error(text.COMPUTER_UNAVAILABLE)
+
+        async def work() -> AgentToolResult:
+            data = await computer.read(path)
+            if isinstance(data, dict):
+                return tool_error("is_a_folder", path=path)
+            if len(data) > RUN_ARTIFACT_MAX_BYTES:
+                return tool_error(text.FILE_TOO_LARGE)
+            name = PurePosixPath(path).name
+            media_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
+            kind = "image" if media_type.startswith("image/") else "file"
+            try:
+                artifact_id = await store_run_artifact(
+                    run.db, root, run_id=run.run_id, call_id=run.call_id,
+                    agent_id=run.agent_id, thread_id=str(run.thread_id), name=name,
+                    content=data, media_type=media_type,
+                    block={"kind": kind, "name": name, "mime_type": media_type},
+                )  # fmt: skip
+            except LonoraError as error:
+                return tool_error(error.code)
+            return tool_result({"attached": name, "artifact_id": artifact_id, "size": len(data)})
+
+        return await guarded(work)
+
     async def run_control(argv: list[str]) -> AgentToolResult:
         ref = await computer.computer()
         out = ""
@@ -462,6 +502,7 @@ def computer_handlers(computer: RunComputer) -> dict[str, Handler]:
         "read_file": read_file,
         "write_file": write_file,
         "list_files": list_files,
+        "attach_file": attach_file,
         "open_path": open_path,
         "launch_app": launch_app,
         "computer_observe": computer_observe,
