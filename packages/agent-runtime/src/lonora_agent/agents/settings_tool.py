@@ -1,20 +1,16 @@
 """Handler of `update_agent`: read and change the agent's own settings (06 §8.2)."""
 
-import json
-from collections.abc import Mapping
-from dataclasses import dataclass, field
 from typing import Any, cast
 
 from lonora_bus.v2_events import publish_change
-from lonora_contracts.agent_messages import TextContent
 from lonora_core.user_error import LonoraError
-from lonora_db.client import Database
 from lonora_security.secrets import SecretScan
 from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..engine.tools import AgentToolResult, ToolArgs
+from ..tools.run import ToolRun, tool_error, tool_result
 from .instructions import (
     AGENT_INSTRUCTIONS_MAX_LENGTH,
     InstructionConflict,
@@ -43,30 +39,6 @@ SETTING_FIELDS = {
 BASELINE_KEY = "instructions_baseline"
 
 
-@dataclass(frozen=True)
-class AgentToolRun:
-    """The run calling `update_agent`, as its assembly knows it."""
-
-    db: Database
-    run_id: str
-    agent_id: str
-    space_id: str
-    user_id: str | None
-    helper: bool
-    model_name: str | None = None
-    secrets: Mapping[str, str] = field(default_factory=dict[str, str])
-
-
-def _result(body: dict[str, Any], *, is_error: bool = False) -> AgentToolResult:
-    return AgentToolResult(
-        [TextContent(text=json.dumps(body, ensure_ascii=False))], is_error=is_error
-    )
-
-
-def _error(message: str) -> AgentToolResult:
-    return _result({"error": message}, is_error=True)
-
-
 async def _baseline(session: AsyncSession, run_id: str) -> str | None:
     value = await session.scalar(
         text("SELECT execution_state::jsonb ->> CAST(:key AS text) FROM ln_runs WHERE id = :run"),
@@ -85,7 +57,7 @@ async def _remember_read(session: AsyncSession, run_id: str, instructions: str) 
     )
 
 
-async def _read(run: AgentToolRun, offset: int) -> AgentToolResult:
+async def _read(run: ToolRun, offset: int) -> AgentToolResult:
     async with run.db.sessions.begin() as session:
         row = (
             await session.execute(
@@ -114,27 +86,27 @@ async def _read(run: AgentToolRun, offset: int) -> AgentToolResult:
     elif offset > 0:
         async with run.db.sessions.begin() as session:
             await _remember_read(session, run.run_id, row.instructions)
-    return _result(body)
+    return tool_result(body)
 
 
-async def _write_instructions(run: AgentToolRun, args: ToolArgs) -> AgentToolResult:
+async def _write_instructions(run: ToolRun, args: ToolArgs) -> AgentToolResult:
     new_text = str(args["instructions"])
     if run.helper:
-        return _error(INSTRUCTIONS_NOT_FROM_HELPER)
+        return tool_error(INSTRUCTIONS_NOT_FROM_HELPER)
     if len(new_text) > AGENT_INSTRUCTIONS_MAX_LENGTH:
-        return _error(INSTRUCTIONS_TOO_LONG)
+        return tool_error(INSTRUCTIONS_TOO_LONG)
     if SecretScan(run.secrets).spans(new_text):
-        return _error(INSTRUCTIONS_HAVE_CREDENTIALS)
+        return tool_error(INSTRUCTIONS_HAVE_CREDENTIALS)
     async with run.db.sessions.begin() as session:
         member = run.user_id is not None and await session.scalar(
             text("SELECT 1 FROM ln_space_members WHERE space_id = :space AND user_id = :user"),
             {"space": run.space_id, "user": run.user_id},
         )
         if not member:
-            return _error(INSTRUCTIONS_NOT_A_MEMBER)
+            return tool_error(INSTRUCTIONS_NOT_A_MEMBER)
         baseline = await _baseline(session, run.run_id)
         if baseline is None:
-            return _error(READ_INSTRUCTIONS_FIRST)
+            return tool_error(READ_INSTRUCTIONS_FIRST)
         reason = str(args.get("reason") or "").strip() or UPDATED_BY_AGENT
         try:
             version = await write_agent_instructions(
@@ -146,12 +118,12 @@ async def _write_instructions(run: AgentToolRun, args: ToolArgs) -> AgentToolRes
                 expected_instructions=baseline,
             )
         except InstructionConflict as conflict:
-            return _error(conflict.message)
+            return tool_error(conflict.message)
         await _remember_read(session, run.run_id, new_text)
-    return _result({"updated": ["instructions"], "changed": version is not None})
+    return tool_result({"updated": ["instructions"], "changed": version is not None})
 
 
-async def _write_settings(run: AgentToolRun, args: ToolArgs) -> AgentToolResult:
+async def _write_settings(run: ToolRun, args: ToolArgs) -> AgentToolResult:
     columns = {key: args[key] for key in ("name", "description", "color") if key in args}
     settings = {stored: args[key] for key, stored in SETTING_FIELDS.items() if key in args}
     async with run.db.sessions.begin() as session:
@@ -168,10 +140,10 @@ async def _write_settings(run: AgentToolRun, args: ToolArgs) -> AgentToolResult:
                 {"settings": settings, "agent": run.agent_id},
             )
         await publish_change(session, await space_member_ids(session, run.agent_id), "preferences")
-    return _result({"updated": sorted([*columns, *(k for k in SETTING_FIELDS if k in args)])})
+    return tool_result({"updated": sorted([*columns, *(k for k in SETTING_FIELDS if k in args)])})
 
 
-async def update_agent(run: AgentToolRun, args: ToolArgs) -> AgentToolResult:
+async def update_agent(run: ToolRun, args: ToolArgs) -> AgentToolResult:
     if args.get("instructions_offset") is not None:
         return await _read(run, int(cast(int, args["instructions_offset"])))
     fields = {key for key, value in args.items() if value is not None and key != "reason"}
@@ -179,9 +151,9 @@ async def update_agent(run: AgentToolRun, args: ToolArgs) -> AgentToolResult:
         return await _read(run, 0)
     if "instructions" in fields:
         if fields != {"instructions"}:
-            return _error(INSTRUCTIONS_OWN_CALL)
+            return tool_error(INSTRUCTIONS_OWN_CALL)
         return await _write_instructions(run, args)
     return await _write_settings(run, args)
 
 
-__all__ = ["UPDATE_AGENT", "AgentToolRun", "update_agent"]
+__all__ = ["UPDATE_AGENT", "update_agent"]

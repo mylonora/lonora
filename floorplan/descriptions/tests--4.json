@@ -131,6 +131,14 @@
     "tests/check_agent_identity.py": {
       "name": "Agent identity checks",
       "description": "Checks the default agent, the instruction history and the settings tool against a test database."
+    },
+    "tests/check_agent_memory.py": {
+      "name": "Agent memory checks",
+      "description": "Versioned memory writes from parallel runs, remember with dates and shared rules, ended entries archived, shared deletes, and history search and reads."
+    },
+    "tests/test_agent_memory.py": {
+      "name": "Memory entry tests",
+      "description": "Dating, expiry, the three ways an entry is found, all-or-none edits, the size limit and the rendered memory block."
     }
   }
 }

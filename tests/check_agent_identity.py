@@ -16,7 +16,7 @@ from lonora_agent.agents.instructions import (
     instruction_versions,
     write_agent_instructions,
 )
-from lonora_agent.agents.settings_tool import AgentToolRun, update_agent
+from lonora_agent.agents.settings_tool import update_agent
 from lonora_agent.agents.tool_definitions import (
     INSTRUCTIONS_HAVE_CREDENTIALS,
     INSTRUCTIONS_NOT_A_MEMBER,
@@ -26,6 +26,7 @@ from lonora_agent.agents.tool_definitions import (
     READ_INSTRUCTIONS_FIRST,
 )
 from lonora_agent.engine.tools import AgentToolResult
+from lonora_agent.tools.run import ToolRun
 from lonora_db.personal_agent import ensure_personal_agent
 from lonora_db.schema import OwnerRow, RunRow
 from lonora_db.threads import conversation_thread
@@ -135,7 +136,7 @@ async def checks() -> None:
         assert len(await instruction_versions(session, agent_id)) == INSTRUCTION_VERSIONS_KEPT
 
     # update_agent: read first, instructions alone, members only, no helpers, no secrets.
-    tool = AgentToolRun(db, run_id, agent_id, space_id, owner_id, helper=False,
+    tool = ToolRun(db, run_id, agent_id, space_id, owner_id, helper=False,
                         secrets={"broker": "s3cr3t-fixture-value"})  # fmt: skip
     write = {"instructions": "Only trade EURUSD.", "reason": "The user asked"}
     assert body(await update_agent(tool, write))["error"] == READ_INSTRUCTIONS_FIRST
@@ -143,9 +144,9 @@ async def checks() -> None:
     assert read["instructions"] == current and read["name"] == "Lonora"
     mixed = await update_agent(tool, {**write, "name": "Atlas"})
     assert body(mixed)["error"] == INSTRUCTIONS_OWN_CALL
-    helper = AgentToolRun(db, run_id, agent_id, space_id, owner_id, helper=True)
+    helper = ToolRun(db, run_id, agent_id, space_id, owner_id, helper=True)
     assert body(await update_agent(helper, write))["error"] == INSTRUCTIONS_NOT_FROM_HELPER
-    stranger = AgentToolRun(db, run_id, agent_id, space_id, "someone-else", helper=False)
+    stranger = ToolRun(db, run_id, agent_id, space_id, "someone-else", helper=False)
     assert body(await update_agent(stranger, write))["error"] == INSTRUCTIONS_NOT_A_MEMBER
     secret = {"instructions": "Use key s3cr3t-fixture-value."}
     assert body(await update_agent(tool, secret))["error"] == INSTRUCTIONS_HAVE_CREDENTIALS

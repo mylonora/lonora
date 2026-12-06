@@ -187,6 +187,54 @@
     "packages/agent-runtime/src/lonora_agent/agents/settings_tool.py": {
       "name": "Settings changes",
       "description": "Reads and changes an agent's own settings, checking each instruction change first."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/__init__.py": {
+      "name": "Agent memory",
+      "description": "Durable Markdown memory of each agent and of the whole space, its tools and history lookup."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/paths.py": {
+      "name": "Memory names and limits",
+      "description": "Allowed document names (MEMORY.md, ARCHIVE.md, topics/…) and the write and prompt size limits."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/store.py": {
+      "name": "Memory store",
+      "description": "Reads and saves memory documents with an expected version, keeping every revision and the run that wrote it."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/expiry.py": {
+      "name": "Memory dates",
+      "description": "Stamps each entry with the day it was saved and its end, and picks out entries whose end date has passed."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/edits.py": {
+      "name": "Memory edits",
+      "description": "Applies a remember call's add, replace and remove steps to one document, all or none, within the size limit."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/context.py": {
+      "name": "Memory for the model",
+      "description": "Moves ended entries to ARCHIVE.md before a run and renders the agent's and the space's memory within the prompt budget."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/tool_definitions.py": {
+      "name": "Memory tool definitions",
+      "description": "Names, descriptions and argument schemas of remember, delete_shared_memory, the semantic memory tools, search_history and read_history."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/tools.py": {
+      "name": "Memory tools",
+      "description": "Handlers of remember and delete_shared_memory; semantic memory tools answer only through a provider."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/semantic.py": {
+      "name": "Semantic memory interface",
+      "description": "The interface an outside memory provider would fill; none ships, so its tools are not offered."
+    },
+    "packages/agent-runtime/src/lonora_agent/memory/history.py": {
+      "name": "History lookup",
+      "description": "search_history and read_history over the messages a run may read: this chat, or the agent's chats in a direct run."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/memory_prompt.py": {
+      "name": "Memory texts",
+      "description": "The memory block's wording, the edit and history error texts and the recalled-memory lead."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/run.py": {
+      "name": "Tool run",
+      "description": "The run a built-in tool works for, and the JSON result and error every built-in tool returns."
     }
   }
 }
