@@ -62,7 +62,7 @@
     },
     "tests/test_web_browser.py": {
       "name": "Web browser tests",
-      "description": "Browser checks for web."
+      "description": "Real Chromium behind the guarded reader: redirects, private addresses, cleanup, and a run's page session with the snapshot and action scripts."
     },
     "tests/test_web_research.py": {
       "name": "Web research tests",
@@ -131,6 +131,10 @@
     "tests/voice/test_live.py": {
       "name": "Live tests",
       "description": "Automatic checks for live."
+    },
+    "tests/test_web_tools.py": {
+      "name": "Web tool tests",
+      "description": "web_fetch refusals and limits, and the SearXNG results web_search returns."
     }
   }
 }

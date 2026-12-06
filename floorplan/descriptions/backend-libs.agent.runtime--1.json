@@ -203,6 +203,10 @@
     "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/errors.py": {
       "name": "Trading limit messages",
       "description": "The exact words the agent reads when one of the owner's limits stopped an order."
+    },
+    "packages/agent-runtime/src/lonora_agent/approvals/sites.py": {
+      "name": "Run site trust",
+      "description": "Which sites a run may reach without a review: sites named in its task, exact search results and hosts it already reached, kept per run."
     }
   }
 }

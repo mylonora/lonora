@@ -24,7 +24,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import IO, cast
+from typing import IO, Literal, cast
 
 import uvicorn
 from fastapi import FastAPI, Request, Response
@@ -130,6 +130,15 @@ class ActionsBody(BaseModel):
     )
     observe: bool = True
     settle_ms: int = Field(300, ge=0, le=5000)
+
+
+class BrowserBody(BaseModel):
+    command: Literal["navigate", "evaluate", "upload"]
+    url: str | None = Field(None, max_length=2048)
+    ref: str | None = Field(None, max_length=20)
+    path: str | None = Field(None, max_length=4096)
+    script: str | None = Field(None, max_length=20_000)
+    arg: object = None
 
 
 class CancelBody(BaseModel):
@@ -526,6 +535,14 @@ def create_app(supervisor: Supervisor) -> FastAPI:
         supervisor.fenced(computer_id, holder_of(request))
         name = await supervisor.require_running(computer_id)
         return await supervisor.control(name, ["act", body.model_dump_json()])
+
+    @app.post("/computers/{computer_id}/browser")
+    async def browser(computer_id: str, body: BrowserBody, request: Request) -> dict[str, object]:
+        supervisor.fenced(computer_id, holder_of(request))
+        name = await supervisor.require_running(computer_id)
+        if body.path is not None:
+            body.path = home_path(body.path)
+        return await supervisor.control(name, ["browser", body.model_dump_json()])
 
     @app.post("/computers/{computer_id}/cancel-run-work")
     async def cancel_run_work(computer_id: str, body: CancelBody) -> dict[str, str]:

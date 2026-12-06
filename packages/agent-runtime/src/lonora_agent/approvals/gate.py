@@ -16,12 +16,14 @@ from ..prompts.runtime_prompt import DENIED_BY_RULE, DENIED_IN_NEVER_MODE
 from .checker import ApprovalChecker, AutoReviewRequest, redact_review_args
 from .effects import ApprovalSource
 from .rules import (
+    SITE_SENDING_TOOLS,
     ApprovalMode,
     Resolved,
     Rule,
     RunTaint,
     classify,
     lasting_write_kind,
+    outbound_site_gate,
     outside_run_tool_requires_approval,
     requires_explicit_approval,
     resolve_actions,
@@ -29,6 +31,7 @@ from .rules import (
     tool_allows_standing_approval,
     unattended_watch,
 )
+from .sites import SiteTrust, site_host, site_of
 
 GatePlan = Literal["deny", "allow", "judge", "ask"]
 
@@ -94,6 +97,19 @@ class RunApproval:
     agent_description: str = ""
     secrets: Sequence[str] = ()
     checker: ApprovalChecker | None = None
+    sites: SiteTrust = SiteTrust()
+
+
+def new_site(approval: RunApproval, tool: ConnectorTool, args: ToolArgs) -> bool:
+    """A site-sending call to a site the run has no reason to trust (05 §5)."""
+    if tool.connector != "builtin" or tool.name not in SITE_SENDING_TOOLS:
+        return False
+    url = site_of(tool.name, args)
+    host = None if url is None else site_host(url)
+    if url is None or host is None:
+        return False
+    trusted = approval.sites.trusts(url)
+    return outbound_site_gate(site=host, trusted=trusted, rules=approval.rules) == "new"
 
 
 GateDecision = ApprovalSource | AgentToolResult | AskApproval
@@ -122,6 +138,7 @@ async def gate_tool_call(
     mandatory = requires_explicit_approval(tool) or (
         tool.connector == "builtin" and unattended_watch(tool.name, args)
     )
+    new_destination = new_site(approval, tool, args)
     plan = plan_action_gate(
         resolved=resolved,
         mode=approval.mode,
@@ -131,6 +148,7 @@ async def gate_tool_call(
         and not mandatory,
         mandatory=mandatory,
         steerable=approval.taint.tainted() and consequential,
+        new_destination=new_destination,
     )
     once_only = mandatory or not tool_allows_standing_approval(tool.name)
     if plan == "deny":
@@ -147,6 +165,7 @@ async def gate_tool_call(
             user_task=approval.user_task,
             agent_description=approval.agent_description,
             matching_rules=resolved.matching,
+            new_site=new_destination,
         )
     )
     if apply_judge_decision(verdict.decision, consequential) == "allow":

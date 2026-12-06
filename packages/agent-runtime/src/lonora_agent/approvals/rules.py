@@ -391,7 +391,7 @@ OWN_STATE_RESULT_TOOLS = frozenset(
         "connect_app",
     }
 )
-SITE_SENDING_TOOLS = frozenset({"web_fetch"})
+SITE_SENDING_TOOLS = frozenset({"web_fetch", "browser_navigate", "open_path"})
 MAX_FETCH_URL_LENGTH = 2048
 # Broker and market-watch payloads are third-party data from the first turn (05 §4.3 (a)).
 MARKET_WATCH_NONCE_PREFIX = "market-watch:"

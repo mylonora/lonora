@@ -38,6 +38,7 @@ class RecordedDocker(Docker):
         self.containers: dict[str, dict[str, Any]] = {}
         self.created: list[str] = []
         self.probe, self.ready = 0, 0
+        self.controls: list[list[str]] = []
 
     async def inspect(self, name: str) -> dict[str, Any] | None:
         return self.containers.get(name)
@@ -83,7 +84,11 @@ class RecordedDocker(Docker):
         workdir: str | None = None,
         env: Sequence[str] = (),
     ) -> AsyncIterator[tuple[str, bytes]]:
-        if "--check" in argv:
+        if argv[0].endswith("lonora-control"):
+            self.controls.append(list(argv))
+            yield "stdout", b'{"ok": true}'
+            code = 0
+        elif "--check" in argv:
             code = self.ready
         elif "lonora_computer.probe" in argv:
             code = self.probe
@@ -320,3 +325,24 @@ def test_sleeping_home_is_read_on_the_host_inside_the_home_only() -> None:
     assert file == (200, "saved")
     assert escape[0] == 400 and "path_outside_home" in json.dumps(escape[1])
     assert running[0] == 409, "a running computer's home is read through the computer"
+
+
+def test_browser_uploads_only_from_inside_the_home() -> None:
+    async def go() -> tuple[int, int, list[list[str]]]:
+        docker = RecordedDocker()
+        with tempfile.TemporaryDirectory() as homes:
+            sup = supervisor(docker, Path(homes))
+            await call(sup, "POST", "/computers", json=BODY)
+            upload = {"command": "upload", "ref": "e3"}
+            escape = await call(
+                sup, "POST", "/computers/c1/browser", json=upload | {"path": "../etc/passwd"}
+            )
+            sent = await call(
+                sup, "POST", "/computers/c1/browser", json=upload | {"path": "files/a.pdf"}
+            )
+        return escape.status_code, sent.status_code, docker.controls
+
+    escape, sent, controls = asyncio.run(go())
+    assert escape == 400 and sent == 200
+    assert len(controls) == 1 and controls[0][1] == "browser"
+    assert json.loads(controls[0][2])["path"] == "/home/lonora/files/a.pdf"

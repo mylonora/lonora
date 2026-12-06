@@ -32,9 +32,16 @@ from lonora_agent.computer.service import (
 )
 from lonora_agent.engine.tools import AgentToolResult
 from lonora_agent.runs.claim import cancel_run_locked, load_run
+from lonora_agent.tools.browser_tools import (
+    ComputerPage,
+    RunBrowser,
+    ServicePage,
+    browser_handlers,
+)
 from lonora_agent.tools.computer_tools import RunComputer, computer_handlers
 from lonora_agent.tools.run import ToolRun
 from lonora_contracts.agent_messages import TextContent
+from lonora_core.broker_endpoints import METAAPI_KNOWN_HOSTS
 from lonora_db.client import Database
 from sqlalchemy import text
 
@@ -83,6 +90,16 @@ class RecordedSupervisor(SupervisorClient):
     async def read(self, path: str, **values: Any) -> dict[str, Any] | bytes:
         self.calls.append("read_home" if values.get("agent_id") else "read")
         return b"line one\nline two\n"
+
+    async def browser(
+        self, computer_id: str, body: Mapping[str, Any], **values: Any
+    ) -> dict[str, Any]:
+        self.calls.append(f"browser:{body['command']}")
+        if body["command"] == "navigate":
+            return {"url": body["url"], "title": "Example"}
+        if "Elements:" in str(body.get("script", "")):
+            return {"value": {"title": "Example", "url": "https://example.com/a", "text": "[e1]"}}
+        return {"value": {"ok": True}}
 
     async def cancel_run_work(self, computer_id: str, run_id: str) -> None:
         self.calls.append(f"cancel:{run_id}")
@@ -349,6 +366,38 @@ async def check_tools(service: ComputerService, run: RunRef) -> None:
     assert not (await tools["computer_act"](tool_run, act)).is_error, "a fresh look resets it"
 
 
+async def check_browser(service: ComputerService, run: RunRef) -> None:
+    db, recorded = service.db, service.client
+    assert isinstance(recorded, RecordedSupervisor)
+    async with db.sessions.begin() as session:
+        await session.execute(text("DELETE FROM ln_computer_execution_leases"))
+    await set_state(db, "stopped")
+    sleeping = RunBrowser("http://browser.invalid", service, LazyComputer(service, AGENT, run), "r")
+    tools = browser_handlers(sleeping)
+    tool_run = ToolRun(db, run.run_id, AGENT, "space", None, helper=False)
+    assert (await tools["browser_snapshot"](tool_run, {})).is_error, "no page is open yet"
+    broker = sorted(METAAPI_KNOWN_HOSTS)[0]
+    refused = await tools["browser_navigate"](tool_run, {"url": f"https://{broker}/"})
+    assert refused.is_error and sleeping.backend is None, "a broker's site is refused first"
+    calls = len(recorded.calls)
+    assert isinstance(await sleeping.choose(), ServicePage)
+    assert len(recorded.calls) == calls, "the page tools never start a sleeping computer"
+    await set_state(db, "running")
+    awake = RunBrowser(None, service, LazyComputer(service, AGENT, run), run.run_id)
+    tools = browser_handlers(awake)
+    opened = await tools["browser_navigate"](tool_run, {"url": "https://example.com/a"})
+    assert not opened.is_error and isinstance(awake.backend, ComputerPage), said(opened)
+    assert recorded.calls[-2:] == ["browser:navigate", "browser:evaluate"], recorded.calls
+    act = {"actions": [{"kind": "click", "ref": "e1"}]}
+    assert '"done": 1' in said(await tools["browser_act"](tool_run, act))
+    async with db.sessions() as session:
+        sites = await session.scalar(
+            text("SELECT result FROM ln_effect_receipts WHERE key = :key"),
+            {"key": f"sites:{run.run_id}"},
+        )
+    assert sites["hosts"] == ["example.com"], "a reached site joins the run's trusted sites"
+
+
 async def check_cancel_stops_work(db: Database, run: RunRef) -> None:
     async with db.sessions.begin() as session:
         record = await load_run(session, run.run_id)
@@ -384,10 +433,11 @@ async def main() -> None:
             await check_replace(service, homes)
             await check_stuck(service)
             await check_tools(service, run)
+            await check_browser(service, run)
             await check_cancel_stops_work(db, run)
         print(
             "PASS v2 computer lazy start, lease, idle sleep, recovery, quarantine, homes, "
-            "stuck states, run-cancel and the computer tools"
+            "stuck states, run-cancel, the computer tools and the page browser's backends"
         )
     finally:
         await db.close()

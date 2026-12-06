@@ -78,6 +78,17 @@ class ComputerService:
                 {"agent": agent_id},
             )
 
+    async def running(self, agent_id: str) -> bool:
+        """Whether the agent's computer is up now; asking never starts it."""
+        async with self.db.sessions() as session:
+            return bool(
+                await session.scalar(
+                    text("""SELECT 1 FROM ln_computers WHERE agent_id = :agent
+                        AND kind = 'docker' AND state = 'running'"""),
+                    {"agent": agent_id},
+                )
+            )
+
     async def cancel_run_work(self, computer_id: str, run_id: str) -> None:
         """Stop what a cancelled run left running in the background (its markers)."""
         if await self._state(computer_id) == "running":

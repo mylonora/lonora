@@ -170,6 +170,8 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             secrets=box,
             mcp=McpConnector(db, box, oauth=oauth),
             computers=computers,
+            searxng_url=settings.searxng_url,
+            browser_url=settings.browser_url,
         ).prepare,
     )
 

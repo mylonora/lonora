@@ -57,6 +57,7 @@ from ..skills.library import catalog_entries
 from ..skills.tool_definitions import SKILL_READ
 from ..skills.tools import skill_read
 from ..tools import secrets as secret_tools
+from ..tools.browser_tools import BROWSER_TOOLS, RunBrowser, browser_handlers
 from ..tools.builtin.trading import CONNECTOR as TRADING
 from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
 from ..tools.computer_tools import (
@@ -72,6 +73,7 @@ from ..tools.mcp.connector import McpConnector, McpRunTools
 from ..tools.mcp.tools import ADD_MCP_SERVER, REMOVE_MCP_SERVER, mcp_server_handlers
 from ..tools.registry import assemble_toolset
 from ..tools.run import ToolRun, tool_error
+from ..tools.web_tools import WEB_FETCH, WEB_SEARCH, web_handlers
 from .claim import Claim
 
 Handler = Callable[[ToolRun, ToolArgs], Awaitable[AgentToolResult]]
@@ -322,6 +324,9 @@ class RunAssembly:
     mcp: McpConnector | None = None
     # The agents' computers; without it no computer tool is offered (09 §§5–7).
     computers: ComputerService | None = None
+    # SearXNG for web_search and the protected browser service for the page tools (09 §8).
+    searxng_url: str | None = None
+    browser_url: str | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -443,11 +448,24 @@ class RunAssembly:
         )
         sees_images = "image" in model.input
         computer_unavailable: dict[str, str] = {}
-        if computer is not None and self.computers is not None:
+        lazy = (
+            None
+            if computer is None or self.computers is None
+            else LazyComputer(self.computers, run.agent_id, RunRef(run.id, claim.lease.fence))
+        )
+        if not check_in:
+            web = web_handlers(self.searxng_url)
+            for tool in (WEB_SEARCH, WEB_FETCH) if self.searxng_url else (WEB_FETCH,):
+                tools[tool.name] = (tool, web[tool.name])
+            if lazy is not None or self.browser_url:
+                pages = browser_handlers(RunBrowser(self.browser_url, self.computers, lazy, run.id))
+                for tool in BROWSER_TOOLS:
+                    tools[tool.name] = (tool, pages[tool.name])
+        if lazy is not None and self.computers is not None:
             handlers = computer_handlers(
                 RunComputer(
                     self.computers,
-                    LazyComputer(self.computers, run.agent_id, RunRef(run.id, claim.lease.fence)),
+                    lazy,
                     env=secret_values,
                     timeout_ms=shell_timeout_ms(),
                 )

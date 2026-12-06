@@ -6,24 +6,37 @@
   lonora-control act <json>         run up to 24 actions, then observe when asked
   lonora-control open <path-or-url> open a file or address on the desktop
   lonora-control launch <app> [uri] start one of the desktop's applications
+  lonora-control browser <json>     drive the desktop's Chromium for the page tools (09 §8.4):
+                                    {"command": "navigate", "url"} or
+                                    {"command": "evaluate", "script", "arg"} or
+                                    {"command": "upload", "ref", "path"}
 
 Each prints one JSON object. Commands it starts get a fixed PATH and no Lonora secret.
 """
 
+import asyncio
 import base64
 import json
 import os
 import subprocess
 import sys
 import time
+import urllib.request
 
 ENV = {**os.environ, "PATH": "/usr/local/bin:/usr/bin:/bin", "DISPLAY": ":1"}
 MAX_ACTIONS = 24
 BUTTONS = {"left": "1", "middle": "2", "right": "3"}
+# The page tools drive the same Chromium the agent sees, over DevTools on loopback.
+DEVTOOLS = 9222
 APPS = {
-    "browser": ["chromium", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage"],
+    "browser": [
+        "chromium", "--no-sandbox", "--no-first-run", "--disable-dev-shm-usage",
+        f"--remote-debugging-port={DEVTOOLS}", "--remote-debugging-address=127.0.0.1",
+        "--user-data-dir=/home/lonora/.config/lonora-browser",
+    ],
     "terminal": ["xterm"],
 }
+NAVIGATION_SECONDS = 8
 
 
 def run(argv, **kwargs):
@@ -84,6 +97,88 @@ def act(action):
         raise ValueError("action_unknown")
 
 
+def devtools(path):
+    with urllib.request.urlopen(f"http://127.0.0.1:{DEVTOOLS}{path}", timeout=2) as answer:
+        return json.load(answer)
+
+
+def page_target():
+    """The browser's first page, starting the browser when it is not running."""
+    try:
+        targets = devtools("/json/list")
+    except OSError:
+        subprocess.Popen(APPS["browser"] + ["about:blank"], env=ENV, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            time.sleep(0.2)
+            try:
+                targets = devtools("/json/list")
+                break
+            except OSError:
+                continue
+        else:
+            raise ValueError("browser_unavailable")
+    pages = [t for t in targets if t.get("type") == "page"]
+    if not pages:
+        raise ValueError("browser_unavailable")
+    return pages[0]["webSocketDebuggerUrl"]
+
+
+async def page_command(body):
+    import websockets  # the image's python3-websockets
+
+    async with websockets.connect(page_target(), max_size=16 * 2**20) as socket:
+        counter = 0
+
+        async def call(method, **params):
+            nonlocal counter
+            counter += 1
+            mine = counter
+            await socket.send(json.dumps({"id": mine, "method": method, "params": params}))
+            while True:
+                message = json.loads(await socket.recv())
+                if message.get("id") == mine:
+                    if "error" in message:
+                        raise ValueError(message["error"].get("message", "devtools_error"))
+                    return message.get("result", {})
+
+        async def evaluate(expression):
+            result = await call("Runtime.evaluate", expression=expression,
+                                returnByValue=True, awaitPromise=True)
+            if result.get("exceptionDetails"):
+                raise ValueError("script_failed")
+            return result.get("result", {}).get("value")
+
+        if body.get("command") == "navigate":
+            await call("Page.enable")
+            navigated = await call("Page.navigate", url=str(body["url"]))
+            if navigated.get("errorText"):
+                raise ValueError(navigated["errorText"])
+            deadline = time.monotonic() + NAVIGATION_SECONDS
+            while time.monotonic() < deadline:
+                if await evaluate("document.readyState") in ("interactive", "complete"):
+                    break
+                await asyncio.sleep(0.2)
+            await asyncio.sleep(0.3)
+            return {"url": await evaluate("location.href"),
+                    "title": str(await evaluate("document.title"))[:300]}
+        if body.get("command") == "evaluate":
+            script = str(body["script"])
+            value = await evaluate(f"({script})({json.dumps(body.get('arg'))})")
+            await asyncio.sleep(0.15)
+            return {"value": value, "url": await evaluate("location.href")}
+        if body.get("command") == "upload":
+            document = await call("DOM.getDocument", depth=0)
+            ref = str(body["ref"]).replace('"', "")
+            found = await call("DOM.querySelector", nodeId=document["root"]["nodeId"],
+                               selector=f'input[type=file][data-lonora-ref="{ref}"]')
+            if not found.get("nodeId"):
+                raise ValueError("ref_not_found")
+            await call("DOM.setFileInputFiles", nodeId=found["nodeId"], files=[str(body["path"])])
+            return {"value": {"ok": True}, "url": await evaluate("location.href")}
+        raise ValueError("usage")
+
+
 def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "observe":
@@ -120,6 +215,12 @@ def main():
             subprocess.Popen(app + sys.argv[3:], env=ENV, start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             result = {"launched": sys.argv[2]}
+    elif command == "browser" and len(sys.argv) == 3:
+        try:
+            result = asyncio.run(asyncio.wait_for(page_command(json.loads(sys.argv[2])),
+                                                  NAVIGATION_SECONDS + 7))
+        except (OSError, ValueError, KeyError, asyncio.TimeoutError) as failure:
+            result = {"error": str(failure) or "browser_failed"}
     else:
         result = {"error": "usage"}
     print(json.dumps(result))
