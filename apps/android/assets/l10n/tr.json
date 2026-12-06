@@ -1932,7 +1932,9 @@
   "tr_unresolvedNote": "Aracı kurum bunların nasıl sonuçlandığını göstermedi. Biliyorsanız söyleyin; hiçbir şey yeniden gönderilmez.",
   "tr_attestExecuted": "Gerçekleşti",
   "tr_attestNotExecuted": "Gerçekleşmedi",
-  "tr_attestUnknown": "Bilmiyorum"
+  "tr_attestUnknown": "Bilmiyorum",
+  "chats_fNeedsYou": "Sizi bekliyor",
+  "chats_noNeedsYou": "Sizi bekleyen bir şey yok"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",

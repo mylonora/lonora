@@ -1932,7 +1932,9 @@
   "tr_unresolvedNote": "הברוקר לא הראה איך הן הסתיימו. אם אתה יודע, ספר לנו; שום דבר לא יישלח שוב.",
   "tr_attestExecuted": "בוצעה",
   "tr_attestNotExecuted": "לא בוצעה",
-  "tr_attestUnknown": "אני לא יודע"
+  "tr_attestUnknown": "אני לא יודע",
+  "chats_fNeedsYou": "ממתין לך",
+  "chats_noNeedsYou": "שום דבר לא ממתין לך"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "הסוכן הזה יכול לנתח ולעקוב, אבל לא לסחור. בחר הרשאה רחבה יותר כדי לאפשר מסחר.",

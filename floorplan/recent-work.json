@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-06T22:02:01Z",
+  "updatedAt": "2026-12-06T22:16:56Z",
   "tasks": [
+    {
+      "title": "Android: FCM push registration and the «يحتاج ردك» chats filter (8.4 part 4)",
+      "request": "Phase 8.4: push registration on the protocol 2 server.",
+      "summary": "Under protocol 2 the app registers its FCM token with PUT /push/devices/{id} after sign-in and removes it before sign-out; data messages render as local notifications (one per chat, billing opens usage); the background poll is not scheduled. The chats list gains a needs-you filter from the inbox's pending_ask.",
+      "items": [
+        {
+          "ref": "apps/android/lib/platform/push/push.dart",
+          "change": "added",
+          "note": "registration and background handler"
+        },
+        {
+          "ref": "apps/android/lib/platform/push/push_notice.dart",
+          "change": "added",
+          "note": "data message to notification"
+        },
+        {
+          "ref": "apps/android/lib/platform/heads_up.dart",
+          "change": "modified",
+          "note": "push instead of polling under protocol 2"
+        },
+        {
+          "ref": "apps/android/lib/features/chats/chat_rows.dart",
+          "change": "modified",
+          "note": "needsYou filter"
+        }
+      ]
+    },
     {
       "title": "Android: owner close, close all, unresolved operations and routine hold history (8.4 part 3)",
       "request": "Phase 8.4: the trading screen and routines on the protocol 2 server.",

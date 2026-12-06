@@ -201,12 +201,13 @@ class _ChatsScreenState extends State<ChatsScreen>
             )
           : EmptyState(
               icon: switch (filter) {
-                'unread' => FIcons.checkCheck,
+                'unread' || 'needsYou' => FIcons.checkCheck,
                 'fav' => FIcons.heart,
                 _ => FIcons.messageCircle,
               },
               title: l10n.t(switch (filter) {
                 'unread' => 'sh_noUnread',
+                'needsYou' => 'chats_noNeedsYou',
                 'fav' => 'sh_noFav',
                 _ => 'sh_noChats',
               }),
@@ -517,6 +518,8 @@ class _FilterBar extends StatelessWidget {
           ),
           children: [
             chip('all', l10n.t('sh_fAll')),
+            if (builtinFilters.contains('needsYou'))
+              chip('needsYou', l10n.t('chats_fNeedsYou')),
             chip('unread', l10n.t('sh_fUnread')),
             chip('fav', l10n.t('sh_fFav')),
             chip('agents', l10n.t('sh_fAgents')),

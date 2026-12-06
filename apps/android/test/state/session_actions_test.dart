@@ -374,7 +374,8 @@ void main() {
           ..addAll(after);
       });
       registerSignOutHooks();
-      expect(beforeSignOutHooks, hasLength(before.length + 1));
+      // The voice call and this phone's push registration.
+      expect(beforeSignOutHooks, hasLength(before.length + 2));
       expect(signOutHooks, hasLength(after.length + 1));
 
       await store.dispatchAndWait(SignOutAction());

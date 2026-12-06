@@ -1932,7 +1932,9 @@
   "tr_unresolvedNote": "经纪商没有显示这些操作的结果。如果你知道，请告诉我们；不会重新发送任何内容。",
   "tr_attestExecuted": "已成交",
   "tr_attestNotExecuted": "未成交",
-  "tr_attestUnknown": "我不知道"
+  "tr_attestUnknown": "我不知道",
+  "chats_fNeedsYou": "等你回复",
+  "chats_noNeedsYou": "没有等你回复的对话"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",
