@@ -1227,6 +1227,14 @@
     "apps/android/test/features/settings_ext/subscription_providers_test.dart": {
       "name": "Subscription settings tests",
       "description": "Checks the named settings screens and subscription allowance in both themes and reading directions."
+    },
+    "apps/android/lib/core/models/blocks.dart": {
+      "name": "Message blocks",
+      "description": "Protocol 2 message blocks: one class per kind (text, card, ask with its type, image/file, chart, trade receipt, page, app, billing notice, call request, small rows, hidden, unknown) and the plain text used for previews."
+    },
+    "apps/android/lib/state/live_rows.dart": {
+      "name": "Live rows",
+      "description": "The live row of a working run under protocol 2: thinking, busy with a tool, and the latest progress text."
     }
   }
 }

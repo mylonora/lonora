@@ -2,6 +2,9 @@
 // (docs/android/analysis/lonora-api-contract.md §5–§8). Every model keeps its `raw` JSON so
 // feature code can read fields this file does not name, and so a newer server never loses data.
 import '../json.dart';
+import 'blocks.dart';
+
+export 'blocks.dart';
 
 class Agent {
   const Agent({
@@ -365,11 +368,18 @@ class Message {
     this.supersededBy,
     this.reactions = const [],
     this.consumed,
+    this.blocks = const [],
+    this.authorKind,
+    this.automated = false,
+    this.runId,
+    this.callId,
     this.raw = const {},
   });
 
   final String id;
   final String threadId;
+
+  /// `user`, `assistant` (protocol 1), `agent` or `system` (protocol 2).
   final String role;
   final String? agentId;
   final int seq;
@@ -389,23 +399,39 @@ class Message {
   final String? supersededBy;
   final List<Reaction> reactions;
   final bool? consumed;
+
+  /// Protocol 2 content; empty for a protocol 1 message, whose words are [content].
+  final List<MessageBlock> blocks;
+  final String? authorKind;
+
+  /// Written by a routine, a watch or another agent rather than in answer to the owner.
+  final bool automated;
+  final String? runId;
+  final String? callId;
   final Json raw;
 
   bool get fromOwner => role == 'user';
-  bool get fromAgent => role == 'assistant';
+  bool get fromAgent => role == 'assistant' || role == 'agent';
+  bool get fromSystem => role == 'system';
+
+  /// A delivery record: never rendered or previewed (11 §11.3).
+  bool get hidden => blocks.any((b) => b.kind == 'delivery');
 
   List<Json> get parts => asJsonList(richContent?['parts']);
 
   static Message fromJson(Json j) {
     final mentions = asJson(j['mentions']);
     final rich = asJson(j['rich_content']);
+    final blocks = MessageBlock.listFromJson(j['blocks']);
     return Message(
       id: asStr(j['id']),
       threadId: asStr(j['thread_id']),
       role: asStr(j['role'], 'assistant'),
-      agentId: asString(j['agent_id']),
+      agentId: asString(j['agent_id']) ?? asString(j['author_agent_id']),
       seq: asInt(j['seq']) ?? 0,
-      content: asStr(j['content']),
+      content: j['content'] is String
+          ? j['content'] as String
+          : blocksPlainText(blocks),
       richContent: rich.isEmpty ? null : rich,
       replyTo: asString(j['reply_to']),
       mentionAgentIds: asStringList(mentions['agent_ids']),
@@ -423,6 +449,11 @@ class Message {
           .map(Reaction.fromJson)
           .toList(growable: false),
       consumed: j['consumed'] is bool ? j['consumed'] as bool : null,
+      blocks: blocks,
+      authorKind: asString(j['author_kind']),
+      automated: asBool(j['automated']),
+      runId: asString(j['run_id']),
+      callId: asString(j['call_id']),
       raw: j,
     );
   }
@@ -433,6 +464,21 @@ class Message {
     ...raw,
     'reactions': value.map((r) => r.toJson()).toList(),
   });
+}
+
+/// A page of messages: a protocol 1 list, or protocol 2's `{messages, older_seq}`.
+({List<Message> messages, bool? hasOlder}) messagePage(Object? body) {
+  if (body is Map) {
+    final page = asJson(body);
+    return (
+      messages: asJsonList(page['messages']).map(Message.fromJson).toList(),
+      hasOlder: page['older_seq'] != null,
+    );
+  }
+  return (
+    messages: asJsonList(body).map(Message.fromJson).toList(),
+    hasOlder: null,
+  );
 }
 
 class InputChoice {

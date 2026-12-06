@@ -58,8 +58,13 @@ class LoadThreadAction extends AppAction {
             .get('/runs', query: {'thread_id': threadId})
             .catchError((Object _) => const <Object?>[]),
       ]);
-      final thread = Thread.fromJson(asJson(results[0]));
-      final page = asJsonList(results[1]).map(Message.fromJson).toList();
+      // Protocol 2 answers the thread as a snapshot: `{thread, cursor, messages, …}`.
+      final head = asJson(results[0]);
+      final thread = Thread.fromJson(
+        head['thread'] is Map ? asJson(head['thread']) : head,
+      );
+      final read = messagePage(results[1]);
+      final page = read.messages;
       final runs = asJsonList(results[2]).map(Run.fromJson).toList();
       var t = state.thread(threadId);
       // A fresh newest page replaces the cached window unless older pages were already loaded.
@@ -83,7 +88,9 @@ class LoadThreadAction extends AppAction {
         streams: streams,
         loaded: true,
         loading: false,
-        hasOlder: around != null ? true : page.length >= historyPage,
+        hasOlder: around != null
+            ? true
+            : read.hasOlder ?? page.length >= historyPage,
       );
       unawaited(_persist(t));
       return state.withThread(t);
@@ -154,19 +161,20 @@ class LoadOlderAction extends AppAction {
     if (t.loadingOlder || !t.hasOlder || t.messages.isEmpty) return null;
     dispatch(_ThreadPatch(threadId, (t) => t.copyWith(loadingOlder: true)));
     try {
-      final page = asJsonList(
+      final read = messagePage(
         await apiClient.get(
           '/threads/$threadId/messages',
           query: {'limit': historyPage, 'before': t.messages.first.seq},
         ),
-      ).map(Message.fromJson).toList();
+      );
+      final page = read.messages;
       return state.withThread(
         state
             .thread(threadId)
             .mergeMessages(page)
             .copyWith(
               loadingOlder: false,
-              hasOlder: page.length >= historyPage,
+              hasOlder: read.hasOlder ?? page.length >= historyPage,
             ),
       );
     } catch (e) {
@@ -188,12 +196,12 @@ class LoadNewestAction extends AppAction {
   @override
   Future<AppState?> reduce() async {
     try {
-      final page = asJsonList(
+      final page = messagePage(
         await apiClient.get(
           '/threads/$threadId/messages',
           query: {'limit': historyPage},
         ),
-      ).map(Message.fromJson);
+      ).messages;
       return state.withThread(
         state.thread(threadId).mergeMessages(page).copyWith(focusSeq: null),
       );

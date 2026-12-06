@@ -62,6 +62,14 @@ ApiError httpsRequired() => ApiError(status: 0, code: 'auth_httpsRequired');
 
 typedef UnauthorizedHandler = void Function();
 
+/// The protocol this build speaks: 1 (the shipped app) until the v2 engine ships;
+/// `--dart-define=LONORA_EVENTS_PROTOCOL=2` asks for protocol 2 shapes over HTTP
+/// (`X-Lonora-Protocol: 2`) and over the event feed (11 §10).
+const eventsProtocol = int.fromEnvironment(
+  'LONORA_EVENTS_PROTOCOL',
+  defaultValue: 1,
+);
+
 /// The single HTTP client of the app. Every request carries the owner's bearer token and is
 /// fenced by a session generation: signing out or changing server cancels everything in
 /// flight, and late answers of an older generation are dropped as [SessionRequestCancelled].
@@ -112,6 +120,7 @@ class ApiClient {
 
   Map<String, String> get authHeaders => {
     if (_token != null) HttpHeaders.authorizationHeader: 'Bearer $_token',
+    if (eventsProtocol == 2) 'X-Lonora-Protocol': '2',
   };
 
   /// Switches server and/or token. Any change cancels in-flight requests of the old session.
