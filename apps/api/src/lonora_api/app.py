@@ -93,7 +93,7 @@ V1_ONLY_ROUTES = frozenset(
         "incoming_calls",
     }
 )
-V2_ROUTES = ("billing", "mcp_servers", "pages", "voice_calls")
+V2_ROUTES = ("billing", "board", "mcp_servers", "pages", "voice_calls")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

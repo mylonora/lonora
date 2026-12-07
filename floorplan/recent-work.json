@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-07T01:08:33Z",
+  "updatedAt": "2026-12-07T01:35:54Z",
   "tasks": [
+    {
+      "title": "Phase 8 UI: the person's board on v2",
+      "request": "Back the new Tasks tab with the board (08 §7), since continuous tasks are gone on v2.",
+      "summary": "Ticket functions now take an actor, so agent tools and the person's board routes share them. Every ticket change sends a content-free 'tickets' change frame so open apps re-read the board.",
+      "items": [
+        {
+          "ref": "apps/api/src/lonora_api/routes/board.py",
+          "change": "added",
+          "note": "owner board routes"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "changed",
+          "note": "actor-based core"
+        },
+        {
+          "ref": "packages/bus/src/lonora_bus/v2_events.py",
+          "change": "changed",
+          "note": "tickets change kind"
+        },
+        {
+          "ref": "tests/check_v2_work.py",
+          "change": "changed",
+          "note": "board route checks"
+        }
+      ]
+    },
     {
       "title": "8.8 Voice on protocol 2",
       "request": "Plan step 8.8: voice calls and voice notes without the realtime bridge.",
