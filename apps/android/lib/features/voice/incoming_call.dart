@@ -157,10 +157,7 @@ class IncomingCallController extends ChangeNotifier {
 
   void _onEvent(LonoraEvent event) {
     if (turns) {
-      final row = callRequestRow(
-        event,
-        agentId: asString(_call?['agent_id']),
-      );
+      final row = callRequestRow(event, agentId: asString(_call?['agent_id']));
       if (row == null) return;
       final id = asStr(row['id']);
       if (row['status'] == 'ringing' &&
