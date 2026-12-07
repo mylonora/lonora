@@ -2,7 +2,7 @@
 # A replacement that takes over the same import path removes its entry in that change.
 lonora_adapter_kit
 lonora_adapters.models
-lonora_adapters.voice
+lonora_adapters.voice.realtime
 lonora_agent.automation.background
 lonora_agent.automation.routines
 lonora_agent.automation.wakes
