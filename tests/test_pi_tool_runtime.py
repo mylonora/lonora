@@ -86,7 +86,7 @@ def tool(name: str, *, connector: str = "fixture") -> ConnectorTool:
 def test_large_tool_result_can_be_read_by_cursor_without_retaining_secrets() -> None:
     secret = "fixture-private-value"
     text = "نص عربي طويل! " * 1_100 + secret
-    store = ToolResultRecovery((secret,))
+    store = ToolResultRecovery({"KEY": secret})
     bound = store.bound(AgentToolResult([TextContent(text=text)]))
     retained = [part.text for part in bound.content if isinstance(part, TextContent)]
     assert sum(map(len, retained)) <= TOOL_RESULT_TEXT_LIMIT
@@ -104,7 +104,7 @@ def test_large_tool_result_can_be_read_by_cursor_without_retaining_secrets() -> 
         if "nextOffset" not in page:
             break
         offset = page["nextOffset"]
-    assert "".join(pages) == text.replace(secret, "[redacted]")
+    assert "".join(pages) == text.replace(secret, "[secret:KEY]")
     assert "unavailable" in ToolResultRecovery().read(identifier, 0)
 
 

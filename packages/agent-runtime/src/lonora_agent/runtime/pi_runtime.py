@@ -84,8 +84,7 @@ from .stream.thinking_activity import split_leading_think, with_thinking_activit
 from .stream.unique_ids import RunToolCallIds, unique_tool_call_id_stream
 from .tool_wrapper import ToolHost, bound_tools, requires_sequential, text_result
 
-_ANSWERED_ON_RESUME = frozenset({"ask_user", "request_takeover"})
-_PAUSE_TOOLS = _ANSWERED_ON_RESUME | {"request_secret"}
+_ANSWERED_ON_RESUME = frozenset({"ask_user", "request_secret", "request_takeover"})
 _MAX_SILENT_TOOL_CONTINUATIONS = 3
 
 
@@ -467,7 +466,7 @@ class _TurnExecution:
         durable = (
             actual.consequential
             or actual.mutates_money
-            or (actual.connector == "builtin" and actual.name in _PAUSE_TOOLS)
+            or (actual.connector == "builtin" and actual.name in _ANSWERED_ON_RESUME)
         )
         checkpoint = self.request.on_checkpoint
         if durable and checkpoint is None:

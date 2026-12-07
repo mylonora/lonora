@@ -1,13 +1,19 @@
 import base64
+import binascii
 import bisect
+import hashlib
 import json
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, cast
 from urllib.parse import quote, quote_plus
 
+from cryptography.exceptions import InvalidTag
 from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from lonora_core.user_error import LonoraError
 
 SENSITIVE = re.compile(r"password|secret|token|api.?key|authorization|ciphertext", re.I)
@@ -41,6 +47,52 @@ class SecretCipher:
             return self.cipher.decrypt(value.encode()).decode()
         except InvalidToken:
             raise LonoraError("secret_decryption_failed", 500) from None
+
+
+class SecretUnreadable(Exception):
+    """A sealed value that does not open under this key and record id."""
+
+
+@lru_cache(maxsize=1000)
+def _scrypt(master: bytes, salt: bytes) -> bytes:
+    return hashlib.scrypt(master, salt=salt, n=16384, r=8, p=1, dklen=32)
+
+
+class SecretBox:
+    """AES-256-GCM sealing bound to the row id (09 §4.4); replaces ``SecretCipher``.
+
+    ``"v2:" + base64(salt16 | iv12 | tag16 | ciphertext)`` with a per-value scrypt key from
+    LONORA_ENCRYPTION_KEY. Values without the prefix are legacy Fernet, read only.
+    """
+
+    PREFIX = "v2:"
+
+    def __init__(self, key: str):
+        try:
+            self._master = base64.urlsafe_b64decode(key.encode())
+            self._legacy = Fernet(key.encode())
+        except (ValueError, binascii.Error):
+            raise LonoraError("encryption_key_invalid", 500) from None
+
+    def seal(self, record_id: str, plaintext: bytes) -> str:
+        salt, iv = os.urandom(16), os.urandom(12)
+        sealed = AESGCM(_scrypt(self._master, salt)).encrypt(iv, plaintext, record_id.encode())
+        body = salt + iv + sealed[-16:] + sealed[:-16]
+        return self.PREFIX + base64.b64encode(body).decode()
+
+    def open(self, record_id: str, sealed: str) -> bytes:
+        if not sealed.startswith(self.PREFIX):
+            try:
+                return self._legacy.decrypt(sealed.encode())
+            except InvalidToken:
+                raise SecretUnreadable(record_id) from None
+        try:
+            raw = base64.b64decode(sealed[len(self.PREFIX) :], validate=True)
+            salt, iv, tag, body = raw[:16], raw[16:28], raw[28:44], raw[44:]
+            key = _scrypt(self._master, salt)
+            return AESGCM(key).decrypt(iv, body + tag, record_id.encode())
+        except (InvalidTag, ValueError, binascii.Error):
+            raise SecretUnreadable(record_id) from None
 
 
 B64_ALPHABET = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/-_")
