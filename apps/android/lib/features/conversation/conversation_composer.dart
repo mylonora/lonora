@@ -1135,6 +1135,7 @@ class ConversationComposerState extends State<ConversationComposer>
     Widget? replyBar;
     if (editing != null) {
       replyBar = ComposerReplyBar(
+        key: ValueKey('edit-${editing.id}'),
         icon: FIcons.pencil,
         title: l10n.t('editTheMessage'),
         text: plainLine(editing.content),
@@ -1149,7 +1150,12 @@ class ConversationComposerState extends State<ConversationComposer>
       );
     } else if (reply != null) {
       // A plain quote: the bar's own quote mark says it is a reply.
+      final author = _replyAuthor;
       replyBar = ComposerReplyBar(
+        key: ValueKey('reply-${reply.id}'),
+        title: reply.role == 'user' || author == null
+            ? l10n.t('conv_replyToYou')
+            : l10n.t('conv_replyTo', [author]),
         text: plainLine(reply.content).isEmpty
             ? l10n.t('attachments')
             : plainLine(reply.content),

@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-07T01:35:54Z",
+  "updatedAt": "2026-12-07T02:22:53Z",
   "tasks": [
+    {
+      "title": "8.x: Android Tasks tab and Market desk",
+      "request": "Apply the lonora-tasks-ui package on v2.",
+      "summary": "Tasks becomes a tab (Attention removed), reading the board's tickets on protocol 2; the Market gets the account card, link row and desk.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/tasks/ui/",
+          "change": "added",
+          "note": "Tasks tab from the package"
+        },
+        {
+          "ref": "apps/android/lib/features/attention/attention_screen.dart",
+          "change": "deleted",
+          "note": "the Tasks tab replaces it"
+        },
+        {
+          "ref": "apps/android/lib/features/market/market_desk.dart",
+          "change": "added",
+          "note": "desk pages"
+        },
+        {
+          "ref": "apps/android/lib/app/router.dart",
+          "change": "changed",
+          "note": "four preloaded branches in a sliding stack"
+        }
+      ]
+    },
     {
       "title": "Phase 8 UI: the person's board on v2",
       "request": "Back the new Tasks tab with the board (08 §7), since continuous tasks are gone on v2.",

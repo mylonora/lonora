@@ -1,4 +1,4 @@
-// «What is running» through the app's own router and shell: Me › What is running, then a running
+// «What is running» through the app's own router and shell: Profile › What is running, then a running
 // task's row opens that task's conversation (both Chats homes), with no navigator error.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,7 +48,7 @@ void main() {
         featureApp(store: store, router: router, locale: 'en'),
       );
       await settle(tester);
-      tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).onSelect(2);
+      tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).onAction!();
       await settle(tester);
       await tester.tap(find.text('What is running'));
       await settle(tester);

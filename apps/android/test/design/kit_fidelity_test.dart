@@ -244,7 +244,7 @@ void main() {
         final moved = tester.getRect(find.text('Swipe me'));
         expect((moved.left - start.left) * toEnd, greaterThan(64));
         final arrow = tester.getRect(find.byIcon(LnIcons.reply));
-        expect(arrow.size, const Size.square(24));
+        expect(arrow.size, const Size.square(17));
         expect(
           direction == TextDirection.ltr
               ? arrow.left < moved.left

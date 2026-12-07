@@ -139,7 +139,7 @@ class NotificationPayload {
   String? get location => switch (target) {
     NotificationTarget.thread => Routes.thread(id!, around: around),
     NotificationTarget.attention =>
-      id == null ? Routes.attention : Routes.thread(id!, around: around),
+      id == null ? Routes.chats : Routes.thread(id!, around: around),
     NotificationTarget.agent => Routes.agent(id!),
     NotificationTarget.recovery => recoveryLocation(account: id),
     NotificationTarget.billing => Routes.billing,

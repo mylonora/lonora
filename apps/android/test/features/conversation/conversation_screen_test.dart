@@ -354,10 +354,10 @@ void main() {
       expect(find.text(l10n.timeSeparator(at(6))), findsWidgets);
       await tester.tap(find.text('Reply'));
       await tester.pump(const Duration(milliseconds: 600));
-      // The reply bar quotes the message; its quote mark says it is a reply.
+      // The reply bar quotes the message and names whom it answers.
       final bar = find.byType(ComposerReplyBar);
       expect(bar, findsOneWidget);
-      expect(tester.widget<ComposerReplyBar>(bar).title, isNull);
+      expect(tester.widget<ComposerReplyBar>(bar).title, 'Replying to Atlas');
       expect(
         find.descendant(
           of: bar,

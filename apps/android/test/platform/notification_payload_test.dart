@@ -10,12 +10,12 @@ void main() {
       expect(back!.location, '/chats/thread/a31a5846-d84e?around=17');
     });
 
-    test('an attention payload opens its conversation, else the list', () {
+    test('an attention payload opens its conversation, else the chats', () {
       expect(
         const NotificationPayload.attention(threadId: 't1').location,
         '/chats/thread/t1',
       );
-      expect(const NotificationPayload.attention().location, '/attention');
+      expect(const NotificationPayload.attention().location, '/chats');
       expect(
         NotificationPayload.decode(
           const NotificationPayload.attention().encode(),

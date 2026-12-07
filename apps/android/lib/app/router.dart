@@ -10,7 +10,6 @@ import '../features/agents/agent_profile_screen.dart';
 import '../features/agents/agent_settings_screen.dart';
 import '../features/agents/instructions_screen.dart';
 import '../features/agents/agents_screen.dart';
-import '../features/attention/attention_screen.dart';
 import '../features/auth/connect_screen.dart';
 import '../features/auth/server_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -46,10 +45,13 @@ import '../features/trading/recovery_screen.dart';
 import '../features/trading/trades_screen.dart';
 import '../features/skills/skills_screen.dart';
 import '../features/tasks/tasks_screen.dart';
+import '../features/tasks/ui/tasks_tab_screen.dart';
+import '../design/design.dart' show TabTrack;
 import '../state/app_state.dart';
 import 'home_shell.dart';
 import 'routes.dart';
 import 'splash_screen.dart';
+import 'tab_slide.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
@@ -134,11 +136,19 @@ GoRouter buildRouter(Store<AppState> store) {
         ),
       ),
       GoRoute(path: Routes.server, builder: (_, _) => const ServerScreen()),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, shell) =>
             HomeShell(shell: shell, location: state.uri.toString()),
+        navigatorContainerBuilder: (context, shell, children) => TabSlideStack(
+          index: shell.currentIndex,
+          swipeableCount: 4,
+          track: TabTrack.main,
+          onSwipe: shell.goBranch,
+          children: children,
+        ),
         branches: [
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: Routes.chats,
@@ -175,6 +185,16 @@ GoRouter buildRouter(Store<AppState> store) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
+            routes: [
+              GoRoute(
+                path: Routes.tasksTab,
+                builder: (_, _) => const TasksTabScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: Routes.market,
@@ -183,16 +203,9 @@ GoRouter buildRouter(Store<AppState> store) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(path: Routes.me, builder: (_, _) => const MeScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.attention,
-                builder: (_, _) => const AttentionScreen(),
-              ),
             ],
           ),
         ],

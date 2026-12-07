@@ -19,6 +19,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/deep_links.dart';
+import '../../app/open_chat.dart';
 import '../../app/routes.dart';
 import '../../avatar/avatar.dart';
 import '../../core/json.dart';
@@ -242,6 +243,7 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   @override
   void dispose() {
+    OpenChat.instance.hide(this);
     pendingShare.removeListener(_consumeShare);
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
@@ -804,6 +806,8 @@ class _ConversationScreenState extends State<ConversationScreen>
         : null;
     final group = groupId == null ? null : view.groups[groupId];
     final agent = agentId == null ? null : view.agents[agentId];
+    // The Tasks tab follows this conversation (null for a group).
+    OpenChat.instance.show(this, agentId);
     _syncSafety(
       agent?.id,
       agent != null && hasSafetyPill(agent),

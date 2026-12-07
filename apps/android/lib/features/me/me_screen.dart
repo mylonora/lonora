@@ -80,7 +80,7 @@ class _MeScreenState extends State<MeScreen> {
             // name stays the screen's first heading for screen readers.
             Semantics(
               header: true,
-              label: context.t('android_me'),
+              label: context.t('android_profile'),
               child: SizedBox(height: MediaQuery.paddingOf(context).top + 30),
             ),
             if (owner != null) ...[

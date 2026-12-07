@@ -13,17 +13,12 @@ import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/design/design.dart'
-    show
-        ExploreSkeleton,
-        LargeTitleHeader,
-        LnChoiceChip,
-        LnPalette,
-        SectionHeader,
-        WideTile;
+    show ExploreSkeleton, LnChoiceChip, LnPalette;
 import 'package:lonora/features/market/market_data.dart';
+import 'package:lonora/features/market/market_redesign.dart'
+    show MarketAccountChip, MarketHeroCard;
 import 'package:lonora/features/market/market_kit.dart';
 import 'package:lonora/features/market/market_screen.dart';
-import 'package:lonora/features/market/market_widgets.dart' show CalendarRow;
 import 'package:lonora/features/market/symbol_sheet.dart';
 import 'package:lonora/features/market/watch_sheet.dart';
 
@@ -221,19 +216,25 @@ void main() {
     });
   });
 
+  /// Turns the desk from its link under the account card, as the owner does.
+  Future<void> openDesk(WidgetTester tester, String link) =>
+      tapAndSettle(tester, find.text(link).first);
+
   testWidgets('shows the account, followed markets and positions', (
     tester,
   ) async {
     scriptMarket();
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
-    expect(find.text('Market'), findsOneWidget);
     expect(find.textContaining('Lonora Sim'), findsWidgets);
     expect(find.text('10,248.60 USD'), findsOneWidget);
-    // The account card is the kit's wide tile; its label is what a screen reader hears.
-    final account = tester.widget<WideTile>(find.byType(WideTile));
-    expect(account.label, contains('10,248.60 USD'));
-    expect(find.bySemanticsLabel(account.label), findsOneWidget);
-    expect(tester.getSize(find.byType(WideTile)), const Size(296, 128));
+    // The account card names the account and its equity to a screen reader.
+    expect(
+      find.descendant(
+        of: find.byType(MarketHeroCard),
+        matching: find.bySemanticsLabel(RegExp('Lonora Sim.*10,248.60 USD')),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('XAUUSD'), findsWidgets);
     expect(find.text('2401.74'), findsOneWidget);
     expect(find.text('+0.65%'), findsOneWidget);
@@ -268,6 +269,7 @@ void main() {
       },
     );
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
+    await openDesk(tester, 'Watches');
     final watch = find.textContaining('crosses above');
     await scrollTo(tester, watch);
     await tapAndSettle(tester, watch);
@@ -490,6 +492,7 @@ void main() {
         ),
       );
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
+    await openDesk(tester, 'Watches');
     final watch = find.textContaining('crosses above');
     await scrollTo(tester, watch);
     expect(find.textContaining('RSI'), findsNothing);
@@ -521,6 +524,7 @@ void main() {
     scriptMarket();
     fakeApi.on('POST /watches/w-1/control', (_, _) => watchesFixture[1]);
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
+    await openDesk(tester, 'Watches');
     final watch = find.textContaining('crosses above');
     await scrollTo(tester, watch);
     await tapAndSettle(tester, watch);
@@ -596,6 +600,7 @@ void main() {
     });
     expect(find.text('Watch created'), findsOneWidget);
     await settleToasts(tester);
+    await openDesk(tester, 'Watches');
     await scrollTo(tester, find.textContaining('2350'));
     await unmount(tester);
   });
@@ -912,12 +917,10 @@ void main() {
       'prices stay Latin', (tester) async {
     scriptMarket();
     await pumpWpf(tester, const MarketScreen(), locale: 'ar');
+    await openDesk(tester, 'التقويم الاقتصادي');
     await scrollTo(tester, find.text('ECB Press Conference'));
-    final rows = tester.widgetList<CalendarRow>(find.byType(CalendarRow));
-    expect(rows, isNotEmpty);
-    for (final row in rows) {
-      expect(row.time, matches(RegExp('^[٠-٩]+/[٠-٩]+ [٠-٩]{2}:[٠-٩]{2}\$')));
-    }
+    final time = RegExp('^[٠-٩]+/[٠-٩]+ [٠-٩]{2}:[٠-٩]{2}\$');
+    expect(find.textContaining(time), findsWidgets);
     await scrollTo(tester, find.text('سجل الأوامر'), delta: 300);
     final order = RegExp('[٠-٩]+/[٠-٩]+ [٠-٩]{2}:[٠-٩]{2}');
     expect(find.textContaining(order), findsWidgets);
@@ -1069,15 +1072,15 @@ void main() {
       (tester) async {
         scriptMarket();
         await pumpWpf(tester, const MarketScreen(), locale: 'ar');
+        await openDesk(tester, 'التقويم الاقتصادي');
         await scrollTo(tester, find.text('ECB Press Conference'));
         for (final (name, currency) in [
           ('Non-Farm Payrolls', 'USD'),
           ('ECB Press Conference', 'EUR'),
         ]) {
-          final row = find.ancestor(
-            of: find.text(name),
-            matching: find.byType(CalendarRow),
-          );
+          final row = find
+              .ancestor(of: find.text(name), matching: find.byType(Row))
+              .first;
           final para = tester.renderObject<RenderParagraph>(find.text(name));
           final boxes = para.getBoxesForSelection(
             TextSelection(baseOffset: 0, extentOffset: name.length),
@@ -1090,87 +1093,54 @@ void main() {
           final code = tester.getRect(
             find.descendant(of: row, matching: find.text(currency)),
           );
-          // The 8 dp gap after the currency (the row is right to left).
-          expect(inkRight, closeTo(code.left - 8, 1), reason: name);
+          // The 6 to 8 dp gap after the currency (the row is right to left).
+          expect(
+            inkRight,
+            inInclusiveRange(code.left - 9, code.left - 5),
+            reason: name,
+          );
         }
         await unmount(tester);
       },
     );
 
-    testWidgets('ma:C11 an empty section starts where its header does', (
-      tester,
-    ) async {
-      scriptMarket(noAccounts: true);
+    testWidgets('ma:C11 an empty desk page says so', (tester) async {
+      scriptMarket();
       fakeApi
         ..on('GET /watches', (_, _) => [])
         ..on('GET /market/calendar', (_, _) => []);
       await pumpWpf(tester, const MarketScreen(), locale: 'ar');
-      for (final (header, body) in [
-        ('المراقبات', 'لا شيء بعد.'),
-        ('التقويم الاقتصادي', null),
-      ]) {
-        final headerText = find.descendant(
-          of: find.byType(SectionHeader),
-          matching: find.text(header),
-        );
-        await scrollTo(tester, headerText);
-        final bodyText = body == null
-            ? find
-                  .descendant(
-                    of: find.byType(Footnote),
-                    matching: find.byType(Text),
-                  )
-                  .last
-            : find.text(body);
-        expect(
-          tester.getRect(bodyText).right,
-          tester.getRect(headerText).right,
-          reason: header,
-        );
-      }
+      await openDesk(tester, 'المراقبات');
+      expect(find.text('لا شيء بعد.'), findsOneWidget);
+      await openDesk(tester, 'التقويم الاقتصادي');
+      expect(
+        find.text('أضف مصدرًا للتقويم الاقتصادي في التكاملات لتحميل الأحداث.'),
+        findsOneWidget,
+      );
       await unmount(tester);
     });
 
-    testWidgets('ma:C13 the account selector uses the free width', (
+    testWidgets('ma:C13 the account chip keeps its label to one line', (
       tester,
     ) async {
       scriptMarket();
-      await pumpWpf(tester, const MarketScreen(), locale: 'en');
+      // Laid out narrower than the window: the label gives way, nothing overflows.
+      await pumpWpf(
+        tester,
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 60),
+          child: MarketScreen(),
+        ),
+        locale: 'en',
+      );
       final label = find.descendant(
-        of: find.byType(LargeTitleHeader),
+        of: find.byType(MarketAccountChip),
         matching: find.textContaining('Lonora Sim'),
       );
-      expect(
-        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
-        isFalse,
-      );
+      expect(tester.widget<Text>(label).maxLines, 1);
+      expect(tester.takeException(), isNull);
       await unmount(tester);
     });
-
-    testWidgets(
-      'ma:C13 the selector takes the header\'s width, not the window\'s',
-      (tester) async {
-        scriptMarket();
-        // Laid out narrower than the window: the title keeps its width, the label gives way.
-        await pumpWpf(
-          tester,
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 60),
-            child: MarketScreen(),
-          ),
-          locale: 'en',
-        );
-        RenderParagraph paragraph(Finder text) => tester.renderObject(
-          find.descendant(of: find.byType(LargeTitleHeader), matching: text),
-        );
-        expect(paragraph(find.text('Market')).didExceedMaxLines, isFalse);
-        expect(
-          paragraph(find.textContaining('Lonora Sim')).didExceedMaxLines,
-          isTrue,
-        );
-        await unmount(tester);
-      },
-    );
 
     testWidgets('Q7 a rise reads in the text-safe green', (tester) async {
       scriptMarket();

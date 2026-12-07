@@ -34,6 +34,8 @@ void registerConversationStrings([L10n? l10n]) {
     ],
     // The composer hint of a direct conversation names its agent.
     'conv_messageTo': ['أرسل رسالة إلى {0}', 'Message {0}'],
+    'conv_replyTo': ['الرد على {0}', 'Replying to {0}'],
+    'conv_replyToYou': ['الرد على رسالتك', 'Replying to yourself'],
     // The empty, unfocused composer: a long press records a voice note, a tap types.
     'conv_holdToTalk': [
       'اضغط مطولاً للتحدث، انقر للكتابة',

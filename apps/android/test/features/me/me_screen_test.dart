@@ -220,9 +220,9 @@ void main() {
         'status bar; the cards sit 16 dp apart ($locale)', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpMe(tester, locale: locale);
-      final me = locale == 'en' ? 'Me' : 'أنا';
+      final me = locale == 'en' ? 'Profile' : 'الملف الشخصي';
       expect(find.text(me), findsNothing);
-      // The tab's name is still the screen's first heading.
+      // The profile's name is still the screen's first heading.
       final header = tester
           .getSemantics(find.bySemanticsLabel(me).first)
           .getSemanticsData();
