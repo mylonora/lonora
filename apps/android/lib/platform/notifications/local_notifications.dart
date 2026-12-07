@@ -153,6 +153,12 @@ abstract final class LnNotifications {
         playSound: false,
         enableVibration: false,
       ),
+      AndroidNotificationChannel(
+        LnChannels.billing,
+        l10n.t('pf_channelBilling'),
+        description: l10n.t('pf_channelBillingDesc'),
+        importance: Importance.high,
+      ),
     ];
     for (final channel in channels) {
       try {
@@ -262,6 +268,7 @@ abstract final class LnNotifications {
     LnChannels.messages => l10n.t('pf_channelMessages'),
     LnChannels.attention => l10n.t('sh_updates'),
     LnChannels.calls => l10n.t('pf_channelCalls'),
+    LnChannels.billing => l10n.t('pf_channelBilling'),
     _ => l10n.t('pf_channelStatus'),
   };
 

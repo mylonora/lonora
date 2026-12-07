@@ -6,6 +6,8 @@
 // explains), Settings; memory, skills, routines, files, charts; for a trading agent its Mandate
 // (read-only here, changed in settings through the Mandate card) and its watches (pause, resume,
 // cancel); stop / turn on; delete (confirmed, the server's refusal shown).
+import '../billing/hold_banner.dart';
+
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -637,22 +639,24 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
 
     return Scaffold(
       backgroundColor: ln.colors.profileBottom,
-      body: Stack(
-        children: [
-          // Screen-fixed: the rows scroll over it.
-          Positioned.fill(
-            child: DecoratedBox(decoration: _profileFill(ln.colors)),
-          ),
-          LnRefresh(
-            onRefresh: _load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              children: [hero, ...sections],
+      body: HoldBannerFrame(
+        child: Stack(
+          children: [
+            // Screen-fixed: the rows scroll over it.
+            Positioned.fill(
+              child: DecoratedBox(decoration: _profileFill(ln.colors)),
             ),
-          ),
-          Positioned(left: 0, right: 0, top: 0, child: header),
-        ],
+            LnRefresh(
+              onRefresh: _load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [hero, ...sections],
+              ),
+            ),
+            Positioned(left: 0, right: 0, top: 0, child: header),
+          ],
+        ),
       ),
     );
   }

@@ -253,7 +253,7 @@ GoRouter testRouter(
     Routes.voice,
     Routes.running,
     Routes.appearance,
-    Routes.usage,
+    Routes.billing,
     Routes.about,
     Routes.agentSettings('agent-1'),
   };

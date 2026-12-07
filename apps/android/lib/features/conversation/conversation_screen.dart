@@ -4,6 +4,8 @@
 // `around` landing with a flash), live reply previews from the fenced stream, run rows,
 // questions, cards of the cards feature, the outbox, the run banner and the composer above the
 // floating tab bar (on the keyboard while it is open).
+import '../billing/hold_banner.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -913,110 +915,112 @@ class _ConversationScreenState extends State<ConversationScreen>
             child: MediaQuery.removePadding(
               context: context,
               removeTop: strip != NetworkStripStatus.hidden,
-              child: Builder(
-                builder: (context) => Stack(
-                  children: [
-                    Positioned.fill(child: body),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      child: ValueListenableBuilder(
-                        valueListenable: _events,
-                        builder: (context, events, _) => ConversationHeader(
-                          threadId: _threadId,
-                          title: title,
-                          agent: agent,
-                          group: group,
-                          members: members,
-                          avatarState: _avatarState(
-                            agent,
-                            threadRuns,
-                            t,
-                            view.connection,
-                            events,
-                          ),
-                          callable:
-                              agent != null && !agent.paused && !unavailable,
-                          home: widget.home,
-                          providerUsage: safety != null
-                              ? ListenableBuilder(
-                                  listenable: safety,
-                                  builder: (context, _) {
-                                    final state = safety.state;
-                                    final limit = asJson(
-                                      state?['provider_limit'],
-                                    );
-                                    final model = limit.isEmpty
-                                        ? asJson(state?['current_model'])
-                                        : limit;
-                                    final provider = asStr(model['provider']);
-                                    final account =
-                                        asString(model['account_id']) ??
-                                        (provider == chatgptProvider
-                                            ? legacyProviderAccount
-                                            : null);
-                                    if (account == null) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final backup = asJson(limit['using']);
-                                    return AccountUsageView(
-                                      provider: provider,
-                                      account: account,
-                                      agentId: agent?.id,
-                                      backup: asString(backup['model']),
-                                      ring: true,
-                                    );
-                                  },
-                                )
-                              : null,
-                          safety: safety != null && _safetyShown
-                              ? SafetyPill(
-                                  controller: safety,
-                                  onTap: () => _openSafety(agent),
-                                )
-                              : null,
-                          status: safety != null && _statusShown
-                              ? AgentStatusLine(controller: safety)
-                              : null,
-                        ),
-                      ),
-                    ),
-                    // The transcript fades into the canvas over the 18 dp above the composer.
-                    if (!unavailable)
+              child: HoldBannerFrame(
+                child: Builder(
+                  builder: (context) => Stack(
+                    children: [
+                      Positioned.fill(child: body),
                       Positioned(
                         left: 0,
                         right: 0,
-                        bottom: 0,
-                        height: _bottomFade,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  ln.colors.bg.withValues(alpha: 0),
-                                  ln.colors.bg.withValues(alpha: 0.7),
-                                ],
+                        top: 0,
+                        child: ValueListenableBuilder(
+                          valueListenable: _events,
+                          builder: (context, events, _) => ConversationHeader(
+                            threadId: _threadId,
+                            title: title,
+                            agent: agent,
+                            group: group,
+                            members: members,
+                            avatarState: _avatarState(
+                              agent,
+                              threadRuns,
+                              t,
+                              view.connection,
+                              events,
+                            ),
+                            callable:
+                                agent != null && !agent.paused && !unavailable,
+                            home: widget.home,
+                            providerUsage: safety != null
+                                ? ListenableBuilder(
+                                    listenable: safety,
+                                    builder: (context, _) {
+                                      final state = safety.state;
+                                      final limit = asJson(
+                                        state?['provider_limit'],
+                                      );
+                                      final model = limit.isEmpty
+                                          ? asJson(state?['current_model'])
+                                          : limit;
+                                      final provider = asStr(model['provider']);
+                                      final account =
+                                          asString(model['account_id']) ??
+                                          (provider == chatgptProvider
+                                              ? legacyProviderAccount
+                                              : null);
+                                      if (account == null) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      final backup = asJson(limit['using']);
+                                      return AccountUsageView(
+                                        provider: provider,
+                                        account: account,
+                                        agentId: agent?.id,
+                                        backup: asString(backup['model']),
+                                        ring: true,
+                                      );
+                                    },
+                                  )
+                                : null,
+                            safety: safety != null && _safetyShown
+                                ? SafetyPill(
+                                    controller: safety,
+                                    onTap: () => _openSafety(agent),
+                                  )
+                                : null,
+                            status: safety != null && _statusShown
+                                ? AgentStatusLine(controller: safety)
+                                : null,
+                          ),
+                        ),
+                      ),
+                      // The transcript fades into the canvas over the 18 dp above the composer.
+                      if (!unavailable)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: _bottomFade,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    ln.colors.bg.withValues(alpha: 0),
+                                    ln.colors.bg.withValues(alpha: 0.7),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
+                      // At the end side, 16 dp from the edge and 20 dp above the composer (the
+                      // button's 48 dp touch target reaches 6 dp beyond its 36 dp disc).
+                      PositionedDirectional(
+                        end: LnSpace.pageGutter - _jumpTouchMargin,
+                        bottom: 20 - LnSpace.xs - _jumpTouchMargin,
+                        child: JumpToLatestButton(
+                          visible: !_following && rows.isNotEmpty,
+                          unreadCount: unread,
+                          semanticLabel: jumpLabel,
+                          onTap: _jumpToLatest,
+                        ),
                       ),
-                    // At the end side, 16 dp from the edge and 20 dp above the composer (the
-                    // button's 48 dp touch target reaches 6 dp beyond its 36 dp disc).
-                    PositionedDirectional(
-                      end: LnSpace.pageGutter - _jumpTouchMargin,
-                      bottom: 20 - LnSpace.xs - _jumpTouchMargin,
-                      child: JumpToLatestButton(
-                        visible: !_following && rows.isNotEmpty,
-                        unreadCount: unread,
-                        semanticLabel: jumpLabel,
-                        onTap: _jumpToLatest,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

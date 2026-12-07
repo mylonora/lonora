@@ -26,6 +26,9 @@ abstract final class LnChannels {
 
   /// Quiet notices: informational attention items, an available update.
   static const status = 'status';
+
+  /// A billing hold or its end (11 §11.7): high importance, no full-screen intent.
+  static const billing = 'billing';
 }
 
 /// Fixed notification ids (per-thread and per-item ids come from [notificationIdFor]).
@@ -76,7 +79,7 @@ class NotificationPayload {
   const NotificationPayload.recovery({String? account})
     : this._(NotificationTarget.recovery, id: account);
 
-  /// A billing hold or its end (push kind `billing`): the tap opens the usage screen.
+  /// A billing hold or its end (push kind `billing`): the tap opens the Billing screen.
   const NotificationPayload.billing() : this._(NotificationTarget.billing);
 
   /// A page's notification in app mode: the tap opens the page from its home-screen [app].
@@ -139,7 +142,7 @@ class NotificationPayload {
       id == null ? Routes.attention : Routes.thread(id!, around: around),
     NotificationTarget.agent => Routes.agent(id!),
     NotificationTarget.recovery => recoveryLocation(account: id),
-    NotificationTarget.billing => Routes.usage,
+    NotificationTarget.billing => Routes.billing,
     NotificationTarget.page => Routes.page(id!, appId: app),
     NotificationTarget.call || NotificationTarget.update => null,
   };

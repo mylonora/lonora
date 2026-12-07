@@ -67,10 +67,10 @@ void main() {
   }
 
   testWidgets('notifications on a card of its own, then the phone\'s '
-      'preferences, the app lock, «Outage and recovery», then About and the '
-      'version; groups 32 dp apart', (tester) async {
+      'preferences, the app lock, billing, «Outage and recovery», then About '
+      'and the version; groups 32 dp apart', (tester) async {
     await pumpSettings(tester);
-    expect(find.byType(FTileGroup), findsNWidgets(5));
+    expect(find.byType(FTileGroup), findsNWidgets(6));
     expect(groupRows(tester, 0), ['Notifications and contact']);
     expect(groupRows(tester, 1), [
       'Home screen',
@@ -81,12 +81,13 @@ void main() {
       'Clear cache',
     ]);
     expect(groupRows(tester, 2), ['Lock the app with a code']);
-    expect(groupRows(tester, 3), ['Outage and recovery']);
-    expect(groupRows(tester, 4), ['About Lonora', 'App version']);
+    expect(groupRows(tester, 3), ['Subscription and balance']);
+    expect(groupRows(tester, 4), ['Outage and recovery']);
+    expect(groupRows(tester, 5), ['About Lonora', 'App version']);
     final cards = [
-      for (var i = 0; i < 5; i++) tester.getRect(find.byType(FTileGroup).at(i)),
+      for (var i = 0; i < 6; i++) tester.getRect(find.byType(FTileGroup).at(i)),
     ];
-    for (var i = 1; i < 5; i++) {
+    for (var i = 1; i < 6; i++) {
       expect(cards[i].top - cards[i - 1].bottom, LnSpace.xxl);
     }
   });
@@ -171,7 +172,7 @@ void main() {
       of: find.text('Follow system'),
       matching: find.byType(FTileGroup),
     );
-    expect(groupRows(tester, 5), [
+    expect(groupRows(tester, 6), [
       'Follow system',
       for (final tag in appLanguages) languageNames[tag],
     ]);
@@ -190,7 +191,7 @@ void main() {
     );
     expect(store.state.prefs.locale, 'ar');
     expect(devicePrefs.getString('lonora.locale'), 'ar');
-    expect(find.byType(FTileGroup), findsNWidgets(5));
+    expect(find.byType(FTileGroup), findsNWidgets(6));
     expect(find.text('اللغة'), findsOneWidget);
     expect(find.text('العربية'), findsOneWidget);
 
@@ -199,7 +200,7 @@ void main() {
     await tapAndSettle(tester, find.text('حسب النظام'));
     expect(devicePrefs.getString('lonora.locale'), isNull);
     expect(store.state.prefs.locale, 'en');
-    expect(find.byType(FTileGroup), findsNWidgets(5));
+    expect(find.byType(FTileGroup), findsNWidgets(6));
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Follow system'), findsOneWidget);
   });

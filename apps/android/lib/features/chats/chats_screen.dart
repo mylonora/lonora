@@ -17,6 +17,7 @@ import '../../state/actions/base.dart';
 import '../../state/actions/shell_actions.dart';
 import '../../state/app_state.dart';
 import '../agents/create_agent_sheet.dart';
+import '../billing/hold_banner.dart';
 import '../groups/create_group_sheet.dart';
 import 'chat_commands.dart';
 import 'chat_rows.dart';
@@ -422,21 +423,23 @@ class _ChatsScreenState extends State<ChatsScreen>
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: offline,
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: headerBottom,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: Semantics(
-                        label: l10n.t('sh_conversations'),
-                        container: true,
-                        child: list,
+                child: HoldBannerFrame(
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: headerBottom,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Semantics(
+                          label: l10n.t('sh_conversations'),
+                          container: true,
+                          child: list,
+                        ),
                       ),
-                    ),
-                    Positioned(top: 0, left: 0, right: 0, child: header),
-                  ],
+                      Positioned(top: 0, left: 0, right: 0, child: header),
+                    ],
+                  ),
                 ),
               ),
             ),

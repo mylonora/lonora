@@ -73,6 +73,8 @@ dependencies:
   crypto: 3.0.8
   webview_flutter: 4.14.1
   local_auth: 3.0.2
+  # The payment sheet's wallet QR code (11 §11.6.3), painted by the app.
+  qr: 4.0.1
 
 dev_dependencies:
   flutter_test:

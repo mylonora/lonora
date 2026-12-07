@@ -1,6 +1,6 @@
 // One FCM data message as this phone shows it (11 §8.4 `fcm_message`, §11.7). Pure: the data
 // carries only strings, the title and body come already worded from the server, and a tap opens
-// the conversation (or the usage screen for `billing`), never an action.
+// the conversation (or the Billing screen for `billing`), never an action.
 import '../background/poll_logic.dart'
     show NoteLine, PlannedKind, PlannedNotification;
 import '../notifications/notification_payload.dart';
@@ -53,7 +53,7 @@ class PushNotice {
   }
 
   /// One notification per conversation (a newer one replaces it) and one for billing; answers
-  /// in «الرسائل», whatever waits on the owner in the high-importance channel. With
+  /// in «الرسائل», billing in its own channel, whatever else waits on the owner in the high-importance channel. With
   /// «معاينة النص» off ([preview] false) an answer shows [hiddenBody] instead of its words.
   PlannedNotification planned({
     required String hiddenBody,
@@ -66,7 +66,9 @@ class PushNotice {
       id: threadId == null
           ? notificationIdFor('billing')
           : threadNotificationId(threadId!),
-      channel: message || kind == 'failure'
+      channel: kind == 'billing'
+          ? LnChannels.billing
+          : message || kind == 'failure'
           ? LnChannels.messages
           : LnChannels.attention,
       title: title,

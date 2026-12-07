@@ -36,6 +36,11 @@ const _strings = <String, List<String>>{
     'تنبيهات هادئة عن النشاط والتحديثات',
     'Quiet notices about activity and updates',
   ],
+  'pf_channelBilling': ['الاشتراك والرصيد', 'Subscription and balance'],
+  'pf_channelBillingDesc': [
+    'تنبيهات توقّف لونورا لنفاد الرصيد أو انتهاء الاشتراك، وعودته',
+    'When Lonora pauses for balance or subscription, and when it resumes',
+  ],
   'pf_newMessages': ['رسائل جديدة: {0}', 'New messages: {0}'],
   'pf_updateAvailable': ['تحديث متاح', 'Update available'],
   'pf_updateVersion': ['الإصدار {0}', 'Version {0}'],
