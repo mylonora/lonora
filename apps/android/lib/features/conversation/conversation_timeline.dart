@@ -271,6 +271,36 @@ DateTime? timeOf(TimelineItem item) => switch (item) {
   _ => null,
 };
 
+/// Where «New messages» goes: above the first agent message after [readSeq] (up to [newestSeq],
+/// the newest one when the owner opened the conversation), with the count of those messages.
+/// None when nothing sits above it or when something of the owner's follows it.
+({String key, int count})? unreadDivider(
+  List<TimelineItem> items, {
+  required int readSeq,
+  required int newestSeq,
+}) {
+  String? key;
+  var count = 0;
+  for (final (i, item) in items.indexed) {
+    final sender = senderOf(item);
+    if (sender == 'owner') {
+      if (key != null) return null;
+      continue;
+    }
+    if (item is MessageItem &&
+        sender.startsWith('agent:') &&
+        item.message.seq > readSeq &&
+        item.message.seq <= newestSeq) {
+      if (key == null) {
+        if (i == 0) return null;
+        key = item.key;
+      }
+      count++;
+    }
+  }
+  return key == null ? null : (key: key, count: count);
+}
+
 /// A transcript row with its presentation: the time separator above it, the gap to the row
 /// before it, whether a group conversation names its sender, and whether its bubble joins the
 /// bubble of the same sender right above ([joinTop]) or right below ([joinBottom]).

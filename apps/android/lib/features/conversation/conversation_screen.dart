@@ -47,6 +47,7 @@ import 'conversation_header.dart';
 import 'conversation_strings.dart';
 import 'blocks/block_message.dart';
 import 'message_body.dart';
+import 'chat_find.dart';
 import 'conversation_timeline.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
@@ -150,6 +151,16 @@ class _ConversationScreenState extends State<ConversationScreen>
   late bool _following = widget.around == null;
   int _seenSeq = 0;
   int _markedSeq = 0;
+
+  /// What the owner had read, and the newest message, when the conversation first loaded: the
+  /// «New messages» divider sits between them.
+  ({int read, int newest})? _atOpen;
+  ({String key, int count})? _unread;
+
+  /// Find in the conversation: the query's hits (timeline keys, oldest first) and the one shown.
+  TextEditingController? _find;
+  List<String> _findHits = const [];
+  int _findAt = -1;
   int? _jumpedAround;
   String? _flashKey;
 
@@ -254,6 +265,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     _hide();
     _safety?.dispose();
     _events.dispose();
+    _find?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -526,6 +538,37 @@ class _ConversationScreenState extends State<ConversationScreen>
     _flashTimer = Timer(const Duration(milliseconds: 1700), () {
       if (mounted) setState(() => _flashKey = null);
     });
+  }
+
+  void _openFind() => setState(() {
+    _find ??= TextEditingController();
+    _find!.clear();
+    _findHits = const [];
+    _findAt = -1;
+  });
+
+  void _closeFind() => setState(() {
+    _find?.dispose();
+    _find = null;
+    _findHits = const [];
+    _findAt = -1;
+  });
+
+  /// A new query lands on its newest hit.
+  void _findQuery(String query) {
+    final hits = findHits([for (final r in _rows) r.item], query);
+    setState(() {
+      _findHits = hits;
+      _findAt = hits.length - 1;
+    });
+    if (hits.isNotEmpty) _jumpTo(_rows, hits.last);
+  }
+
+  void _findStep(int d) {
+    final n = _findHits.length;
+    if (n == 0) return;
+    setState(() => _findAt = (_findAt + d + n) % n);
+    _jumpTo(_rows, _findHits[_findAt]);
   }
 
   /// Rests the list on a row (centred) and marks it for a moment.
@@ -863,6 +906,17 @@ class _ConversationScreenState extends State<ConversationScreen>
           item.run.id,
     });
     final newestSeq = view.messages.isEmpty ? 0 : view.messages.last.seq;
+    if (_atOpen == null && view.loaded) {
+      final read = _store?.state.shell.entryFor(_threadId)?.lastReadSeq;
+      _atOpen = (read: read ?? newestSeq, newest: newestSeq);
+    }
+    _unread = _atOpen == null
+        ? null
+        : unreadDivider(
+            items,
+            readSeq: _atOpen!.read,
+            newestSeq: _atOpen!.newest,
+          );
     // Messages count as new (the jump button's badge) only when they arrive after the owner
     // first saw this conversation or while the list rests away from the latest one.
     if (_following || (_seenSeq == 0 && view.loaded)) {
@@ -903,180 +957,202 @@ class _ConversationScreenState extends State<ConversationScreen>
         ? _empty(context, agent, group, members)
         : _list(context, view, t, rows, agent, group, members);
 
-    return ColoredBox(
-      color: ln.colors.bg,
-      child: Column(
-        children: [
-          NetworkStrip(
-            status: strip,
-            label: switch (strip) {
-              NetworkStripStatus.offline => l10n.t('sh_netOff'),
-              NetworkStripStatus.reconnected => l10n.t('sh_netBack'),
-              _ => l10n.t('reconnecting'),
-            },
-          ),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: strip != NetworkStripStatus.hidden,
-              child: HoldBannerFrame(
-                child: Builder(
-                  builder: (context) => Stack(
-                    children: [
-                      Positioned.fill(child: body),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        child: ValueListenableBuilder(
-                          valueListenable: _events,
-                          builder: (context, events, _) => ConversationHeader(
-                            threadId: _threadId,
-                            title: title,
-                            agent: agent,
-                            group: group,
-                            members: members,
-                            avatarState: _avatarState(
-                              agent,
-                              threadRuns,
-                              t,
-                              view.connection,
-                              events,
-                            ),
-                            callable:
-                                agent != null && !agent.paused && !unavailable,
-                            home: widget.home,
-                            providerUsage: safety != null
-                                ? ListenableBuilder(
-                                    listenable: safety,
-                                    builder: (context, _) {
-                                      final state = safety.state;
-                                      final limit = asJson(
-                                        state?['provider_limit'],
-                                      );
-                                      final model = limit.isEmpty
-                                          ? asJson(state?['current_model'])
-                                          : limit;
-                                      final provider = asStr(model['provider']);
-                                      final account =
-                                          asString(model['account_id']) ??
-                                          (provider == chatgptProvider
-                                              ? legacyProviderAccount
-                                              : null);
-                                      if (account == null) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      final backup = asJson(limit['using']);
-                                      return AccountUsageView(
-                                        provider: provider,
-                                        account: account,
-                                        agentId: agent?.id,
-                                        backup: asString(backup['model']),
-                                        ring: true,
-                                      );
-                                    },
-                                  )
-                                : null,
-                            safety: safety != null && _safetyShown
-                                ? SafetyPill(
-                                    controller: safety,
-                                    onTap: () => _openSafety(agent),
-                                  )
-                                : null,
-                            status: safety != null && _statusShown
-                                ? AgentStatusLine(controller: safety)
-                                : null,
-                          ),
-                        ),
-                      ),
-                      // The transcript fades into the canvas over the 18 dp above the composer.
-                      if (!unavailable)
+    // Back closes the find bar first.
+    return PopScope(
+      canPop: _find == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeFind();
+      },
+      child: ColoredBox(
+        color: ln.colors.bg,
+        child: Column(
+          children: [
+            NetworkStrip(
+              status: strip,
+              label: switch (strip) {
+                NetworkStripStatus.offline => l10n.t('sh_netOff'),
+                NetworkStripStatus.reconnected => l10n.t('sh_netBack'),
+                _ => l10n.t('reconnecting'),
+              },
+            ),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: strip != NetworkStripStatus.hidden,
+                child: HoldBannerFrame(
+                  child: Builder(
+                    builder: (context) => Stack(
+                      children: [
+                        Positioned.fill(child: body),
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: 0,
-                          height: _bottomFade,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    ln.colors.bg.withValues(alpha: 0),
-                                    ln.colors.bg.withValues(alpha: 0.7),
-                                  ],
+                          top: 0,
+                          child: ValueListenableBuilder(
+                            valueListenable: _events,
+                            builder: (context, events, _) => ConversationHeader(
+                              threadId: _threadId,
+                              title: title,
+                              agent: agent,
+                              group: group,
+                              members: members,
+                              avatarState: _avatarState(
+                                agent,
+                                threadRuns,
+                                t,
+                                view.connection,
+                                events,
+                              ),
+                              callable:
+                                  agent != null &&
+                                  !agent.paused &&
+                                  !unavailable,
+                              home: widget.home,
+                              onFind: unavailable ? null : _openFind,
+                              find: _find == null
+                                  ? null
+                                  : ChatFindBar(
+                                      controller: _find!,
+                                      hits: _findHits.length,
+                                      at: _findAt,
+                                      onChanged: _findQuery,
+                                      onStep: _findStep,
+                                      onClose: _closeFind,
+                                    ),
+                              providerUsage: safety != null
+                                  ? ListenableBuilder(
+                                      listenable: safety,
+                                      builder: (context, _) {
+                                        final state = safety.state;
+                                        final limit = asJson(
+                                          state?['provider_limit'],
+                                        );
+                                        final model = limit.isEmpty
+                                            ? asJson(state?['current_model'])
+                                            : limit;
+                                        final provider = asStr(
+                                          model['provider'],
+                                        );
+                                        final account =
+                                            asString(model['account_id']) ??
+                                            (provider == chatgptProvider
+                                                ? legacyProviderAccount
+                                                : null);
+                                        if (account == null) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final backup = asJson(limit['using']);
+                                        return AccountUsageView(
+                                          provider: provider,
+                                          account: account,
+                                          agentId: agent?.id,
+                                          backup: asString(backup['model']),
+                                          ring: true,
+                                        );
+                                      },
+                                    )
+                                  : null,
+                              safety: safety != null && _safetyShown
+                                  ? SafetyPill(
+                                      controller: safety,
+                                      onTap: () => _openSafety(agent),
+                                    )
+                                  : null,
+                              status: safety != null && _statusShown
+                                  ? AgentStatusLine(controller: safety)
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        // The transcript fades into the canvas over the 18 dp above the composer.
+                        if (!unavailable)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: _bottomFade,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      ln.colors.bg.withValues(alpha: 0),
+                                      ln.colors.bg.withValues(alpha: 0.7),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
+                        // At the end side, 16 dp from the edge and 20 dp above the composer (the
+                        // button's 48 dp touch target reaches 6 dp beyond its 36 dp disc).
+                        PositionedDirectional(
+                          end: LnSpace.pageGutter - _jumpTouchMargin,
+                          bottom: 20 - LnSpace.xs - _jumpTouchMargin,
+                          child: JumpToLatestButton(
+                            visible: !_following && rows.isNotEmpty,
+                            unreadCount: unread,
+                            semanticLabel: jumpLabel,
+                            onTap: _jumpToLatest,
+                          ),
                         ),
-                      // At the end side, 16 dp from the edge and 20 dp above the composer (the
-                      // button's 48 dp touch target reaches 6 dp beyond its 36 dp disc).
-                      PositionedDirectional(
-                        end: LnSpace.pageGutter - _jumpTouchMargin,
-                        bottom: 20 - LnSpace.xs - _jumpTouchMargin,
-                        child: JumpToLatestButton(
-                          visible: !_following && rows.isNotEmpty,
-                          unreadCount: unread,
-                          semanticLabel: jumpLabel,
-                          onTap: _jumpToLatest,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (!unavailable)
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                LnSpace.chromeGutter,
-                LnSpace.xs,
-                LnSpace.chromeGutter,
-                bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (banner != null) _runBanner(banner, view),
-                  if (agentGone)
-                    _Notice(text: l10n.t('conv_agentUnavailable'))
-                  else if (agent != null && agent.paused)
-                    _Notice(
-                      text: l10n.t('agent_paused'),
-                      action: RowTextButton(
-                        label: l10n.t('agentSettings'),
-                        onTap: () =>
-                            context.push(Routes.agentSettings(agent.id)),
+            if (!unavailable)
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  LnSpace.chromeGutter,
+                  LnSpace.xs,
+                  LnSpace.chromeGutter,
+                  bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (banner != null) _runBanner(banner, view),
+                    if (agentGone)
+                      _Notice(text: l10n.t('conv_agentUnavailable'))
+                    else if (agent != null && agent.paused)
+                      _Notice(
+                        text: l10n.t('agent_paused'),
+                        action: RowTextButton(
+                          label: l10n.t('agentSettings'),
+                          onTap: () =>
+                              context.push(Routes.agentSettings(agent.id)),
+                        ),
                       ),
+                    ConversationComposer(
+                      key: _composer,
+                      threadId: _threadId,
+                      running: running,
+                      webSearch: model?.webSearch ?? false,
+                      enabled: !agentGone,
+                      agentName: group == null ? agent?.name : null,
+                      suggestion: view.chatPrefs.assist
+                          ? _suggestion(t, items)
+                          : null,
+                      onSent: () => _toBottom(animate: false),
+                      onStop: _stop,
+                      agent: agent,
+                      group: group,
+                      members: members,
+                      agents: _store?.state.shell.orderedAgents ?? const [],
+                      collaborationSessionId: collaborationSessionOf(t),
+                      assist: view.chatPrefs.assist,
+                      callable: agent != null && !agent.paused && !unavailable,
                     ),
-                  ConversationComposer(
-                    key: _composer,
-                    threadId: _threadId,
-                    running: running,
-                    webSearch: model?.webSearch ?? false,
-                    enabled: !agentGone,
-                    agentName: group == null ? agent?.name : null,
-                    suggestion: view.chatPrefs.assist
-                        ? _suggestion(t, items)
-                        : null,
-                    onSent: () => _toBottom(animate: false),
-                    onStop: _stop,
-                    agent: agent,
-                    group: group,
-                    members: members,
-                    agents: _store?.state.shell.orderedAgents ?? const [],
-                    collaborationSessionId: collaborationSessionOf(t),
-                    assist: view.chatPrefs.assist,
-                    callable: agent != null && !agent.paused && !unavailable,
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1345,6 +1421,12 @@ class _ConversationScreenState extends State<ConversationScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_unread case (:final key, :final count) when key == item.key)
+                UnreadDivider(
+                  label: l10n.t('conv_newMessages'),
+                  semanticLabel: l10n.t('conv_newMessagesCount', [count]),
+                  bottom: row.separator != null ? 2 : LnSpace.md,
+                ),
               if (row.separator != null)
                 DateSeparator(
                   label: l10n.timeSeparator(row.separator!),

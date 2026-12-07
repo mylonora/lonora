@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "一轮工作失败",
   "tku_evRunStopped": "一轮工作已停止",
   "tku_evWaiting": "等待你的回复",
-  "tku_evFailed": "因错误而停止"
+  "tku_evFailed": "因错误而停止",
+  "blk_helperRunning": "工作中",
+  "blk_helperDone": "已完成",
+  "blk_helperFailed": "未完成",
+  "blk_helperStop": "停止",
+  "conv_newMessagesCount": "新消息：{0}",
+  "conv_newMessages": "新消息",
+  "conv_find": "在此对话中搜索",
+  "conv_findCount": "第 {0} 个，共 {1} 个",
+  "conv_findNone": "无结果",
+  "conv_findOlder": "较早的结果",
+  "conv_findNewer": "较新的结果",
+  "conv_findClose": "关闭搜索"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",

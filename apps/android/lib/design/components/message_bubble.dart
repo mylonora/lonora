@@ -519,3 +519,45 @@ class DateSeparator extends StatelessWidget {
     );
   }
 }
+
+/// «New messages» above the first message that came while the owner was away: the label in the
+/// brand color between two hairlines of it.
+class UnreadDivider extends StatelessWidget {
+  const UnreadDivider({
+    super.key,
+    required this.label,
+    required this.semanticLabel,
+    this.bottom = LnSpace.md,
+  });
+
+  final String label;
+  final String semanticLabel;
+
+  /// Space below the label; little when a time separator follows.
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final ln = context.ln;
+    final brand = ln.colors.brand;
+    Widget line() => Expanded(
+      child: Container(height: 1, color: brand.withValues(alpha: 0.45)),
+    );
+    return Semantics(
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Padding(
+        padding: EdgeInsets.only(top: 22, bottom: bottom),
+        child: Row(
+          children: [
+            line(),
+            const SizedBox(width: 10),
+            Text(label, style: ln.text.footnote.copyWith(color: brand)),
+            const SizedBox(width: 10),
+            line(),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -28,6 +28,32 @@ void main() {
   final m2 = message('m2', 2, 'assistant', 'Hi', at(2));
   final m3 = message('m3', 3, 'user', 'Status?', at(3));
 
+  test(
+    'New messages sits above what came while away, until the owner answers',
+    () {
+      final m4 = message('m4', 4, 'assistant', 'Done', at(4));
+      final m5 = message('m5', 5, 'assistant', 'And this', at(5));
+      List<TimelineItem> items(List<Message> ms) => [
+        for (final m in ms) MessageItem(m),
+      ];
+      expect(unreadDivider(items([m1, m2, m4, m5]), readSeq: 2, newestSeq: 5), (
+        key: 'm:m4',
+        count: 2,
+      ));
+      // A message that came after the owner opened the conversation is not new to them.
+      expect(unreadDivider(items([m1, m2, m4, m5]), readSeq: 2, newestSeq: 4), (
+        key: 'm:m4',
+        count: 1,
+      ));
+      expect(
+        unreadDivider(items([m1, m2, m4, m3]), readSeq: 1, newestSeq: 4),
+        isNull,
+      );
+      // Nothing above it: no divider.
+      expect(unreadDivider(items([m2, m4]), readSeq: 0, newestSeq: 4), isNull);
+    },
+  );
+
   group('buildTimeline', () {
     test('messages by seq, unsent messages after them', () {
       final items = buildTimeline(

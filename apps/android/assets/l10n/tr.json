@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "Bir çalışma başarısız oldu",
   "tku_evRunStopped": "Bir çalışma durduruldu",
   "tku_evWaiting": "Yanıtını bekliyor",
-  "tku_evFailed": "Bir hata nedeniyle durdu"
+  "tku_evFailed": "Bir hata nedeniyle durdu",
+  "blk_helperRunning": "Çalışıyor",
+  "blk_helperDone": "Tamamlandı",
+  "blk_helperFailed": "Tamamlanmadı",
+  "blk_helperStop": "Durdur",
+  "conv_newMessagesCount": "Yeni mesajlar: {0}",
+  "conv_newMessages": "Yeni mesajlar",
+  "conv_find": "Bu sohbette ara",
+  "conv_findCount": "{0}/{1}",
+  "conv_findNone": "Sonuç yok",
+  "conv_findOlder": "Daha eski sonuç",
+  "conv_findNewer": "Daha yeni sonuç",
+  "conv_findClose": "Aramayı kapat"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",
