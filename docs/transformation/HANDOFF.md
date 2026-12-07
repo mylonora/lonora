@@ -19,6 +19,10 @@ Everything through step 5.6 (PR #50, main `e8989ea4`), then the workspace start 
 (5.5 is out of scope). The first 14 commits on this branch (`b25aedfa` .. `93855d1b`) are
 the originals of what main already has; skip them.
 
+Helpers (this branch only): `handoff-tools/land.py --title T --body F <shas>` rebuilds
+the PR branch on main, cherry-picks (`pick.py` fixes recent-work.json), opens the PR, waits
+for both builds (reruns a failed job once), merges at the head and waits for main green.
+
 ## Done, not merged (in this order, one PR each)
 
 | Step | Commits |
