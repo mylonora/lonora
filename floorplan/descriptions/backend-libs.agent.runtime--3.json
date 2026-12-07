@@ -303,6 +303,42 @@
     "packages/agent-runtime/src/lonora_agent/models/thinking.py": {
       "name": "Thinking levels",
       "description": "The thinking levels and how a requested level is clamped to what the model supports."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/credits/__init__.py": {
+      "name": "Model credits",
+      "description": "The prepaid balance: one ledger, metered model calls and their reconciliation."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/credits/ledger.py": {
+      "name": "Balance ledger",
+      "description": "Reserves each model call's largest cost, settles it at its price, and credits purchases and staff adjustments once each."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/credits/records.py": {
+      "name": "Usage records",
+      "description": "Writes one usage record per model call and settles its hold in the same transaction."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/credits/meter.py": {
+      "name": "Credit meter",
+      "description": "Charges every model call of a run (and each speech call) to the balance at the pinned config version."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/credits/reconciler.py": {
+      "name": "Credit reconciler",
+      "description": "Every minute settles holds whose usage could not be priced; staff settle the ones it gives up on."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/billing/__init__.py": {
+      "name": "Installation billing",
+      "description": "The subscription and billing hold as Lonora Cloud reports them."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/billing/subscription.py": {
+      "name": "Subscription state",
+      "description": "Whether the subscription the site last reported is active now."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/billing/hold.py": {
+      "name": "Billing hold",
+      "description": "Reads and sets the installation's billing hold; subscription outranks balance."
+    },
+    "packages/agent-runtime/src/lonora_agent/runtime/token_estimate.py": {
+      "name": "Token estimates",
+      "description": "Estimates the tokens of model input before a provider counts them."
     }
   }
 }

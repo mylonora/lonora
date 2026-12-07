@@ -7,8 +7,9 @@ from contextlib import asynccontextmanager
 from time import monotonic
 
 from lonora_adapter_kit.tokenization import cached_encoding
+from lonora_agent.models.credits.reconciler import reconcile_tick
 from lonora_agent.runs.host import create_run_host
-from lonora_agent.runs.jobs import JobRunner
+from lonora_agent.runs.jobs import JobRunner, PeriodicJob
 from lonora_api.env import Settings, get_settings
 from lonora_bus.signals import PostgresSignals
 from lonora_db.client import Database
@@ -86,9 +87,17 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         RecordCipher(settings.encryption_key.get_secret_value()),
         worker_id=gateway.identity,
     )
+
+    async def reconcile() -> None:
+        await reconcile_tick(db)
+
     # Billing, resume and page jobs register their handlers here as their steps land.
     jobs = JobRunner(
-        db, signals, {"approval_expire": host.expire_approval}, worker_id=gateway.identity
+        db,
+        signals,
+        {"approval_expire": host.expire_approval},
+        worker_id=gateway.identity,
+        periodic=[PeriodicJob("credit_reconcile", 60, reconcile)],
     )
     try:
         await asyncio.gather(

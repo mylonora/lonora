@@ -20,6 +20,7 @@ from lonora_contracts.model_stream import (
     StreamOptions,
 )
 
+from ..token_estimate import estimate_context_tokens
 from .frames import open_stream
 
 _CACHE_APIS = frozenset({"anthropic-messages", "openai-responses", "openai-completions"})
@@ -35,6 +36,7 @@ class ModelCall:
     context: LlmContext
     max_output_tokens: int | None
     cache_retention: str | None
+    input_tokens_estimate: int
 
 
 @runtime_checkable
@@ -69,7 +71,15 @@ async def observed_stream(
         raise ModelError("The selected model API does not support cache retention")
     prepared = prepare_context(context, model, options) if prepare_context else context
     call = ModelCall(
-        str(uuid4()), run_id, namespace, kind, model, prepared, options.max_tokens, retention
+        str(uuid4()),
+        run_id,
+        namespace,
+        kind,
+        model,
+        prepared,
+        options.max_tokens,
+        retention,
+        estimate_context_tokens(prepared.messages),
     )
 
     async def request_id(identifier: str) -> None:
