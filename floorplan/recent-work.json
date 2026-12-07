@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-06T02:42:19Z",
+  "updatedAt": "2026-12-06T02:57:36Z",
   "tasks": [
+    {
+      "title": "Agent memory and history (5.3)",
+      "request": "Continue the transformation plan: step 5.3, memory documents, tools and history lookup.",
+      "summary": "Each agent keeps durable Markdown memory, and every agent in a space shares one more. Agents save lasting facts with remember, dated states drop into an archive by themselves, memory reaches the model inside its budget, and agents can search and read earlier messages they are allowed to see.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/memory",
+          "change": "added",
+          "note": "Store, edits, dates, rendering, tools and history lookup."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/memory_prompt.py",
+          "change": "added",
+          "note": "Memory and history texts."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/run_instructions_prompt.py",
+          "change": "changed",
+          "note": "Memory never grants permission; history argument names match the tools."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/run.py",
+          "change": "added",
+          "note": "The run a built-in tool works for."
+        },
+        {
+          "ref": "tests/check_agent_memory.py",
+          "change": "added",
+          "note": "Concurrency, tools and history on Postgres."
+        }
+      ]
+    },
     {
       "title": "Agent identity",
       "request": "Step 5.2 of the transformation plan.",
