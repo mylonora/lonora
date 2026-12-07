@@ -7,10 +7,11 @@ from contextlib import asynccontextmanager
 from time import monotonic
 
 from lonora_adapter_kit.tokenization import cached_encoding
+from lonora_agent.models.billing.config_sync import billing_sync, load_dev_config
 from lonora_agent.models.credits.reconciler import reconcile_tick
 from lonora_agent.runs.host import create_run_host
-from lonora_agent.runs.jobs import JobRunner, PeriodicJob
-from lonora_api.env import Settings, get_settings
+from lonora_agent.runs.jobs import JobRunner, PeriodicJob, run_periodic
+from lonora_api.env import Settings, get_settings, refuse_unsafe_billing
 from lonora_bus.signals import PostgresSignals
 from lonora_db.client import Database
 from lonora_gateway.service import V1_ONLY_STEPS, Gateway
@@ -61,6 +62,7 @@ async def stall_guard(limit: float = STALL_SECONDS) -> AsyncGenerator[None]:
 
 async def serve() -> None:
     settings = get_settings()
+    refuse_unsafe_billing(settings)
     configure_logging(settings.log_level)
     db, gateway = create_gateway(settings)
     install_signals(gateway.request_stop)
@@ -70,12 +72,29 @@ async def serve() -> None:
             # before readiness, never in the owner's first conversational request.
             for encoding in ("cl100k_base", "o200k_base"):
                 await asyncio.to_thread(cached_encoding, encoding)
+            if settings.dev_billing_config is not None and settings.billing == "dev-unmetered":
+                await load_dev_config(db, str(settings.dev_billing_config))
             if settings.engine == "v2":
                 await serve_v2(settings, db, gateway)
-            else:
+            elif settings.billing == "dev-unmetered":
                 await gateway.serve()
+            else:
+                # Billing state syncs in every engine mode, so it is ready at cut-over.
+                sync = asyncio.create_task(run_periodic(billing(db), gateway.stop))
+                try:
+                    await gateway.serve()
+                finally:
+                    sync.cancel()
+                    await asyncio.gather(sync, return_exceptions=True)
     finally:
         await db.close()
+
+
+def billing(db: Database) -> PeriodicJob:
+    async def sync() -> None:
+        await billing_sync(db, trigger="interval")
+
+    return PeriodicJob("billing_sync", 60, sync)
 
 
 async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
@@ -97,7 +116,8 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
         signals,
         {"approval_expire": host.expire_approval},
         worker_id=gateway.identity,
-        periodic=[PeriodicJob("credit_reconcile", 60, reconcile)],
+        periodic=[PeriodicJob("credit_reconcile", 60, reconcile)]
+        + ([] if settings.billing == "dev-unmetered" else [billing(db)]),
     )
     try:
         await asyncio.gather(

@@ -115,6 +115,10 @@
     "apps/api/src/lonora_api/routes/device_connector.py": {
       "name": "Device connector",
       "description": "Exports the owner’s agent package and binds HTTPS MCP to one agent through browser OAuth."
+    },
+    "apps/api/src/lonora_api/routes/billing.py": {
+      "name": "Billing routes",
+      "description": "v2 Billing screen: subscription, balance, top-up options, payments, refresh, and charged usage by day, agent and operation."
     }
   },
   "routes": {

@@ -339,6 +339,14 @@
     "packages/agent-runtime/src/lonora_agent/runtime/token_estimate.py": {
       "name": "Token estimates",
       "description": "Estimates the tokens of model input before a provider counts them."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/billing/config_sync.py": {
+      "name": "Billing sync",
+      "description": "Every minute, at start and on demand pulls the subscription, new config versions, top-ups and staff adjustments from Lonora Cloud, applies each once, and reports the balance back."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/billing/payments.py": {
+      "name": "Payment submission",
+      "description": "Sends a subscription or top-up transfer id to Lonora Cloud for staff to verify; never touches the balance."
     }
   }
 }

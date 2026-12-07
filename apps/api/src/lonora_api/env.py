@@ -1,3 +1,4 @@
+import sys
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -14,6 +15,10 @@ class Settings(BaseSettings):
     encryption_key: SecretStr
     bootstrap_token: SecretStr = Field(min_length=24)
     engine: Literal["v1", "v2"] = "v1"
+    # dev-unmetered (development only, 07 §4.2.5): a config file instead of the site, no ledger.
+    billing: Literal["credits", "dev-unmetered"] = "credits"
+    dev_billing_config: Path | None = None
+    env: str | None = None
     session_seconds: int = Field(default=86400, ge=300, le=2592000)
     cookie_secure: bool = True
     # POSTs per minute per client host and bucket: one bucket for every route that checks a
@@ -99,3 +104,10 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()  # pyright: ignore[reportCallIssue] -- BaseSettings reads required fields from environment.
+
+
+def refuse_unsafe_billing(settings: Settings) -> None:
+    """Unmetered model calls exist only in development; anywhere else the process stops."""
+    if settings.billing == "dev-unmetered" and settings.env != "dev":
+        sys.stderr.write("dev-unmetered billing is refused in production\n")
+        raise SystemExit(78)

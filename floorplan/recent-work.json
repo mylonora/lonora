@@ -2,6 +2,53 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Billing sync, payments and API (5.8)",
+      "request": "Continue the transformation plan: step 5.8, sync, subscription, payments and API.",
+      "summary": "The installation now pulls its subscription, billing config, top-ups and staff adjustments from Lonora Cloud every minute in every engine mode and applies each once. Under v2 the app gets a Billing API for the balance, payments and charged usage, replacing the provider, model and old usage screens.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/billing/config_sync.py",
+          "change": "added",
+          "note": "billing_sync and the development config loader."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/billing/payments.py",
+          "change": "added",
+          "note": "payment_submit to the site."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/billing.py",
+          "change": "added",
+          "note": "GET /api/billing, payments, refresh, usage and CSV."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/app.py",
+          "change": "changed",
+          "note": "v2 mounts billing and drops provider, model, ChatGPT and old usage routes."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/env.py",
+          "change": "changed",
+          "note": "LONORA_BILLING with the development-only guard."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "billing_sync every minute in every engine mode."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/jobs.py",
+          "change": "changed",
+          "note": "run_periodic shared by both engine modes."
+        },
+        {
+          "ref": "tests/check_billing_sync.py",
+          "change": "added",
+          "note": "Sync, payments and API on Postgres."
+        }
+      ]
+    },
+    {
       "title": "Balance ledger and metering (5.7)",
       "request": "Continue the transformation plan: step 5.7, ledger and metering.",
       "summary": "Every model call made for the customer is now charged to one prepaid balance: it reserves its largest cost before it is sent and settles at its price when it ends. Purchases and staff adjustments apply once each, a reconciler settles holds that could not be priced, and staff can settle the rest from a CLI.",
