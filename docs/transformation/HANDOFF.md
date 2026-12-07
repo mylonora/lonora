@@ -8,7 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Open: #61 = `66` (`4e04d1de`), CI running; it merges when green. Then `71`, then the table below in order. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
+Merged #61 (`66`): main `c47a157b`, its CI running. Next: `71`, then the table below in order. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
 the step's entry again (`pick.py` does it).
 
 ## Merged into main
@@ -28,7 +28,6 @@ main's CI between merges, but stop if main's build is red. Still one PR per step
 
 | Step | Commits |
 |---|---|
-| 6.6 resume after a hold | `4e04d1de` |
 | 7.1 two-tier tools | `04305b65` |
 | 7.3 agent secrets | `1dd4ae51` |
 | 7.2 MCP servers and app connections | `ab52b080` |
