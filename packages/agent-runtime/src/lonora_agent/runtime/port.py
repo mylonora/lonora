@@ -138,6 +138,11 @@ class AgentRunRequest(ModelMessageContract):
     reconcile_call: ReconcileCall | None = Field(default=None, exclude=True, repr=False)
     on_tool_completed: ToolCompleted | None = Field(default=None, exclude=True, repr=False)
     verbatim_mcp_servers: frozenset[str] = frozenset()
+    # Tools reachable only through find_tool; why tools are off in this run; catalog
+    # prefix -> connector (09 §1.4).
+    deferred_tools: tuple[str, ...] = ()
+    unavailable_tools: dict[str, str] = Field(default_factory=dict[str, str])
+    tool_catalogs: dict[str, str] = Field(default_factory=dict[str, str])
     result_secrets: tuple[str, ...] = Field(default=(), exclude=True, repr=False)
     model: AgentRunModel
     fallback_models: list[ModelRef] = Field(default_factory=list[ModelRef])

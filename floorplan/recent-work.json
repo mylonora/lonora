@@ -2,6 +2,53 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Run tools in two tiers with find_tool (7.1)",
+      "request": "Plan step 7.1: the v2 tool registry.",
+      "summary": "A run's tools are assembled once: core built-ins and the trading core (with an account) are listed, the rest are found with find_tool and called with use_tool, large connectors become catalogs, and the Worker offers the trading tools through its broker context.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/registry.py",
+          "change": "added",
+          "note": "toolset assembly"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/names.py",
+          "change": "added",
+          "note": "name sanitizing"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/tools_prompt.py",
+          "change": "added",
+          "note": "finder texts"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runtime/tool_wrapper.py",
+          "change": "changed",
+          "note": "find_tool by names/query/source, catalogs"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "toolset and trading dispatch"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "trading context for runs"
+        },
+        {
+          "ref": "tests/test_tool_registry.py",
+          "change": "added",
+          "note": "registry tests"
+        },
+        {
+          "ref": "tests/check_v2_work.py",
+          "change": "changed",
+          "note": "trading offered through find_tool"
+        }
+      ]
+    },
+    {
       "title": "Resume autonomy after a billing hold (6.6)",
       "request": "Plan step 6.6: the resume_after_hold Worker job.",
       "summary": "When a hold clears, one job per hold episode re-arms routines from now with no catch-up, re-checks watches, marks overdue one-shots missed, leaves hold-cancelled runs as they are and records one billing.resumed notice; the routine reconciler delivers deferred outcome returns.",

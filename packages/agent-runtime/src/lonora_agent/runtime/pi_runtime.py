@@ -658,6 +658,7 @@ class _TurnExecution:
             request.history,
             request.model,
             tuple(self.tools),
+            deferred=request.deferred_tools,
             source_message_id=request.source_message_id,
         )
         prompt = speaker_prompt(request.prompt_speaker, request.prompt)
@@ -685,7 +686,12 @@ class _TurnExecution:
                         if item.id not in restored.history_message_ids
                     ]
                     self.agent.state.messages.extend(
-                        to_history(new_items, request.model, tuple(self.tools))
+                        to_history(
+                            new_items,
+                            request.model,
+                            tuple(self.tools),
+                            deferred=request.deferred_tools,
+                        )
                     )
                     self.agent.state.messages.extend(steering)
                     if self.agent.state.messages and isinstance(
