@@ -50,3 +50,44 @@ jobs:
         env:
           LONORA_COMPUTER_IMAGE: lonora-computer:ci
           LONORA_NETGUARD_IMAGE: lonora-netguard:ci
+  financial:
+    # The protected financial regressions (docs/transformation/10, `-m financial`) on their
+    # own, so a failure there shows by name.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: lonora_ci
+          POSTGRES_USER: lonora
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lonora -d lonora_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      LONORA_DATABASE_URL: postgresql+asyncpg://lonora:ci-only-password@127.0.0.1:5432/lonora_ci
+      LONORA_ENCRYPTION_KEY: MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+      LONORA_BOOTSTRAP_TOKEN: ci-only-bootstrap-token-32-characters
+      LONORA_COOKIE_SECURE: 'false'
+      LONORA_AUTH_RATE_LIMIT_PER_MINUTE: '10000'
+      LONORA_TASK_TEST_DATABASE_URL: postgresql+asyncpg://lonora:ci-only-password@127.0.0.1:5432/lonora_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: pnpm/action-setup@v4
+        with: {version: 11.25.0}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: pnpm}
+      - run: python -m venv .venv
+      - run: .venv/bin/pip install -e '.[dev]'
+      - run: .venv/bin/python scripts/cache_model_tokenizers.py
+      - run: pnpm install --frozen-lockfile
+      - run: .venv/bin/python -m playwright install --with-deps chromium
+      - name: Protected financial regressions
+        run: |
+          # The code of this checkout, as scripts/gate.sh runs it.
+          export PYTHONPATH=$(printf '%s:' "$PWD"/packages/*/src "$PWD"/apps/*/src)
+          bash scripts/migrate.sh
+          .venv/bin/python -m pytest -q -m financial tests
