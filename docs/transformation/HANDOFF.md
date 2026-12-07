@@ -8,8 +8,8 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Merged #51 (workspace start fix): main `49a8edb7`, its CI pending. Next: when main is green,
-the 5.7 PR (`0cd31703`), then the table below in order. Each
+Merged #51 (workspace start fix): main `49a8edb7`, CI green. Open: #52 = 5.7 (`0cd31703`),
+head `a4e09af2`, CI running; merge when green, then the table below in order (5.8 next). Each
 cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add the step's
 entry again.
 
