@@ -39,6 +39,7 @@ export type PageSectionAnchor = { section: string; sectionOccurrence?: number };
 export const AppLocaleSchema = {
   options: [
     "en",
+    "ar",
     "de",
     "ko",
     "tr",
