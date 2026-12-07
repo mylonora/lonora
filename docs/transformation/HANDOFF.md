@@ -8,8 +8,8 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Merged #52 (5.7): main `cb3354f0`, its CI running. Next: when main is green, 5.8 (`54b2f2a5`),
-then the table below in order. Each
+Merged #52 (5.7): main `cb3354f0`, CI green. Open: #53 = 5.8 (`54b2f2a5`), head `2ff90c6b`,
+CI running; merge when green, then the table below in order (5.9 next). Each
 cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add the step's
 entry again.
 
@@ -23,7 +23,6 @@ the originals of what main already has; skip them.
 
 | Step | Commits |
 |---|---|
-| 5.8 billing sync and Billing API | `54b2f2a5` |
 | 5.9 billing hold | `8f0763a5` |
 | dev e2e: v2 runs from a sent message | `d699d320` |
 | 6.1 routines on Worker timers | `476013c7` |
