@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-07T21:30:00Z",
+  "updatedAt": "2026-12-07T22:00:00Z",
   "tasks": [
+    {
+      "title": "Find marks the words inside the bubbles",
+      "request": "Finish the design gaps: highlight the search match inside the message bubble.",
+      "summary": "While searching a conversation, every match is tinted in its bubble and the one the search rests on is darker (mark.hit, mark.hit.cur).",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/chat_find.dart",
+          "change": "changed",
+          "note": "findRanges, ChatFindScope, FindMarker."
+        },
+        {
+          "ref": "apps/android/lib/features/rich/markdown_view.dart",
+          "change": "changed",
+          "note": "Marks hits in plain runs."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/message_body.dart",
+          "change": "changed",
+          "note": "Passes the marker; OwnerText marks too."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "ChatFindScope over the list."
+        }
+      ]
+    },
     {
       "title": "Task strip under the agent's reply",
       "request": "Finish the design gaps: the TaskStrip from the tasks UI package.",
