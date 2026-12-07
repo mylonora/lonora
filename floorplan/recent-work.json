@@ -2,6 +2,33 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Resume autonomy after a billing hold (6.6)",
+      "request": "Plan step 6.6: the resume_after_hold Worker job.",
+      "summary": "When a hold clears, one job per hold episode re-arms routines from now with no catch-up, re-checks watches, marks overdue one-shots missed, leaves hold-cancelled runs as they are and records one billing.resumed notice; the routine reconciler delivers deferred outcome returns.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/hold.py",
+          "change": "changed",
+          "note": "resume_after_hold job"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/reconciler.py",
+          "change": "changed",
+          "note": "deferred outcome returns"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "registers the job"
+        },
+        {
+          "ref": "tests/check_v2_hold.py",
+          "change": "changed",
+          "note": "resume checks"
+        }
+      ]
+    },
+    {
       "title": "Skip autonomy during a billing hold (6.5)",
       "request": "Plan step 6.5: hold skip for routines, one-shots, watches and returns.",
       "summary": "While billing is on hold, routines skip their occurrences with one history row per episode, due one-shots are marked missed, watch and market-watch fires are suppressed without being consumed, and agent-message returns with nothing to return stop being rescanned.",
