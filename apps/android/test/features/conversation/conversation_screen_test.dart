@@ -22,6 +22,7 @@ import 'package:lonora/core/models/models.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/conversation/conversation_composer.dart';
+import 'package:lonora/features/conversation/chat_find.dart';
 import 'package:lonora/features/conversation/conversation_screen.dart';
 import 'package:lonora/features/conversation/message_widgets.dart';
 import 'package:lonora/features/conversation/question_card.dart';
@@ -265,6 +266,26 @@ void main() {
   });
 
   group('behaviour', () {
+    testWidgets('find in the conversation counts its hits and closes', (
+      tester,
+    ) async {
+      await pumpScreen(tester, Store<AppState>(initialState: mixedState('en')));
+      await tester.tap(find.byType(TitleCapsule));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Search this conversation'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatFindBar), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'eur/usd');
+      await tester.pumpAndSettle();
+      expect(find.textContaining(RegExp(r'^\d+ of \d+$')), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No results'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close search'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatFindBar), findsNothing);
+    });
+
     testWidgets('shows the mixed conversation and its states', (tester) async {
       await pumpScreen(tester, Store<AppState>(initialState: mixedState('en')));
       // The capsule's name and the quote's author.

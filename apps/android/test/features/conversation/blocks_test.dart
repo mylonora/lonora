@@ -180,4 +180,37 @@ void main() {
     expect(allow.onPressed, isNotNull);
     expect(allow.loading, isFalse);
   });
+
+  testWidgets('a running helper offers Stop, a finished one does not', (
+    tester,
+  ) async {
+    final fake = FakeApi({'POST /runs/h1/cancel': (_) => <String, Object?>{}});
+    sl.registerSingleton<ApiClient>(fake);
+    Widget helper(String status) => richTestApp(
+      l10n: l10n,
+      store: store(),
+      locale: 'en',
+      child: view([
+        _message('m9', [
+          {
+            'kind': 'subagent',
+            'name': 'Gold research',
+            'run_id': 'h1',
+            'status': status,
+          },
+        ]),
+      ]),
+    );
+    await tester.pumpWidget(helper('running'));
+    await settle(tester);
+    expect(find.text('Working'), findsOneWidget);
+    await tester.tap(find.text('Stop'));
+    await settle(tester);
+    expect(fake.calls, contains('POST /runs/h1/cancel'));
+
+    await tester.pumpWidget(helper('completed'));
+    await settle(tester);
+    expect(find.text('Done'), findsOneWidget);
+    expect(find.text('Stop'), findsNothing);
+  });
 }

@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "Une série a échoué",
   "tku_evRunStopped": "Une série a été arrêtée",
   "tku_evWaiting": "En attente de votre réponse",
-  "tku_evFailed": "Arrêtée sur une erreur"
+  "tku_evFailed": "Arrêtée sur une erreur",
+  "blk_helperRunning": "En cours",
+  "blk_helperDone": "Terminé",
+  "blk_helperFailed": "N'a pas abouti",
+  "blk_helperStop": "Arrêter",
+  "conv_newMessagesCount": "Nouveaux messages : {0}",
+  "conv_newMessages": "Nouveaux messages",
+  "conv_find": "Rechercher dans cette conversation",
+  "conv_findCount": "{0} sur {1}",
+  "conv_findNone": "Aucun résultat",
+  "conv_findOlder": "Résultat plus ancien",
+  "conv_findNewer": "Résultat plus récent",
+  "conv_findClose": "Fermer la recherche"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Cet agent peut analyser et surveiller, mais pas trader. Choisissez une autorisation plus large pour permettre le trading.",

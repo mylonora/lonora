@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "実行が失敗しました",
   "tku_evRunStopped": "実行が停止されました",
   "tku_evWaiting": "返信を待っています",
-  "tku_evFailed": "エラーで停止しました"
+  "tku_evFailed": "エラーで停止しました",
+  "blk_helperRunning": "作業中",
+  "blk_helperDone": "完了",
+  "blk_helperFailed": "完了しませんでした",
+  "blk_helperStop": "停止",
+  "conv_newMessagesCount": "新着メッセージ：{0}",
+  "conv_newMessages": "新着メッセージ",
+  "conv_find": "この会話を検索",
+  "conv_findCount": "{0}/{1}",
+  "conv_findNone": "結果なし",
+  "conv_findOlder": "前の結果",
+  "conv_findNewer": "次の結果",
+  "conv_findClose": "検索を閉じる"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",

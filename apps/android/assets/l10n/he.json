@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "סבב עבודה נכשל",
   "tku_evRunStopped": "סבב עבודה נעצר",
   "tku_evWaiting": "ממתינה לתשובתך",
-  "tku_evFailed": "נעצרה בגלל שגיאה"
+  "tku_evFailed": "נעצרה בגלל שגיאה",
+  "blk_helperRunning": "בעבודה",
+  "blk_helperDone": "הושלם",
+  "blk_helperFailed": "לא הושלם",
+  "blk_helperStop": "עצירה",
+  "conv_newMessagesCount": "הודעות חדשות: {0}",
+  "conv_newMessages": "הודעות חדשות",
+  "conv_find": "חיפוש בשיחה",
+  "conv_findCount": "{0} מתוך {1}",
+  "conv_findNone": "אין תוצאות",
+  "conv_findOlder": "תוצאה ישנה יותר",
+  "conv_findNewer": "תוצאה חדשה יותר",
+  "conv_findClose": "סגירת החיפוש"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "הסוכן הזה יכול לנתח ולעקוב, אבל לא לסחור. בחר הרשאה רחבה יותר כדי לאפשר מסחר.",

@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "Een ronde is mislukt",
   "tku_evRunStopped": "Een ronde is gestopt",
   "tku_evWaiting": "Wacht op je antwoord",
-  "tku_evFailed": "Gestopt door een fout"
+  "tku_evFailed": "Gestopt door een fout",
+  "blk_helperRunning": "Bezig",
+  "blk_helperDone": "Klaar",
+  "blk_helperFailed": "Niet afgerond",
+  "blk_helperStop": "Stoppen",
+  "conv_newMessagesCount": "Nieuwe berichten: {0}",
+  "conv_newMessages": "Nieuwe berichten",
+  "conv_find": "Zoeken in dit gesprek",
+  "conv_findCount": "{0} van {1}",
+  "conv_findNone": "Geen resultaten",
+  "conv_findOlder": "Ouder resultaat",
+  "conv_findNewer": "Nieuwer resultaat",
+  "conv_findClose": "Zoeken sluiten"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Deze agent kan analyseren en bewaken, maar niet handelen. Kies een ruimere bevoegdheid om handelen toe te staan.",

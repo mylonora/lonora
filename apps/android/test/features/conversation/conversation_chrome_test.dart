@@ -197,42 +197,42 @@ void main() {
       expect(_circle('Back'), findsOneWidget);
     });
 
-    testWidgets(
-      'the capsule opens the conversation\'s actions, profile first',
-      (tester) async {
-        final handle = tester.ensureSemantics();
-        await _pump(tester);
-        final capsule = find.byType(TitleCapsule);
-        expect(
-          tester.getSemantics(find.bySemanticsLabel('Atlas').last),
-          isSemantics(label: 'Atlas', hint: 'Agent actions', isButton: true),
-        );
-        await tester.tap(capsule);
-        await tester.pump(const Duration(milliseconds: 300));
-        final rows = tester
-            .widgetList<LnMenuRow>(find.byType(LnMenuRow))
-            .map((r) => r.label)
-            .toList();
-        expect(rows, [
-          'Agent profile',
-          'Charts',
-          'Routines',
-          'Artifacts',
-          'Chat experience',
-          'Agent settings',
-        ]);
-        // The menu hangs from the name pill, not over it.
-        final pill = tester.getRect(capsule);
-        expect(
-          tester.getRect(find.byType(LnMenuCard)).top,
-          greaterThanOrEqualTo(pill.bottom),
-        );
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await tester.tapAt(const Offset(5, 800));
-        await tester.pump(const Duration(milliseconds: 300));
-        handle.dispose();
-      },
-    );
+    testWidgets('the capsule opens the conversation\'s actions, search first', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
+      final capsule = find.byType(TitleCapsule);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Atlas').last),
+        isSemantics(label: 'Atlas', hint: 'Agent actions', isButton: true),
+      );
+      await tester.tap(capsule);
+      await tester.pump(const Duration(milliseconds: 300));
+      final rows = tester
+          .widgetList<LnMenuRow>(find.byType(LnMenuRow))
+          .map((r) => r.label)
+          .toList();
+      expect(rows, [
+        'Search this conversation',
+        'Agent profile',
+        'Charts',
+        'Routines',
+        'Artifacts',
+        'Chat experience',
+        'Agent settings',
+      ]);
+      // The menu hangs from the name pill, not over it.
+      final pill = tester.getRect(capsule);
+      expect(
+        tester.getRect(find.byType(LnMenuCard)).top,
+        greaterThanOrEqualTo(pill.bottom),
+      );
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await tester.tapAt(const Offset(5, 800));
+      await tester.pump(const Duration(milliseconds: 300));
+      handle.dispose();
+    });
   });
 
   group('header (group)', () {
@@ -248,8 +248,11 @@ void main() {
       await tester.tap(find.byType(TitleCapsule));
       await tester.pump(const Duration(milliseconds: 300));
       expect(
-        tester.widgetList<LnMenuRow>(find.byType(LnMenuRow)).first.label,
-        'Group settings',
+        tester
+            .widgetList<LnMenuRow>(find.byType(LnMenuRow))
+            .map((r) => r.label)
+            .take(2),
+        ['Search this conversation', 'Group settings'],
       );
       expect(find.bySemanticsLabel('Group actions'), findsWidgets);
       await tester.tapAt(const Offset(5, 800));
