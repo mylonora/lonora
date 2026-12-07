@@ -1,5 +1,6 @@
 import type { AppLocaleSchema } from "../contracts.js";
 import { createContext, useContext } from "react";
+import { ar } from "./locales/ar.js";
 import { de } from "./locales/de.js";
 import type { LabelKey, Messages } from "./locales/en.js";
 import { en } from "./locales/en.js";
@@ -29,6 +30,7 @@ type PageLocale = (typeof AppLocaleSchema.options)[number];
  */
 export const PAGE_LOCALES = [
   "en",
+  "ar",
   "de",
   "es",
   "fr",
@@ -49,6 +51,7 @@ export const PAGE_LOCALES = [
 
 export const PAGE_MESSAGES: Record<PageLocale, Messages> = {
   en,
+  ar,
   de,
   es,
   fr,

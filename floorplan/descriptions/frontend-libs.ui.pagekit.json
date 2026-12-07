@@ -31,6 +31,10 @@
     "packages/page-kit/src/guide.test.ts": {
       "name": "Guide drift test",
       "description": "The page kit guide matches PAGE_KIT_GUIDE in the agent's tool prompt."
+    },
+    "packages/page-kit/src/kit/locales/ar.ts": {
+      "name": "Arabic page words",
+      "description": "The kit's own words in Arabic (فصحى), with Arabic plural forms; pages in Arabic read right to left."
     }
   }
 }
