@@ -139,6 +139,14 @@
     "tests/test_agent_memory.py": {
       "name": "Memory entry tests",
       "description": "Dating, expiry, the three ways an entry is found, all-or-none edits, the size limit and the rendered memory block."
+    },
+    "tests/check_agent_skills.py": {
+      "name": "Agent skills check",
+      "description": "DB check: create, duplicate and built-in names, read with files, rename rewrites routine mentions, visibility across spaces, delete."
+    },
+    "tests/test_agent_skills.py": {
+      "name": "Agent skills tests",
+      "description": "SKILL.md round trip and limits, built-ins, lookup order, forced skills and @mention expansion."
     }
   }
 }

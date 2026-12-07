@@ -118,6 +118,7 @@ packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api
 "share/lonora/skills/family-metals" = ["packages/agent-runtime/resources/skills/family-metals/SKILL.md", "packages/agent-runtime/resources/skills/family-metals/skill.json"]
 "share/lonora/skills/following-signal-channels" = ["packages/agent-runtime/resources/skills/following-signal-channels/SKILL.md", "packages/agent-runtime/resources/skills/following-signal-channels/skill.json"]
 "share/lonora/skills/indicators-as-context" = ["packages/agent-runtime/resources/skills/indicators-as-context/SKILL.md", "packages/agent-runtime/resources/skills/indicators-as-context/skill.json"]
+"share/lonora/skills/lonora" = ["packages/agent-runtime/resources/skills/lonora/SKILL.md"]
 "share/lonora/skills/market-analysis" = ["packages/agent-runtime/resources/skills/market-analysis/SKILL.md", "packages/agent-runtime/resources/skills/market-analysis/skill.json"]
 "share/lonora/skills/market-structure" = ["packages/agent-runtime/resources/skills/market-structure/SKILL.md", "packages/agent-runtime/resources/skills/market-structure/skill.json"]
 "share/lonora/skills/market-watch" = ["packages/agent-runtime/resources/skills/market-watch/SKILL.md", "packages/agent-runtime/resources/skills/market-watch/skill.json"]
