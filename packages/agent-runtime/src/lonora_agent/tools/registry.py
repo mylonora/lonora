@@ -24,6 +24,8 @@ LOADED_DESCRIPTION_LIMIT = 20_000
 LOADED_SCHEMA_MAX_BYTES = 100_000
 # Connectors Lonora ships; their tools are partitioned by name, never wrapped as a catalog.
 BUILTIN_CONNECTORS = frozenset({"builtin", "trading"})
+# A connector whose catalog goes by another name: MCP tools are one "connectors" catalog.
+CATALOG_PREFIXES = {"mcp": "connectors"}
 
 # Sent with full schemas: 09's core list, the memory and history tools (06) and the work,
 # schedule and agent tools the run instructions name directly (04, 08).
@@ -285,7 +287,7 @@ def assemble_toolset(
                 core = trading_accounts and tool.name in TRADING_CORE_TOOLS
                 (listed if core else deferred).append(tool)
         elif len(members) > DIRECT_TOOL_LIMIT:
-            prefix = sanitize_tool_name(connector)[:40]
+            prefix = CATALOG_PREFIXES.get(connector) or sanitize_tool_name(connector)[:40]
             label = (catalog_labels or {}).get(connector, connector)
             catalogs[prefix] = connector
             listed += catalog_tools(prefix, connector, label)

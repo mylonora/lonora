@@ -147,6 +147,7 @@ APPROVAL_REQUIRED_BUILTIN_TOOLS = frozenset(
         "forget_memory",
         "delete_shared_memory",
         "skill_delete",
+        "add_mcp_server",
         "remove_mcp_server",
         "feedback",
     }
@@ -229,7 +230,8 @@ def classify(
     elif tool.connector == "trading":
         consequential = tool.consequential
     else:
-        consequential = tool_requires_approval(
+        # The connector's own declaration (MCP: its readOnlyHint) can only tighten the name.
+        consequential = tool.consequential or tool_requires_approval(
             _connector_tool_name(tool), via_connector=True, read_only=read_only
         )
     return ApprovalAction(
