@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-07T02:36:42Z",
+  "updatedAt": "2026-12-07T02:54:23Z",
   "tasks": [
+    {
+      "title": "Workspace start without the retired program op",
+      "request": "Follow-up: the site answers 400 to workspace_start_program.",
+      "summary": "The installation asks the site only for workspace_start; provider programs run in that workspace.",
+      "items": [
+        {
+          "ref": "packages/workspace/src/lonora_workspace/client.py",
+          "change": "changed",
+          "note": "ensure_provider_running starts the one workspace kind."
+        },
+        {
+          "ref": "tests/test_workspace_startup.py",
+          "change": "changed",
+          "note": "The cloud start asks for workspace_start, only when the workspace is down."
+        }
+      ]
+    },
     {
       "title": "Conversation pieces from the chat design",
       "request": "Apply the chat design (Lonora_Chat_Today_12) where the app already has the data.",
