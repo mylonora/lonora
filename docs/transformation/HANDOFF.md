@@ -8,8 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Merged up to #64 (7.2): main b086ebcc. Open: #65 = every remaining row below as one PR plus the import-boundary fix (a9576e07 on the branch, d5f38c36 on dev); first CI run was red on lint-imports, fixed; CI re-running, merges when green. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
-the step's entry again (`pick.py` does it).
+Done. Every code step through 8.8 and the follow-ups is merged: PRs #37 to #65, last one #65 (one combined PR for 7.4 to the end, plus two fixes: import boundaries and packaging `lonora_agent.voice`), main `e042bcdb`. Nothing in the table below is still unmerged. Left for the owner: production cutover 9.1 to 9.5 (9.3 skipped, v2 starts clean), then 9.6 and 9.7 after cutover.
 
 ## Merged into main
 
@@ -30,30 +29,6 @@ table as ONE PR, each step still its own commit in table order (`land.py --title
 when green. If red, find the breaking commit (bisect locally), fix it on the branch, re-run.
 Never merge red. 9.3 stays skipped; 9.6 and 9.7 wait for cutover.
 
-## Done, not merged (in this order, one PR each)
-
-| Step | Commits |
-|---|---|
-| 7.2 MCP servers and app connections | `ab52b080` |
-| 7.4 computers, browser and web tools | `6f7239e9`, `cb683a2f` |
-| 7.5 pages data | `907f0c89` |
-| 7.7 save_page | `9a1ca027` |
-| 7.8 pages API, apps | `7ef777c3`, `2fe76074` |
-| 7.9 page grants, comments, revisions | `68837fe8` |
-| 8.1 message blocks, ask_user, message_user | `f1e6f651` |
-| 8.2 FCM push | `bf471e91` |
-| 8.3 thread API for protocol 2 | `49bcf188`, `4abcd424`, `5b504de2`, `691bdd8f` |
-| 8.4 Android protocol 2 | `fa658a36`, `cce75352`, `7ea7f7e9`, `d75632c0` |
-| 8.5 GenUI removal | `c9452a30`, `997294cd` |
-| 8.6 Android pages and MCP apps | `fd941876`, `9463a2a0`, `6ae64a81`, `325387b6`, `7eaf5629` |
-| 7.4 attach_file | `0780a8a5` |
-| 8.7 billing screen | `37e6af11` |
-| 8.8 voice on protocol 2 | `3f93eca9` + `0cdfeaff` (cherry-pick together) |
-| Phase 8 UI: the board on v2 | `2a0bc181` |
-| Android Tasks tab and Market desk | `a1848c02` |
-| Chat design: helper card, New messages divider, find in the conversation | `87543515` |
-| Page kit Arabic words (follow-up) | `c9acbae2` |
-| CI job `financial` from the archived draft (follow-up; lands after 7.4, whose `computer` job sits above it in ci.yml) | `a5c4cb9d` |
 
 ## Not started
 
