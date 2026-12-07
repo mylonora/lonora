@@ -435,6 +435,42 @@
     "packages/agent-runtime/src/lonora_agent/prompts/work_prompt.py": {
       "name": "Open-work prompts",
       "description": "Scratchpad and ticket tool text, the open scratchpad context, the check-in prompt and the ticket wake prompt."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/tools.py": {
+      "name": "v2 agent tools",
+      "description": "Definitions of create_agent, archive_agent, list_agents, run_subagent, message_agent, handoff_to_agent and the group tools, and the tools a subagent never gets."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/lookup.py": {
+      "name": "Agent lookups",
+      "description": "An agent's chat thread and whether an agent is active in a space."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/service.py": {
+      "name": "Agent fleet tools",
+      "description": "Create an agent once per tool call with its chat, computer row, home and optional first run; archive by exact name, pausing routines and cancelling runs; list agents and groups."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/subagents.py": {
+      "name": "Subagents",
+      "description": "run_subagent: a hidden helper thread and run with a card in the parent chat, at most four at once, never from a helper."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/returns.py": {
+      "name": "Run outcome returns",
+      "description": "Return a finished helper to its parent once as a private result run, and a finished agent request to its sender once; both wait out a billing hold; message delivery and the hop cap."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/outcomes.py": {
+      "name": "Outcome dispatch",
+      "description": "Returns a finished helper or agent-message run's outcome, and the returns still pending after a hold."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/messages.py": {
+      "name": "Agent messages",
+      "description": "message_agent: exact name, 8000 characters, 100 hops except an answer to the requester; a sent record in the sender's chat and a run in the recipient's."
+    },
+    "packages/agent-runtime/src/lonora_agent/agents/groups.py": {
+      "name": "Agent groups",
+      "description": "Groups of 2 to 10 agents with their own chat: create, update, post, handoff, and waking mentioned or all members when a person writes."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/agents_prompt.py": {
+      "name": "Agent tool prompts",
+      "description": "Texts of the agent, subagent, agent-message and group tools, the teammate and group directories, wake and handoff framing, and their errors."
     }
   }
 }

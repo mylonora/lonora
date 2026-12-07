@@ -3,7 +3,7 @@ credit meter (03 §2.4, 04 §5). Every model call it allows is charged through t
 
 import json
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -14,6 +14,11 @@ from sqlalchemy import text
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..agents import groups as agent_groups
+from ..agents import messages as agent_messages
+from ..agents import service as agent_service
+from ..agents import subagents
+from ..agents import tools as agent_tools
 from ..agents.settings_tool import update_agent
 from ..agents.tool_definitions import UPDATE_AGENT
 from ..autonomy import routines, scratchpad, tickets
@@ -30,8 +35,13 @@ from ..models.billing.hold import dev_unmetered
 from ..models.config import load_current_config
 from ..models.credits.meter import CreditMeter
 from ..models.resolution import resolve_run_model
-from ..prompts.reply_prompt import run_reply_guidance
-from ..prompts.run_instructions_prompt import TurnInstructionContext
+from ..prompts.agents_prompt import (
+    render_agent_directory,
+    render_agent_group_directory,
+    render_group_members_context,
+)
+from ..prompts.reply_prompt import run_allows_silent_empty, run_reply_guidance
+from ..prompts.run_instructions_prompt import FLEET_WRITE_TOOLS, TurnInstructionContext
 from ..prompts.skills_prompt import format_skills_catalog_instruction
 from ..prompts.system_prompt import build
 from ..prompts.turn_prompt import TurnPromptContext, build_turn_prompt
@@ -65,8 +75,54 @@ WORK_HANDLERS: dict[str, Handler] = {
 }
 
 
+@dataclass(frozen=True)
+class AgentReach:
+    """What decides which agent, subagent and group tools a run is offered (08 §§2, 11-13)."""
+
+    trigger: str
+    fleet: bool
+    teammates: bool
+    group_thread: bool
+    in_groups: bool
+    check_in: bool
+
+
+def _agent_tools(reach: AgentReach) -> list[tuple[ConnectorTool, Handler]]:
+    person = reach.trigger in ("user", "follow_up")
+    offered: list[tuple[ConnectorTool, Handler]] = [
+        (agent_tools.LIST_AGENTS, agent_service.list_agents)
+    ]
+    if person:
+        offered.append((agent_tools.CREATE_AGENT, agent_service.create_agent))
+    if person and reach.fleet:
+        offered += [
+            (agent_tools.ARCHIVE_AGENT, agent_service.archive_agent),
+            (agent_tools.CREATE_GROUP, agent_groups.create_group),
+            (agent_tools.UPDATE_GROUP, agent_groups.update_group),
+        ]
+    if subagents.helpers_allowed(reach.trigger) and not reach.check_in:
+        offered.append((agent_tools.RUN_SUBAGENT, subagents.run_subagent))
+    if (
+        reach.teammates
+        and not reach.group_thread
+        and not reach.check_in
+        and reach.trigger not in ("tickets", "helper")
+    ):
+        offered.append((agent_tools.MESSAGE_AGENT, agent_messages.message_agent))
+    if reach.group_thread or reach.in_groups:
+        offered.append((agent_tools.HANDOFF_TO_AGENT, agent_groups.handoff_to_agent))
+    if reach.in_groups:
+        offered.append((agent_tools.POST_TO_GROUP, agent_groups.post_to_group))
+    return offered
+
+
 def _tools(
-    my_chats: bool, *, routine: bool, fleet: bool, check_in: bool = False
+    my_chats: bool,
+    *,
+    routine: bool,
+    fleet: bool,
+    check_in: bool = False,
+    reach: AgentReach | None = None,
 ) -> dict[str, tuple[ConnectorTool, Handler]]:
     offered: list[tuple[ConnectorTool, Handler]] = [
         (memory_tools.remember_tool(), remember),
@@ -86,7 +142,11 @@ def _tools(
     ]
     if fleet:
         offered.append((routine_tools.CREATE_CHILD_ROUTINE, routines.create_child_routine))
+    if reach is not None:
+        offered += _agent_tools(reach)
     hidden = routine_tools.ROUTINE_RUN_HIDDEN_TOOLS if routine else frozenset[str]()
+    if reach is not None and reach.trigger == "helper":
+        hidden |= agent_tools.SUBAGENT_HIDDEN_TOOLS
     return {
         tool.name: (tool, handler)
         for tool, handler in offered
@@ -113,13 +173,18 @@ async def load_history(
     cipher: RecordCipher,
     *,
     alongside_routine: str | None = None,
+    group_self: str | None = None,
 ) -> list[HistoryItem]:
-    """The thread's messages before the run's input, with each stored turn's transcript."""
+    """The thread's messages before the run's input, with each stored turn's transcript.
+
+    In a group thread (`group_self` is the reading agent) other members' messages read as
+    labelled user turns and the person's as "[User]" (08 §13.4)."""
     rows = (
         await session.execute(
             text("""SELECT m.id, m.created_at, m.role, m.content, m.blocks, m.tool_history,
-                    r.routine_id
+                    r.routine_id, m.author_agent_id, a.name AS author_name
                 FROM ln_messages m LEFT JOIN ln_runs r ON r.id = m.run_id
+                LEFT JOIN ln_agents a ON a.id = m.author_agent_id
                 WHERE m.thread_id = :thread
                   AND (CAST(:before AS integer) IS NULL OR m.seq <= :before)
                   AND m.id NOT IN (SELECT edited_from FROM ln_messages
@@ -138,11 +203,17 @@ async def load_history(
             private = json.loads(cipher.open(sealed, row.id))
             if private.get("transcript"):
                 transcript = TurnTranscript.model_validate(private["transcript"])
+        role, speaker = ROLES.get(row.role, "system"), None
+        if group_self is not None and row.role == "user":
+            speaker = "User"
+        elif group_self is not None and row.role == "agent" and row.author_agent_id != group_self:
+            role, speaker, transcript = "user", row.author_name, None
         items.append(
             HistoryItem(
                 id=row.id,
                 created_at=row.created_at,
-                role=cast(Any, ROLES.get(row.role, "system")),
+                role=cast(Any, role),
+                speaker=speaker,
                 content=row.content,
                 blocks=list(row.blocks or []),
                 transcript=transcript,
@@ -176,14 +247,47 @@ class RunAssembly:
                 )
             ).one()
             routine = await routine_turn(session, run, now)
+            thread = (
+                await session.execute(
+                    text("""SELECT t.kind, t.group_id, g.name AS group_name FROM ln_threads t
+                        LEFT JOIN ln_chat_groups g ON g.id = t.group_id WHERE t.id = :id"""),
+                    {"id": run.thread_id},
+                )
+            ).one()
+            in_group = thread.kind == "group" and thread.group_id is not None
             history = await load_history(
                 session,
                 run.thread_id,
                 source.input_seq,
                 self.cipher,
                 alongside_routine=routine.routine_id if routine and not routine.in_chat else None,
+                group_self=run.agent_id if in_group else None,
             )
             fleet = await fleet_management(session, run.agent_id)
+            teammates = [
+                (row.name, row.id, row.description or "")
+                for row in (
+                    await session.execute(
+                        text("""SELECT id, name, description FROM ln_agents
+                            WHERE space_id = :space AND id <> :me AND archived_at IS NULL
+                            ORDER BY created_at"""),
+                        {"space": run.space_id, "me": run.agent_id},
+                    )
+                ).all()
+            ]
+            my_groups = await agent_groups.member_groups(session, run.agent_id)
+            group_context = None
+            if in_group:
+                members = await agent_groups.group_members(session, str(thread.group_id))
+                group_context = render_group_members_context(
+                    thread.group_name or "",
+                    [(row.name, row.id, row.description or "") for row in members],
+                    agent.name,
+                    run.agent_id,
+                    unaddressed=await agent_groups.unaddressed(
+                        session, run.thread_id, run.source_message_id
+                    ),
+                )
             time_zone = await session.scalar(
                 text("SELECT timezone FROM ln_users WHERE id = :id"), {"id": run.user_id}
             )
@@ -202,7 +306,30 @@ class RunAssembly:
             source_in_thread=source.role is not None,
         )
         check_in = is_check_in(run.client_nonce)
-        tools = _tools(my_chats, routine=routine is not None, fleet=fleet, check_in=check_in)
+        tools = _tools(
+            my_chats,
+            routine=routine is not None,
+            fleet=fleet,
+            check_in=check_in,
+            reach=AgentReach(
+                trigger=run.trigger,
+                fleet=fleet,
+                teammates=bool(teammates),
+                group_thread=in_group,
+                in_groups=bool(my_groups),
+                check_in=check_in,
+            ),
+        )
+        directory = "\n\n".join(
+            part
+            for part in (
+                render_agent_directory(teammates, message_agent="message_agent" in tools),
+                None
+                if in_group
+                else render_agent_group_directory([(row.name, row.id) for row in my_groups]),
+            )
+            if part
+        )
         person = run.trigger in ("user", "follow_up")
         instructions = build(
             TurnInstructionContext(
@@ -222,6 +349,10 @@ class RunAssembly:
                 scratchpad_context=open_work,
                 follow_ups_offered=person and all(name in tools for name in FOLLOW_UP_TOOLS),
                 has_historical_context=bool(history),
+                offered_fleet_tools=frozenset(tools) & frozenset(FLEET_WRITE_TOOLS),
+                agent_directory=directory or None,
+                group_context=group_context,
+                background_helpers_allowed="run_subagent" in tools,
             )
         )
         prompt = build_turn_prompt(
@@ -243,19 +374,20 @@ class RunAssembly:
             agent_id=run.agent_id,
             space_id=run.space_id,
             user_id=run.user_id,
-            helper=False,
+            helper=run.trigger == "helper",
             model_name=None if offering is None else offering.display_name,
             thread_id=run.thread_id,
             time_zone=time_zone or "UTC",
             my_chats_allowed=my_chats,
+            trigger=run.trigger,
         )
 
         async def dispatch(
-            name: str, args: ToolArgs, _execution_id: str, _route: ToolRoute, _up: ToolUpdate
+            name: str, args: ToolArgs, execution_id: str, _route: ToolRoute, _up: ToolUpdate
         ) -> AgentToolResult:
             if not check_in_tool_allowed(run.client_nonce, name):
                 return tool_error(CHECK_IN_TOOL_NOT_ALLOWED)
-            return await tools[name][1](tool_run, args)
+            return await tools[name][1](replace(tool_run, call_id=execution_id), args)
 
         return AgentRunRequest(
             space_id=run.space_id,
@@ -269,6 +401,10 @@ class RunAssembly:
             tools=[tool for tool, _ in tools.values()],
             execute_tool=dispatch,
             model=model,
+            # Private returns and group members may stay silent with NO_RESPONSE (03 §5.4).
+            allow_silent_empty=run_allows_silent_empty(run.trigger)
+            or run.trigger in ("helper", "agent_message")
+            or in_group,
             call_observer=CreditMeter(
                 self.db,
                 run.space_id,

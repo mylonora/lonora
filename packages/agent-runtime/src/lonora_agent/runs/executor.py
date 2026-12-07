@@ -37,6 +37,7 @@ from lonora_security.envelope import RecordCipher
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..agents.outcomes import return_run_outcome
 from ..approvals.effects import deny_intended
 from ..autonomy.completion import on_routine_run_complete
 from ..engine.tools import AgentToolResult
@@ -66,7 +67,7 @@ from .claim import (
 )
 from .messages import create_message
 from .pause import pause_run
-from .service import LocalRunStart, RunRecord, start_after_commit
+from .service import RETURNING_TRIGGERS, LocalRunStart, RunRecord, start_after_commit
 from .steering import (
     claim_steering,
     consume_steering,
@@ -180,6 +181,8 @@ async def finalize_run(
             cipher=cipher,
             tool_history=tool_history,
         )
+    if run.trigger in RETURNING_TRIGGERS:
+        await return_run_outcome(session, run.id)
     if error_code == "billing_hold" and run.trigger in PERSON_TRIGGERS:
         hold = await current_billing_hold(session)
         if hold is not None:

@@ -2,6 +2,58 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Agents, subagents, agent messages and groups on v2 (6.4)",
+      "request": "Plan step 6.4: create, archive and list agents, subagents, agent messages, groups and handoffs.",
+      "summary": "Agents can create teammates, run up to four private helpers whose results come back once, message each other with a hop cap and automatic answers, and work in group chats where a person's message wakes the members it names.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/agents/service.py",
+          "change": "added",
+          "note": "create, archive, list"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/agents/subagents.py",
+          "change": "added",
+          "note": "helpers"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/agents/returns.py",
+          "change": "added",
+          "note": "once-only returns, hold"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/agents/messages.py",
+          "change": "added",
+          "note": "message_agent"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/agents/groups.py",
+          "change": "added",
+          "note": "groups and handoffs"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "offers the tools, directory and group history"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "returns outcomes when a run finishes"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/messages.py",
+          "change": "changed",
+          "note": "group messages wake members"
+        },
+        {
+          "ref": "tests/check_v2_agents.py",
+          "change": "added",
+          "note": "DB check"
+        }
+      ]
+    },
+    {
       "title": "Scratchpad, check-ins and tickets on v2 (6.3)",
       "request": "Plan step 6.3: scratchpad, follow-ups, daily check-in, stuck-work reminders, tickets and boards tools.",
       "summary": "Agents keep an open-work scratchpad shown in their prompt, offer follow-ups on a person's turn, get one daily check-in for stale work that can only ask, and can create and hand over board tickets; stuck-work times can be overridden from the environment.",

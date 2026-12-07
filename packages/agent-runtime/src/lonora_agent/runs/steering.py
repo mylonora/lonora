@@ -65,6 +65,7 @@ async def admit_message(
     user_id: str,
     message_id: str,
     prompt: str,
+    client_nonce: str | None = None,
 ) -> RunRecord | None:
     """A person's message steers the agent's running run, else starts a new one that
     replaces earlier queued work; returns the new run."""
@@ -91,7 +92,7 @@ async def admit_message(
         trigger="user",
         prompt=prompt,
         source_message_id=message_id,
-        client_nonce=f"message:{message_id}",
+        client_nonce=client_nonce or f"message:{message_id}",
     )
     await supersede_queued(session, thread_id=thread_id, agent_id=agent_id, new_run_id=run.id)
     return run
