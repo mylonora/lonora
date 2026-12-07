@@ -111,4 +111,25 @@ const Map<String, List<String>> serverErrorTexts = {
     'ما زالت مكالمة أخرى جارية على حسابك. أنهِها أو انتظر قليلًا، ثم حاول مجددًا.',
     'Another call is still active on your account. End it or wait a little, then try again.',
   ],
+  // Protocol 2 voice (lonora_agent/voice/speech.py, calls.py).
+  'voice_not_configured': [
+    'المكالمات الصوتية غير مفعّلة على هذا الخادم.',
+    'Voice calls are not set up on this server.',
+  ],
+  'voice_transcription_failed': [
+    'تعذّر تحويل الكلام إلى نص. حاول مرة أخرى.',
+    'Your speech could not be turned into text. Try again.',
+  ],
+  'voice_note_empty': [
+    'لم يُسمع كلام في التسجيل، فلم يُرسل.',
+    'No speech was heard in the recording, so it was not sent.',
+  ],
+  'call_answered_elsewhere': [
+    'رُدّ على هذه المكالمة من جهاز آخر.',
+    'This call was answered on another device.',
+  ],
+  'call_not_ringing': [
+    'لم تعد هذه المكالمة ترنّ.',
+    'This call is no longer ringing.',
+  ],
 };

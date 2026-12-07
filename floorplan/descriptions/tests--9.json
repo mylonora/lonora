@@ -191,6 +191,14 @@
     "tests/test_no_genui_left.py": {
       "name": "No GenUI left",
       "description": "Guard: no tracked file in apps, packages, scripts or tests, and no block kind, is named genui, visual_response, rich_content or ui_submit, beyond the backfill, migrations and the v1 server paths that leave in 9.6."
+    },
+    "tests/check_voice_calls.py": {
+      "name": "Voice call check",
+      "description": "Against a real database: speech is charged and refused on a billing hold, call requests ring, time out, answer once, decline, and end with a summary block."
+    },
+    "tests/test_voice_speech.py": {
+      "name": "Voice speech units",
+      "description": "How long a clip is billed for, broken recordings refused, and which call a nonce belongs to."
     }
   }
 }

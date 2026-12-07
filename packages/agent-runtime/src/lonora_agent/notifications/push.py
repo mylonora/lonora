@@ -72,6 +72,7 @@ class NotificationMessage(BaseModel):
     run_id: str | None = None
     group_id: str | None = None
     hold_reason: str | None = None
+    call_id: str | None = None
     delivery_id: str
 
     @model_validator(mode="after")
@@ -162,6 +163,34 @@ async def notify_owner(
         delivery_id=f"billing:{key}:{since}",
     )
     await deliver(session, owners, message)
+
+
+async def notify_call(
+    session: AsyncSession,
+    user_id: str,
+    *,
+    space_id: str,
+    agent_id: str,
+    thread_id: str,
+    call_id: str,
+    reason: str,
+) -> None:
+    """The ``incoming_call`` push of `call_user` (11 §12.4): high priority, data only, to the
+    person the run serves; the phone rings with the agent's name and the reason."""
+    name = await session.scalar(text("SELECT name FROM ln_agents WHERE id = :id"), {"id": agent_id})
+    message = NotificationMessage(
+        kind="incoming_call",
+        key="incoming_call",
+        title=str(name or "")[:TITLE_MAX],
+        body=preview(reason, COMPLETION_NOTIFICATION_MAX_CHARS),
+        space_id=space_id,
+        agent_id=agent_id,
+        agent_name=name,
+        thread_id=thread_id,
+        call_id=call_id,
+        delivery_id=f"call:{call_id}",
+    )
+    await deliver(session, [user_id], message)
 
 
 async def deliver(

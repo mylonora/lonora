@@ -41,6 +41,7 @@ CORE_BUILTIN_TOOLS = frozenset(
         "scratchpad_complete", "scratchpad_remove", "board_tickets", "ticket_get",
         "ticket_create", "ticket_update", "ticket_comment", "list_agents", "create_agent",
         "archive_agent", "create_group", "update_group", "handoff_to_agent", "post_to_group",
+        "call_user", "end_call",
     }
 )  # fmt: skip
 # Orders and the five most used reads, sent whole once the space has a trading account (10).

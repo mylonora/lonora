@@ -1,5 +1,7 @@
 // Fakes for the voice tests: a scripted API and a WebRTC transport that reports what the test
 // tells it to.
+import 'dart:typed_data';
+
 import 'package:async_redux/async_redux.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/api/api_error.dart';
@@ -39,6 +41,11 @@ class FakeApi extends ApiClient {
   @override
   Future<dynamic> delete(String path, {Map<String, Object?>? query}) =>
       _answer('DELETE', path, null);
+  @override
+  Future<Uint8List> postBytes(String path, Object body) async {
+    final value = await _answer('POST', path, body);
+    return value is Uint8List ? value : Uint8List.fromList(const [1, 2, 3]);
+  }
 }
 
 class FakeTransport implements VoiceTransport {

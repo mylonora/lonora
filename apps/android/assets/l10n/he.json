@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "לונורה מושהית: המנוי החודשי הסתיים",
   "bl_holdKept": "שום דבר לא נמחק.",
   "pf_channelBilling": "מנוי ויתרה",
-  "pf_channelBillingDesc": "כשלונורה מושהית בגלל יתרה או מנוי, וכשהיא חוזרת"
+  "pf_channelBillingDesc": "כשלונורה מושהית בגלל יתרה או מנוי, וכשהיא חוזרת",
+  "vc_missedCall": "שיחה שלא נענתה",
+  "vc_declinedCall": "שיחה שנדחתה",
+  "vc_answeredCall": "שיחה שנענתה",
+  "vc_callAbout": "שיחה: {0}",
+  "vc_approveOnScreen": "אישור זה לא ניתן בקול. אשר אותו במסך.",
+  "vc_enterCodeOnScreen": "את הקוד לא אומרים בקול. הקלד אותו במסך."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "הסוכן הזה יכול לנתח ולעקוב, אבל לא לסחור. בחר הרשאה רחבה יותר כדי לאפשר מסחר.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "אי אפשר לנסות את התשובה הזו שוב: אולי היא כבר התחילה עבודה אחרת, כמו עסקה. בדוק את השיחה ואת העסקאות שלך לפני שתבקש אותה מחדש.",
   "This work cannot be resumed in its current state.": "לא ניתן להמשיך את העבודה הזו במצבה הנוכחי.",
   "Another call is still active on your account. End it or wait a little, then try again.": "מכונה אחרת עדיין פעילה בחשבונך. סיים אותה או המתן קצת, ואז נסה שוב.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora מושהה: היתרה שלך נגמרה או שהמינוי שלך הסתיים. טען יתרה או חדש, ואז נסה שוב."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora מושהה: היתרה שלך נגמרה או שהמינוי שלך הסתיים. טען יתרה או חדש, ואז נסה שוב.",
+  "Voice calls are not set up on this server.": "שיחות קוליות לא מוגדרות בשרת הזה.",
+  "Your speech could not be turned into text. Try again.": "לא ניתן היה להפוך את הדיבור שלך לטקסט. נסה שוב.",
+  "No speech was heard in the recording, so it was not sent.": "לא נשמע דיבור בהקלטה, ולכן היא לא נשלחה.",
+  "This call was answered on another device.": "השיחה הזו נענתה במכשיר אחר.",
+  "This call is no longer ringing.": "השיחה הזו כבר לא מצלצלת."
  },
  "plurals": {
   "chats": {

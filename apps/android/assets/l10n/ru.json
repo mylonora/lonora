@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora приостановлена: ежемесячная подписка закончилась",
   "bl_holdKept": "Ничего не удаляется.",
   "pf_channelBilling": "Подписка и баланс",
-  "pf_channelBillingDesc": "Когда Lonora приостанавливается из-за баланса или подписки и когда возобновляет работу"
+  "pf_channelBillingDesc": "Когда Lonora приостанавливается из-за баланса или подписки и когда возобновляет работу",
+  "vc_missedCall": "Пропущенный звонок",
+  "vc_declinedCall": "Отклонённый звонок",
+  "vc_answeredCall": "Принятый звонок",
+  "vc_callAbout": "Звонок: {0}",
+  "vc_approveOnScreen": "Это одобрение не даётся голосом. Одобрите его на экране.",
+  "vc_enterCodeOnScreen": "Код не произносят вслух. Введите его на экране."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Этот агент может анализировать и наблюдать, но не может торговать. Выберите более широкое разрешение, чтобы разрешить торговлю.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "Этот ответ нельзя повторить: он мог уже начать другую работу, например сделку. Проверьте чат и свои сделки, прежде чем просить снова.",
   "This work cannot be resumed in its current state.": "Эту работу нельзя возобновить в её текущем состоянии.",
   "Another call is still active on your account. End it or wait a little, then try again.": "В вашей учётной записи ещё идёт другой звонок. Завершите его или немного подождите, затем повторите попытку.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora приостановлен: баланс исчерпан или подписка закончилась. Пополните баланс или продлите подписку и попробуйте снова."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora приостановлен: баланс исчерпан или подписка закончилась. Пополните баланс или продлите подписку и попробуйте снова.",
+  "Voice calls are not set up on this server.": "Голосовые звонки не настроены на этом сервере.",
+  "Your speech could not be turned into text. Try again.": "Не удалось превратить вашу речь в текст. Попробуйте ещё раз.",
+  "No speech was heard in the recording, so it was not sent.": "В записи не было слышно речи, поэтому она не отправлена.",
+  "This call was answered on another device.": "На этот звонок ответили на другом устройстве.",
+  "This call is no longer ringing.": "Этот звонок больше не звонит."
  },
  "plurals": {
   "chats": {

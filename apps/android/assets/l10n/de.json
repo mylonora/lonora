@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora ist pausiert: Dein Monatsabo ist abgelaufen",
   "bl_holdKept": "Es wird nichts gelöscht.",
   "pf_channelBilling": "Abo und Guthaben",
-  "pf_channelBillingDesc": "Wenn Lonora wegen Guthaben oder Abo pausiert und wenn es weitergeht"
+  "pf_channelBillingDesc": "Wenn Lonora wegen Guthaben oder Abo pausiert und wenn es weitergeht",
+  "vc_missedCall": "Verpasster Anruf",
+  "vc_declinedCall": "Abgelehnter Anruf",
+  "vc_answeredCall": "Angenommener Anruf",
+  "vc_callAbout": "Anruf: {0}",
+  "vc_approveOnScreen": "Diese Freigabe wird nicht per Stimme erteilt. Bestätige sie auf dem Bildschirm.",
+  "vc_enterCodeOnScreen": "Der Code wird nicht laut gesagt. Gib ihn auf dem Bildschirm ein."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Dieser Agent kann analysieren und beobachten, aber nicht handeln. Wählen Sie eine umfassendere Berechtigung, um Handel zu erlauben.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "Diese Antwort kann nicht erneut versucht werden: Sie hat vielleicht schon andere Arbeit gestartet, etwa einen Trade. Prüfen Sie den Chat und Ihre Trades, bevor Sie erneut fragen.",
   "This work cannot be resumed in its current state.": "Diese Arbeit kann im aktuellen Zustand nicht fortgesetzt werden.",
   "Another call is still active on your account. End it or wait a little, then try again.": "Ein anderer Anruf ist in Ihrem Konto noch aktiv. Beenden Sie ihn oder warten Sie kurz und versuchen Sie es dann erneut.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora ist pausiert: Ihr Guthaben ist aufgebraucht oder Ihr Abonnement ist abgelaufen. Laden Sie auf oder verlängern Sie, dann versuchen Sie es erneut."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora ist pausiert: Ihr Guthaben ist aufgebraucht oder Ihr Abonnement ist abgelaufen. Laden Sie auf oder verlängern Sie, dann versuchen Sie es erneut.",
+  "Voice calls are not set up on this server.": "Sprachanrufe sind auf diesem Server nicht eingerichtet.",
+  "Your speech could not be turned into text. Try again.": "Deine Sprache konnte nicht in Text umgewandelt werden. Versuche es erneut.",
+  "No speech was heard in the recording, so it was not sent.": "In der Aufnahme war keine Sprache zu hören, daher wurde sie nicht gesendet.",
+  "This call was answered on another device.": "Dieser Anruf wurde auf einem anderen Gerät angenommen.",
+  "This call is no longer ringing.": "Dieser Anruf klingelt nicht mehr."
  },
  "plurals": {
   "chats": {

@@ -1291,6 +1291,22 @@
     "apps/android/test/features/billing/billing_test.dart": {
       "name": "Billing tests",
       "description": "Transfer id and wallet rules, usage sums, the payment sheet's steps and errors, the hold banner; goldens."
+    },
+    "apps/android/lib/features/voice/call_session.dart": {
+      "name": "Call by turns",
+      "description": "A protocol 2 call: listens until you stop talking, has the server write down what you said, sends it into the chat as a message, follow-up or answer, and speaks the agent's reply back. Approvals and codes stay on screen."
+    },
+    "apps/android/lib/features/voice/call_request_card.dart": {
+      "name": "Call request card",
+      "description": "An agent's request to call you, in the chat: Answer and Decline while it rings, then missed, declined or answered; also the one-line summary of a finished call."
+    },
+    "apps/android/test/features/voice/call_session_test.dart": {
+      "name": "Call by turns tests",
+      "description": "Where each utterance goes, the call nonce on sent words, the reply spoken back, approvals left to the screen and the agent's farewell ending the call."
+    },
+    "apps/android/test/features/voice/call_request_card_test.dart": {
+      "name": "Call request card tests",
+      "description": "Goldens for ringing, missed, declined and answered calls, and Decline posting to the server."
     }
   }
 }

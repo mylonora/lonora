@@ -11,6 +11,7 @@ import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../cards/card_parts.dart';
 import '../../pages/page_card.dart';
+import '../../voice/call_request_card.dart';
 import '../conversation_timeline.dart' show plainLine;
 import '../message_widgets.dart';
 import 'app_card.dart';
@@ -144,9 +145,20 @@ class BlockMessage extends StatelessWidget {
             : AppCard(block: block, threadId: threadId),
       ChartBlock() => row(FIcons.chartLine, block.name),
       MetaBlock() => row(FIcons.info, block.text),
+      RowBlock() when block.kind == 'voice_call' => row(
+        FIcons.phone,
+        voiceCallLine(l10n, block.raw),
+      ),
       RowBlock() =>
         block.text.isEmpty ? null : row(FIcons.circleDot, block.text),
-      CallRequestBlock() ||
+      CallRequestBlock() => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: CallRequestCard(
+          block: block,
+          threadId: threadId,
+          agentId: message.agentId,
+        ),
+      ),
       GenericCardBlock() ||
       HiddenBlock() ||
       UnknownBlock() ||

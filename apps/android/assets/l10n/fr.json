@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora est en pause : votre abonnement mensuel a pris fin",
   "bl_holdKept": "Rien n'est supprimé.",
   "pf_channelBilling": "Abonnement et solde",
-  "pf_channelBillingDesc": "Quand Lonora se met en pause pour le solde ou l'abonnement, et quand il reprend"
+  "pf_channelBillingDesc": "Quand Lonora se met en pause pour le solde ou l'abonnement, et quand il reprend",
+  "vc_missedCall": "Appel manqué",
+  "vc_declinedCall": "Appel refusé",
+  "vc_answeredCall": "Appel répondu",
+  "vc_callAbout": "Appel : {0}",
+  "vc_approveOnScreen": "Cette approbation ne se donne pas à la voix. Approuvez-la à l'écran.",
+  "vc_enterCodeOnScreen": "Le code ne se dit pas à voix haute. Saisissez-le à l'écran."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Cet agent peut analyser et surveiller, mais pas trader. Choisissez une autorisation plus large pour permettre le trading.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "Cette réponse ne peut pas être relancée : elle a peut-être déjà lancé d'autres travaux, comme un trade. Vérifiez la conversation et vos trades avant de redemander.",
   "This work cannot be resumed in its current state.": "Ce travail ne peut pas être repris dans son état actuel.",
   "Another call is still active on your account. End it or wait a little, then try again.": "Un autre appel est encore actif sur votre compte. Terminez-le ou patientez un peu, puis réessayez.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora est en pause : votre solde est épuisé ou votre abonnement a pris fin. Rechargez ou renouvelez, puis réessayez."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora est en pause : votre solde est épuisé ou votre abonnement a pris fin. Rechargez ou renouvelez, puis réessayez.",
+  "Voice calls are not set up on this server.": "Les appels vocaux ne sont pas configurés sur ce serveur.",
+  "Your speech could not be turned into text. Try again.": "Votre voix n'a pas pu être transcrite. Réessayez.",
+  "No speech was heard in the recording, so it was not sent.": "Aucune parole n'a été entendue dans l'enregistrement, il n'a donc pas été envoyé.",
+  "This call was answered on another device.": "Cet appel a été pris sur un autre appareil.",
+  "This call is no longer ringing.": "Cet appel ne sonne plus."
  },
  "plurals": {
   "chats": {

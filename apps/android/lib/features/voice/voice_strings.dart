@@ -37,6 +37,19 @@ const _strings = <String, List<String>>{
   'vc_answer': ['رد', 'Answer'],
   'vc_decline': ['رفض', 'Decline'],
   'vc_replyMessage': ['الرد برسالة', 'Reply with a message'],
+  // Protocol 2 calls: the chat's call card and the turns that need the screen (11 §12.5).
+  'vc_missedCall': ['مكالمة فائتة', 'Missed call'],
+  'vc_declinedCall': ['مكالمة مرفوضة', 'Declined call'],
+  'vc_answeredCall': ['مكالمة تمّ الرد عليها', 'Answered call'],
+  'vc_callAbout': ['مكالمة: {0}', 'Call: {0}'],
+  'vc_approveOnScreen': [
+    'لا تُعطى هذه الموافقة بالصوت. وافق عليها من الشاشة.',
+    'This approval is not given by voice. Approve it on the screen.',
+  ],
+  'vc_enterCodeOnScreen': [
+    'لا يُقال الرمز بالصوت. اكتبه على الشاشة.',
+    'The code is not said aloud. Type it on the screen.',
+  ],
   // Voice notes (apps/web/src/conversation/Composer.tsx).
   'vn_holdHint': [
     'اضغط مطولاً على حقل الرسالة للتسجيل، وأفلت للإرسال.',

@@ -81,10 +81,19 @@ ROUTES = (
     "events",
 )
 # Customers connect no provider and pick no model under v2: billing replaces these (07 §4.15).
+# Nor does v2 open a realtime voice session or poll for incoming calls (11 §12).
 V1_ONLY_ROUTES = frozenset(
-    {"agent_models", "providers", "model_router", "usage", "chatgpt_sign_in"}
+    {
+        "agent_models",
+        "providers",
+        "model_router",
+        "usage",
+        "chatgpt_sign_in",
+        "voice",
+        "incoming_calls",
+    }
 )
-V2_ROUTES = ("billing", "mcp_servers", "pages")
+V2_ROUTES = ("billing", "mcp_servers", "pages", "voice_calls")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

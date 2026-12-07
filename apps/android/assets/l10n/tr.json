@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora duraklatıldı: aylık aboneliğiniz sona erdi",
   "bl_holdKept": "Hiçbir şey silinmez.",
   "pf_channelBilling": "Abonelik ve bakiye",
-  "pf_channelBillingDesc": "Lonora bakiye ya da abonelik nedeniyle duraklatıldığında ve yeniden başladığında"
+  "pf_channelBillingDesc": "Lonora bakiye ya da abonelik nedeniyle duraklatıldığında ve yeniden başladığında",
+  "vc_missedCall": "Cevapsız arama",
+  "vc_declinedCall": "Reddedilen arama",
+  "vc_answeredCall": "Cevaplanan arama",
+  "vc_callAbout": "Arama: {0}",
+  "vc_approveOnScreen": "Bu onay sesle verilmez. Ekranda onaylayın.",
+  "vc_enterCodeOnScreen": "Kod yüksek sesle söylenmez. Ekrana yazın."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "Bu yanıt yeniden denenemez: bir işlem gibi başka bir işi zaten başlatmış olabilir. Tekrar istemeden önce sohbeti ve işlemlerinizi kontrol edin.",
   "This work cannot be resumed in its current state.": "Bu işe mevcut durumunda devam edilemez.",
   "Another call is still active on your account. End it or wait a little, then try again.": "Hesabınızda başka bir arama hâlâ sürüyor. Onu bitirin veya biraz bekleyin, sonra tekrar deneyin.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora duraklatıldı: bakiyeniz bitti veya aboneliğiniz sona erdi. Bakiye yükleyin ya da yenileyin, ardından yeniden deneyin."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora duraklatıldı: bakiyeniz bitti veya aboneliğiniz sona erdi. Bakiye yükleyin ya da yenileyin, ardından yeniden deneyin.",
+  "Voice calls are not set up on this server.": "Bu sunucuda sesli aramalar ayarlanmamış.",
+  "Your speech could not be turned into text. Try again.": "Konuşmanız metne dönüştürülemedi. Tekrar deneyin.",
+  "No speech was heard in the recording, so it was not sent.": "Kayıtta konuşma duyulmadığı için gönderilmedi.",
+  "This call was answered on another device.": "Bu arama başka bir cihazda cevaplandı.",
+  "This call is no longer ringing.": "Bu arama artık çalmıyor."
  },
  "plurals": {
   "chats": {

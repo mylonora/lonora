@@ -2,6 +2,38 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "8.8 Voice on protocol 2",
+      "request": "Plan step 8.8: voice calls and voice notes without the realtime bridge.",
+      "summary": "Calls on protocol 2 go by turns through the one engine: the app records, the server transcribes and speaks, both metered. Agents can ask to call; the request shows as a chat card and a push. Voice notes become text messages.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/voice/call_session.dart",
+          "change": "added",
+          "note": "turn-based call"
+        },
+        {
+          "ref": "apps/android/lib/features/voice/call_request_card.dart",
+          "change": "added",
+          "note": "call request card"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/voice_calls.py",
+          "change": "added",
+          "note": "voice routes"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/voice",
+          "change": "added",
+          "note": "speech and agent calls"
+        },
+        {
+          "ref": "tests/check_voice_calls.py",
+          "change": "added",
+          "note": "database check"
+        }
+      ]
+    },
+    {
       "title": "Billing screen (8.7)",
       "request": "Phase 8 step 8.7: the Android Billing screen and hold banner.",
       "summary": "One Billing screen with Overview, Usage and Payments on the v2 billing API, a USDT payment sheet that takes only the transfer id, and the hold banner; the old usage pages are gone.",

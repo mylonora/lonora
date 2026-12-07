@@ -1,10 +1,15 @@
 import httpx
 from lonora_core.user_error import LonoraError
 
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+
 
 class OpenAISpeechToText:
-    def __init__(self, api_key: str):
+    """An OpenAI-compatible transcription endpoint (the admin panel's voice base URL)."""
+
+    def __init__(self, api_key: str, base_url: str = OPENAI_BASE_URL):
         self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
 
     async def transcribe(
         self,
@@ -21,7 +26,7 @@ class OpenAISpeechToText:
         async with httpx.AsyncClient(timeout=90) as client:
             try:
                 response = await client.post(
-                    "https://api.openai.com/v1/audio/transcriptions",
+                    self.base_url + "/audio/transcriptions",
                     headers={"Authorization": "Bearer " + self.api_key},
                     data={"model": model, **({"language": language} if language else {})},
                     files={"file": ("audio." + extension, audio, media_type)},

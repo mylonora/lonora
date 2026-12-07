@@ -339,6 +339,41 @@ class ApiClient {
     }
   }
 
+  /// The bytes a JSON request answers with (`POST /voice/speak`); a refusal keeps its code.
+  Future<Uint8List> postBytes(String path, Object body) async {
+    final generation = _generation;
+    try {
+      final response = await _dio.requestUri<List<int>>(
+        resolve(path),
+        data: body,
+        cancelToken: _cancel,
+        options: Options(
+          method: 'POST',
+          headers: authHeaders,
+          responseType: ResponseType.bytes,
+        ),
+      );
+      if (generation != _generation) throw const SessionRequestCancelled();
+      final data = response.data ?? const <int>[];
+      final status = response.statusCode ?? 0;
+      if (status < 200 || status >= 300) {
+        Object? error;
+        try {
+          error = jsonDecode(utf8.decode(data));
+        } on FormatException {
+          error = null;
+        }
+        throw ApiError.fromResponse(status, error);
+      }
+      return data is Uint8List ? data : Uint8List.fromList(data);
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e) || generation != _generation) {
+        throw const SessionRequestCancelled();
+      }
+      throw _mapDio(e);
+    }
+  }
+
   /// An authenticated text read revalidated by [etag]: a null body when it is unchanged (304).
   Future<({String? body, String? etag})> revalidate(
     String path,
