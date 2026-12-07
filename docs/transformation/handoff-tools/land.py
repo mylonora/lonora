@@ -13,7 +13,12 @@ def api(*a):
 def log(*m):
     print(time.strftime("%H:%M:%S"), *m, flush=True)
 def builds(sha):
-    d = json.loads(api(f"{R}/commits/{sha}/check-runs?per_page=100"))
+    for i in range(6):
+        try:
+            d = json.loads(api(f"{R}/commits/{sha}/check-runs?per_page=100")); break
+        except (SystemExit, ValueError):
+            if i == 5: raise
+            time.sleep(30)
     return [c for c in d["check_runs"] if c["name"] == "build"]
 def wait_green(sha, need, retried=False):
     while True:
