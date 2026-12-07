@@ -1,5 +1,7 @@
 """Remind an owner once per waiting episode and expire stale runs safely."""
 
+import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -13,6 +15,14 @@ from .messages import create_message
 
 STUCK_WORK_NOTIFY_AFTER = 4 * 60 * 60
 STUCK_WORK_EXPIRE_AFTER = 24 * 60 * 60
+_BOUNDS = (60, 30 * 24 * 60 * 60)
+
+
+def _seconds(environ: Mapping[str, str], name: str, default: int) -> int:
+    raw = environ.get(name, "").strip()
+    if not raw.isdigit():
+        return default
+    return min(max(int(raw) // 1000, _BOUNDS[0]), _BOUNDS[1])
 
 
 @dataclass(frozen=True)
@@ -26,6 +36,14 @@ class StuckWorkPolicy:
             for seconds in (self.notify_after, self.expire_after)
         ):
             raise ValueError("Stuck-work intervals must be between one minute and 30 days")
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str] = os.environ) -> "StuckWorkPolicy":
+        """08 §7: millisecond overrides, clamped to one minute through 30 days."""
+        return cls(
+            _seconds(environ, "LONORA_STUCK_WORK_NOTIFY_MS", STUCK_WORK_NOTIFY_AFTER),
+            _seconds(environ, "LONORA_STUCK_WORK_EXPIRE_MS", STUCK_WORK_EXPIRE_AFTER),
+        )
 
 
 async def process_stuck_runs(session: AsyncSession, policy: StuckWorkPolicy) -> None:
