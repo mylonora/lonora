@@ -8,7 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Open: #64 = 72 (ab52b080), CI running; it merges when green. Then one combined PR for every remaining row below (Ahmed's second choice). Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
+Merged up to #64 (7.2): main b086ebcc. Open: #65 = every remaining row below as one PR (head c8520548), CI running; it merges when green. If red, bisect and fix on the branch. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
 the step's entry again (`pick.py` does it).
 
 ## Merged into main
