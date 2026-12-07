@@ -8,7 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Done. Every code step through 8.8 and the follow-ups is merged: PRs #37 to #66; #65 is one combined PR for 7.4 to the end, plus two fixes: import boundaries and packaging `lonora_agent.voice`, main `ecd7cd2a`. #65's new `financial` CI job pointed its task fixtures at a database not named `*_test`, so it was red on main; #66 renames it to `lonora_test`, and both `build` and `financial` were green on its head. Nothing in the table below is still unmerged. Left for the owner: production cutover 9.1 to 9.5 (9.3 skipped, v2 starts clean), then 9.6 and 9.7 after cutover.
+Done. Every code step through 8.8, the follow-ups and the design gaps are merged: PRs #37 to #70; #65 is one combined PR for 7.4 to the end, plus two fixes: import boundaries and packaging `lonora_agent.voice`, main `ecd7cd2a`. #65's new `financial` CI job pointed its task fixtures at a database not named `*_test`, so it was red on main; #66 renames it to `lonora_test`, and both `build` and `financial` were green on its head. Nothing in the table below is still unmerged. Left for the owner: production cutover 9.1 to 9.5 (9.3 skipped, v2 starts clean), then 9.6 and 9.7 after cutover.
 
 ## Merged into main
 
@@ -30,25 +30,22 @@ when green. If red, find the breaking commit (bisect locally), fix it on the bra
 Never merge red. 9.3 stays skipped; 9.6 and 9.7 wait for cutover.
 
 
-## Design gaps (Ahmed, Dec 7 20:54 UTC: "the three, without 4")
+## Design gaps (Ahmed, Dec 7 20:54 UTC: "the three, without 4"): all merged
 
-One PR each on `claude/project-thread-9khrqr`, landed with `/tmp/tools/land.py --pr N`
-(waits for build and financial on the head, then merges). Plans, wallet and credit packs are
-dropped for good.
+Plans, wallet and credit packs are dropped for good. Main after the last one: `3eaec69c`.
 
-1. TaskStrip: merged, PR #67 (main `9be1d986`). Tickets carry `origin_thread_id` and
-   `origin_run_id` (migration 0221); the strip sits under the reply of the run that added it.
-2. Find marks the matches inside bubbles: PR #68 (commit `d4b2a459`).
-3. Step folding: local commit `3b16b15b` on top of gap 2. The engine prepends a `steps` block
-   (tool names and ok/failed, no arguments, total attempt time) to the final reply; the app
-   folds it above the bubble (`finished_steps.dart`). Includes the 13 languages' texts.
-4. The rest of the tasks UI package: local commit `ea4e8fce` on top of gap 3. §8d: a trade
-   approval's reason is `AgentWords` (other approval details are server-written arguments and
-   stay plain); §14: the Agents row on Profile leads with the personal agent's face
-   (`LnListTile.leading`); §16.6: `face_flight.dart`, the tapped row's face flies into the
-   header (`FaceFlightSlot`). Not applicable in v2: §7 (no agent discussions), §10 and the
-   companion parts of §16 (no GlassCompanion), §15 beyond task details (none of its sheets
-   exist; short sheets stay on showLnSheet).
+1. TaskStrip: PR #67. Tickets carry `origin_thread_id` and `origin_run_id` (migration 0221);
+   the strip sits under the reply of the run that added it.
+2. Find marks the matches inside bubbles: PR #68.
+3. Step folding: PR #69. The engine prepends a `steps` block (tool names and ok/failed, no
+   arguments, total attempt time) to the final reply; the app folds it above the bubble
+   (`finished_steps.dart`), with the 13 languages' texts and a `steps` plural.
+4. The rest of the tasks UI package: PR #70. §8d: a trade approval's reason is `AgentWords`
+   (other approval details are server-written arguments and stay plain); §14: the Agents row
+   on Profile leads with the personal agent's face (`LnListTile.leading`); §16.6:
+   `face_flight.dart`, the tapped row's face flies into the header (`FaceFlightSlot`). Not
+   applicable in v2: §7 (no agent discussions), §10 and the companion parts of §16 (no
+   GlassCompanion), §15 beyond task details (none of its sheets exist).
 
 ## Not started
 
