@@ -1346,7 +1346,7 @@
     },
     "apps/android/lib/features/tasks/ui/task_strip.dart": {
       "name": "TaskStrip",
-      "description": "A conversation's strip of its open tasks (not shown yet: tickets carry no origin thread)."
+      "description": "The strip under the agent reply that added a task; stripAnchors picks that reply (its run's last, else the conversation's last)."
     },
     "apps/android/lib/features/tasks/ui/face_refresh.dart": {
       "name": "FaceRefresh",

@@ -107,6 +107,10 @@
     "packages/db/migrations/versions/0220_pages.py": {
       "name": "Pages tables",
       "description": "Adds the eight page tables: pages, versions, pictures, grants, reader state, page apps, comments and revision requests."
+    },
+    "packages/db/migrations/versions/0221_ticket_origin.py": {
+      "name": "Ticket origin",
+      "description": "Adds ln_tickets.origin_thread_id and origin_run_id: the conversation and run an agent added a ticket from."
     }
   }
 }

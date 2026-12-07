@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-07T03:04:22Z",
+  "updatedAt": "2026-12-07T21:30:00Z",
   "tasks": [
+    {
+      "title": "Task strip under the agent's reply",
+      "request": "Finish the design gaps: the TaskStrip from the tasks UI package.",
+      "summary": "A ticket an agent adds in a conversation shows as a strip under that agent's reply.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0221_ticket_origin.py",
+          "change": "added",
+          "note": "Origin thread and run on tickets."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "changed",
+          "note": "Saved on create, in ticket_view."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_strip.dart",
+          "change": "changed",
+          "note": "stripAnchors."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "Mounts the strips."
+        }
+      ]
+    },
     {
       "title": "Financial regressions as their own CI job",
       "request": "Follow-up: land the financial CI job from codex/rakazo-wip-financial-workflow.",

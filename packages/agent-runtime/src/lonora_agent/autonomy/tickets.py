@@ -32,7 +32,7 @@ PAGE_SIZE = 50
 _REF = re.compile(rf"^{BOARD_PREFIX}-(\d+)$", re.IGNORECASE)
 _FIELDS = """t.id, t.number, t.title, t.description, t.status, t.priority,
     t.assignee_agent_id, t.created_by_agent_id, t.created_by_user_id, t.completed_at,
-    t.archived_at, t.created_at, t.updated_at, t.version"""
+    t.archived_at, t.created_at, t.updated_at, t.version, t.origin_thread_id, t.origin_run_id"""
 
 
 class Actor(Protocol):
@@ -110,6 +110,8 @@ def ticket_view(row: Any) -> dict[str, Any]:
         "created_at": _at(row.created_at),
         "updated_at": _at(row.updated_at),
         "version": row.version,
+        "origin_thread_id": row.origin_thread_id,
+        "origin_run_id": row.origin_run_id,
     }
 
 
@@ -254,6 +256,8 @@ async def create_ticket(
     description: str = "",
     priority: str | None = None,
     owner_agent_id: str | None = None,
+    origin_thread_id: str | None = None,
+    origin_run_id: str | None = None,
 ) -> Any:
     async with actor.db.sessions.begin() as session:
         if owner_agent_id is not None and not await _assignee(session, actor, owner_agent_id):
@@ -269,11 +273,11 @@ async def create_ticket(
                 text(f"""INSERT INTO ln_tickets AS t (id, owner_id, space_id, board_id, number,
                         title, description, status, priority, assignee_agent_id,
                         created_by_agent_id, created_by_user_id, payload, state, version,
-                        created_at, updated_at)
+                        origin_thread_id, origin_run_id, created_at, updated_at)
                     SELECT :id, b.owner_id, b.space_id, b.id, :number, :title, :description,
                         'todo', :priority, :owner, CAST(:agent AS varchar), :user,
                         CAST(:payload AS json), '{{}}',
-                        1, now(), now()
+                        1, :origin_thread, :origin_run, now(), now()
                     FROM ln_boards b WHERE b.id = :board
                     RETURNING {_FIELDS}"""),
                 {
@@ -286,6 +290,8 @@ async def create_ticket(
                     "owner": owner_agent_id,
                     "agent": actor.agent_id,
                     "user": actor.user_id,
+                    "origin_thread": origin_thread_id,
+                    "origin_run": origin_run_id,
                     # Readable by the v1 ticket repository until the cut-over (12 §14).
                     "payload": json.dumps({"board_id": board, "title": title[:160]}),
                 },
@@ -402,6 +408,8 @@ async def ticket_create(run: ToolRun, args: ToolArgs) -> AgentToolResult:
             description=str(args.get("description") or ""),
             priority=args.get("priority"),
             owner_agent_id=args.get("owner_agent_id"),
+            origin_thread_id=run.thread_id,
+            origin_run_id=run.run_id,
         )
     except TicketError as error:
         return tool_error(error.message)
