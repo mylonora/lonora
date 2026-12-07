@@ -171,6 +171,10 @@
     "tests/check_v2_chat.py": {
       "name": "v2 chat end to end",
       "description": "A message over HTTP under v2 starts a run the Worker host assembles; the scripted model writes memory and replies, each call is charged, and the next turn sees the history."
+    },
+    "tests/check_v2_routines.py": {
+      "name": "v2 routines",
+      "description": "Schedule math, tool guards, one run per occurrence across Workers, coalescing, routine notes, completion, retry, failure pause and the in-chat handover."
     }
   }
 }

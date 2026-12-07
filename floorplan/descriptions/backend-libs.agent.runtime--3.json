@@ -363,6 +363,46 @@
     "packages/agent-runtime/src/lonora_agent/runs/assembly.py": {
       "name": "Run assembly",
       "description": "Builds a claimed v2 run's request: its pinned model, system and turn prompts, thread history, memory, memory and history tools, and the credit meter that charges every model call."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/__init__.py": {
+      "name": "Autonomy",
+      "description": "Routines, watches, check-ins and multi-agent work of the v2 engine."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/schedule.py": {
+      "name": "Routine schedule math",
+      "description": "Timing of a routine and its next wake: cron in the routine's zone, intervals from an anchor, one-shots; missed ticks are never replayed."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/tools.py": {
+      "name": "Routine tool definitions",
+      "description": "schedule_create, schedule_update, schedule_cancel, schedule_list and create_child_routine."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/routines.py": {
+      "name": "Routine tools",
+      "description": "Handlers of the routine tools with their guards: one timing, no duplicate active name, 50 active per agent, end-date rules, prompt edits."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/wake.py": {
+      "name": "Routine wake path",
+      "description": "Fires a due routine once across Workers (compare-and-swap, a nonce per occurrence, coalescing) and the per-Worker timers that arm due routines."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/reconciler.py": {
+      "name": "Routine reconciler",
+      "description": "The leader's pass that ends routines past their end date."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/completion.py": {
+      "name": "Routine run completion",
+      "description": "Deletes a spent one-shot, retries one transient failure, pauses after five same-cause failures, backs off on refused model access."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/run_context.py": {
+      "name": "Routine run context",
+      "description": "The routine note, lateness note and history reach of a routine run's assembly."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/routine_prompt.py": {
+      "name": "Routine prompts",
+      "description": "Routine run instruction, late-run note, watch note and the in-chat handover prompt."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/autonomy_prompt.py": {
+      "name": "Routine tool texts",
+      "description": "Descriptions and messages of the routine tools."
     }
   }
 }

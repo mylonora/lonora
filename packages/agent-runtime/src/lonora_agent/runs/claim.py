@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from lonora_bus.event_store import append_event
 from lonora_bus.signals import SIGNAL_ERRORS, PostgresSignals
@@ -15,10 +16,13 @@ from lonora_contracts.runs import Lease, RunStatus
 from lonora_core.run_state import ACTIVE, assert_transition
 from lonora_db.client import Database
 from sqlalchemy import text
+from sqlalchemy.engine import Row
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..approvals.effects import deny_intended
+from ..prompts.routine_prompt import due_routine_handover_prompt
+from .messages import create_message
 from .service import RUN_FIELDS, RunRecord
 
 log = logging.getLogger(__name__)
@@ -159,16 +163,56 @@ async def _waits_for_chat(session: AsyncSession, run: RunRecord) -> bool:
     )
 
 
-async def _chat_is_busy(session: AsyncSession, run: RunRecord) -> bool:
-    return bool(
-        await session.scalar(
-            text("""SELECT EXISTS (SELECT 1 FROM ln_runs
+async def _busy_chat_run(session: AsyncSession, run: RunRecord) -> Row[Any] | None:
+    return (
+        await session.execute(
+            text("""SELECT id, user_id FROM ln_runs
                 WHERE thread_id = :thread AND agent_id = :agent AND id <> :id
                   AND trigger IN ('user', 'follow_up', 'resume', 'call_end')
-                  AND status IN ('queued', 'leased', 'running', 'waiting_takeover'))"""),
+                  AND status IN ('queued', 'leased', 'running', 'waiting_takeover')
+                ORDER BY created_at DESC LIMIT 1"""),
             dict(thread=run.thread_id, agent=run.agent_id, id=run.id),
         )
+    ).one_or_none()
+
+
+async def _hand_over_routine(session: AsyncSession, run: RunRecord, busy: Row[Any]) -> bool:
+    """An in-chat routine that waited out the chat goes to the working run as steering
+    (08 §3.7). Returns False while it should keep waiting."""
+    routine = (
+        await session.execute(
+            text("""SELECT r.title, (now() - run.created_at) >= make_interval(secs => :wait) AS due
+                FROM ln_routines r JOIN ln_runs run ON run.id = :run WHERE r.id = :id"""),
+            dict(id=run.routine_id, run=run.id, wait=CHAT_WAIT_SECONDS),
+        )
+    ).one_or_none()
+    if routine is None or not routine.due:
+        return False
+    message_id = await create_message(
+        session,
+        thread_id=run.thread_id,
+        agent_id=run.agent_id,
+        role="system",
+        blocks=[{"kind": "text", "text": due_routine_handover_prompt(routine.title, run.prompt)}],
+        client_nonce=f"routine-handover:{run.id}",
+        automated=True,
     )
+    await session.execute(
+        text("""INSERT INTO ln_steering (id, space_id, run_id, agent_id, user_id, message_id,
+                origin_trigger, consumed)
+            VALUES (:id, :space, :busy, :agent, :user_id, :message, 'routine', false)
+            ON CONFLICT (message_id, agent_id) DO NOTHING"""),
+        dict(
+            id=new_id(),
+            space=run.space_id,
+            busy=busy.id,
+            agent=run.agent_id,
+            user_id=busy.user_id,
+            message=message_id,
+        ),
+    )
+    await cancel_run_locked(session, run=run, reason="handed_over")
+    return True
 
 
 async def claim_run(db: Database, run_id: str, worker_id: str) -> Claim | None:
@@ -181,11 +225,14 @@ async def claim_run(db: Database, run_id: str, worker_id: str) -> Claim | None:
         if not await _can_start(session, run):
             await cancel_run_locked(session, run=run, reason="run_access_revoked")
             return None
-        if (
-            run.status == "queued"
-            and await _waits_for_chat(session, run)
-            and await _chat_is_busy(session, run)
-        ):
+        busy = (
+            await _busy_chat_run(session, run)
+            if run.status == "queued" and await _waits_for_chat(session, run)
+            else None
+        )
+        if busy is not None:
+            if run.trigger == "routine" and await _hand_over_routine(session, run, busy):
+                return None
             await session.execute(
                 text("""UPDATE ln_runs SET wake_at = now() + make_interval(secs => :delay)
                         WHERE id = :id AND status = 'queued' AND (wake_at IS NULL OR wake_at <= now())"""),
