@@ -54,6 +54,8 @@ the originals of what main already has; skip them.
 | Android Tasks tab and Market desk | `a1848c02` |
 | Workspace start fix (PR #51 open) | `bae56087` |
 | Chat design: helper card, New messages divider, find in the conversation | `87543515` |
+| Page kit Arabic words (follow-up) | `c9acbae2` |
+| CI job `financial` from the archived draft (follow-up; lands after 7.4, whose `computer` job sits above it in ci.yml) | `a5c4cb9d` |
 
 ## Not started
 
@@ -64,10 +66,12 @@ the originals of what main already has; skip them.
   (AGENTS.md), they stay out.
 - The Arabic text sweep to فصحى across Android strings (list every changed string).
 - Removing leftover v1 Android screens; flipping `LONORA_EVENTS_PROTOCOL` to 2.
-- Phase 9 code steps (9.1–9.5 cutover on live installations stays with the owner;
-  9.6/9.7 after cutover). Follow-ups: workspace_start_program 400, Arabic strings for the
-  page kit, the rest of pages.py, the financial CI job from
-  `codex/rakazo-wip-financial-workflow`.
+- Phase 9: 9.1–9.5 are the cutover on live installations (owner); 9.6/9.7 come after it,
+  as do removing v1 Android screens and making `LONORA_EVENTS_PROTOCOL` default to 2 (an APK
+  on protocol 2 needs a v2 engine). The فصحى sweep found no colloquial Android strings.
+  Follow-ups done: workspace start (#51), page kit Arabic, financial CI job. "The rest of
+  pages.py": every route of 09 §9.4.7 is there; `app_url` stays null (Lonora uses home-screen
+  shortcuts, not app subdomains).
 
 ## Decisions and deviations
 
