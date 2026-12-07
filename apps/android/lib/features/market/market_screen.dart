@@ -11,7 +11,6 @@
 // sheet (lib/features/trading/trade_flows.dart, trade_sheets.dart); nothing on this screen calls
 // `/trading/execute` by itself. Paper (simulation) and broker accounts are labelled.
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -20,6 +19,7 @@ import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../avatar/avatar.dart';
 import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
 import '../../core/models/models.dart';
@@ -41,7 +41,9 @@ import '../trading/trade_text.dart';
 import '../trading/trade_widgets.dart';
 import '../trading/trades_data.dart';
 import 'market_data.dart';
+import 'market_desk.dart';
 import 'market_kit.dart';
+import 'market_redesign.dart';
 import 'market_widgets.dart';
 import 'symbol_sheet.dart';
 import 'watch_sheet.dart';
@@ -105,8 +107,9 @@ class _MarketScreenState extends State<MarketScreen>
   /// Parts an event made stale; read when the tab is in front again.
   final Set<MarketPart> _stale = {};
 
-  final _watchesKey = GlobalKey();
-  final _calendarKey = GlobalKey();
+  /// Orders, opportunities, watches and the calendar share one card; its shortcuts turn it.
+  final _desk = MarketDeskController();
+  final _deskKey = GlobalKey();
 
   @override
   void initState() {
@@ -137,6 +140,7 @@ class _MarketScreenState extends State<MarketScreen>
 
   @override
   void dispose() {
+    _desk.dispose();
     WidgetsBinding.instance.removeObserver(this);
     OrderDesk.instance.removeListener(_onDesk);
     _ticker?.removeListener(_scheduleFlush);
@@ -774,6 +778,12 @@ class _MarketScreenState extends State<MarketScreen>
     }
   }
 
+  /// A shortcut to one of the desk's pages: the page turns as the screen scrolls to it.
+  void _turnDesk(int page) {
+    _reveal(_deskKey);
+    _desk.show(page);
+  }
+
   void _reveal(GlobalKey key) {
     final target = key.currentContext;
     if (target == null) return;
@@ -844,7 +854,7 @@ class _MarketScreenState extends State<MarketScreen>
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.only(bottom: bottom),
         children: [
-          LargeTitleHeader(title: context.t('android_market')),
+          SizedBox(height: MediaQuery.paddingOf(context).top),
           const SizedBox(height: 64),
           ExploreSkeleton(
             semanticLabel: context.t('sh_loading'),
@@ -857,7 +867,7 @@ class _MarketScreenState extends State<MarketScreen>
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(bottom: bottom),
         children: [
-          LargeTitleHeader(title: context.t('android_market')),
+          SizedBox(height: MediaQuery.paddingOf(context).top),
           const SizedBox(height: 80),
           LoadFailure(
             error: _fatal!,
@@ -869,10 +879,14 @@ class _MarketScreenState extends State<MarketScreen>
         ],
       );
     } else {
-      body = ListView(
+      // Built whole, not lazily: the links turn the desk and scroll to it wherever it sits.
+      body = SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(bottom: bottom),
-        children: _content(context, agents),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _content(context, agents),
+        ),
       );
     }
     return ColoredBox(
@@ -893,59 +907,24 @@ class _MarketScreenState extends State<MarketScreen>
     final snapshot = _snapshot;
     String agentName(String? id) => id == null ? '' : (agents[id]?.name ?? '');
 
-    final title = context.t('android_market');
-    // The selector takes the width the title leaves: the header's own width less the gutters,
-    // the title and a gap.
-    final painter = TextPainter(
-      text: TextSpan(text: title, style: ln.text.display),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final titleWidth = painter.width;
-    painter.dispose();
-    final header = LayoutBuilder(
-      builder: (context, constraints) => LargeTitleHeader(
-        title: title,
-        trailing: connection == null
-            ? null
-            : LnTappable(
+    // No title (the bar names the section): the account chip leads.
+    final header = Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        LnSpace.pageGutter,
+        MediaQuery.paddingOf(context).top + 10,
+        LnSpace.pageGutter,
+        0,
+      ),
+      child: Row(
+        children: [
+          if (connection != null)
+            Flexible(
+              child: MarketAccountChip(
+                label: _accountLabel(connection),
                 onTap: _pickAccount,
-                haptic: true,
-                semanticLabel:
-                    '${context.t('mk_accountMenu')}: ${_accountLabel(connection)}',
-                excludeChildSemantics: true,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: math.max(
-                      0,
-                      constraints.maxWidth -
-                          2 * LnSpace.pageGutter -
-                          titleWidth -
-                          LnSpace.md,
-                    ),
-                    minHeight: 48,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _accountLabel(connection),
-                          textDirection: readingDirection(
-                            _accountLabel(connection),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ln.text.body.copyWith(color: c.fg),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(FIcons.chevronDown, size: 18, color: c.fgMuted),
-                    ],
-                  ),
-                ),
               ),
+            ),
+        ],
       ),
     );
 
@@ -989,88 +968,76 @@ class _MarketScreenState extends State<MarketScreen>
       ),
     );
 
-    final accountTile = connection == null
-        ? ExploreTile.wide(
-            label: _connectionsError != null
-                ? (errorMessage(context, _connectionsError!) ??
-                      context.t('marketDataUnavailable'))
-                : context.t('mk_linkAccount'),
-            leading: const Icon(FIcons.link),
-            color: c.selection,
-            onTap: () => context.push(Routes.integrations),
-          )
-        : AccountTile(
-            label: _accountLabel(connection),
-            simulation: connection.isSimulation,
-            snapshot: snapshot,
-            error: snapshot == null && _snapshotError != null
-                ? (errorMessage(context, _snapshotError!) ??
-                      context.t('marketDataUnavailable'))
-                : null,
-            onTap: _pickAccount,
-          );
-
-    const gap = SizedBox(width: LnSpace.tileGap);
-    final strip = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    final strip = Padding(
       padding: const EdgeInsetsDirectional.symmetric(
         horizontal: LnSpace.pageGutter,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              accountTile,
-              gap,
-              LinkTile(
-                label: context.t('charts'),
-                icon: FIcons.chartCandlestick,
-                color: c.brand,
-                onTap: () => context.push(Routes.charts()),
+          if (connection == null)
+            ExploreTile.wide(
+              label: _connectionsError != null
+                  ? (errorMessage(context, _connectionsError!) ??
+                        context.t('marketDataUnavailable'))
+                  : context.t('mk_linkAccount'),
+              leading: const Icon(FIcons.link),
+              color: c.selection,
+              onTap: () => context.push(Routes.integrations),
+            )
+          else
+            MarketHeroCard(
+              label: _accountLabel(connection),
+              simulation: connection.isSimulation,
+              snapshot: snapshot,
+              error: snapshot == null && _snapshotError != null
+                  ? (errorMessage(context, _snapshotError!) ??
+                        context.t('marketDataUnavailable'))
+                  : null,
+              onTap: _pickAccount,
+            ),
+          const SizedBox(height: LnSpace.tileGap),
+          MarketLinkRow(
+            links: [
+              (
+                context.t('charts'),
+                FIcons.chartCandlestick,
+                c.brand,
+                () => context.push(Routes.charts()),
               ),
-              gap,
-              LinkTile(
-                label: context.t('mk_watches'),
-                icon: FIcons.eye,
-                color: c.attention,
-                onTap: () => _reveal(_watchesKey),
+              (
+                context.t('mk_watches'),
+                FIcons.eye,
+                c.attention,
+                () => _turnDesk(2),
               ),
-              gap,
-              LinkTile(
-                label: context.t('mk_calendar'),
-                icon: FIcons.calendarDays,
-                color: c.warning,
-                onTap: () => _reveal(_calendarKey),
+              (
+                context.t('mk_calendar'),
+                FIcons.calendarDays,
+                c.warning,
+                () => _turnDesk(3),
               ),
             ],
           ),
           if (account != null) ...[
-            const SizedBox(height: LnSpace.tileGap),
-            Row(
-              children: [
-                if (_symbols.isEmpty)
-                  ExploreTile(
-                    label: context.t('mk_noSymbols'),
-                    leading: const Icon(FIcons.search),
-                    color: ln.opaque(c.fill2),
-                    foreground: c.fg,
-                    width: LnSize.wideTileWidth,
-                    labelStyle: ln.text.caption.copyWith(color: c.fg),
-                    onTap: _search,
-                  )
-                else
-                  for (final s in _symbols) ...[
-                    SymbolTile(
-                      symbol: s,
-                      quote: _quotes[s],
-                      change: _changes[s],
-                      onTap: () => _openSymbol(s),
-                    ),
-                    gap,
-                  ],
-              ],
-            ),
+            const SizedBox(height: LnSpace.md),
+            SectionHeader(title: context.t('mk_followed')),
+            const SizedBox(height: LnSpace.xs),
+            if (_symbols.isEmpty)
+              ExploreTile.wide(
+                label: context.t('mk_noSymbols'),
+                leading: const Icon(FIcons.search),
+                color: ln.opaque(c.fill2),
+                foreground: c.fg,
+                onTap: _search,
+              )
+            else
+              MarketWatchGrid(
+                symbols: _symbols,
+                quotes: _quotes,
+                changes: _changes,
+                onOpen: _openSymbol,
+              ),
           ],
         ],
       ),
@@ -1184,124 +1151,130 @@ class _MarketScreenState extends State<MarketScreen>
           ]),
         );
       }
-      if (snapshot.orders.isNotEmpty) {
-        children
-          ..add(section(context.t('mk_pendingOrders')))
-          ..add(
-            cards([
-              for (final o in snapshot.orders)
-                RecommendationCard(
-                  leading: CardIcon(
-                    FIcons.clock,
-                    color: o.isSell ? c.negative : c.positive,
-                  ),
-                  title:
-                      '${ltr(o.symbol)} · ${tradeActionText(l10n.lang)[o.side] ?? context.t(o.isSell ? 'mk_sell' : 'mk_buy')} ${ltr(o.volume)}',
-                  subtitle: [
-                    '${context.t('orderPrice')} ${ltr(marketNumber(o.price))}',
-                    ?outcomeLine(
-                      trade == null
-                          ? null
-                          : heldKey('cancel_order', trade.id, o.id),
-                    ),
-                  ].join(dotSeparator),
-                  onTap: () => _orderMenu(o),
-                ),
-            ]),
-          );
-      }
       children.add(
         Footnote(context.t('tr_confirmNote'), icon: FIcons.shieldCheck),
       );
     }
 
-    // Opportunities that still stand.
+    // The desk: pending orders, live opportunities, watches and the calendar, one page at a
+    // time.
+    final orders = snapshot?.orders ?? const <MarketOrder>[];
     final opportunities = [
       for (final o in _opportunities)
         if (o.live) o,
     ];
-    if (opportunities.isNotEmpty) {
-      children
-        ..add(section(context.t('mk_opportunities')))
-        ..add(
-          cards([
-            for (final o in opportunities)
-              RecommendationCard(
-                leading: CardIcon(
-                  FIcons.sparkles,
-                  color: o.status == 'confirmed' ? c.positive : c.brand,
-                ),
-                title: '${ltr(o.symbol)} · ${ltr(o.timeframe)}',
-                subtitle: [
-                  context.t('mk_opp_${o.status}'),
-                  if (agentName(o.agentId).isNotEmpty)
-                    isolate(agentName(o.agentId)),
-                ].join(dotSeparator),
-                onTap: o.threadId == null
-                    ? null
-                    : () => _openThread(o.threadId),
-              ),
-          ]),
-        );
-    }
-
-    // Watches (the owner's brake: pause, resume, cancel).
     final watches = [
       for (final w in _watches)
         if (!w.ended) w,
     ];
-    children.add(section(context.t('mk_watches'), key: _watchesKey));
-    if (watches.isEmpty) {
-      children.add(Footnote(context.t('nothingKnown'), underHeader: true));
-    } else {
-      final now = DateTime.now();
-      children.add(
-        cards([
-          for (final w in watches)
-            RecommendationCard(
-              leading: CardIcon(
-                w.paused ? FIcons.pause : FIcons.eye,
-                color: w.paused ? c.fgMuted : c.attention,
-              ),
-              title: watchCondition(w.summary, l10n.lang),
-              subtitle: [
-                if (agentName(w.agentId).isNotEmpty)
-                  isolate(agentName(w.agentId)),
-                if (w.paused) context.t('live_paused'),
-                watchUntil(w.summary, l10n.lang, now),
-              ].join(dotSeparator),
-              onTap: () => _watchMenu(w),
-            ),
-        ]),
-      );
-    }
-
-    // Economic calendar.
     final upcoming = _upcoming();
     final more = (_calendar?.length ?? 0) > upcoming.length;
+    final now = DateTime.now();
+    Widget face(String? id) => id == null
+        ? const SizedBox.shrink()
+        : LonoraAvatar(agentId: id, size: 18, animate: false);
+    final empty = Footnote(context.t('nothingKnown'));
     children.add(
-      section(
-        context.t('mk_calendar'),
-        key: _calendarKey,
-        onTap: more ? _showCalendar : null,
+      Padding(
+        key: _deskKey,
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          LnSpace.pageGutter,
+          27,
+          LnSpace.pageGutter,
+          0,
+        ),
+        child: MarketDesk(
+          controller: _desk,
+          pages: [
+            MarketDeskPage(
+              label: context.t('mk_deskOrders'),
+              count: orders.length,
+              child: orders.isEmpty
+                  ? empty
+                  : Column(
+                      children: [
+                        for (final (i, o) in orders.indexed)
+                          DeskOrderRow(
+                            first: i == 0,
+                            order: o,
+                            kind:
+                                tradeActionText(l10n.lang)[o.side] ??
+                                context.t(o.isSell ? 'mk_sell' : 'mk_buy'),
+                            away: awayPercent(o.price, _quotes[o.symbol]),
+                            outcome: outcomeLine(
+                              trade == null
+                                  ? null
+                                  : heldKey('cancel_order', trade.id, o.id),
+                            ),
+                            onTap: () => _orderMenu(o),
+                          ),
+                      ],
+                    ),
+            ),
+            MarketDeskPage(
+              label: context.t('mk_deskOpportunities'),
+              count: opportunities.length,
+              child: opportunities.isEmpty
+                  ? empty
+                  : DeskOpportunityGrid(
+                      tiles: [
+                        for (final o in opportunities)
+                          DeskOpportunityTile(
+                            opportunity: o,
+                            status: context.t('mk_opp_${o.status}'),
+                            agentFace: face(o.agentId),
+                            agentName: agentName(o.agentId),
+                            onTap: o.threadId == null
+                                ? null
+                                : () => _openThread(o.threadId),
+                          ),
+                      ],
+                    ),
+            ),
+            MarketDeskPage(
+              label: context.t('mk_deskWatches'),
+              count: watches.length,
+              child: watches.isEmpty
+                  ? empty
+                  : Column(
+                      children: [
+                        for (final (i, w) in watches.indexed)
+                          DeskWatchRow(
+                            first: i == 0,
+                            condition: watchCondition(w.summary, l10n.lang),
+                            paused: w.paused,
+                            until: watchUntil(w.summary, l10n.lang, now),
+                            away: awayPercent(
+                              w.summary['level'] as String?,
+                              _quotes[w.summary['symbol']],
+                            ),
+                            agentFace: face(w.agentId),
+                            agentName: agentName(w.agentId),
+                            onTap: () => _watchMenu(w),
+                          ),
+                      ],
+                    ),
+            ),
+            MarketDeskPage(
+              label: context.t('mk_deskCalendar'),
+              child: _calendarError != null && _calendar == null
+                  ? Footnote(
+                      errorMessage(context, _calendarError!) ??
+                          context.t('marketDataUnavailable'),
+                      icon: FIcons.triangleAlert,
+                    )
+                  : upcoming.isEmpty
+                  ? Footnote(context.t('mk_calendarEmpty'))
+                  : DeskCalendar(
+                      events: upcoming,
+                      timeOf: _eventTime,
+                      onShowAll: more ? _showCalendar : null,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
-    if (_calendarError != null && _calendar == null) {
-      children.add(
-        Footnote(
-          errorMessage(context, _calendarError!) ??
-              context.t('marketDataUnavailable'),
-          icon: FIcons.triangleAlert,
-          underHeader: true,
-        ),
-      );
-    } else if (upcoming.isEmpty) {
-      children.add(Footnote(context.t('mk_calendarEmpty'), underHeader: true));
-    } else {
-      children.addAll([
-        for (final e in upcoming) CalendarRow(event: e, time: _eventTime(e)),
-      ]);
-    }
 
     // Order log (read-only).
     if (_journal.isNotEmpty) {

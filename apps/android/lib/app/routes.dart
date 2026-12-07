@@ -5,11 +5,11 @@ abstract final class Routes {
   static const connect = '/connect';
   static const server = '/server';
 
-  // Tab branches (floating tab bar): Chats · Market · Me, plus the Attention circle.
+  // Tab branches (floating tab bar): Chats · Tasks · Market, plus the profile circle (Me).
   static const chats = '/chats';
+  static const tasksTab = '/my-tasks';
   static const market = '/market';
   static const me = '/me';
-  static const attention = '/attention';
 
   static String thread(String id, {int? around}) =>
       around == null ? '$chats/thread/$id' : '$chats/thread/$id?around=$around';

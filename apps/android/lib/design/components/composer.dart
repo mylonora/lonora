@@ -353,13 +353,42 @@ class _ComposerState extends State<Composer> {
         child: pill,
       );
     }
-    if (widget.replyBar == null) return pill;
+    // The reply bar rises in above the pill and drops out, instead of appearing.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        widget.replyBar!,
-        const SizedBox(height: Composer.replyGap),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          reverseDuration: const Duration(milliseconds: 160),
+          switchInCurve: LnMotion.emphasized,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, a) => FadeTransition(
+            opacity: a,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 0.25),
+                end: Offset.zero,
+              ).animate(a),
+              child: ScaleTransition(
+                scale: Tween(begin: 0.98, end: 1.0).animate(a),
+                alignment: Alignment.bottomCenter,
+                child: child,
+              ),
+            ),
+          ),
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.bottomCenter,
+            children: [...previous, ?current],
+          ),
+          child: widget.replyBar == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  key: widget.replyBar!.key ?? const ValueKey('reply'),
+                  padding: const EdgeInsets.only(bottom: Composer.replyGap),
+                  child: widget.replyBar,
+                ),
+        ),
         pill,
       ],
     );

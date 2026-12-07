@@ -1,20 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
 
 import '../design/design.dart';
 import '../features/chats/chat_drawer.dart';
 import '../features/chats/chats_home.dart';
 import '../features/chats/chats_strings.dart';
+import '../features/me/me_data.dart';
+import '../features/me/me_screen.dart' show OwnerInitialAvatar;
+import '../features/tasks/ui/tasks_cache.dart';
+import '../features/tasks/ui/tasks_ui_strings.dart';
 import '../l10n/l10n.dart';
 import '../state/actions/base.dart';
 import '../state/app_state.dart';
+import 'open_chat.dart';
 import 'routes.dart';
 
-/// The tab shell: content behind the floating translucent tab bar (Chats · Market · Me) with the
-/// separate circle — in Lonora the "needs your attention" destination, carrying a dot while
-/// something unseen waits.
+/// The tab shell: content behind the floating translucent tab bar (Chats · Tasks · Market) with
+/// the separate circle, the owner's profile (the Me page). A swipe moves between the four.
 ///
 /// The bar hides while the keyboard is open (the composer then sits on the keyboard).
 ///
@@ -38,11 +43,19 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  static const _attentionBranch = 3;
+  static const _profileBranch = 3;
 
   final _drawer = LnDrawerController();
 
   StatefulNavigationShell get shell => widget.shell;
+
+  @override
+  void initState() {
+    super.initState();
+    registerTasksUiStrings();
+    TasksCache.instance.follow();
+    unawaited(TasksCache.instance.refresh());
+  }
 
   @override
   void didUpdateWidget(HomeShell old) {
@@ -66,9 +79,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final ln = context.ln;
     final unread = context.select((AppState s) => s.shell.unreadTotal);
-    final attentionDot = context.select(
-      (AppState s) => s.shell.attentionUnseen > 0,
-    );
+    final owner = context.select((AppState s) => s.session.owner);
     final drawerMode = context.select(
       (AppState s) => s.prefs.homeMode == HomeMode.lastChat,
     );
@@ -110,33 +121,49 @@ class _HomeShellState extends State<HomeShell> {
                 offset: keyboard ? const Offset(0, 1.4) : Offset.zero,
                 duration: LnMotion.medium,
                 curve: LnMotion.emphasized,
-                child: FloatingTabBar(
-                  selectedIndex: index == _attentionBranch ? -1 : index,
-                  onSelect: (i) => _go(i),
-                  items: [
-                    LnTabItem(
-                      icon: const LnGlyph(LnGlyphs.chats),
-                      selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
-                      label: context.t('sh_chats'),
-                      badgeCount: unread > 0 ? unread : null,
-                    ),
-                    LnTabItem(
-                      icon: const LnGlyph(LnGlyphs.market),
-                      selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
-                      label: context.t('android_market'),
-                    ),
-                    LnTabItem(
-                      icon: const LnGlyph(LnGlyphs.me),
-                      selectedIcon: const LnGlyph(LnGlyphs.meFilled),
-                      label: context.t('android_me'),
-                    ),
-                  ],
-                  actionIcon: const LnGlyph(LnGlyphs.attention),
-                  actionSelectedIcon: const LnGlyph(LnGlyphs.attentionFilled),
-                  actionLabel: context.t('android_attention'),
-                  actionDot: attentionDot,
-                  actionSelected: index == _attentionBranch,
-                  onAction: () => _go(_attentionBranch),
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([
+                    TasksCache.instance,
+                    OpenChat.instance,
+                  ]),
+                  builder: (context, _) {
+                    final tasks = TasksCache.instance.badgeCountFor(
+                      _taskScope(context),
+                    );
+                    return FloatingTabBar(
+                      selectedIndex: index == _profileBranch ? -1 : index,
+                      onSelect: (i) => _go(i),
+                      track: TabTrack.main,
+                      items: [
+                        LnTabItem(
+                          icon: const LnGlyph(LnGlyphs.chats),
+                          selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
+                          label: context.t('sh_chats'),
+                          badgeCount: unread > 0 ? unread : null,
+                        ),
+                        LnTabItem(
+                          icon: const Icon(FIcons.listTodo),
+                          selectedIcon: const Icon(FIcons.listTodo),
+                          label: context.t('tku_tab'),
+                          badgeCount: tasks > 0 ? tasks : null,
+                        ),
+                        LnTabItem(
+                          icon: const LnGlyph(LnGlyphs.market),
+                          selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
+                          label: context.t('android_market'),
+                        ),
+                      ],
+                      actionIcon: OwnerInitialAvatar(
+                        name: owner == null
+                            ? ''
+                            : ownerDisplayName(null, owner),
+                        size: 40,
+                      ),
+                      actionLabel: context.t('android_profile'),
+                      actionSelected: index == _profileBranch,
+                      onAction: () => _go(_profileBranch),
+                    );
+                  },
                 ),
               ),
             ),
@@ -166,6 +193,17 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
+  }
+
+  /// The Tasks tab's scope: an open chat with an agent other than the main one (the first in
+  /// the owner's order) shows only that agent's tasks; anything else shows everyone's.
+  String? _taskScope(BuildContext context) {
+    final shell = context.read().shell;
+    final open = OpenChat.instance.value;
+    final main = shell.orderedAgents.firstOrNull?.id;
+    return open == null || open == main || !shell.agents.containsKey(open)
+        ? null
+        : open;
   }
 
   void _go(int branch) =>

@@ -14,6 +14,7 @@ import '../../core/models/models.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
+import '../tasks/ui/tasks_cache.dart';
 import 'chat_rows.dart';
 import 'chat_text.dart';
 
@@ -27,8 +28,9 @@ LonoraAvatarMember _member(Agent agent) => LonoraAvatarMember(
   tradesOnItsOwn: agent.tradesOnItsOwn,
 );
 
-/// A row's avatar in the 44 dp slot: the agent's own avatar (animated only while it works, as
-/// long lists keep static posters), or the group's two members side by side (lead first).
+/// A row's avatar in the 44 dp slot: the agent's own avatar, whose face alone shows its state
+/// (sleeping while paused, reviewing while it waits on the owner, working; animated only then,
+/// as long lists keep static posters), or the group's two members side by side (lead first).
 class ChatRowAvatar extends StatelessWidget {
   const ChatRowAvatar({
     super.key,
@@ -48,14 +50,24 @@ class ChatRowAvatar extends StatelessWidget {
     final agent = row.agent;
     final Widget avatar;
     if (agent != null) {
+      // Waits on the owner: a question or approval in its thread, or one of its tasks waiting.
+      final needsOwner =
+          rowNeedsYou(row) ||
+          TasksCache.instance.value.any(
+            (t) => t.agentId == agent.id && t.status == 'waiting',
+          );
       avatar = LonoraAvatar(
         agentId: agent.id,
         face: agent.avatar,
         color: agent.color,
         tradesOnItsOwn: agent.tradesOnItsOwn,
-        state: working ? LonoraAvatarState.working : LonoraAvatarState.idle,
+        state: row.paused
+            ? LonoraAvatarState.sleeping
+            : working || needsOwner
+            ? avatarStateFor(working: working, waiting: needsOwner)
+            : LonoraAvatarState.idle,
         size: size,
-        animate: working,
+        animate: working || needsOwner,
       );
     } else {
       final members = groupMembers(row.group, agents).map(_member).toList();
@@ -74,43 +86,9 @@ class ChatRowAvatar extends StatelessWidget {
     }
     return SizedBox.square(
       dimension: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          avatar,
-          if (row.paused)
-            PositionedDirectional(
-              end: -3,
-              bottom: -3,
-              child: _PausedMark(label: context.t('sh_paused')),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The paused agent's mark on its avatar (the Expo row's «متوقف» badge, kept on the avatar because
-/// [ChatListRow] has no badge slot).
-class _PausedMark extends StatelessWidget {
-  const _PausedMark({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ln.colors;
-    return Semantics(
-      label: label,
-      child: Container(
-        width: 18,
-        height: 18,
-        decoration: BoxDecoration(
-          color: c.surface,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.border),
-        ),
-        child: Icon(FIcons.pause, size: 10, color: c.fgMuted),
+      child: Semantics(
+        label: row.paused ? context.t('sh_paused') : null,
+        child: Center(child: avatar),
       ),
     );
   }

@@ -19,6 +19,7 @@ import '../features/settings/running/running_strings.dart';
 import '../features/settings/settings_core_strings.dart';
 import '../features/skills/skills_strings.dart';
 import '../features/tasks/tasks_strings.dart';
+import '../features/tasks/ui/tasks_ui_strings.dart';
 import '../features/voice/voice_strings.dart';
 import '../l10n/l10n.dart';
 import '../platform/platform_strings.dart';
@@ -27,8 +28,7 @@ import '../platform/updates/update_strings.dart';
 /// Android-only shell labels (tab destinations). Everything else uses Lonora's own catalog.
 void registerAppStrings() => L10n.instance.register({
   'android_market': ['السوق', 'Market'],
-  'android_me': ['أنا', 'Me'],
-  'android_attention': ['يحتاج انتباهك', 'Needs your attention'],
+  'android_profile': ['الملف الشخصي', 'Profile'],
 });
 
 /// Every feature's Android-only labels, registered once at startup. Screens also register their own
@@ -51,6 +51,7 @@ void registerAllStrings() {
   registerSkillsStrings(l10n);
   registerRoutinesStrings(l10n);
   registerTasksStrings(l10n);
+  registerTasksUiStrings(l10n);
   registerAttentionStrings(l10n);
   registerMarketStrings(l10n);
   registerChartsStrings(l10n);

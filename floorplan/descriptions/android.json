@@ -13,8 +13,8 @@
       "description": "Content shared into Lonora from another app (\"Send to Lonora\")."
     },
     "apps/android/lib/app/home_shell.dart": {
-      "name": "Home shell",
-      "description": "The tab shell."
+      "name": "HomeShell",
+      "description": "The tab shell: chats, tasks, market and the profile."
     },
     "apps/android/lib/app/router.dart": {
       "name": "Router",
@@ -157,8 +157,8 @@
       "description": "Section title with a trailing chevron (\"Recommendation ›\"), 16/500 muted."
     },
     "apps/android/lib/design/components/floating_tab_bar.dart": {
-      "name": "Floating tab bar",
-      "description": "One destination of the [FloatingTabBar]."
+      "name": "FloatingTabBar",
+      "description": "The floating tab bar: chats, tasks and market, with the profile circle."
     },
     "apps/android/lib/design/components/glyphs.dart": {
       "name": "Glyphs",
@@ -319,10 +319,6 @@
     "apps/android/lib/features/attention/attention_actions.dart": {
       "name": "Attention actions",
       "description": "«يحتاج انتباهك» reads and the seen mark."
-    },
-    "apps/android/lib/features/attention/attention_screen.dart": {
-      "name": "Attention screen",
-      "description": "«يحتاج انتباهك» — the Attention circle's destination."
     },
     "apps/android/lib/features/attention/attention_strings.dart": {
       "name": "Attention strings",
@@ -1307,6 +1303,82 @@
     "apps/android/test/features/voice/call_request_card_test.dart": {
       "name": "Call request card tests",
       "description": "Goldens for ringing, missed, declined and answered calls, and Decline posting to the server."
+    },
+    "apps/android/lib/features/tasks/ui/tasks_tab_screen.dart": {
+      "name": "TasksTabScreen",
+      "description": "The Tasks tab: today and all tasks, the composer that adds one, and the voice entry."
+    },
+    "apps/android/lib/features/tasks/ui/tasks_cache.dart": {
+      "name": "TasksCache",
+      "description": "The tasks list kept for the tab and the bar's badge; re-read on the 'tickets' change signal and on reconnect."
+    },
+    "apps/android/lib/features/tasks/ui/task_row.dart": {
+      "name": "TaskRow",
+      "description": "One task in the list: status ring, title, state word and the agent's next step."
+    },
+    "apps/android/lib/features/tasks/ui/task_page.dart": {
+      "name": "TaskPage",
+      "description": "A task's own page: timeline, steps and results."
+    },
+    "apps/android/lib/features/tasks/ui/task_page_route.dart": {
+      "name": "TaskPageRoute",
+      "description": "The route that opens a task's page from its row."
+    },
+    "apps/android/lib/features/tasks/ui/task_details_sheet.dart": {
+      "name": "TaskDetailsSheet",
+      "description": "A task's details in a sheet."
+    },
+    "apps/android/lib/features/tasks/ui/task_extras.dart": {
+      "name": "Task extras",
+      "description": "The timeline and other parts of a task's page."
+    },
+    "apps/android/lib/features/tasks/ui/task_results.dart": {
+      "name": "TaskResults",
+      "description": "The files and links a task produced."
+    },
+    "apps/android/lib/features/tasks/ui/task_motion.dart": {
+      "name": "Task motion",
+      "description": "The tasks tab's motion values."
+    },
+    "apps/android/lib/features/tasks/ui/task_skeleton.dart": {
+      "name": "TaskSkeleton",
+      "description": "The tasks list while it loads."
+    },
+    "apps/android/lib/features/tasks/ui/task_strip.dart": {
+      "name": "TaskStrip",
+      "description": "A conversation's strip of its open tasks (not shown yet: tickets carry no origin thread)."
+    },
+    "apps/android/lib/features/tasks/ui/face_refresh.dart": {
+      "name": "FaceRefresh",
+      "description": "Pull to refresh with the agent's face."
+    },
+    "apps/android/lib/features/tasks/ui/tasks_ui_strings.dart": {
+      "name": "Tasks tab strings",
+      "description": "Labels of the Tasks tab (tku_*)."
+    },
+    "apps/android/lib/app/tab_slide.dart": {
+      "name": "TabSlideStack",
+      "description": "The shell's branches side by side, swiped and slid between."
+    },
+    "apps/android/lib/app/open_chat.dart": {
+      "name": "OpenChat",
+      "description": "Which conversation is on screen, for the bar and the tasks badge."
+    },
+    "apps/android/lib/design/components/agent_words.dart": {
+      "name": "AgentWords",
+      "description": "The agent's own words with its mark, in a block or inline."
+    },
+    "apps/android/lib/design/components/snap_sheet.dart": {
+      "name": "SnapSheet",
+      "description": "A sheet that snaps between heights."
+    },
+    "apps/android/lib/features/market/market_desk.dart": {
+      "name": "MarketDesk",
+      "description": "The Market desk: orders, opportunities, watches and calendar as pages of one card."
+    },
+    "apps/android/lib/features/market/market_redesign.dart": {
+      "name": "Market redesign parts",
+      "description": "The account chip, the account card and the link row of the Market tab."
     }
   }
 }

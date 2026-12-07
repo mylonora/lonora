@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -260,60 +261,93 @@ class _SwipeToReply extends StatefulWidget {
 }
 
 class _SwipeToReplyState extends State<_SwipeToReply>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _offset = AnimationController(
     vsync: this,
     upperBound: _SwipeToReply.limit,
-    duration: LnMotion.slow,
+    duration: const Duration(milliseconds: 300),
+  );
+
+  /// The mark's pop as it arms.
+  late final AnimationController _pop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
   );
   bool _armed = false;
+
+  /// Springs back past zero a touch, like the bar's highlight landing.
+  static const _back = Cubic(0.3, 1.25, 0.5, 1);
 
   @override
   void dispose() {
     _offset.dispose();
+    _pop.dispose();
     super.dispose();
   }
 
+  bool get _rtl => Directionality.of(context) == TextDirection.rtl;
+
+  void _start(DragStartDetails _) {
+    _offset.stop();
+    _armed = false;
+  }
+
   void _update(DragUpdateDetails details) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final delta = (details.primaryDelta ?? 0) * (rtl ? -1 : 1);
+    final delta = (details.primaryDelta ?? 0) * (_rtl ? -1 : 1);
     final past = _offset.value >= _SwipeToReply.threshold && delta > 0;
     _offset.value = (_offset.value + (past ? delta * 0.3 : delta)).clamp(
       0,
       _SwipeToReply.limit,
     );
     final armed = _offset.value >= _SwipeToReply.threshold;
-    if (armed && !_armed) HapticFeedback.lightImpact();
-    _armed = armed;
+    if (armed != _armed) {
+      _armed = armed;
+      if (armed) {
+        HapticFeedback.lightImpact();
+        _pop.forward(from: 0);
+      }
+      setState(() {});
+    }
   }
 
   void _release() {
     if (_armed) widget.onReply();
     _armed = false;
-    _offset.animateBack(0, curve: LnMotion.emphasized);
+    _offset.animateBack(0, curve: _back);
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ln.colors;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return GestureDetector(
+    final rtl = _rtl;
+    return RawGestureDetector(
       behavior: HitTestBehavior.translucent,
-      onHorizontalDragUpdate: _update,
-      onHorizontalDragEnd: (_) => _release(),
-      onHorizontalDragCancel: _release,
+      gestures: {
+        _TowardEndDrag: GestureRecognizerFactoryWithHandlers<_TowardEndDrag>(
+          () => _TowardEndDrag(rtl: () => _rtl, debugOwner: this),
+          (r) => r
+            ..onStart = _start
+            ..onUpdate = _update
+            ..onEnd = ((_) => _release())
+            ..onCancel = _release,
+        ),
+      },
       child: AnimatedBuilder(
-        animation: _offset,
+        animation: Listenable.merge([_offset, _pop]),
         child: widget.child,
         builder: (context, child) {
           final x = _offset.value;
           final shown = (x / _SwipeToReply.threshold).clamp(0.0, 1.0);
+          // 1 → 1.18 → 1 as it arms.
+          final pop = 1 + 0.18 * math.sin(_pop.value * math.pi);
           return Stack(
             clipBehavior: Clip.none,
             children: [
               if (x > 0)
                 PositionedDirectional(
-                  start: 0,
+                  // In the middle of the gap the bubble leaves, never under its edge.
+                  start: math.max(4, x / 2 - 16),
                   top: 0,
                   bottom: 0,
                   child: ExcludeSemantics(
@@ -321,11 +355,23 @@ class _SwipeToReplyState extends State<_SwipeToReply>
                       child: Opacity(
                         opacity: shown,
                         child: Transform.scale(
-                          scale: 0.6 + 0.4 * shown,
-                          child: Icon(
-                            LnIcons.reply,
-                            size: 24,
-                            color: c.fgMuted,
+                          scale: (0.6 + 0.4 * shown) * pop,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 140),
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _armed
+                                  ? c.brand
+                                  : c.fg.withValues(alpha: 0.07),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              LnIcons.reply,
+                              size: 17,
+                              color: _armed ? c.onAccent : c.fgMuted,
+                            ),
                           ),
                         ),
                       ),
@@ -341,6 +387,37 @@ class _SwipeToReplyState extends State<_SwipeToReply>
         },
       ),
     );
+  }
+}
+
+/// A horizontal drag that only ever moves toward the end. Toward the start it steps aside at
+/// once, so the tab swipe (or the system back edge) gets the gesture.
+class _TowardEndDrag extends HorizontalDragGestureRecognizer {
+  _TowardEndDrag({required this.rtl, super.debugOwner});
+
+  final bool Function() rtl;
+  double _dx = 0;
+  bool _decided = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _dx = 0;
+    _decided = false;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (!_decided && event is PointerMoveEvent) {
+      _dx += event.delta.dx * (rtl() ? -1 : 1);
+      if (_dx < -2) {
+        _decided = true;
+        resolve(GestureDisposition.rejected);
+        return;
+      }
+      if (_dx > 2) _decided = true;
+    }
+    super.handleEvent(event);
   }
 }
 
