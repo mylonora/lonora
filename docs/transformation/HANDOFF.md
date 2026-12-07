@@ -8,14 +8,14 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Open: PR #51 (workspace start fix, dev `bae56087`), waiting on "build". Main `e8989ea4` is
-green. Next: merge #51, confirm main green, then 5.7 and the table below in order. Each
+Merged #51 (workspace start fix): main `49a8edb7`, its CI pending. Next: when main is green,
+the 5.7 PR (`0cd31703`), then the table below in order. Each
 cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add the step's
 entry again.
 
 ## Merged into main
 
-Everything through step 5.6 (PR #50, main `e8989ea4`): phase 4 from 4.3, phase 5 up to 5.6
+Everything through step 5.6 (PR #50, main `e8989ea4`), then the workspace start fix (PR #51, main `49a8edb7`): phase 4 from 4.3, phase 5 up to 5.6
 (5.5 is out of scope). The first 14 commits on this branch (`b25aedfa` .. `93855d1b`) are
 the originals of what main already has; skip them.
 
@@ -52,7 +52,6 @@ the originals of what main already has; skip them.
 | 8.8 voice on protocol 2 | `3f93eca9` + `0cdfeaff` (cherry-pick together) |
 | Phase 8 UI: the board on v2 | `2a0bc181` |
 | Android Tasks tab and Market desk | `a1848c02` |
-| Workspace start fix (PR #51 open) | `bae56087` |
 | Chat design: helper card, New messages divider, find in the conversation | `87543515` |
 | Page kit Arabic words (follow-up) | `c9acbae2` |
 | CI job `financial` from the archived draft (follow-up; lands after 7.4, whose `computer` job sits above it in ci.yml) | `a5c4cb9d` |
