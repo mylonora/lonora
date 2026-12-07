@@ -143,6 +143,10 @@
     "apps/api/src/lonora_api/routes/voice_calls.py": {
       "name": "Voice call routes",
       "description": "Protocol 2 voice: turn a recording into text, speak text aloud (both charged to the balance), and answer, decline, confirm, release or end an agent's call request."
+    },
+    "apps/api/src/lonora_api/routes/board.py": {
+      "name": "Board routes",
+      "description": "The person's board on v2, behind the app's Tasks tab: list, add, read, change and comment on the space's tickets, with the same functions as the agents' ticket tools. Giving a ticket to an agent wakes it."
     }
   },
   "routes": {
