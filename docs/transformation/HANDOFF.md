@@ -24,6 +24,12 @@ for both builds (reruns a failed job once), merges at the head and waits for mai
 Ahmed's choice (Dec 7): merge each PR as soon as its own build is green; do not wait for
 main's CI between merges, but stop if main's build is red. Still one PR per step.
 
+Ahmed's second choice (Dec 7, 17:34 UTC): after 7.2 (PR #64), land everything left in the
+table as ONE PR, each step still its own commit in table order (`land.py --title ... --body
+/tmp/body_integ.md <all shas>`; the shas are the table's, in order). Run "build" once; merge
+when green. If red, find the breaking commit (bisect locally), fix it on the branch, re-run.
+Never merge red. 9.3 stays skipped; 9.6 and 9.7 wait for cutover.
+
 ## Done, not merged (in this order, one PR each)
 
 | Step | Commits |
