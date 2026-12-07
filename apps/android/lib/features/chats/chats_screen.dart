@@ -159,6 +159,7 @@ class _ChatsScreenState extends State<ChatsScreen>
       outgoing: row.threadId == null ? null : newestOutgoing[row.threadId],
       selecting: selected != null,
       selected: selected?.contains(row.key) ?? false,
+      flyFace: true,
       onTap: () =>
           selected != null ? _toggle(row.key) : openChatRow(context, row),
       menu: () => commands.rowMenu(

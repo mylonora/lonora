@@ -280,6 +280,8 @@ void main() {
           Routes.home('t-fx'),
         );
         expect(lastThreadOf(store.state.session), 't-fx');
+        // The tapped face's flight into the header ends too.
+        await tester.pump(const Duration(seconds: 1));
       });
     }
 

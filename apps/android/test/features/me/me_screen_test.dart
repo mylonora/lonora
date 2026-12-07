@@ -8,12 +8,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart' show FIcons, FTile, FTileGroup;
 import 'package:go_router/go_router.dart';
+import 'package:lonora/avatar/avatar.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/billing/billing_api.dart';
 import 'package:lonora/features/me/me_screen.dart';
 import 'package:lonora/state/app_state.dart';
 
 import '../../design/harness.dart';
+import '../conversation/conversation_harness.dart' show fixtureAgent;
 import '../settings_core/feature_harness.dart';
 
 /// Me inside the floating tab bar, as the home shell shows it.
@@ -73,6 +75,7 @@ void main() {
     String locale = 'ar',
     AppThemeMode theme = AppThemeMode.light,
     List<OutgoingMessage> outbox = const [],
+    ShellState shell = const ShellState(),
   }) async {
     final api = await setUpServices();
     api.on(
@@ -100,13 +103,35 @@ void main() {
         'payments': [],
       },
     );
-    final store = testStore(locale: locale, theme: theme, outbox: outbox);
+    final store = testStore(
+      locale: locale,
+      theme: theme,
+      outbox: outbox,
+      shell: shell,
+    );
     setFeatureViewport(tester);
     router = testRouter(const _MeInShell());
     await tester.pumpWidget(featureApp(store, router));
     await tester.pumpAndSettle();
     return (api, store);
   }
+
+  testWidgets('the Agents row leads with the agent\'s face', (tester) async {
+    final agent = fixtureAgent();
+    await pumpMe(
+      tester,
+      locale: 'en',
+      shell: ShellState(agents: {agent.id: agent}, agentOrder: [agent.id]),
+    );
+    final row = find.ancestor(
+      of: find.text('Agents'),
+      matching: find.byType(FTile),
+    );
+    expect(
+      find.descendant(of: row, matching: find.byType(LonoraAvatar)),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('shows the owner, the balance and subscription, every Lonora '
       'entry and Settings last', (tester) async {

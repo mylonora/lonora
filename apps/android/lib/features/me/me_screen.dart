@@ -9,6 +9,7 @@ import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../avatar/avatar.dart';
 import '../../core/models/models.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
@@ -99,6 +100,7 @@ class _MeScreenState extends State<MeScreen> {
               children: [
                 LnListTile(
                   icon: FIcons.bot,
+                  leading: _AgentsFace(),
                   title: context.t('agents'),
                   onTap: () => open(Routes.agents),
                 ),
@@ -416,6 +418,31 @@ class _BillingCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The Agents row leads with the owner's personal agent's face (26 dp), or the bot icon before
+/// there is one.
+class _AgentsFace extends StatelessWidget {
+  const _AgentsFace();
+
+  @override
+  Widget build(BuildContext context) {
+    final agent = context.select((AppState s) {
+      final agents = s.shell.orderedAgents;
+      return agents.where((a) => a.isPersonal).firstOrNull ??
+          agents.firstOrNull;
+    });
+    if (agent == null) return const Icon(FIcons.bot);
+    return LonoraAvatar(
+      agentId: agent.id,
+      face: agent.avatar,
+      color: agent.color,
+      tradesOnItsOwn: agent.tradesOnItsOwn,
+      state: agent.paused ? LonoraAvatarState.sleeping : LonoraAvatarState.idle,
+      size: 26,
+      animate: false,
     );
   }
 }

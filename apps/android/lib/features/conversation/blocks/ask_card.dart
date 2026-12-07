@@ -156,12 +156,17 @@ class _AskCardState extends State<AskCard> {
               l10n.t('blk_agentWords'),
               style: ln.text.footnote.copyWith(color: c.fgMuted),
             ),
-          Text(
-            detail,
-            style: block.detailIsCode
-                ? ln.text.caption.copyWith(fontFamily: 'monospace')
-                : ln.text.caption.copyWith(color: c.fgMuted),
-          ),
+          // A trade's reason is the agent's own words and wears its mark; any other detail is
+          // what the server wrote (the call's arguments) and stays plain.
+          if (order != null && !block.detailIsCode)
+            AgentWords(detail, style: ln.text.caption)
+          else
+            Text(
+              detail,
+              style: block.detailIsCode
+                  ? ln.text.caption.copyWith(fontFamily: 'monospace')
+                  : ln.text.caption.copyWith(color: c.fgMuted),
+            ),
         ],
         if (status != null) ...[
           const SizedBox(height: 6),

@@ -25,6 +25,7 @@ import 'chat_rows.dart';
 import 'chat_widgets.dart';
 import 'chats_actions.dart';
 import 'chats_strings.dart';
+import 'face_flight.dart';
 
 /// Hands the home shell's drawer controller to the conversation header (its ☰ button) and to the
 /// drawer's rows.
@@ -65,15 +66,32 @@ class _ChatDrawerState extends State<ChatDrawer> {
   /// Opens [row] in place of the current conversation. The drawer closes as the conversation
   /// opens, not before: a chat without a conversation gets one from the server first, and a
   /// drawer already closed (it is not built while closed) could no longer open it.
-  Future<void> _open(ChatRow row, String? current) async {
+  Future<void> _open(
+    ChatRow row,
+    String? current, [
+    BuildContext? face,
+    Widget? avatar,
+  ]) async {
     if (row.threadId != null && row.threadId == current) {
       _close();
       return;
     }
     if (_opening) return;
     _opening = true;
+    // The row's face flies into the header as the conversation opens (face_flight.dart).
+    final from = FaceFlight.rectOf(face);
     try {
-      await openChatRow(context, row, replace: true, beforeOpen: _close);
+      await openChatRow(
+        context,
+        row,
+        replace: true,
+        beforeOpen: () {
+          if (from != null && avatar != null && mounted) {
+            FaceFlight.fly(context, from: from, face: avatar);
+          }
+          _close();
+        },
+      );
     } finally {
       _opening = false;
     }
@@ -159,14 +177,21 @@ class _ChatDrawerState extends State<ChatDrawer> {
       final working = row.isAgent
           ? busy.agents.contains(row.id)
           : busy.threads.contains(row.threadId);
+      final avatar = ChatRowAvatar(
+        row: row,
+        agents: shell.agents,
+        working: working,
+        size: ChatListRow.compactAvatar,
+      );
+      BuildContext? face;
       return Builder(
         key: ValueKey(row.key),
         builder: (rowContext) => ChatListRow.compact(
-          avatar: ChatRowAvatar(
-            row: row,
-            agents: shell.agents,
-            working: working,
-            size: ChatListRow.compactAvatar,
+          avatar: Builder(
+            builder: (faceContext) {
+              face = faceContext;
+              return avatar;
+            },
           ),
           title: row.name,
           unreadCount: count,
@@ -177,7 +202,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
           unreadLabel: l10n.t('sh_unreadN', const [], {'count': count}),
           pinnedLabel: l10n.t('sh_pinned'),
           mutedLabel: l10n.t('sh_muted'),
-          onTap: () => unawaited(_open(row, current)),
+          onTap: () => unawaited(_open(row, current, face, avatar)),
           onLongPress: () => _rowMenu(rowContext, row, commands),
         ),
       );

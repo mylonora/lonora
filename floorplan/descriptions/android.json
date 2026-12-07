@@ -1391,6 +1391,10 @@
     "apps/android/lib/features/conversation/finished_steps.dart": {
       "name": "Finished steps",
       "description": "The folded line above an agent's reply (Done · N steps · time) that opens to the last steps it took, grouped, with failures marked. Reads the reply's 'steps' block."
+    },
+    "apps/android/lib/features/chats/face_flight.dart": {
+      "name": "Face flight",
+      "description": "A chat row's face flies on a short arc into the conversation header's avatar (FaceFlightSlot) when the row is tapped in the drawer or the full list, then fades."
     }
   }
 }
