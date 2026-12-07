@@ -653,12 +653,7 @@ class VoiceCallController extends ChangeNotifier {
   static VoiceTransport _turnSession(
     VoiceTransportCallbacks callbacks,
     ApiClient api,
-  ) => CallSession(
-    callbacks,
-    api,
-    state: () => appStore.state,
-    events: _feed,
-  );
+  ) => CallSession(callbacks, api, state: () => appStore.state, events: _feed);
 
   static Future<void> _wakelock(bool on) async {
     try {
