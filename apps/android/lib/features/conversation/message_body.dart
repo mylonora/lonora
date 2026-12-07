@@ -12,6 +12,7 @@ import '../../state/actions/base.dart';
 import '../../state/app_state.dart';
 import '../cards/cards_actions.dart' show SideKeys;
 import '../cards/peer_card.dart';
+import 'chat_find.dart' show ChatFindScope, FindMarker;
 import 'composer_assist.dart' show mentionNamesKey, mentionPattern;
 import '../../l10n/message_strings.dart';
 import '../rich/markdown_view.dart';
@@ -91,8 +92,15 @@ class MessageBody extends StatelessWidget {
     final mentions = mentionPattern(
       names.isEmpty ? const [] : names.split('\n'),
     );
-    Widget prose(String value, {required bool last, Key? key}) =>
-        _text(context, value, last: last, key: key, mentions: mentions);
+    final find = ChatFindScope.markerFor(context, m?.id);
+    Widget prose(String value, {required bool last, Key? key}) => _text(
+      context,
+      value,
+      last: last,
+      key: key,
+      mentions: mentions,
+      find: find,
+    );
     final children = <Widget>[];
     if (parts == null) {
       children.add(prose(_plainBody(text), last: true));
@@ -196,14 +204,21 @@ class MessageBody extends StatelessWidget {
     required bool last,
     Key? key,
     RegExp? mentions,
+    FindMarker? find,
   }) {
     final Widget body = onUserBubble
-        ? OwnerText(value, selectable: selectable, mentions: mentions)
+        ? OwnerText(
+            value,
+            selectable: selectable,
+            mentions: mentions,
+            find: find,
+          )
         : MarkdownView(
             value,
             selectable: selectable,
             streaming: streaming && last,
             mentions: mentions,
+            find: find,
           );
     return KeyedSubtree(key: key, child: body);
   }
@@ -217,12 +232,16 @@ class OwnerText extends StatefulWidget {
     super.key,
     this.selectable = false,
     this.mentions,
+    this.find,
   });
   final String text;
   final bool selectable;
 
   /// «@name» of the conversation's agents ([mentionPattern]; group 1 is the name).
   final RegExp? mentions;
+
+  /// The conversation's find: its hits are marked outside links.
+  final FindMarker? find;
 
   @override
   State<OwnerText> createState() => _OwnerTextState();
@@ -255,13 +274,20 @@ class _OwnerTextState extends State<OwnerText> {
     }
     _taps.clear();
     final spans = <InlineSpan>[];
+    final find = widget.find?.fresh();
+    // A run between links and mentions, with the find's hits marked.
+    void plain(String run) {
+      final hits = find?.mark(run, (t) => TextSpan(text: t));
+      spans.add(hits == null ? TextSpan(text: run) : TextSpan(children: hits));
+    }
+
     var last = 0;
     // The mark takes the surrounding text colour (white in the owner's bubble).
     final ink =
         DefaultTextStyle.of(context).style.color ?? context.ln.colors.fg;
     for (final m in _pattern(widget.mentions).allMatches(widget.text)) {
       if (m.start > last) {
-        spans.add(TextSpan(text: widget.text.substring(last, m.start)));
+        plain(widget.text.substring(last, m.start));
       }
       if (m[1] == null) {
         spans.add(
@@ -294,7 +320,7 @@ class _OwnerTextState extends State<OwnerText> {
       last = m.end;
     }
     if (last < widget.text.length) {
-      spans.add(TextSpan(text: widget.text.substring(last)));
+      plain(widget.text.substring(last));
     }
     final dir = textDirectionFor(widget.text, Directionality.of(context));
     final text = Text.rich(TextSpan(children: spans), textDirection: dir);

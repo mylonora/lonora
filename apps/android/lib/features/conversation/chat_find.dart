@@ -28,6 +28,103 @@ String foldForFind(String s) {
   return out.toString().toLowerCase();
 }
 
+/// Where [query] stands in [text], as [start, end) ranges of [text]: matched folded, as
+/// [foldForFind] reads, and mapped back to the letters as written.
+List<(int, int)> findRanges(String text, String query) {
+  final q = foldForFind(query).trim();
+  if (q.isEmpty || text.isEmpty) return const [];
+  final folded = StringBuffer();
+  final at = <int>[];
+  for (var i = 0; i < text.length; i++) {
+    final ch = text[i];
+    if (_marks.hasMatch(ch)) continue;
+    final f = (_fold[ch] ?? ch).toLowerCase();
+    for (var k = 0; k < f.length; k++) {
+      folded.write(f[k]);
+      at.add(i);
+    }
+  }
+  final hay = folded.toString();
+  final out = <(int, int)>[];
+  var from = 0;
+  for (var i = hay.indexOf(q); i >= 0; i = hay.indexOf(q, from)) {
+    out.add((at[i], at[i + q.length - 1] + 1));
+    from = i + q.length;
+  }
+  return out;
+}
+
+/// The open find's query and the hit it rests on (a timeline key), for the bubbles below it.
+class ChatFindScope extends InheritedWidget {
+  const ChatFindScope({
+    super.key,
+    required this.query,
+    required this.current,
+    required super.child,
+  });
+
+  final String query;
+  final String? current;
+
+  static ChatFindScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChatFindScope>();
+
+  /// The marker for message [id]'s text, or null when nothing is being found.
+  static FindMarker? markerFor(BuildContext context, String? id) {
+    final scope = maybeOf(context);
+    if (scope == null || id == null || scope.query.trim().isEmpty) return null;
+    return FindMarker(
+      scope.query,
+      tint: context.ln.colors.attention,
+      current: scope.current == 'm:$id',
+    );
+  }
+
+  @override
+  bool updateShouldNotify(ChatFindScope old) =>
+      query != old.query || current != old.current;
+}
+
+/// Marks a message's hits (`mark.hit`: the attention colour at 26%; the first hit of the
+/// message the find rests on at 62%). A text view takes a [fresh] one for each build and
+/// passes its plain runs in order.
+class FindMarker {
+  FindMarker(this.query, {required this.tint, required this.current})
+    : _currentLeft = current;
+
+  final String query;
+  final Color tint;
+  final bool current;
+  bool _currentLeft;
+
+  FindMarker fresh() => FindMarker(query, tint: tint, current: current);
+
+  /// [text] split into hits and the runs between them ([plain] draws a run), or null when
+  /// it holds no hit.
+  List<InlineSpan>? mark(String text, InlineSpan Function(String run) plain) {
+    final ranges = findRanges(text, query);
+    if (ranges.isEmpty) return null;
+    final spans = <InlineSpan>[];
+    var last = 0;
+    for (final (start, end) in ranges) {
+      if (start > last) spans.add(plain(text.substring(last, start)));
+      final current = _currentLeft;
+      _currentLeft = false;
+      spans.add(
+        TextSpan(
+          text: text.substring(start, end),
+          style: TextStyle(
+            backgroundColor: tint.withValues(alpha: current ? 0.62 : 0.26),
+          ),
+        ),
+      );
+      last = end;
+    }
+    if (last < text.length) spans.add(plain(text.substring(last)));
+    return spans;
+  }
+}
+
 /// The messages that hold [query], oldest first, as timeline keys: a message's text and the
 /// text of its blocks.
 List<String> findHits(List<TimelineItem> items, String query) {

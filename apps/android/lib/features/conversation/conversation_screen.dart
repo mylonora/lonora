@@ -1469,28 +1469,19 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
 
     final count = rows.length + (older ? 1 : 0);
-    return ListViewObserver(
-      controller: _observer,
-      child: RawScrollbar(
-        controller: _scroll,
-        thickness: 3,
-        radius: const Radius.circular(1.5),
-        thumbColor: context.ln.colors.fg.withValues(alpha: 0.45),
-        minThumbLength: 36,
-        fadeDuration: LnMotion.medium,
-        timeToFade: const Duration(milliseconds: 900),
-        padding: EdgeInsets.only(
-          top: conversationHeaderExtent(
-            context,
-            safety: _safetyShown,
-            status: _statusShown,
-          ),
-          bottom: LnSpace.md,
-        ),
-        child: ListView.builder(
+    return ChatFindScope(
+      query: _find?.text ?? '',
+      current: _findAt < 0 ? null : _findHits[_findAt],
+      child: ListViewObserver(
+        controller: _observer,
+        child: RawScrollbar(
           controller: _scroll,
-          reverse: true,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          thickness: 3,
+          radius: const Radius.circular(1.5),
+          thumbColor: context.ln.colors.fg.withValues(alpha: 0.45),
+          minThumbLength: 36,
+          fadeDuration: LnMotion.medium,
+          timeToFade: const Duration(milliseconds: 900),
           padding: EdgeInsets.only(
             top: conversationHeaderExtent(
               context,
@@ -1498,26 +1489,39 @@ class _ConversationScreenState extends State<ConversationScreen>
               status: _statusShown,
             ),
             bottom: LnSpace.md,
-            left: LnSpace.pageGutter,
-            right: LnSpace.pageGutter,
           ),
-          itemCount: count,
-          findChildIndexCallback: (key) {
-            if (key is! ValueKey<String>) return null;
-            final i = rows.indexWhere((r) => r.item.key == key.value);
-            return i < 0 ? null : rows.length - 1 - i;
-          },
-          itemBuilder: (context, index) {
-            if (index >= rows.length) {
-              return _olderFailed && !view.loadingOlder
-                  ? _OlderFailedRow(onRetry: _retryOlder)
-                  : const Padding(
-                      padding: EdgeInsets.symmetric(vertical: LnSpace.md),
-                      child: Center(child: LnSpinner(size: 18)),
-                    );
-            }
-            return build(rows[rows.length - 1 - index]);
-          },
+          child: ListView.builder(
+            controller: _scroll,
+            reverse: true,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.only(
+              top: conversationHeaderExtent(
+                context,
+                safety: _safetyShown,
+                status: _statusShown,
+              ),
+              bottom: LnSpace.md,
+              left: LnSpace.pageGutter,
+              right: LnSpace.pageGutter,
+            ),
+            itemCount: count,
+            findChildIndexCallback: (key) {
+              if (key is! ValueKey<String>) return null;
+              final i = rows.indexWhere((r) => r.item.key == key.value);
+              return i < 0 ? null : rows.length - 1 - i;
+            },
+            itemBuilder: (context, index) {
+              if (index >= rows.length) {
+                return _olderFailed && !view.loadingOlder
+                    ? _OlderFailedRow(onRetry: _retryOlder)
+                    : const Padding(
+                        padding: EdgeInsets.symmetric(vertical: LnSpace.md),
+                        child: Center(child: LnSpinner(size: 18)),
+                      );
+              }
+              return build(rows[rows.length - 1 - index]);
+            },
+          ),
         ),
       ),
     );

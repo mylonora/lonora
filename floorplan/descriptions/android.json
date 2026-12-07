@@ -1386,7 +1386,7 @@
     },
     "apps/android/lib/features/conversation/chat_find.dart": {
       "name": "Chat find",
-      "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place."
+      "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place. ChatFindScope and FindMarker mark the hits inside the bubbles."
     }
   }
 }

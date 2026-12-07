@@ -278,6 +278,21 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'eur/usd');
       await tester.pumpAndSettle();
       expect(find.textContaining(RegExp(r'^\d+ of \d+$')), findsOneWidget);
+      // The words found are marked inside the bubbles, the one the find rests on darker.
+      final marks = <double>[];
+      for (final text in tester.widgetList<RichText>(find.byType(RichText))) {
+        text.text.visitChildren((span) {
+          final alpha = span.style?.backgroundColor?.a;
+          if (span is TextSpan &&
+              (span.text ?? '').toLowerCase() == 'eur/usd' &&
+              alpha != null) {
+            marks.add(alpha);
+          }
+          return true;
+        });
+      }
+      expect(marks, isNotEmpty);
+      expect(marks.where((a) => a > 0.5), hasLength(1));
       await tester.enterText(find.byType(TextField).first, 'zzz');
       await tester.pumpAndSettle();
       expect(find.text('No results'), findsOneWidget);

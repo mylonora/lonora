@@ -15,6 +15,7 @@ import '../../l10n/l10n.dart';
 import 'artifact_image.dart';
 import 'code_block.dart';
 import 'markdown_parse.dart';
+import '../conversation/chat_find.dart' show FindMarker;
 import '../../l10n/message_strings.dart';
 
 /// Renders Lonora Markdown (agent replies) in the conversation's visual language: the 16/24 body
@@ -38,6 +39,7 @@ class MarkdownView extends StatefulWidget {
     this.onUserBubble = false,
     this.streaming = false,
     this.mentions,
+    this.find,
   });
 
   final String text;
@@ -48,6 +50,9 @@ class MarkdownView extends StatefulWidget {
   final bool onUserBubble;
   final bool streaming;
   final RegExp? mentions;
+
+  /// The conversation's find: its hits are marked in plain text runs, like [mentions].
+  final FindMarker? find;
 
   @override
   State<MarkdownView> createState() => _MarkdownViewState();
@@ -84,6 +89,7 @@ class _MarkdownViewState extends State<MarkdownView> {
       recognizers: _recognizers,
       onUserBubble: widget.onUserBubble,
       mentions: widget.mentions,
+      find: widget.find?.fresh(),
     );
     final children = <Widget>[
       for (var i = 0; i < blocks.length; i++)
@@ -178,6 +184,7 @@ class _BlockBuilder {
     required this.recognizers,
     required this.onUserBubble,
     this.mentions,
+    this.find,
   });
 
   final BuildContext context;
@@ -186,6 +193,7 @@ class _BlockBuilder {
   final List<TapGestureRecognizer> recognizers;
   final bool onUserBubble;
   final RegExp? mentions;
+  final FindMarker? find;
 
   /// A signed number keeps its sign on its left in Arabic (isolated left to right).
   static String _isolateSigns(String text) =>
@@ -216,6 +224,14 @@ class _BlockBuilder {
       spans.add(TextSpan(text: _isolateSigns(text.substring(last))));
     }
     return spans;
+  }
+
+  /// A run of plain text: its mentions marked, its signed numbers isolated.
+  InlineSpan _plainRun(String text) {
+    final marked = _mentionSpans(text);
+    return marked == null
+        ? TextSpan(text: _isolateSigns(text))
+        : TextSpan(children: marked);
   }
 
   TextDirection _dirOf(String text) => readingDirection(text) ?? direction;
@@ -520,6 +536,8 @@ class _BlockBuilder {
               );
           shown = ltr(text);
         } else {
+          final hits = href == null ? find?.mark(text, _plainRun) : null;
+          if (hits != null) return TextSpan(style: s, children: hits);
           final marked = href == null ? _mentionSpans(text) : null;
           if (marked != null) return TextSpan(style: s, children: marked);
           shown = _isolateSigns(text);
