@@ -21,6 +21,9 @@ Helpers (this branch only): `handoff-tools/land.py --title T --body F <shas>` re
 the PR branch on main, cherry-picks (`pick.py` fixes recent-work.json), opens the PR, waits
 for both builds (reruns a failed job once), merges at the head and waits for main green.
 
+Ahmed's choice (Dec 7): merge each PR as soon as its own build is green; do not wait for
+main's CI between merges, but stop if main's build is red. Still one PR per step.
+
 ## Done, not merged (in this order, one PR each)
 
 | Step | Commits |

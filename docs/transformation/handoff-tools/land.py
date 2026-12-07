@@ -39,9 +39,15 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--title"); ap.add_argument("--body"); ap.add_argument("--pr", type=int)
 ap.add_argument("shas", nargs="*")
 a = ap.parse_args()
-m = main_sha()
-log("main", m[:8]); 
-if not wait_green(m, 1): sys.exit(2)
+def main_not_red():
+    """Owner's choice (Dec 7): do not wait for main's CI; stop only if main's build failed."""
+    m = main_sha()
+    b = builds(m)
+    if b and all(c["status"] == "completed" for c in b) and any(c["conclusion"] != "success" for c in b):
+        log("main red", m[:8]); return wait_green(m, 1)
+    log("main", m[:8], "ok" if b and all(c["status"] == "completed" for c in b) else "CI running")
+    return True
+if not main_not_red(): sys.exit(2)
 pr = a.pr
 if not pr:
     sh("git", "fetch", "-q", "origin", "main", cwd="/tmp/pr")
@@ -56,6 +62,7 @@ while True:
     head = api(f"{R}/pulls/{pr}", "--jq", ".head.sha")
     log("PR", pr, "head", head[:8])
     if not wait_green(head, 2): sys.exit(3)
+    if not main_not_red(): sys.exit(2)
     m = main_sha()
     cmp = json.loads(api(f"{R}/compare/{m}...{head}"))
     if cmp["behind_by"] == 0:
@@ -68,5 +75,3 @@ while True:
 merged = json.loads(api("-X", "PUT", f"{R}/pulls/{pr}/merge", "-f", f"sha={head}", "-f", "merge_method=merge"))
 ms = merged["sha"]
 log("MERGED PR", pr, "main", ms[:8])
-if not wait_green(ms, 1): sys.exit(4)
-log("MAIN GREEN", ms)
