@@ -2056,7 +2056,32 @@
   "conv_findNone": "결과 없음",
   "conv_findOlder": "이전 결과",
   "conv_findNewer": "최근 결과",
-  "conv_findClose": "검색 닫기"
+  "conv_findClose": "검색 닫기",
+  "conv_stepsDone": "완료",
+  "conv_stepsSeconds": "{0}초",
+  "conv_stepsMinutes": "{0}분",
+  "conv_stepsEarlier": "+{0}개의 이전 단계",
+  "conv_stepFailed": "실패",
+  "conv_stepWebSearch": "웹 검색",
+  "conv_stepWebFetch": "페이지 읽기",
+  "conv_stepBrowser": "사이트 탐색",
+  "conv_stepComputer": "컴퓨터 사용",
+  "conv_stepFiles": "파일 작업",
+  "conv_stepShell": "명령 실행",
+  "conv_stepMemory": "메모리에 저장",
+  "conv_stepHistory": "채팅 검색",
+  "conv_stepAsk": "질문 드림",
+  "conv_stepQuote": "가격 확인",
+  "conv_stepCandles": "캔들 읽기",
+  "conv_stepMarket": "시장 개요",
+  "conv_stepAccount": "계좌 읽기",
+  "conv_stepTrade": "거래 주문",
+  "conv_stepClose": "포지션 청산",
+  "conv_stepTask": "작업 업데이트",
+  "conv_stepSchedule": "일정 설정",
+  "conv_stepAgent": "에이전트와 대화",
+  "conv_stepSubagent": "도우미 실행",
+  "conv_stepTool": "도구"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "이 에이전트는 분석과 감시는 할 수 있지만 거래는 할 수 없어요. 거래를 허용하려면 더 넓은 권한을 고르세요.",
@@ -2660,6 +2685,9 @@
   },
   "writeTools": {
    "other": "비금융 쓰기 도구 {count}개"
+  },
+  "steps": {
+   "other": "{count}단계"
   }
  }
 }

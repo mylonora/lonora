@@ -57,6 +57,7 @@ from ..runtime.port import (
     with_runtime_cleanup,
 )
 from ..runtime.tool_results import ToolResultRecovery
+from ..tools.registry import META_TOOLS
 from .checkpoints import SavedTurn, load_checkpoint, save_checkpoint
 from .claim import (
     DB_ERRORS,
@@ -103,6 +104,16 @@ class _Turn:
     async def record_completed_tool(self, audit: ToolAudit) -> None:
         self.audit.append(audit)
 
+    def steps(self) -> list[dict[str, str]]:
+        """The reply's folded steps: each tool the run called, in order, and whether it
+        failed. Only names: arguments and results stay in the sealed tool history."""
+        failed = {audit.execution_id for audit in self.audit if audit.outcome == "failed"}
+        return [
+            {"name": tool.name, "status": "failed" if tool.execution_id in failed else "ok"}
+            for tool in self.tools
+            if tool.name not in META_TOOLS
+        ]
+
     def private_history(self) -> dict[str, Any]:
         history: dict[str, Any] = {}
         if self.tools:
@@ -128,6 +139,18 @@ def _error_code(error: Exception) -> str:
     return "internal"
 
 
+async def _steps_block(
+    session: AsyncSession, run_id: str, steps: Sequence[dict[str, str]]
+) -> dict[str, Any]:
+    """The `steps` block: the calls and the time the run spent working, waits excluded."""
+    seconds = await session.scalar(
+        text("""SELECT COALESCE(sum(extract(epoch FROM coalesce(ended_at, now()) - started_at)), 0)
+                FROM ln_attempts WHERE run_id = :id"""),
+        {"id": run_id},
+    )
+    return {"kind": "steps", "steps": list(steps), "duration_ms": round(float(seconds) * 1000)}
+
+
 async def finalize_run(
     session: AsyncSession,
     *,
@@ -135,6 +158,7 @@ async def finalize_run(
     cipher: RecordCipher,
     reply: str | None,
     tool_history: dict[str, Any] | None = None,
+    steps: Sequence[dict[str, str]] = (),
     error_code: str | None = None,
     retryable: bool = False,
 ) -> RunRecord | None:
@@ -174,13 +198,14 @@ async def finalize_run(
     pages = await run_page_blocks(session, run.id, routine=run.trigger == "routine")
     pages += await run_artifact_blocks(session, run.id)
     if reply or pages:
+        folded = [await _steps_block(session, run.id, steps)] if steps else []
         await create_message(
             session,
             thread_id=run.thread_id,
             agent_id=run.agent_id,
             role="agent",
             run_id=run.id,
-            blocks=([{"kind": "text", "text": reply}] if reply else []) + pages,
+            blocks=folded + ([{"kind": "text", "text": reply}] if reply else []) + pages,
             client_nonce=f"reply:{run.id}",
             automated=run.trigger not in {"user", "follow_up", "resume"},
             cipher=cipher,
@@ -494,6 +519,7 @@ class RunExecutor:
                 cipher=self._cipher,
                 reply=visible,
                 tool_history=turn.private_history(),
+                steps=turn.steps(),
                 error_code=error_code,
                 retryable=(
                     claim.run.trigger == "user"

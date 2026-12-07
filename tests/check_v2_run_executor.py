@@ -126,11 +126,15 @@ async def test_pause_resume(db: Database, signals: PostgresSignals, cipher: Reco
         result = (
             await session.execute(
                 text("""SELECT id, blocks, tool_history FROM ln_messages
-                WHERE run_id = :id AND blocks->0->>'kind' = 'text'"""),
+                WHERE run_id = :id AND blocks->1->>'kind' = 'text'"""),
                 {"id": run.id},
             )
         ).one()
-        assert result.blocks == [{"kind": "text", "text": "I selected the evening report."}]
+        # The reply folds the run's steps above it, the ask from the first attempt included.
+        folded, reply_text = result.blocks
+        assert folded["kind"] == "steps" and folded["duration_ms"] >= 0, folded
+        assert folded["steps"] == [{"name": "ask_user", "status": "ok"}], folded
+        assert reply_text == {"kind": "text", "text": "I selected the evening report."}
         private = json.loads(cipher.open(json.loads(result.tool_history), result.id))
         assert [item["name"] for item in private["tools"]] == ["ask_user"]
         assert (

@@ -2,6 +2,33 @@
   "updatedAt": "2026-12-07T22:00:00Z",
   "tasks": [
     {
+      "title": "Finished steps fold above the reply",
+      "request": "Finish the design gaps: step folding, with the engine writing the steps block.",
+      "summary": "The engine writes a steps block (names and outcome only) on the reply; the app folds it into one line above the bubble that opens to the steps.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "steps block on the final reply."
+        },
+        {
+          "ref": "apps/android/lib/core/models/blocks.dart",
+          "change": "changed",
+          "note": "StepsBlock."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/finished_steps.dart",
+          "change": "added",
+          "note": "The folded line and its list."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "Shows it above the reply bubble."
+        }
+      ]
+    },
+    {
       "title": "Find marks the words inside the bubbles",
       "request": "Finish the design gaps: highlight the search match inside the message bubble.",
       "summary": "While searching a conversation, every match is tinted in its bubble and the one the search rests on is darker (mark.hit, mark.hit.cur).",

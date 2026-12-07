@@ -627,6 +627,10 @@
     "packages/agent-runtime/src/lonora_agent/voice/tools.py": {
       "name": "Call tools at work",
       "description": "Runs call_user (off unless phone calls are enabled, with a cooldown) and end_call (only on a call)."
+    },
+    "packages/agent-runtime/src/lonora_agent/runs/executor.py": {
+      "name": "Run executor",
+      "description": "Runs one turn through the engine and finalizes it: writes the reply message, with a 'steps' block (tool names and ok/failed, no arguments, total attempt time) first when the turn used tools."
     }
   }
 }

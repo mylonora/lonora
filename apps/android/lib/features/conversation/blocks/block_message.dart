@@ -20,7 +20,8 @@ import 'blocks_strings.dart';
 import 'helper_card.dart';
 
 /// True when [m] has a block that is not drawn as bubble text.
-bool hasOwnBlockViews(Message m) => m.blocks.any((b) => b is! TextBlock);
+bool hasOwnBlockViews(Message m) =>
+    m.blocks.any((b) => b is! TextBlock && b is! StepsBlock);
 
 class BlockMessage extends StatelessWidget {
   const BlockMessage({
@@ -166,6 +167,7 @@ class BlockMessage extends StatelessWidget {
       ),
       GenericCardBlock() ||
       HiddenBlock() ||
+      StepsBlock() ||
       UnknownBlock() ||
       TextBlock() => null,
     };

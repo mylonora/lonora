@@ -2056,7 +2056,32 @@
   "conv_findNone": "Ничего не найдено",
   "conv_findOlder": "Предыдущий результат",
   "conv_findNewer": "Следующий результат",
-  "conv_findClose": "Закрыть поиск"
+  "conv_findClose": "Закрыть поиск",
+  "conv_stepsDone": "Готово",
+  "conv_stepsSeconds": "{0} с",
+  "conv_stepsMinutes": "{0} мин",
+  "conv_stepsEarlier": "+{0} предыдущих шагов",
+  "conv_stepFailed": "ошибка",
+  "conv_stepWebSearch": "Поиск в интернете",
+  "conv_stepWebFetch": "Чтение страницы",
+  "conv_stepBrowser": "Просмотр сайта",
+  "conv_stepComputer": "Работа с компьютером",
+  "conv_stepFiles": "Работа с файлами",
+  "conv_stepShell": "Выполнение команды",
+  "conv_stepMemory": "Сохранено в памяти",
+  "conv_stepHistory": "Поиск по чатам",
+  "conv_stepAsk": "Вопрос вам",
+  "conv_stepQuote": "Получение цены",
+  "conv_stepCandles": "Чтение свечей",
+  "conv_stepMarket": "Обзор рынка",
+  "conv_stepAccount": "Чтение счёта",
+  "conv_stepTrade": "Открытие сделки",
+  "conv_stepClose": "Закрытие позиций",
+  "conv_stepTask": "Обновление задач",
+  "conv_stepSchedule": "Планирование",
+  "conv_stepAgent": "Разговор с агентом",
+  "conv_stepSubagent": "Запуск помощника",
+  "conv_stepTool": "Инструмент"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Этот агент может анализировать и наблюдать, но не может торговать. Выберите более широкое разрешение, чтобы разрешить торговлю.",
@@ -2690,6 +2715,12 @@
    "few": "{count} инструмента нефинансовой записи",
    "many": "{count} инструментов нефинансовой записи",
    "other": "{count} инструмента нефинансовой записи"
+  },
+  "steps": {
+   "one": "{count} шаг",
+   "few": "{count} шага",
+   "many": "{count} шагов",
+   "other": "{count} шага"
   }
  }
 }

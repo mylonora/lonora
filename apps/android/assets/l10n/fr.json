@@ -2056,7 +2056,32 @@
   "conv_findNone": "Aucun résultat",
   "conv_findOlder": "Résultat plus ancien",
   "conv_findNewer": "Résultat plus récent",
-  "conv_findClose": "Fermer la recherche"
+  "conv_findClose": "Fermer la recherche",
+  "conv_stepsDone": "Terminé",
+  "conv_stepsSeconds": "{0} s",
+  "conv_stepsMinutes": "{0} min",
+  "conv_stepsEarlier": "+{0} étapes précédentes",
+  "conv_stepFailed": "échec",
+  "conv_stepWebSearch": "Recherche web",
+  "conv_stepWebFetch": "Lecture d’une page",
+  "conv_stepBrowser": "Navigation sur un site",
+  "conv_stepComputer": "Utilisation de l’ordinateur",
+  "conv_stepFiles": "Travail sur des fichiers",
+  "conv_stepShell": "Exécution d’une commande",
+  "conv_stepMemory": "Enregistré en mémoire",
+  "conv_stepHistory": "Recherche dans les discussions",
+  "conv_stepAsk": "Question pour vous",
+  "conv_stepQuote": "Récupération du prix",
+  "conv_stepCandles": "Lecture des bougies",
+  "conv_stepMarket": "Aperçu du marché",
+  "conv_stepAccount": "Lecture du compte",
+  "conv_stepTrade": "Passage d’un ordre",
+  "conv_stepClose": "Fermeture des positions",
+  "conv_stepTask": "Mise à jour des tâches",
+  "conv_stepSchedule": "Planification",
+  "conv_stepAgent": "Échange avec un agent",
+  "conv_stepSubagent": "Exécution d’un assistant",
+  "conv_stepTool": "Un outil"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Cet agent peut analyser et surveiller, mais pas trader. Choisissez une autorisation plus large pour permettre le trading.",
@@ -2670,6 +2695,10 @@
   "writeTools": {
    "one": "{count} outil d'écriture non financière",
    "other": "{count} outils d'écriture non financière"
+  },
+  "steps": {
+   "one": "{count} étape",
+   "other": "{count} étapes"
   }
  }
 }

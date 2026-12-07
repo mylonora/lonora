@@ -2056,7 +2056,32 @@
   "conv_findNone": "אין תוצאות",
   "conv_findOlder": "תוצאה ישנה יותר",
   "conv_findNewer": "תוצאה חדשה יותר",
-  "conv_findClose": "סגירת החיפוש"
+  "conv_findClose": "סגירת החיפוש",
+  "conv_stepsDone": "בוצע",
+  "conv_stepsSeconds": "{0} שנ׳",
+  "conv_stepsMinutes": "{0} דק׳",
+  "conv_stepsEarlier": "+{0} שלבים קודמים",
+  "conv_stepFailed": "נכשל",
+  "conv_stepWebSearch": "חיפוש באינטרנט",
+  "conv_stepWebFetch": "קריאת דף",
+  "conv_stepBrowser": "גלישה באתר",
+  "conv_stepComputer": "שימוש במחשב",
+  "conv_stepFiles": "עבודה עם קבצים",
+  "conv_stepShell": "הרצת פקודה",
+  "conv_stepMemory": "נשמר בזיכרון",
+  "conv_stepHistory": "חיפוש בצ׳אטים",
+  "conv_stepAsk": "שאלה אליך",
+  "conv_stepQuote": "קבלת המחיר",
+  "conv_stepCandles": "קריאת נרות",
+  "conv_stepMarket": "תמונת שוק",
+  "conv_stepAccount": "קריאת החשבון",
+  "conv_stepTrade": "ביצוע עסקה",
+  "conv_stepClose": "סגירת פוזיציות",
+  "conv_stepTask": "עדכון משימות",
+  "conv_stepSchedule": "תזמון",
+  "conv_stepAgent": "שיחה עם סוכן",
+  "conv_stepSubagent": "הפעלת עוזר",
+  "conv_stepTool": "כלי"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "הסוכן הזה יכול לנתח ולעקוב, אבל לא לסחור. בחר הרשאה רחבה יותר כדי לאפשר מסחר.",
@@ -2680,6 +2705,11 @@
    "one": "{count} כלי כתיבה לא פיננסי",
    "two": "{count} כלי כתיבה לא פיננסיים",
    "other": "{count} כלי כתיבה לא פיננסיים"
+  },
+  "steps": {
+   "one": "{count} שלב",
+   "two": "{count} שלבים",
+   "other": "{count} שלבים"
   }
  }
 }

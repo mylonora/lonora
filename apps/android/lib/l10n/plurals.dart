@@ -29,6 +29,7 @@ String pluralCategory(String locale, num count) => Intl.pluralLogic(
 /// category also holds 21, 31 and the like.
 const Map<String, Map<String, String>> pluralSources = {
   'chats': {'one': '{count} chat', 'other': '{count} chats'},
+  'steps': {'one': '{count} step', 'other': '{count} steps'},
   'agents': {'one': '{count} agent', 'other': '{count} agents'},
   'waitingSent': {
     'one': '{count} waiting message was sent',
@@ -79,6 +80,16 @@ String chatsWord(String locale, int count) {
   if (count == 1) return 'محادثة واحدة';
   if (count == 2) return 'محادثتان';
   return count <= 10 ? '$count محادثات' : '$count محادثة';
+}
+
+/// A finished reply's steps (the chat design's `stepWord`).
+String stepsWord(String locale, int count) {
+  final added = pluralIn(locale, 'steps', count);
+  if (added != null) return added;
+  if (locale != 'ar') return count == 1 ? 'one step' : '$count steps';
+  if (count == 1) return 'خطوة واحدة';
+  if (count == 2) return 'خطوتان';
+  return count <= 10 ? '$count خطوات' : '$count خطوة';
 }
 
 /// The toast after the offline queue went out by itself (Q6), with Web's Arabic plural forms
