@@ -8,7 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Done. Every code step through 8.8 and the follow-ups is merged: PRs #37 to #65, last one #65 (one combined PR for 7.4 to the end, plus two fixes: import boundaries and packaging `lonora_agent.voice`), main `e042bcdb`. #65's new `financial` CI job pointed its task fixtures at a database not named `*_test`, so it was red on main; #66 renames it to `lonora_test` (fix in progress). Nothing in the table below is still unmerged. Left for the owner: production cutover 9.1 to 9.5 (9.3 skipped, v2 starts clean), then 9.6 and 9.7 after cutover.
+Done. Every code step through 8.8 and the follow-ups is merged: PRs #37 to #66, last one #66 (one combined PR for 7.4 to the end, plus two fixes: import boundaries and packaging `lonora_agent.voice`), main `ecd7cd2a`. #65's new `financial` CI job pointed its task fixtures at a database not named `*_test`, so it was red on main; #66 renames it to `lonora_test`, and both `build` and `financial` were green on its head. Nothing in the table below is still unmerged. Left for the owner: production cutover 9.1 to 9.5 (9.3 skipped, v2 starts clean), then 9.6 and 9.7 after cutover.
 
 ## Merged into main
 
