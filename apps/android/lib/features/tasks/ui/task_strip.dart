@@ -9,13 +9,12 @@
 // message bubble, inside the same agent turn, so the one-face-per-message rule is untouched:
 // the strip has no avatar of its own.
 //
-// Where to mount it (message_widgets.dart / conversation_screen.dart, agent turn builder):
-//   after the last agent bubble of a turn, for each task in
-//   TasksCache.instance.forThread(threadId) whose strip is not yet shown above.
+// conversation_screen.dart mounts it under the message [stripAnchors] picks.
 
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 
+import '../../../core/models/models.dart' show Message;
 import '../../../design/design.dart';
 import '../tasks_data.dart';
 import 'task_extras.dart';
@@ -126,4 +125,24 @@ class _TaskStripState extends State<TaskStrip> {
       ),
     );
   }
+}
+
+/// Which agent message each of [tasks] sits under: the last reply of the run that added it,
+/// or the conversation's last agent reply when that run's reply is not loaded.
+Map<String, List<TaskView>> stripAnchors(
+  List<TaskView> tasks,
+  List<Message> messages,
+) {
+  final replies = messages.where((m) => m.fromAgent).toList();
+  if (tasks.isEmpty || replies.isEmpty) return const {};
+  final lastOfRun = <String, String>{
+    for (final m in replies)
+      if (m.runId != null) m.runId!: m.id,
+  };
+  final out = <String, List<TaskView>>{};
+  for (final t in tasks) {
+    final anchor = lastOfRun[t.originRunId] ?? replies.last.id;
+    (out[anchor] ??= []).add(t);
+  }
+  return out;
 }

@@ -19,6 +19,7 @@ class TaskView {
     required this.version,
     this.description = '',
     this.originThreadId,
+    this.originRunId,
     this.workThreadId,
     this.dueAt,
     this.completionCriteria = '',
@@ -64,6 +65,8 @@ class TaskView {
       status: status,
       version: asInt(j['version']) ?? 1,
       description: asStr(j['description']),
+      originThreadId: asString(j['origin_thread_id']),
+      originRunId: asString(j['origin_run_id']),
       canCancel: !_terminal.contains(status),
       raw: j,
     );
@@ -78,6 +81,9 @@ class TaskView {
   final int version;
   final String description;
   final String? originThreadId;
+
+  /// The run whose reply added the task (board tickets): its strip sits under that reply.
+  final String? originRunId;
   final String? workThreadId;
   final DateTime? dueAt;
   final String completionCriteria;

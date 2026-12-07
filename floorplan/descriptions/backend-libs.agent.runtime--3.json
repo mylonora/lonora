@@ -426,7 +426,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py": {
       "name": "Tickets",
-      "description": "Board tickets for agents: the space board created lazily, LON-n numbering, read, create, update and comment, and one tickets run when work moves to another agent."
+      "description": "Board tickets for agents: the space board created lazily, LON-n numbering, read, create, update and comment, and one tickets run when work moves to another agent. A ticket an agent adds keeps the conversation and run it came from."
     },
     "packages/agent-runtime/src/lonora_agent/autonomy/check_in.py": {
       "name": "Daily check-in",

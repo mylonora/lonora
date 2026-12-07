@@ -38,6 +38,8 @@ import '../settings/integrations/integrations_data.dart'
     show legacyProviderAccount;
 import '../pages/page_card.dart' show newestPageCards;
 import '../settings/integrations/provider_usage_view.dart';
+import '../tasks/ui/task_strip.dart';
+import '../tasks/ui/tasks_cache.dart';
 import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
 import 'agent_status_line.dart';
@@ -199,6 +201,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
+    TasksCache.instance.addListener(_tasksChanged);
     try {
       _sub = realtime.events.listen(_onEvent);
     } catch (_) {
@@ -256,6 +259,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   void dispose() {
     OpenChat.instance.hide(this);
     pendingShare.removeListener(_consumeShare);
+    TasksCache.instance.removeListener(_tasksChanged);
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     _sideTimer?.cancel();
@@ -285,6 +289,11 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   bool get _signedIn => _store?.state.session.signedIn ?? false;
+
+  /// A task added or changed: its strip appears or redraws under its reply.
+  void _tasksChanged() {
+    if (mounted) setState(() {});
+  }
 
   void _dispatch(ReduxAction<AppState> action) => _store?.dispatch(action);
 
@@ -1288,6 +1297,10 @@ class _ConversationScreenState extends State<ConversationScreen>
   ) {
     final l10n = context.l10n;
     final byId = {for (final m in t.messages) m.id: m};
+    final strips = stripAnchors(
+      TasksCache.instance.forThread(_threadId),
+      t.messages,
+    );
     final newestPages = newestPageCards(t.messages);
     final questions = threadQuestions(t.runs.values, _threadId);
     final artifacts = {
@@ -1379,6 +1392,21 @@ class _ConversationScreenState extends State<ConversationScreen>
           child: Builder(builder: card.builder),
         ),
       };
+      if (item case MessageItem(:final message)
+          when strips[message.id] != null) {
+        child = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            child,
+            for (final task in strips[message.id]!)
+              Padding(
+                padding: const EdgeInsets.only(top: LnSpace.xs),
+                child: TaskStrip(key: ValueKey('task-${task.id}'), task: task),
+              ),
+          ],
+        );
+      }
       if (row.showSender) {
         final senderId = senderOf(item).substring('agent:'.length);
         child = Column(
