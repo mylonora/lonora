@@ -8,7 +8,10 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Next: open the 5.7 PR once main's CI on `e8989ea4` is green, then the table below in order.
+Open: PR #51 (workspace start fix, dev `bae56087`), waiting on "build". Main `e8989ea4` is
+green. Next: merge #51, confirm main green, then 5.7 and the table below in order. Each
+cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add the step's
+entry again.
 
 ## Merged into main
 
@@ -49,6 +52,7 @@ the originals of what main already has; skip them.
 | 8.8 voice on protocol 2 | `3f93eca9` + `0cdfeaff` (cherry-pick together) |
 | Phase 8 UI: the board on v2 | `2a0bc181` |
 | Android Tasks tab and Market desk | `a1848c02` |
+| Workspace start fix (PR #51 open) | `bae56087` |
 | Chat design: helper card, New messages divider, find in the conversation | `87543515` |
 
 ## Not started
