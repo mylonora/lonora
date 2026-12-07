@@ -1,7 +1,7 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
-from lonora_agent.runs.pause import answer_run
+from lonora_agent.runs.pause import answer_run, refused_on_hold
 from lonora_agent.runs.service import start_after_commit
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import ThreadCreate, ThreadOptions
@@ -142,6 +142,17 @@ async def answer_ask(
         raise LonoraError("run_not_found", 404)
     cipher = RecordCipher(rt.settings.encryption_key.get_secret_value())
     async with rt.db.sessions() as session:
+        async with session.begin():
+            refused = await refused_on_hold(
+                session,
+                thread_id=thread_id,
+                run_id=body.run_id,
+                message_id=body.message_id,
+                user_id=owner.id,
+                answer=body.answer,
+            )
+        if refused:
+            raise LonoraError("billing_hold", 409)
         async with session.begin():
             run_id = await answer_run(
                 session,

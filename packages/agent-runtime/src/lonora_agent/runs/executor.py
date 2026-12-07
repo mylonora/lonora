@@ -39,6 +39,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..approvals.effects import deny_intended
 from ..engine.tools import AgentToolResult
+from ..models.billing.hold import current_billing_hold
+from ..models.errors import BillingHold, ModelNotConfigured, ModelUnpriced
+from ..notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
 from ..prompts.run_status_prompt import TAKEOVER_EXPIRED_RESULT
 from ..runtime.history import TurnTranscript
 from ..runtime.port import (
@@ -74,7 +77,7 @@ from .tool_execution import Authorize, EffectLedger, bind_tool_execution
 PROGRESS_INTERVAL_S = 0.25
 MAX_REPLY_CHARS = 100_000
 PrepareRun = Callable[[Claim], Awaitable[AgentRunRequest]]
-AdmitRun = Callable[[RunRecord], Awaitable[None]]
+AdmitRun = Callable[[Claim], Awaitable[bool]]
 RecordUsage = Callable[[Claim, UsageEvent], Awaitable[None]]
 AuthorizeRun = Callable[[Claim, Sequence[ToolAudit]], Authorize]
 
@@ -111,6 +114,8 @@ def _error_code(error: Exception) -> str:
         return "model_transient"
     if isinstance(error, ModelOutputError):
         return "model_output"
+    if isinstance(error, (BillingHold, ModelUnpriced, ModelNotConfigured)):
+        return str(error)
     if isinstance(error, AccountModelError):
         return "model_unavailable"
     if isinstance(error, ModelError):
@@ -171,6 +176,18 @@ async def finalize_run(
             cipher=cipher,
             tool_history=tool_history,
         )
+    if error_code == "billing_hold" and run.trigger in PERSON_TRIGGERS:
+        hold = await current_billing_hold(session)
+        if hold is not None:
+            await post_billing_notice(
+                session,
+                thread_id=run.thread_id,
+                agent_id=run.agent_id,
+                reason=hold.reason,
+                stopped="run",
+                run_id=run.id,
+                hold_since=hold.since,
+            )
     await append_event(
         session,
         thread_id=run.thread_id,
@@ -223,8 +240,8 @@ class RunExecutor:
             return
         turn = _Turn(ToolResultRecovery())
         try:
-            if self._admit is not None:
-                await self._admit(claim.run)
+            if self._admit is not None and not await self._admit(claim):
+                return
             async with hold_run(self._db, self._signals, claim) as stop:
                 request = await self._build_request(claim, turn)
                 await self._emit(claim, "run.started", {})

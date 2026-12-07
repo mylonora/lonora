@@ -4,6 +4,8 @@ from time import perf_counter
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from lonora_agent.models.billing.hold import current_billing_hold
+from lonora_agent.notifications.billing_notice import post_billing_notice
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.domain import MessageCreate
 from lonora_db.genui_submit import decorate, expire_submits, unlock_card
@@ -11,6 +13,7 @@ from lonora_db.messages import history, history_around, messages_data, send_mess
 from lonora_db.reactions import owner_reaction
 from lonora_db.thread_prefs import consumed, consumed_seq, hidden_floor, steered_message_ids
 from lonora_db.transactions import owned_thread
+from sqlalchemy import text
 
 from ..middleware.auth import require_owner, runtime
 
@@ -97,8 +100,25 @@ async def send(
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
     started = perf_counter()
-    async with runtime(request).db.sessions() as session, session.begin():
-        result = await send_message(session, owner.id, thread_id, body)
+    rt = runtime(request)
+    async with rt.db.sessions() as session, session.begin():
+        hold = await current_billing_hold(session) if rt.settings.engine == "v2" else None
+        result = await send_message(session, owner.id, thread_id, body, admit=hold is None)
+        if hold is not None:
+            result["billing_hold"] = hold.reason
+            agent_id = await session.scalar(
+                text("SELECT agent_id FROM ln_threads WHERE id = :id"), {"id": thread_id}
+            )
+            if agent_id is not None and not result["deduplicated"]:
+                await post_billing_notice(
+                    session,
+                    thread_id=thread_id,
+                    agent_id=agent_id,
+                    reason=hold.reason,
+                    stopped="message",
+                    run_id=None,
+                    hold_since=hold.since,
+                )
     duration = round((perf_counter() - started) * 1000, 2)
     request.state.message_db_ms = duration
     # Correlate admission with the existing request/run IDs; user-controlled

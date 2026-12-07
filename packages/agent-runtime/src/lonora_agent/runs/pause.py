@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..approvals import effects
 from ..approvals.cards import APPROVAL_ACTIONS, card_expires, unattended_expire_after_ms
 from ..approvals.rules import Rule, effective_target, save_rule, tool_allows_standing_approval
+from ..models.billing.hold import current_billing_hold
+from ..notifications.billing_notice import post_billing_notice
 from ..prompts.runtime_prompt import APPROVAL_EXPIRED_RESULT
 from .checkpoints import load_checkpoint, save_checkpoint
 from .claim import Claim, load_run, lock_run_thread, require_active_lease
@@ -254,6 +256,52 @@ async def expire_approval_card(
     return run.id
 
 
+async def _answerable(
+    session: AsyncSession, *, thread_id: str, run_id: str, message_id: str, user_id: str
+) -> tuple[RunRecord, list[dict[str, Any]]]:
+    run, blocks = await _waiting_ask(
+        session, thread_id=thread_id, run_id=run_id, message_id=message_id
+    )
+    if run.user_id != user_id or not await session.scalar(
+        text("SELECT 1 FROM ln_space_members WHERE space_id = :space AND user_id = :user_id"),
+        dict(space=run.space_id, user_id=user_id),
+    ):
+        raise LonoraError("run_answer_forbidden", 403)
+    return run, blocks
+
+
+async def refused_on_hold(
+    session: AsyncSession,
+    *,
+    thread_id: str,
+    run_id: str,
+    message_id: str,
+    user_id: str,
+    answer: str,
+) -> bool:
+    """During a billing hold only Deny on an approval card resumes a run; a refused Allow
+    gets one notice per run and hold (07 §4.11.3). The caller commits, then answers 409."""
+    hold = await current_billing_hold(session)
+    if hold is None:
+        return False
+    run, blocks = await _answerable(
+        session, thread_id=thread_id, run_id=run_id, message_id=message_id, user_id=user_id
+    )
+    if blocks[0].get("kind") == "ask" and blocks[0].get("approval_effect_id"):
+        if answer == "deny":
+            return False
+        await post_billing_notice(
+            session,
+            thread_id=run.thread_id,
+            agent_id=run.agent_id,
+            reason=hold.reason,
+            stopped="approval",
+            run_id=run.id,
+            hold_since=hold.since,
+        )
+    return True
+
+
 async def answer_run(
     session: AsyncSession,
     *,
@@ -264,14 +312,9 @@ async def answer_run(
     answer: str,
     cipher: RecordCipher,
 ) -> str:
-    run, blocks = await _waiting_ask(
-        session, thread_id=thread_id, run_id=run_id, message_id=message_id
+    run, blocks = await _answerable(
+        session, thread_id=thread_id, run_id=run_id, message_id=message_id, user_id=user_id
     )
-    if run.user_id != user_id or not await session.scalar(
-        text("SELECT 1 FROM ln_space_members WHERE space_id = :space AND user_id = :user_id"),
-        dict(space=run.space_id, user_id=user_id),
-    ):
-        raise LonoraError("run_answer_forbidden", 403)
     block = dict(blocks[0])
     if block.get("kind") == "ask" and block.get("approval_effect_id"):
         await _decide_card(session, run, message_id, blocks, answer)

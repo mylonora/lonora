@@ -18,6 +18,7 @@ from typing import Any, Literal, cast
 from urllib.parse import urljoin, urlsplit
 
 import httpx
+from lonora_bus.v2_events import publish_change
 from lonora_db.client import Database
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
@@ -25,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import BillingConfigError, load_current_config, validate_billing_config
 from ..credits.ledger import apply_adjustment, apply_purchase, lock_account
+from .hold import evaluate_hold, owner_ids
 
 log = logging.getLogger(__name__)
 SITE_URL, SITE_KEY = "LONORA_BROKER_PROVISIONER_URL", "LONORA_BROKER_PROVISIONER_KEY"
@@ -120,9 +122,10 @@ async def post_site(body: dict[str, Any]) -> dict[str, Any] | None:
 
 
 async def billing_sync(
-    db: Database, *, trigger: SyncTrigger, post: SitePost = post_site
+    db: Database, *, trigger: SyncTrigger, holds: bool = False, post: SitePost = post_site
 ) -> SyncResult:
-    """Run one sync unless another is running; a second caller waits up to 10 s for it."""
+    """Run one sync unless another is running; a second caller waits up to 10 s for it.
+    ``holds`` evaluates the billing hold in the last page's transaction (v2 only)."""
     async with db.engine.connect() as lock:
         for _ in range(LOCK_WAIT_S * 4):
             got = await lock.scalar(text("SELECT pg_try_advisory_lock(hashtext('billing_sync'))"))
@@ -133,7 +136,7 @@ async def billing_sync(
         else:
             return SyncResult(ok=False)
         try:
-            return await _sync(db, post)
+            return await _sync(db, post, holds)
         except Exception:
             log.exception("billing_sync_failed trigger=%s", trigger)
             return SyncResult(ok=False)
@@ -142,7 +145,7 @@ async def billing_sync(
             await lock.commit()
 
 
-async def _sync(db: Database, post: SitePost) -> SyncResult:
+async def _sync(db: Database, post: SitePost, holds: bool) -> SyncResult:
     applied = False
     for _page in range(MAX_PAGES):
         async with db.sessions() as session:
@@ -171,7 +174,9 @@ async def _sync(db: Database, post: SitePost) -> SyncResult:
         if answer is None:
             return SyncResult(ok=False, applied=applied)
         async with db.sessions.begin() as session:
-            applied |= await _apply(session, answer)
+            applied |= await _apply(session, answer, holds)
+            if holds and not answer.more:
+                await evaluate_hold(session, after_sync=True, applied=applied)
         if not answer.more:
             break
     async with db.sessions() as session:
@@ -179,13 +184,18 @@ async def _sync(db: Database, post: SitePost) -> SyncResult:
     return SyncResult(ok=True, applied=applied)
 
 
-async def _apply(session: AsyncSession, answer: SyncResponse) -> bool:
+async def _apply(session: AsyncSession, answer: SyncResponse, holds: bool) -> bool:
     account = await lock_account(session)
     applied = False
     if answer.config is not None:
         applied = await _store_config(session, dict(answer.config), account.config_version or 0)
     config = await load_current_config(session)
-    minimum = None if config is None else config.minimum_balance_micros
+    minimum = None if config is None or not holds else config.minimum_balance_micros
+    before = (
+        await session.execute(
+            text("SELECT status, recent_payments FROM ln_subscription WHERE id = 'customer'")
+        )
+    ).one_or_none()
     for item in answer.feed():
         if isinstance(item, SitePurchase):
             applied |= await apply_purchase(session, item.id, item.credit_micros, item.verified_at)
@@ -215,6 +225,19 @@ async def _apply(session: AsyncSession, answer: SyncResponse) -> bool:
             updated_at = now() WHERE id = 'customer'"""),
         {"cursor": answer.cursor},
     )
+    previous = None if before is None else before.recent_payments
+    if isinstance(previous, str):
+        previous = json.loads(previous)
+    if (
+        applied
+        or before is None
+        or (before.status, previous)
+        != (
+            answer.subscription.status,
+            answer.payments,
+        )
+    ):
+        await publish_change(session, await owner_ids(session), "billing")
     return applied
 
 

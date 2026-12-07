@@ -25,11 +25,13 @@ from ..approvals.rules import (
     tool_result_taints_run,
 )
 from ..engine.tools import ToolArgs
+from ..models.credits.admission import admit_run
 from ..models.providers.registry import ProviderRegistry
+from ..notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
 from ..runtime.pi_runtime import PiAgentRuntime
 from ..runtime.port import AgentRunRequest, AgentRuntime, ToolAudit
-from .claim import Claim
-from .executor import AuthorizeRun, PrepareRun, RunExecutor
+from .claim import Claim, cancel_run_locked, lock_run_thread
+from .executor import AdmitRun, AuthorizeRun, PrepareRun, RunExecutor
 from .pause import expire_approval_card
 from .recovery import RunStarter, reconcile_runs, watch_ready_runs
 from .service import start_after_commit
@@ -39,6 +41,33 @@ from .tool_execution import Authorize
 async def model_not_configured(claim: Claim) -> AgentRunRequest:
     # Run assembly arrives with the system prompt (5.1) and the billing config (5.x).
     raise AccountModelError("No model is configured for this installation")
+
+
+def billing_admission(db: Database) -> AdmitRun:
+    """Cancel a claimed run while billing is on hold, before any model call (07 §4.9.4)."""
+
+    async def admit(claim: Claim) -> bool:
+        run = claim.run
+        async with db.sessions.begin() as session:
+            hold = await admit_run(session)
+            if hold is None:
+                return True
+            await lock_run_thread(session, run.id)
+            if await cancel_run_locked(session, run=run, reason="billing_hold") and (
+                run.trigger in PERSON_TRIGGERS
+            ):
+                await post_billing_notice(
+                    session,
+                    thread_id=run.thread_id,
+                    agent_id=run.agent_id,
+                    reason=hold.reason,
+                    stopped="run",
+                    run_id=run.id,
+                    hold_since=hold.since,
+                )
+        return False
+
+    return admit
 
 
 def approval_gate(db: Database, checker: ApprovalChecker | None = None) -> AuthorizeRun:
@@ -122,6 +151,7 @@ def create_run_host(
         worker_id=worker_id,
         prepare=prepare,
         start_local=start_local,
+        admit=billing_admission(db),
         authorize=approval_gate(db),
     )
     starter = RunStarter(db, executor.execute)
