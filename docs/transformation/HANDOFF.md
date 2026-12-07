@@ -8,7 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Open: #55 = `e2e` (`d699d320`), CI running; it merges when green. Then `61`, then the table below in order. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
+Merged #55 (`e2e`): main `72c49536`, its CI running. Next: `61` when main is green, then the table below in order. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
 the step's entry again (`pick.py` does it).
 
 ## Merged into main
@@ -25,7 +25,6 @@ for both builds (reruns a failed job once), merges at the head and waits for mai
 
 | Step | Commits |
 |---|---|
-| dev e2e: v2 runs from a sent message | `d699d320` |
 | 6.1 routines on Worker timers | `476013c7` |
 | 6.2 watches and broker events | `83ce0d36` |
 | 6.3 scratchpad, check-ins, tickets | `db5ab441` |
