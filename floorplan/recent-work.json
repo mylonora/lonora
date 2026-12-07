@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-06T15:17:57Z",
+  "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
+    {
+      "title": "Workspace start without the retired program op",
+      "request": "Follow-up: the site answers 400 to workspace_start_program.",
+      "summary": "The installation asks the site only for workspace_start; provider programs run in that workspace.",
+      "items": [
+        {
+          "ref": "packages/workspace/src/lonora_workspace/client.py",
+          "change": "changed",
+          "note": "ensure_provider_running starts the one workspace kind."
+        },
+        {
+          "ref": "tests/test_workspace_startup.py",
+          "change": "changed",
+          "note": "The cloud start asks for workspace_start, only when the workspace is down."
+        }
+      ]
+    },
     {
       "title": "Models, prices and resolution (5.6)",
       "request": "Continue the transformation plan: step 5.6, model configuration, pricing and resolution.",

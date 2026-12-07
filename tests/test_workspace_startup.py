@@ -32,7 +32,7 @@ class Supervisor:
 
 
 @pytest.mark.asyncio
-async def test_cloud_program_start_upgrades_an_already_running_workspace_once(
+async def test_cloud_start_asks_only_for_a_workspace_and_only_when_it_is_down(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     supervisor = Supervisor()
@@ -58,16 +58,13 @@ async def test_cloud_program_start_upgrades_an_already_running_workspace_once(
     monkeypatch.setattr(httpx, "AsyncClient", client)
     assert await workspace.ensure_running()
     assert operations == []
+    assert await workspace.ensure_provider_running()
+    assert operations == []
+    supervisor.up = False
     assert await asyncio.gather(
         workspace.ensure_provider_running(), workspace.ensure_provider_running()
-    ) == [
-        True,
-        True,
-    ]
-    assert operations == ["workspace_start_program"]
-    supervisor.up = False
-    assert await workspace.ensure_running()
-    assert operations == ["workspace_start_program", "workspace_start"]
+    ) == [True, True]
+    assert operations == ["workspace_start"]
 
 
 async def tick(gateway: Any, liveness: Liveness) -> None:

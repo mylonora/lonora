@@ -151,7 +151,6 @@ class WorkspaceClient:
         self.socket_path = None if transport else socket_path
         self.fixed = transport
         self.start_lock = asyncio.Lock()
-        self.program_memory_ready = False
 
     def present(self) -> bool:
         """Whether the supervisor's socket is there (presentation only)."""
@@ -164,14 +163,11 @@ class WorkspaceClient:
         )
 
     async def ensure_provider_running(self) -> bool:
-        if self.cloud_start_enabled():
-            return await self._ensure_running(provider_program=True)
+        # The site starts one kind of workspace (it refuses the retired
+        # `workspace_start_program`); provider programs run in it.
         return await self.ensure_running()
 
     async def ensure_running(self) -> bool:
-        return await self._ensure_running(provider_program=False)
-
-    async def _ensure_running(self, *, provider_program: bool) -> bool:
         """Start the installation's workspace through its authenticated Cloud endpoint."""
 
         async def running() -> bool:
@@ -184,7 +180,7 @@ class WorkspaceClient:
             return True
 
         async with self.start_lock:
-            if await running() and (not provider_program or self.program_memory_ready):
+            if await running():
                 return True
             if not self.cloud_start_enabled():
                 return False
@@ -192,20 +188,17 @@ class WorkspaceClient:
             key = os.environ["LONORA_BROKER_PROVISIONER_KEY"]
             if urlsplit(url).scheme != "https":
                 return False
-            operation = "workspace_start_program" if provider_program else "workspace_start"
             async with httpx.AsyncClient(timeout=45, follow_redirects=False) as client:
                 try:
                     result = await client.post(
                         urljoin(url, "installation"),
                         headers={"Authorization": "Bearer " + key},
-                        json={"op": operation},
+                        json={"op": "workspace_start"},
                     )
                 except httpx.HTTPError:
                     return False
             if result.status_code != 200:
                 return False
-            if provider_program:
-                self.program_memory_ready = True
             for _ in range(24):
                 if await running():
                     return True
