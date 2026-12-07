@@ -1,5 +1,5 @@
-// The Me tab: entry cards 16 dp apart, every one a Lonora capability: the owner (account), token
-// usage, the owner's agents and their work, the server-side services, and Settings (its own
+// The Me tab: entry cards 16 dp apart, every one a Lonora capability: the owner (account), the
+// subscription and balance, the owner's agents and their work, the server-side services, and Settings (its own
 // page). No visible title: the owner's card leads.
 import 'dart:async';
 
@@ -9,12 +9,13 @@ import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
-import '../../core/api/api_error.dart';
 import '../../core/models/models.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/app_state.dart';
+import '../billing/billing_api.dart';
+import '../billing/billing_strings.dart';
 import '../pages/pages_strings.dart';
 import '../settings/settings_common.dart';
 import 'me_data.dart';
@@ -28,17 +29,16 @@ class MeScreen extends StatefulWidget {
 
 class _MeScreenState extends State<MeScreen> {
   OwnerProfileData? _profile;
-  UsageSummary? _usage;
-  Object? _usageError;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    billingStore.start();
+    unawaited(_loadProfile());
   }
 
   Future<void> _load() async {
-    await Future.wait([_loadProfile(), _loadUsage()]);
+    await Future.wait([_loadProfile(), billingStore.read()]);
   }
 
   Future<void> _loadProfile() async {
@@ -47,23 +47,6 @@ class _MeScreenState extends State<MeScreen> {
       if (mounted) setState(() => _profile = profile);
     } catch (_) {
       // The card falls back to the email; the account page shows the error.
-    }
-  }
-
-  Future<void> _loadUsage() async {
-    if (_usageError != null) setState(() => _usageError = null);
-    try {
-      final usage = await fetchUsageSummary();
-      if (mounted) {
-        setState(() {
-          _usage = usage;
-          _usageError = null;
-        });
-      }
-    } on SessionRequestCancelled {
-      return;
-    } catch (e) {
-      if (mounted) setState(() => _usageError = e);
     }
   }
 
@@ -77,6 +60,7 @@ class _MeScreenState extends State<MeScreen> {
   Widget build(BuildContext context) {
     ensureCoreSettingsStrings(context);
     registerPagesStrings(context.l10n);
+    registerBillingStrings(context.l10n);
     final ln = context.ln;
     final owner = context.select((AppState s) => s.session.owner);
     void open(String route) => context.push(route);
@@ -103,11 +87,12 @@ class _MeScreenState extends State<MeScreen> {
               _OwnerCard(owner: owner, profile: _profile, onTap: _openAccount),
               gap,
             ],
-            _UsageCard(
-              usage: _usage,
-              error: _usage == null ? _usageError : null,
-              onTap: () => open(Routes.usage),
-              onRetry: _loadUsage,
+            ValueListenableBuilder<BillingState?>(
+              valueListenable: billingStore.state,
+              builder: (context, billing, _) => _BillingCard(
+                billing: billing,
+                onTap: () => open(Routes.billing),
+              ),
             ),
             gap,
             LnSection(
@@ -303,35 +288,27 @@ class OwnerInitialAvatar extends StatelessWidget {
   }
 }
 
-/// Token usage, under the owner's card: `GET /usage/summary`, which is three totals; the usage
-/// page has the breakdown. A grouped card: a header on the list rows' grid (their padding, 20 dp
-/// icon, title style and chevron), a hairline, then the totals.
-class _UsageCard extends StatelessWidget {
-  const _UsageCard({
-    required this.usage,
-    required this.error,
-    required this.onTap,
-    required this.onRetry,
-  });
+/// The subscription and balance, under the owner's card: the available balance and the
+/// subscription's status from `GET /billing`; the Billing page has the rest. A grouped card: a
+/// header on the list rows' grid (their padding, 20 dp icon, title style and chevron), a
+/// hairline, then the two figures.
+class _BillingCard extends StatelessWidget {
+  const _BillingCard({required this.billing, required this.onTap});
 
-  /// Null while the first read is in flight (placeholder bars).
-  final UsageSummary? usage;
-  final Object? error;
+  /// Null until the first read answers (placeholder bars).
+  final BillingState? billing;
   final VoidCallback onTap;
-  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final ln = context.ln;
     final c = ln.colors;
-    final locale = context.l10n.lang;
-    final failed = error != null
-        ? (errorMessage(context, error!) ?? context.t('request_failed'))
-        : null;
+    final l10n = context.l10n;
+    final b = billing;
     // The header row on the list rows' grid: their content insets, icon sizes and colours.
     final tile = FTheme.of(context).tileGroupStyle.tileStyle.contentStyle;
     final inset = tile.padding.resolve(TextDirection.ltr);
-    Widget stat(String label, int? value) => Expanded(
+    Widget stat(String label, String? value) => Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -349,7 +326,7 @@ class _UsageCard extends StatelessWidget {
             )
           else
             Text(
-              formatNumber(value, locale),
+              value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: ln.text.headline.copyWith(color: c.fg),
@@ -367,9 +344,8 @@ class _UsageCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: LnSpace.pageGutter),
       child: LnTappable(
-        onTap: failed != null ? onRetry : onTap,
-        semanticLabel: context.t('usage'),
-        semanticHint: failed,
+        onTap: onTap,
+        semanticLabel: l10n.t('bl_title'),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: c.fill3,
@@ -386,12 +362,12 @@ class _UsageCard extends StatelessWidget {
                   children: [
                     IconTheme(
                       data: tile.prefixIconStyle.resolve(const {}),
-                      child: const Icon(FIcons.chartColumn),
+                      child: const Icon(FIcons.wallet),
                     ),
                     SizedBox(width: tile.prefixIconSpacing),
                     Expanded(
                       child: Text(
-                        context.t('usage'),
+                        l10n.t('bl_title'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         strutStyle: lnRowStrut,
@@ -401,9 +377,7 @@ class _UsageCard extends StatelessWidget {
                     SizedBox(width: tile.suffixIconSpacing),
                     IconTheme(
                       data: tile.suffixIconStyle.resolve(const {}),
-                      child: Icon(
-                        failed != null ? FIcons.refreshCw : FIcons.chevronRight,
-                      ),
+                      child: const Icon(FIcons.chevronRight),
                     ),
                   ],
                 ),
@@ -418,18 +392,25 @@ class _UsageCard extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.all(LnSpace.md),
-                child: failed != null
-                    ? Text(
-                        failed,
-                        style: ln.text.footnote.copyWith(color: c.fgMuted),
-                      )
-                    : Row(
-                        children: [
-                          stat(context.t('inputTokens'), usage?.input),
-                          stat(context.t('outputTokens'), usage?.output),
-                          stat(context.t('cachedTokens'), usage?.cached),
-                        ],
-                      ),
+                child: Row(
+                  children: [
+                    stat(
+                      l10n.t('bl_available'),
+                      b == null ? null : ltr('\$${money(b.availableUsd)}'),
+                    ),
+                    stat(
+                      l10n.t('bl_subscription'),
+                      b == null
+                          ? null
+                          : l10n.t(switch (b.subscriptionStatus) {
+                              'active' => 'bl_active',
+                              'expired' => 'bl_expired',
+                              'cancelled' => 'bl_cancelled',
+                              _ => 'bl_unknown',
+                            }),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

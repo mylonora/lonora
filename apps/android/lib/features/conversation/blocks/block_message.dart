@@ -182,7 +182,7 @@ class BillingNoticeRow extends StatelessWidget {
         BlockButton(
           label: l10n.t(subscription ? 'blk_renew' : 'blk_topUp'),
           variant: BlockButtonVariant.secondary,
-          onPressed: () => context.push(Routes.usage),
+          onPressed: () => context.push(Routes.billing),
         ),
       ],
     );

@@ -1,4 +1,4 @@
-// Me tab: its entry cards and their layout, navigation (Settings is its own page), the usage
+// Me tab: its entry cards and their layout, navigation (Settings is its own page), the billing
 // card, goldens.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/me
@@ -8,8 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart' show FIcons, FTile, FTileGroup;
 import 'package:go_router/go_router.dart';
-import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/design/design.dart';
+import 'package:lonora/features/billing/billing_api.dart';
 import 'package:lonora/features/me/me_screen.dart';
 import 'package:lonora/state/app_state.dart';
 
@@ -72,7 +72,6 @@ void main() {
     WidgetTester tester, {
     String locale = 'ar',
     AppThemeMode theme = AppThemeMode.light,
-    bool usageFails = false,
     List<OutgoingMessage> outbox = const [],
   }) async {
     final api = await setUpServices();
@@ -80,15 +79,26 @@ void main() {
       'GET /owner/profile',
       (_) => profileJson(name: 'Ahmed', address: 'أبو خالد'),
     );
+    billingStore.reset();
     api.on(
-      'GET /usage/summary',
-      (_) => usageFails
-          ? throw ApiError.network()
-          : {
-              'input_tokens': 1284330,
-              'output_tokens': 220415,
-              'cached_tokens': 905112,
-            },
+      'GET /billing',
+      (_) => {
+        'subscription': {
+          'status': 'active',
+          'current_period_end': '2099-12-31T00:00:00Z',
+          'price_usd': '20.00',
+        },
+        'balance': {
+          'available_usd': '12.5',
+          'held_usd': '0',
+          'hold_reason': null,
+          'hold_since': null,
+        },
+        'model': {'display_name': 'Lonora Pro'},
+        'topups': [],
+        'payment': null,
+        'payments': [],
+      },
     );
     final store = testStore(locale: locale, theme: theme, outbox: outbox);
     setFeatureViewport(tester);
@@ -98,13 +108,12 @@ void main() {
     return (api, store);
   }
 
-  testWidgets('shows the owner, the usage totals, every Lonora entry and '
-      'Settings last', (tester) async {
+  testWidgets('shows the owner, the balance and subscription, every Lonora '
+      'entry and Settings last', (tester) async {
     await pumpMe(tester, locale: 'en');
     expect(find.text('أبو خالد'), findsOneWidget);
-    expect(find.text('1,284,330'), findsOneWidget);
-    expect(find.text('220,415'), findsOneWidget);
-    expect(find.text('905,112'), findsOneWidget);
+    expect(find.textContaining('\$12.50'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
     final titles = [
       'Agents',
       'Routines',
@@ -226,17 +235,17 @@ void main() {
       final owner = card('أبو خالد');
       // The status bar is 24 dp tall in the harness.
       expect(owner.top, 24 + 30);
-      final usage = tester.getRect(
+      final billing = tester.getRect(
         find
             .ancestor(
-              of: find.byIcon(FIcons.chartColumn),
+              of: find.byIcon(FIcons.wallet),
               matching: find.byType(DecoratedBox),
             )
             .last,
       );
       final agents = card(locale == 'en' ? 'Agents' : 'الوكلاء');
-      expect(usage.top - owner.bottom, LnSpace.md);
-      expect(agents.top - usage.bottom, LnSpace.md);
+      expect(billing.top - owner.bottom, LnSpace.md);
+      expect(agents.top - billing.bottom, LnSpace.md);
       semantics.dispose();
     });
 
@@ -266,22 +275,6 @@ void main() {
     });
   }
 
-  testWidgets('usage failure offers a retry', (tester) async {
-    final (api, _) = await pumpMe(tester, locale: 'en', usageFails: true);
-    await scrollTo(tester, find.textContaining('Could not connect'));
-    expect(find.textContaining('Could not connect'), findsOneWidget);
-    expect(api.callsTo('GET', '/usage/summary'), hasLength(1));
-    api.on(
-      'GET /usage/summary',
-      (_) => {'input_tokens': 10, 'output_tokens': 20, 'cached_tokens': 30},
-    );
-    await tapAndSettle(tester, find.textContaining('Could not connect'));
-    expect(api.callsTo('GET', '/usage/summary'), hasLength(2));
-    expect(find.textContaining('Could not connect'), findsNothing);
-    expect(find.text('10'), findsOneWidget);
-    expect(find.text('30'), findsOneWidget);
-  });
-
   testWidgets('ms:C7 the tasks icon mirrors in Arabic; ms:C8 sign-out is on '
       'the account page, not on Me', (tester) async {
     await pumpMe(tester);
@@ -298,14 +291,14 @@ void main() {
   });
 
   for (final direction in ['ar', 'en']) {
-    testWidgets('ms:C6 the usage card sits on the list rows\' grid and wears '
+    testWidgets('ms:C6 the billing card sits on the list rows\' grid and wears '
         'the group card ($direction)', (tester) async {
       await pumpMe(tester, locale: direction);
       Finder inRow(Finder of, IconData icon) => find.descendant(
         of: find.ancestor(of: of, matching: find.byType(Row)).first,
         matching: find.byIcon(icon),
       );
-      final card = find.byIcon(FIcons.chartColumn);
+      final card = find.byIcon(FIcons.wallet);
       final cardChevron = inRow(card, FIcons.chevronRight);
       // The first row of the next card: «Agents».
       final row = find.ancestor(

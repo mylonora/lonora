@@ -108,8 +108,6 @@ void main() {
       final profile = await fetchOwnerProfile();
       expect(['notify', 'message', 'call'], contains(profile.channel));
       expect(profile.reachMe.containsKey('timezone'), isTrue);
-      final usage = await fetchUsageSummary();
-      expect(usage.input, greaterThanOrEqualTo(0));
       final attention = await fetchAttentionPolicy();
       expect(['ar', 'en'], contains(attention.locale));
       final voice = await fetchVoiceStatus();

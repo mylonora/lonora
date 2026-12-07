@@ -198,6 +198,7 @@ void main() {
       locale: 'en',
       state: fixtureState(inbox: inbox),
     );
+    fakeApi.calls.clear(); // the screen's own first reads (the billing state)
     await tester.longPress(find.text('Research'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pin'));

@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/agents/agent_memory_screen.dart';
+import '../features/billing/billing_screen.dart';
 import '../features/agents/agent_profile_screen.dart';
 import '../features/agents/agent_settings_screen.dart';
 import '../features/agents/instructions_screen.dart';
@@ -40,7 +41,6 @@ import '../features/settings/integrations_screen.dart';
 import '../features/settings/notifications_screen.dart';
 import '../features/settings/running_screen.dart';
 import '../features/settings/settings_screen.dart';
-import '../features/settings/usage_screen.dart';
 import '../features/settings/voice_settings_screen.dart';
 import '../features/trading/recovery_screen.dart';
 import '../features/trading/trades_screen.dart';
@@ -379,8 +379,9 @@ GoRouter buildRouter(Store<AppState> store) {
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
-        path: Routes.usage,
-        builder: (_, _) => const UsageScreen(),
+        path: Routes.billing,
+        builder: (_, s) =>
+            BillingScreen(tab: billingTabOf(s.uri.queryParameters['tab'])),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

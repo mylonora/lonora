@@ -641,8 +641,8 @@
       "description": "Screen-local reads and writes of the owner's own records (Me tab, account and notification pages)."
     },
     "apps/android/lib/features/me/me_screen.dart": {
-      "name": "Me screen",
-      "description": "The Me tab."
+      "name": "Me tab",
+      "description": "The owner's card, the subscription and balance card (opens Billing), the agents and their work, the services and Settings."
     },
     "apps/android/lib/features/me/me_strings.dart": {
       "name": "Me strings",
@@ -783,26 +783,6 @@
     "apps/android/lib/features/settings/sign_in_ways_page.dart": {
       "name": "Ways to sign in",
       "description": "Settings page to change the password and add or remove Google and Telegram as ways to sign in."
-    },
-    "apps/android/lib/features/settings/usage/usage_data.dart": {
-      "name": "Usage data",
-      "description": "The usage dashboard's data (lonora-api-contract §13."
-    },
-    "apps/android/lib/features/settings/usage/usage_strings.dart": {
-      "name": "Usage strings",
-      "description": "Android-only labels of the usage pages, in the Web's wording."
-    },
-    "apps/android/lib/features/settings/usage/usage_view.dart": {
-      "name": "Usage view",
-      "description": "The usage pages' body."
-    },
-    "apps/android/lib/features/settings/usage/usage_widgets.dart": {
-      "name": "Usage widgets",
-      "description": "The usage dashboard's cards, built from the kit's card surface, segmented control, chips and type scale, with an fl_chart bar chart in the app's tokens."
-    },
-    "apps/android/lib/features/settings/usage_screen.dart": {
-      "name": "Usage screen",
-      "description": "«الاستهلاك العام» and «تفاصيل الاستهلاك»."
     },
     "apps/android/lib/features/settings/voice_settings_screen.dart": {
       "name": "Voice settings screen",
@@ -1201,8 +1181,8 @@
       "description": "A retired card and malformed content fall back to the message text; voice, call and command parts draw."
     },
     "apps/android/test/features/settings_ext/usage_running_test.dart": {
-      "name": "Usage and running test",
-      "description": "Usage and «What is running»: reads, writes, live updates and goldens."
+      "name": "What is running tests",
+      "description": "What the running page reads and writes, live updates; goldens."
     },
     "apps/android/lib/features/pages/page_viewer_document.dart": {
       "name": "Page viewer document",
@@ -1287,6 +1267,30 @@
     "apps/android/test/features/pages/mcp_app_host_test.dart": {
       "name": "MCP app host tests",
       "description": "Initialize and the call's data, tap-gated links and messages, no tool calls, height clamps, a view that never starts; card golden."
+    },
+    "apps/android/lib/features/billing/billing_api.dart": {
+      "name": "Billing data",
+      "description": "GET /billing, refresh (the last known state when the billing site is down), payments, usage by day and its CSV; the transfer id and wallet shape rules; billingStore, read again on the billing change frame and on reconnect."
+    },
+    "apps/android/lib/features/billing/billing_screen.dart": {
+      "name": "Billing screen",
+      "description": "«الاشتراك والرصيد»: Overview (subscription, balance, top-up options, read-only model), Usage (date range, total, bars by day, by agent and by operation, CSV) and Payments (status and staff reason, long press copies the transfer id)."
+    },
+    "apps/android/lib/features/billing/payment_sheet.dart": {
+      "name": "Payment sheet",
+      "description": "Three steps: what is paid, the validated wallet with Copy and its QR code on TRON (TRC-20), then the transfer id, enabled only at 64 hex digits; server errors inline."
+    },
+    "apps/android/lib/features/billing/hold_banner.dart": {
+      "name": "Billing hold banner",
+      "description": "A strip that cannot be dismissed above the Chats, conversation and agent screens while Lonora is paused for the balance or the subscription, with Top up or Renew."
+    },
+    "apps/android/lib/features/billing/billing_strings.dart": {
+      "name": "Billing labels",
+      "description": "Arabic and English labels of the Billing screen, the payment sheet and the hold banner."
+    },
+    "apps/android/test/features/billing/billing_test.dart": {
+      "name": "Billing tests",
+      "description": "Transfer id and wallet rules, usage sums, the payment sheet's steps and errors, the hold banner; goldens."
     }
   }
 }

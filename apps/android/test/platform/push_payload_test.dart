@@ -28,7 +28,7 @@ void main() {
     );
   });
 
-  test('help goes to the high-importance channel; billing opens usage', () {
+  test('help goes to the high-importance channel; billing opens Billing', () {
     final help = PushNotice.fromData({
       'kind': 'help',
       'title': 'Ana needs approval',
@@ -41,12 +41,13 @@ void main() {
       'title': 'Lonora is paused',
       'body': 'Top up to continue.',
     })!.planned(hiddenBody: 'x');
+    expect(billing.channel, LnChannels.billing);
     expect(billing.payload, const NotificationPayload.billing());
     expect(
       NotificationPayload.decode(billing.payload.encode()),
       const NotificationPayload.billing(),
     );
-    expect(billing.payload.location, Routes.usage);
+    expect(billing.payload.location, Routes.billing);
   });
 
   test('anything else is not a Lonora notice', () {

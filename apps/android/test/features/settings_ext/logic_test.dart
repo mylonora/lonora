@@ -1,14 +1,10 @@
-// The non-trivial rules of the WP-A2 pages: cost formatting and chart scale (as the Web prints
-// them), the owner-zone wall clock, broker bodies and identities, domain and feed checks, MCP
+// The non-trivial rules of the WP-A2 pages: broker bodies and identities, domain and feed checks, MCP
 // tool counts, runs in progress.
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/features/settings/integrations/integrations_data.dart';
 import 'package:lonora/features/settings/running/running_data.dart';
-import 'package:lonora/features/settings/usage/usage_data.dart';
-import 'package:lonora/features/settings/usage/usage_widgets.dart'
-    show usageCount;
 
 import 'ext_harness.dart';
 import 'fixtures.dart';
@@ -17,88 +13,6 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await setUpExtTests();
-  });
-
-  group('usd (apps/web UsagePage.tsx)', () {
-    test('cents, whole dollars and grouping', () {
-      expect(usd(0), r'$0.00');
-      expect(usd(null), r'$0.00');
-      expect(usd(12.468), r'$12.47');
-      expect(usd(0.1), r'$0.10');
-      expect(usd(150.4), r'$150');
-      expect(usd(12345.6), r'$12,346');
-    });
-
-    test('a tiny cost never reads as zero', () {
-      expect(usd(0.0123), r'$0.012');
-      expect(usd(0.004), r'$0.0040');
-      expect(usd(0.00001), r'$0.0001');
-    });
-  });
-
-  group('chart scale', () {
-    test('a nice top above the largest bucket', () {
-      expect(chartTop([0.95, 0.5]), closeTo(1.2, 1e-9));
-      expect(chartTop([0, 0]), 2);
-      expect(niceCeiling(0.37), closeTo(0.4, 1e-9));
-      expect(niceCeiling(7), 8);
-    });
-
-    test('axis ticks keep the decimals they need', () {
-      expect(axisTick(0), r'$0');
-      expect(axisTick(1.2), r'$1.20');
-      expect(axisTick(0.6), r'$0.60');
-      expect(axisTick(2), r'$2');
-      expect(axisTick(0.025), r'$0.025');
-    });
-
-    test('change against the previous window', () {
-      expect(percentChange(12.47, 9.82), 27);
-      expect(percentChange(5, 10), -50);
-      expect(percentChange(5, 0), isNull);
-    });
-  });
-
-  group('series', () {
-    test('buckets keep the owner zone wall clock', () {
-      expect(
-        wallClock('2026-11-27T00:00:00+03:00'),
-        DateTime.utc(2026, 11, 27),
-      );
-      expect(
-        wallClock('2026-11-21T13:00:00-05:00'),
-        DateTime.utc(2026, 11, 21, 13),
-      );
-      expect(wallClock('nonsense'), isNull);
-    });
-
-    test('future hours are not started and the reading starts at now', () {
-      final series = UsageSeries.fromJson(seriesJson(period: 'day'));
-      expect(series.hourly, isTrue);
-      expect(series.points, hasLength(24));
-      expect(series.points[20].figures.future, isTrue);
-      expect(series.lastStarted, 14);
-      expect(series.month.end, DateTime.utc(2026, 11, 30));
-    });
-
-    test('a model without a list price has no cost', () {
-      final rank = UsageRank.fromJson(rankJson);
-      expect(rank.models.last.figures.costUsd, isNull);
-      expect(rank.models.last.figures.cost, 0);
-      expect(rank.agents.last.agentId, isNull);
-    });
-
-    test('counts as the Web prints them, in both languages', () {
-      expect(usageCount(1320), '1,320');
-      expect(usageCount(9999), '9,999');
-      expect(usageCount(12345), '12.3K');
-      expect(usageCount(99999), '100K');
-      expect(usageCount(123456), '123K');
-      expect(usageCount(999999), '1M');
-      expect(usageCount(1234567), '1.23M');
-      expect(usageCount(18400000), '18.4M');
-      expect(usageCount(2500000000), '2.5B');
-    });
   });
 
   group('integrations', () {

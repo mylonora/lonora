@@ -1,4 +1,4 @@
-// Shared pieces of the integrations, usage and running pages (WP-A2), built from the
+// Shared pieces of the integrations and running pages (WP-A2), built from the
 // kit's tiles, chips and buttons only.
 import 'package:flutter/material.dart' show MaterialPageRoute;
 import 'package:flutter/services.dart';
@@ -9,7 +9,6 @@ import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../running/running_strings.dart';
 import '../settings_common.dart';
-import '../usage/usage_strings.dart';
 import '../../trading/trading_strings.dart';
 import 'integrations_strings.dart';
 
@@ -18,7 +17,6 @@ void ensureExtStrings(BuildContext context) {
   ensureCoreSettingsStrings(context);
   final l10n = context.l10n;
   registerIntegrationsStrings(l10n);
-  registerUsageStrings(l10n);
   registerRunningStrings(l10n);
   registerTradingStrings(l10n);
 }

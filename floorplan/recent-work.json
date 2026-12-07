@@ -2,6 +2,38 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Billing screen (8.7)",
+      "request": "Phase 8 step 8.7: the Android Billing screen and hold banner.",
+      "summary": "One Billing screen with Overview, Usage and Payments on the v2 billing API, a USDT payment sheet that takes only the transfer id, and the hold banner; the old usage pages are gone.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/billing/billing_screen.dart",
+          "change": "added",
+          "note": "Three tabs; pull to refresh asks the billing site."
+        },
+        {
+          "ref": "apps/android/lib/features/billing/payment_sheet.dart",
+          "change": "added",
+          "note": "Wallet, QR code and transfer id."
+        },
+        {
+          "ref": "apps/android/lib/features/billing/hold_banner.dart",
+          "change": "added",
+          "note": "Mounted on Chats, conversation and agent screens."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/usage_screen.dart",
+          "change": "deleted",
+          "note": "Replaced by the Usage tab."
+        },
+        {
+          "ref": "apps/android/pubspec.yaml",
+          "change": "changed",
+          "note": "qr 4.0.1 for the wallet code."
+        }
+      ]
+    },
+    {
       "title": "attach_file (7.4 follow-up)",
       "request": "09 §7.4: attach_file copies a computer file to ln_artifacts and posts a file block.",
       "summary": "attach_file reads a file from the computer's home (a sleeping computer without starting it), stores it as a run artifact up to 50 MB and the run's reply shows it as a file or image block.",

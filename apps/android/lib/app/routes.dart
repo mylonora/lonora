@@ -84,6 +84,9 @@ abstract final class Routes {
   static const voice = '/settings/voice';
   static const running = '/settings/running';
   static const appearance = '/settings/appearance';
-  static const usage = '/settings/usage';
+  static const billing = '/settings/billing';
+
+  /// The Billing screen on [tab] (`overview`, `usage` or `payments`).
+  static String billingTab(String tab) => '$billing?tab=$tab';
   static const about = '/settings/about';
 }

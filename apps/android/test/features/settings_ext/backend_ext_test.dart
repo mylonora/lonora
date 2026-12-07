@@ -25,7 +25,6 @@ import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
 import 'package:lonora/features/settings/integrations/integrations_data.dart';
 import 'package:lonora/features/settings/running/running_data.dart';
-import 'package:lonora/features/settings/usage/usage_data.dart';
 import 'package:lonora/state/actions/session_actions.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';
@@ -185,36 +184,6 @@ void main() {
       (await fetchConnections()).map((c) => c.id),
       before.map((c) => c.id),
     );
-  }, skip: skip);
-
-  test('usage: series, rank, summary and the CSV export', () async {
-    // No zone is sent (as on the Web): the server answers in the owner's stored zone.
-    final month = await fetchSeries(UsagePeriod.month);
-    expect(month.points, hasLength(30));
-    expect(month.timezone, isNotEmpty);
-    final day = await fetchSeries(UsagePeriod.day);
-    expect(day.hourly, isTrue);
-    expect(day.points, hasLength(24));
-    final week = await fetchSeries(UsagePeriod.week);
-    expect(week.points, hasLength(7));
-    final rank = await fetchRank(UsagePeriod.month);
-    expect(rank.totals.requests, greaterThanOrEqualTo(0));
-    final agentId = rank.agents.where((a) => a.agentId != null).firstOrNull;
-    if (agentId != null) {
-      final mine = await fetchSeries(
-        UsagePeriod.month,
-        agentId: agentId.agentId,
-      );
-      expect(mine.totals.requests, lessThanOrEqualTo(month.totals.requests));
-    }
-    final summary = await fetchUsageSummary();
-    expect(summary.input, greaterThanOrEqualTo(0));
-    final file = File(
-      '${(await Directory.systemTemp.createTemp('a2csv')).path}/u.csv',
-    );
-    await downloadUsageCsv(file.path, UsagePeriod.week);
-    final bytes = await file.readAsBytes();
-    expect(bytes.take(3), [0xEF, 0xBB, 0xBF]); // UTF-8 BOM
   }, skip: skip);
 
   test('what is running and the owner runs', () async {
