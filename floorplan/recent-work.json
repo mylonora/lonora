@@ -2,6 +2,18 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Financial regressions as their own CI job",
+      "request": "Follow-up: land the financial CI job from codex/rakazo-wip-financial-workflow.",
+      "summary": "CI runs `pytest -m financial` on a migrated database as a separate job, beside the gate.",
+      "items": [
+        {
+          "ref": ".github/workflows/ci.yml",
+          "change": "changed",
+          "note": "Job `financial`, from the archived draft, with the gate's environment."
+        }
+      ]
+    },
+    {
       "title": "Arabic words for the page kit",
       "request": "Follow-up: Arabic strings for the page kit.",
       "summary": "Pages in Arabic, or opened from the app in Arabic, show the kit's buttons and labels in Arabic.",
