@@ -143,7 +143,7 @@ packages = ["lonora_api", "lonora_api.cli", "lonora_api.middleware", "lonora_api
 "share/lonora/skills/trader-psychology" = ["packages/agent-runtime/resources/skills/trader-psychology/SKILL.md", "packages/agent-runtime/resources/skills/trader-psychology/skill.json"]
 
 [tool.importlinter]
-root_packages = ["lonora_agent", "lonora_api", "lonora_worker", "lonora_contracts", "lonora_core", "lonora_trading", "lonora_market", "lonora_charts", "lonora_adapters", "lonora_adapter_kit", "lonora_automation", "lonora_auth", "lonora_bus", "lonora_channels", "lonora_db", "lonora_db.migrations_support", "lonora_gateway", "lonora_llm_usage", "lonora_logging", "lonora_memory", "lonora_providers", "lonora_security", "lonora_session", "lonora_tools", "lonora_voice", "lonora_workspace", "lonora_computer"]
+root_packages = ["lonora_agent", "lonora_api", "lonora_worker", "lonora_contracts", "lonora_core", "lonora_trading", "lonora_market", "lonora_charts", "lonora_adapters", "lonora_adapter_kit", "lonora_automation", "lonora_auth", "lonora_bus", "lonora_channels", "lonora_db", "lonora_gateway", "lonora_llm_usage", "lonora_logging", "lonora_memory", "lonora_providers", "lonora_security", "lonora_session", "lonora_tools", "lonora_voice", "lonora_workspace", "lonora_computer"]
 include_external_packages = true
 contract_types = ["staged: infra.lint.boundary.StagedBoundary"]
 
