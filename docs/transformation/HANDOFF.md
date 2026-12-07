@@ -6,6 +6,10 @@ step lands as its own PR into `main`, cherry-picked from the commits below onto 
 `main`, merged only when "build" (Validate Lonora) is green on the PR's head, then `main`'s
 CI is confirmed green before the next step.
 
+## Where it stands
+
+Next: open the 5.7 PR once main's CI on `e8989ea4` is green, then the table below in order.
+
 ## Merged into main
 
 Everything through step 5.6 (PR #50, main `e8989ea4`): phase 4 from 4.3, phase 5 up to 5.6
@@ -45,14 +49,15 @@ the originals of what main already has; skip them.
 | 8.8 voice on protocol 2 | `3f93eca9` + `0cdfeaff` (cherry-pick together) |
 | Phase 8 UI: the board on v2 | `2a0bc181` |
 | Android Tasks tab and Market desk | `a1848c02` |
+| Chat design: helper card, New messages divider, find in the conversation | `87543515` |
 
 ## Not started
 
-- Chat design from `docs/design/inputs/Lonora_Chat_Today_12.html`: only the chat parts
-  (helper card for `subagent` blocks, unread divider, find in the conversation, folded
-  finished steps, the permission card's look). The prototype also draws plans, a wallet, a
-  card and credit packs: those are deleted systems (AGENTS.md) and stay out. Folded steps
-  need the engine to write the `steps` block, which it does not yet.
+- Chat design (`docs/design/inputs/Lonora_Chat_Today_12.html`): the rest of the chat parts.
+  Folded finished steps need the engine to write the `steps` block, which it does not yet.
+  Find jumps to a hit and flashes its row; it does not mark the words inside bubbles. The
+  prototype also draws plans, a wallet, a card and credit packs: deleted systems
+  (AGENTS.md), they stay out.
 - The Arabic text sweep to فصحى across Android strings (list every changed string).
 - Removing leftover v1 Android screens; flipping `LONORA_EVENTS_PROTOCOL` to 2.
 - Phase 9 code steps (9.1–9.5 cutover on live installations stays with the owner;
