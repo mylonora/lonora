@@ -8,10 +8,8 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Merged #52 (5.7): main `cb3354f0`, CI green. Open: #53 = 5.8 (`54b2f2a5`), head `2ff90c6b`,
-CI running; merge when green, then the table below in order (5.9 next). Each
-cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add the step's
-entry again.
+Merged #53 (5.8): main `826b2f5c`, CI running. Next: `59` when main is green, then the table below in order. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
+the step's entry again (`pick.py` does it).
 
 ## Merged into main
 
