@@ -73,6 +73,8 @@ class ConversationHeader extends StatelessWidget {
     this.safety,
     this.status,
     this.providerUsage,
+    this.onFind,
+    this.find,
   });
 
   final String threadId;
@@ -98,6 +100,12 @@ class ConversationHeader extends StatelessWidget {
   /// pill).
   final Widget? status;
   final Widget? providerUsage;
+
+  /// «البحث في المحادثة» in the actions menu.
+  final VoidCallback? onFind;
+
+  /// The find bar, drawn over the circles' row while the owner searches (the row stays, unseen).
+  final Widget? find;
 
   @override
   Widget build(BuildContext context) {
@@ -189,37 +197,50 @@ class ConversationHeader extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ScreenHeader(
-              leading: leading,
-              center: Builder(
-                builder: (capsule) => TitleCapsule(
-                  avatar: avatar,
-                  title: title,
-                  semanticHint: _actionsLabel(l10n),
-                  onTap: () => _actions(capsule),
+            Visibility(
+              visible: find == null,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
+              child: ScreenHeader(
+                leading: leading,
+                center: Builder(
+                  builder: (capsule) => TitleCapsule(
+                    avatar: avatar,
+                    title: title,
+                    semanticHint: _actionsLabel(l10n),
+                    onTap: () => _actions(capsule),
+                  ),
                 ),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ?providerUsage,
-                  if (a != null && callable)
-                    CircleIconButton(
-                      icon: const Icon(FIcons.phone),
-                      semanticLabel: l10n.t('callAgent'),
-                      onTap: () => VoiceCalls.start(
-                        context,
-                        agentId: a.id,
-                        threadId: threadId,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ?providerUsage,
+                    if (a != null && callable)
+                      CircleIconButton(
+                        icon: const Icon(FIcons.phone),
+                        semanticLabel: l10n.t('callAgent'),
+                        onTap: () => VoiceCalls.start(
+                          context,
+                          agentId: a.id,
+                          threadId: threadId,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             ?safety,
             ?status,
           ],
         ),
+        if (find case final find?)
+          Positioned(
+            left: 14,
+            right: 14,
+            top: MediaQuery.paddingOf(context).top + ScreenHeader.topGapDefault,
+            child: find,
+          ),
       ],
     );
   }
@@ -257,6 +278,12 @@ class ConversationHeader extends StatelessWidget {
       anchorRect: pill,
       semanticLabel: _actionsLabel(l10n),
       actions: [
+        if (onFind case final find?)
+          LnMenuAction(
+            icon: FIcons.search,
+            label: l10n.t('conv_find'),
+            onSelected: find,
+          ),
         if (a != null)
           LnMenuAction(
             icon: FIcons.userRound,

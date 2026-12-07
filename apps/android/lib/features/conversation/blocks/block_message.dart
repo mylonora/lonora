@@ -17,6 +17,7 @@ import '../message_widgets.dart';
 import 'app_card.dart';
 import 'ask_card.dart';
 import 'blocks_strings.dart';
+import 'helper_card.dart';
 
 /// True when [m] has a block that is not drawn as bubble text.
 bool hasOwnBlockViews(Message m) => m.blocks.any((b) => b is! TextBlock);
@@ -145,6 +146,10 @@ class BlockMessage extends StatelessWidget {
             : AppCard(block: block, threadId: threadId),
       ChartBlock() => row(FIcons.chartLine, block.name),
       MetaBlock() => row(FIcons.info, block.text),
+      RowBlock() when block.kind == 'subagent' => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: HelperCard(block: block),
+      ),
       RowBlock() when block.kind == 'voice_call' => row(
         FIcons.phone,
         voiceCallLine(l10n, block.raw),

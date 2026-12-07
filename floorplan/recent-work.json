@@ -1,6 +1,43 @@
 {
-  "updatedAt": "2026-12-07T02:22:53Z",
+  "updatedAt": "2026-12-07T02:36:42Z",
   "tasks": [
+    {
+      "title": "Conversation pieces from the chat design",
+      "request": "Apply the chat design (Lonora_Chat_Today_12) where the app already has the data.",
+      "summary": "A helper agent's card with Stop, the New messages divider, and find in the conversation from the actions menu.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/helper_card.dart",
+          "change": "added",
+          "note": "The 'subagent' block's card; Stop cancels the helper's run."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/chat_find.dart",
+          "change": "added",
+          "note": "Folding, hits and the find bar."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_timeline.dart",
+          "change": "changed",
+          "note": "unreadDivider: where New messages goes."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "The divider at open, the find bar and its jumps."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_header.dart",
+          "change": "changed",
+          "note": "Search in the actions menu; the find bar over the circles' row."
+        },
+        {
+          "ref": "apps/android/lib/design/components/message_bubble.dart",
+          "change": "changed",
+          "note": "UnreadDivider."
+        }
+      ]
+    },
     {
       "title": "8.x: Android Tasks tab and Market desk",
       "request": "Apply the lonora-tasks-ui package on v2.",

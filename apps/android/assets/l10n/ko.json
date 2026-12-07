@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "실행이 실패함",
   "tku_evRunStopped": "실행이 중지됨",
   "tku_evWaiting": "답변을 기다리는 중",
-  "tku_evFailed": "오류로 중지됨"
+  "tku_evFailed": "오류로 중지됨",
+  "blk_helperRunning": "작업 중",
+  "blk_helperDone": "완료",
+  "blk_helperFailed": "완료되지 않음",
+  "blk_helperStop": "중지",
+  "conv_newMessagesCount": "새 메시지: {0}",
+  "conv_newMessages": "새 메시지",
+  "conv_find": "이 대화에서 검색",
+  "conv_findCount": "{0}/{1}",
+  "conv_findNone": "결과 없음",
+  "conv_findOlder": "이전 결과",
+  "conv_findNewer": "최근 결과",
+  "conv_findClose": "검색 닫기"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "이 에이전트는 분석과 감시는 할 수 있지만 거래는 할 수 없어요. 거래를 허용하려면 더 넓은 권한을 고르세요.",

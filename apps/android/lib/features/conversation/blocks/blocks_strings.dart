@@ -17,6 +17,11 @@ void registerBlockStrings([L10n? l10n]) {
     'blk_answered': ['الإجابة: {0}', 'Answer: {0}'],
     'blk_allowed': ['سُمح به', 'Allowed'],
     'blk_denied': ['رُفض', 'Denied'],
+    // A helper the agent started for a side task.
+    'blk_helperRunning': ['قيد العمل', 'Working'],
+    'blk_helperDone': ['اكتمل', 'Done'],
+    'blk_helperFailed': ['لم يكتمل', 'Did not finish'],
+    'blk_helperStop': ['إيقاف', 'Stop'],
     // The agent's own words on a trade approval.
     'blk_agentWords': ['كلام الوكيل', "The agent's words"],
     // Trade order facts.

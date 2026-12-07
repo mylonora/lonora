@@ -2044,7 +2044,19 @@
   "tku_evRunFailed": "Ein Durchlauf ist fehlgeschlagen",
   "tku_evRunStopped": "Ein Durchlauf wurde gestoppt",
   "tku_evWaiting": "Wartet auf dich",
-  "tku_evFailed": "Wegen eines Fehlers gestoppt"
+  "tku_evFailed": "Wegen eines Fehlers gestoppt",
+  "blk_helperRunning": "In Arbeit",
+  "blk_helperDone": "Fertig",
+  "blk_helperFailed": "Nicht abgeschlossen",
+  "blk_helperStop": "Stoppen",
+  "conv_newMessagesCount": "Neue Nachrichten: {0}",
+  "conv_newMessages": "Neue Nachrichten",
+  "conv_find": "In diesem Chat suchen",
+  "conv_findCount": "{0} von {1}",
+  "conv_findNone": "Keine Treffer",
+  "conv_findOlder": "Älterer Treffer",
+  "conv_findNewer": "Neuerer Treffer",
+  "conv_findClose": "Suche schließen"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Dieser Agent kann analysieren und beobachten, aber nicht handeln. Wählen Sie eine umfassendere Berechtigung, um Handel zu erlauben.",
