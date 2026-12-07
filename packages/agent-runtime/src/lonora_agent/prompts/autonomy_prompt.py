@@ -33,6 +33,14 @@ RUN_AT_FIELD = "ISO time of a one-time run."
 DELAY_MINUTES_FIELD = "Run once this many minutes from now."
 DELAY_SECONDS_FIELD = "Run once this many seconds from now."
 ON_FIELD = "Event triggers: webhook starts a run when the agent's webhook is called."
+WATCH_FIELD = (
+    "Start a run only when something changes, checked without the model. kind http: GET an "
+    "https url (no headers, body or redirects) every everyMinutes (default 15) and start a "
+    "run when the response changes; track names the JSON fields to compare. loud posts a line "
+    "after each check. kind market: model-free price, indicator, position, account, calendar "
+    "or dynamic check from the trading connector; set the fields of the market object, not "
+    "everyMinutes."
+)
 
 SCHEDULE_UPDATE_DESCRIPTION = (
     "Change one of your routines: its prompt (with promptEdits), its timing, its end date, or "
@@ -73,8 +81,21 @@ ROUTINE_NOT_FOUND = "No routine matches."
 AGENT_NOT_FOUND = "No agent in this space matches."
 PROMPT_EDIT_NOT_FOUND = "A promptEdits find does not occur in the prompt: {find}"
 PROMPT_EDIT_AMBIGUOUS = "A promptEdits find occurs more than once in the prompt: {find}"
+WATCH_KIND_UNAVAILABLE = "Watching {kind} is not available yet; use an http or market watch."
+WATCH_URL_REQUIRED = "An http watch needs an https url."
+WATCH_MARKET_REQUIRED = "A market watch needs its market object."
+WATCH_NOT_MARKET = "This routine is not a market watch."
 ROUTINE_ENDED = 'Your routine "{name}" reached its end date and was deleted.'
 ROUTINE_FAILURE_PAUSED = (
     'Your routine "{name}" failed {count} times in a row and is paused. Fix it and turn it back on '
     "with schedule_update."
+)
+
+# Posted in the routine's chat by a model-free watch check (08 §4.2), never by a run.
+WATCH_BASELINE = "{name} routine: watching for changes"
+WATCH_NO_CHANGE = "{name} routine: no changes"
+WATCH_HTTP_FAILED = "The **{name}** routine's HTTPS check failed: {detail}. I'll keep checking."
+WATCH_PAUSED = (
+    "I paused the **{name}** routine because its change check failed: {reason}\n\n"
+    "Reply here and I'll help fix it."
 )

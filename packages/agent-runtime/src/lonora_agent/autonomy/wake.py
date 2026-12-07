@@ -3,6 +3,7 @@
 per occurrence and the run's unique `(thread_id, client_nonce)` (08 §3.6)."""
 
 import asyncio
+import json
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -18,6 +19,7 @@ from ..runs.messages import create_message
 from ..runs.service import create_run, start_after_commit
 from .routines import ROUTINE_FIELDS, timing_of
 from .schedule import next_wake
+from .watches import WATCH_DEFAULT_MINUTES, WatchTick, tick_watch
 
 log = logging.getLogger(__name__)
 WakeOutcome = Literal["fired", "skipped", "deferred", "ended", "stale"]
@@ -60,7 +62,7 @@ async def end_routine(session: AsyncSession, routine: Row[Any]) -> None:
     await session.execute(text("DELETE FROM ln_routines WHERE id = :id"), {"id": routine.id})
 
 
-async def _coalesced(session: AsyncSession, routine_id: str, nonce: str) -> bool:
+async def coalesced(session: AsyncSession, routine_id: str, nonce: str) -> bool:
     """Keep one untouched queued tick and cancel the others (`findPendingRoutineTick`)."""
     pending = (
         await session.execute(
@@ -95,10 +97,68 @@ async def _coalesced(session: AsyncSession, routine_id: str, nonce: str) -> bool
     return bool(pending)
 
 
+async def _watch_tick(db: Database, routine_id: str, scheduled_for: datetime) -> WatchTick | None:
+    """Check a due generic watch before the claim, so no row lock is held while it reads
+    its source; the claim's compare-and-swap still decides which Worker records it."""
+    async with db.sessions() as session:
+        routine = (
+            await session.execute(
+                text("""SELECT title, watch, watch_state FROM ln_routines
+                    WHERE id = :id AND active AND kind = 'watch' AND next_wake_at = :due
+                      AND next_wake_at <= now()"""),
+                {"id": routine_id, "due": scheduled_for},
+            )
+        ).one_or_none()
+    if routine is None or routine.watch.get("kind") == "market":
+        return None
+    return await tick_watch(routine.title or "", routine.watch, routine.watch_state)
+
+
+async def _record_watch_check(
+    session: AsyncSession, routine: Row[Any], thread_id: str, tick: WatchTick, nxt: datetime
+) -> None:
+    await session.execute(
+        text("""UPDATE ln_routines SET watch_state = CAST(:state AS jsonb),
+                next_wake_at = :next, next_run_at = coalesce(:next, next_run_at),
+                active = active AND NOT :paused, last_run_at = last_run_at
+            WHERE id = :id"""),
+        {
+            "id": routine.id,
+            "state": json.dumps(tick.state),
+            "next": None if tick.paused else nxt,
+            "paused": tick.paused,
+        },
+    )
+    if tick.message is not None:
+        role, line = tick.message
+        await create_message(
+            session,
+            thread_id=thread_id,
+            agent_id=routine.agent_id,
+            role=role,
+            blocks=[{"kind": "text", "text": line}],
+            client_nonce=f"watch-check:{routine.id}:{tick.state['checked_at']}",
+            automated=True,
+        )
+
+
 async def wake_routine(db: Database, routine_id: str, scheduled_for: datetime) -> WakeOutcome:
+    tick = await _watch_tick(db, routine_id, scheduled_for)
     now = datetime.now(UTC)
     async with db.sessions() as session:
         async with session.begin():
+            # Lock order is thread, then routine, as a finishing run takes them (no deadlock).
+            owner = (
+                await session.execute(
+                    text("SELECT agent_id, thread_id FROM ln_routines WHERE id = :id"),
+                    {"id": routine_id},
+                )
+            ).one_or_none()
+            if owner is not None and (locked := await routine_thread_id(session, owner)):
+                await session.execute(
+                    text("SELECT 1 FROM ln_threads WHERE id = :id FOR NO KEY UPDATE"),
+                    {"id": locked},
+                )
             routine = (
                 await session.execute(
                     text(f"""SELECT {ROUTINE_FIELDS}, space_id, created_by_user_id
@@ -132,22 +192,41 @@ async def wake_routine(db: Database, routine_id: str, scheduled_for: datetime) -
             thread_id = await routine_thread_id(session, routine)
             if thread_id is None:
                 return "stale"
-            nxt = next_wake(
-                timing_of(routine),
-                after=max(scheduled_for, now),
-                anchor=scheduled_for,
-                ends_at=routine.ends_at,
-            )
+            prompt = routine.prompt
+            if routine.kind == "watch":
+                if tick is None:
+                    return "stale"
+                # The next check counts from now: missed checks are never replayed.
+                nxt = max(now, scheduled_for) + timedelta(
+                    minutes=int(routine.watch.get("everyMinutes", WATCH_DEFAULT_MINUTES))
+                )
+                if not tick.run:
+                    await _record_watch_check(session, routine, thread_id, tick, nxt)
+                    return "skipped"
+                prompt += tick.note
+            else:
+                nxt = next_wake(
+                    timing_of(routine),
+                    after=max(scheduled_for, now),
+                    anchor=scheduled_for,
+                    ends_at=routine.ends_at,
+                )
             nonce = routine_timer_nonce(routine_id, scheduled_for)
             await session.execute(
                 text("""UPDATE ln_routines SET last_run_at = now(), next_wake_at = :next,
                         next_run_at = coalesce(:next, next_run_at),
                         active = (CAST(:next AS timestamptz) IS NOT NULL OR webhook_enabled),
-                        wake_nonce = :nonce
+                        wake_nonce = :nonce,
+                        watch_state = coalesce(CAST(:state AS jsonb), watch_state)
                     WHERE id = :id"""),
-                {"id": routine_id, "next": nxt, "nonce": nonce},
+                {
+                    "id": routine_id,
+                    "next": nxt,
+                    "nonce": nonce,
+                    "state": json.dumps(tick.state) if tick is not None else None,
+                },
             )
-            if await _coalesced(session, routine_id, nonce):
+            if await coalesced(session, routine_id, nonce):
                 return "skipped"
             run = await create_run(
                 session,
@@ -155,7 +234,7 @@ async def wake_routine(db: Database, routine_id: str, scheduled_for: datetime) -
                 agent_id=routine.agent_id,
                 user_id=routine.created_by_user_id,
                 trigger="routine",
-                prompt=routine.prompt,
+                prompt=prompt,
                 source_message_id=None,
                 client_nonce=nonce,
                 routine_id=routine_id,
@@ -186,7 +265,8 @@ class RoutineTimers:
             due = (
                 await session.execute(
                     text("""SELECT id, next_wake_at FROM ln_routines
-                        WHERE active AND kind = 'prompt' AND space_id IS NOT NULL
+                        WHERE active AND space_id IS NOT NULL
+                          AND (kind = 'prompt' OR watch ->> 'kind' <> 'market')
                           AND next_wake_at <= now() + make_interval(secs => :ahead)"""),
                     {"ahead": ROUTINE_LOOKAHEAD.total_seconds()},
                 )

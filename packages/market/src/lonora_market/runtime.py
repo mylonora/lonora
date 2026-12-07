@@ -205,9 +205,9 @@ class MarketRuntime:
                         self.identity,
                     )
                     if accepted:
-                        from .watchers import check_watches
+                        from .watchers import watch_checker
 
-                        await check_watches(
+                        await watch_checker()(
                             self.db,
                             self.brokers,
                             price_update=quote,
@@ -302,9 +302,9 @@ class MarketRuntime:
                             stream_owner=self.identity,
                         )
                         await self.notify(connection_id, symbol, timeframe)
-                        from .watchers import check_watches
+                        from .watchers import watch_checker
 
-                        await check_watches(
+                        await watch_checker()(
                             self.db,
                             self.brokers,
                             candle_update=candle,

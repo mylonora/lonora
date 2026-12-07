@@ -1,8 +1,9 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 from lonora_adapters.brokers.base import BrokerManager
 from lonora_adapters.market.economic_calendar import EconomicCalendarAdapter
@@ -51,7 +52,7 @@ from .health import (
 )
 from .relationships import measure_relationship, relationship_usable
 from .watch_control import watch_can_trigger
-from .watch_health import record_watch_health
+from .watch_health import record_watch_health, watch_health_state
 from .watch_lifecycle import advance_watch
 
 # A broker, calendar or detector observation on the poll path never holds the batch longer.
@@ -60,6 +61,20 @@ WATCH_OBSERVATION_TIMEOUT_SECONDS = 20
 
 class WatchSkipped(Exception):
     """This evaluation has nothing to observe yet (not a failure)."""
+
+
+@dataclass(frozen=True)
+class RoutineWatch:
+    """A v2 routine's market watch, as observing it reads it (08 §4.3)."""
+
+    id: str
+    owner_id: str
+    agent_id: str | None
+    state: dict[str, Any]
+
+
+# What observing a watch reads of its stored row: a v1 watch or a v2 routine.
+WatchSubject = MarketWatchRow | RoutineWatch
 
 
 async def disable_watch(session: AsyncSession, watch_id: str) -> bool:
@@ -101,7 +116,7 @@ def source_observation_time(config: Watch, metadata: dict[str, Any]) -> datetime
 async def observe_dynamic(
     db: Database,
     brokers: BrokerManager,
-    row: MarketWatchRow,
+    row: WatchSubject,
     config: Watch,
     price_update: Quote | None = None,
 ) -> tuple[Decimal, str, dict[str, Any]]:
@@ -221,13 +236,15 @@ async def unreadable(_: str) -> str:
 async def observe(
     db: Database,
     brokers: BrokerManager,
-    row: MarketWatchRow,
+    row: WatchSubject,
     config: Watch,
     *,
     read_secret: SecretReader | None = None,
+    bind: bool = True,
 ) -> tuple[Decimal, str, dict[str, Any]]:
     bound_symbol = None
-    if row.agent_id:
+    # v1 agents carry a fixed market binding; a v2 routine's agent has none.
+    if bind and row.agent_id:
         async with db.sessions() as session:
             agent = await agent_binding(session, row.owner_id, row.agent_id)
             assert_payload_binding(agent, config.model_dump(mode="json"))
@@ -346,7 +363,7 @@ async def observe(
 
 
 async def observe_stream_indicator(
-    db: Database, row: MarketWatchRow, config: Watch
+    db: Database, row: WatchSubject, config: Watch
 ) -> tuple[Decimal, str, dict[str, Any]]:
     async with db.sessions() as session:
         connection = await BrokerSessionRepository().get(session, row.owner_id, config.account_id)
@@ -410,6 +427,131 @@ def resumes_task(task_run: RunRow, task: TicketRow | None, watch_id: str) -> boo
         and cast(dict[str, Any], wait).get("kind") == "watch"
         and cast(dict[str, Any], wait).get("source_id") == watch_id
     )
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    """What one observation does to a watch's state, decided without writing anything."""
+
+    state: dict[str, Any]
+    health_event: str | None = None
+    transition: dict[str, Any] | None = None
+    previous: Decimal | None = None
+    fire: bool = False
+    receipt_id: str = ""
+
+
+def evaluate_observation(
+    watch_id: str,
+    config: Watch,
+    stored: dict[str, Any],
+    current: Decimal,
+    observation: str,
+    metadata: dict[str, Any],
+    now: datetime,
+    *,
+    polled: bool,
+) -> Evaluation | None:
+    """Lifecycle, condition and cooldown for one observation; ``None`` when it changes
+    nothing. ``fire`` says a confirmed match may wake its agent; the wake itself (receipt,
+    run) and the state it then stores (``fired_state``) are the caller's."""
+    if polled and stored.get("next_check") and datetime.fromisoformat(stored["next_check"]) > now:
+        return None
+    if config.kind == "calendar" and not metadata.get("events"):
+        return None
+    evidence_at = source_observation_time(config, metadata)
+    previous_source = stored.get("lifecycle_source_at")
+    if previous_source and evidence_at < datetime.fromisoformat(previous_source):
+        return None
+    recovering = bool(stored.get("health")) and stored["health"].get("state") != "healthy"
+    health_event: str | None = None
+    health_data = metadata.get("health")
+    if isinstance(health_data, dict):
+        stored, health_event = watch_health_state(
+            stored,
+            HealthSnapshot.model_validate(health_data),
+            next_check=now + timedelta(seconds=config.interval_seconds),
+        )
+    quote_data = metadata.get("quote")
+    if config.kind == "price" and isinstance(quote_data, dict):
+        previous_time = stored.get("quote_observed_at")
+        if previous_time and datetime.fromisoformat(previous_time) >= datetime.fromisoformat(
+            observation
+        ):
+            return Evaluation(state=stored, health_event=health_event)
+    previous = (
+        Decimal(str(stored["last_value"]))
+        if stored.get("last_value") is not None and not recovering
+        else None
+    )
+    last_triggered = (
+        datetime.fromisoformat(stored["last_triggered"]) if stored.get("last_triggered") else None
+    )
+    state = {
+        **stored,
+        "last_value": str(current),
+        "next_check": (now + timedelta(seconds=config.interval_seconds)).isoformat(),
+    }
+    if config.kind == "price":
+        state["quote_observed_at"] = observation
+    state.pop("code", None)
+    matched = (
+        current == 1
+        if config.kind == "dynamic"
+        else condition_met(config.condition, config.level, current, previous)
+    )
+    previous_lifecycle = state.get("lifecycle", "pending")
+    state, confirmed = advance_watch(
+        config,
+        state,
+        matched=matched,
+        observation_id=observation,
+        observed_at=evidence_at,
+        now=now,
+    )
+    if isinstance(metadata.get("observation"), dict):
+        state["observation"] = metadata["observation"]
+        detector_state = metadata["observation"].get("state")
+        if detector_state == "forming" and state["lifecycle"] == "pending":
+            state["lifecycle"] = "forming"
+    transition: dict[str, Any] | None = (
+        {
+            "watch_id": watch_id,
+            "state": state["lifecycle"],
+            "transition_id": stable_id(
+                watch_id,
+                previous_lifecycle + ":" + state["lifecycle"] + ":" + observation,
+            ),
+            "account_id": config.account_id,
+            "symbol": config.symbol,
+            "observation": metadata.get("observation"),
+        }
+        if previous_lifecycle != state["lifecycle"]
+        else None
+    )
+    matched = confirmed and (config.kind != "dynamic" or previous_lifecycle != "confirmed")
+    return Evaluation(
+        state=state,
+        health_event=health_event,
+        transition=transition,
+        previous=previous,
+        fire=matched
+        and watch_can_trigger(config.enabled, last_triggered, config.cooldown_seconds, now),
+        receipt_id=stable_id(watch_id, observation + ":" + config.condition),
+    )
+
+
+def fired_state(
+    config: Watch, state: dict[str, Any], metadata: dict[str, Any], now: datetime
+) -> dict[str, Any]:
+    """The state a watch keeps once a match has woken its agent: the cooldown starts and a
+    calendar remembers the events it reported."""
+    fired = {**state, "last_triggered": now.isoformat()}
+    if config.kind == "calendar":
+        fired["seen_events"] = (
+            list(state.get("seen_events", [])) + cast(list[str], metadata.get("event_ids", []))
+        )[-1000:]
+    return fired
 
 
 async def check_watches(
@@ -576,87 +718,30 @@ async def check_watch(
         row = await session.get(MarketWatchRow, original.id, with_for_update=True)
         if row is None or row.version != original.version or not row.payload.get("enabled", True):
             return triggered
-        if (
-            price_update is None
-            and candle_update is None
-            and row.state.get("next_check")
-            and datetime.fromisoformat(row.state["next_check"]) > now
-        ):
-            return triggered
-        if config.kind == "calendar" and not metadata.get("events"):
-            return triggered
-        evidence_at = source_observation_time(config, metadata)
-        previous_source = row.state.get("lifecycle_source_at")
-        if previous_source and evidence_at < datetime.fromisoformat(previous_source):
-            return triggered
-        recovering = bool(row.state.get("health")) and row.state["health"].get("state") != "healthy"
-        health_data = metadata.get("health")
-        if isinstance(health_data, dict):
-            row.state = record_watch_health(
-                session,
-                row,
-                HealthSnapshot.model_validate(health_data),
-                next_check=now + timedelta(seconds=config.interval_seconds),
-            )
-        quote_data = metadata.get("quote")
-        if config.kind == "price" and isinstance(quote_data, dict):
-            previous_time = row.state.get("quote_observed_at")
-            if previous_time and datetime.fromisoformat(previous_time) >= datetime.fromisoformat(
-                observation
-            ):
-                return triggered
-        previous = (
-            Decimal(str(row.state["last_value"]))
-            if row.state.get("last_value") is not None and not recovering
-            else None
-        )
-        last_triggered = (
-            datetime.fromisoformat(row.state["last_triggered"])
-            if row.state.get("last_triggered")
-            else None
-        )
-        state = {
-            **row.state,
-            "last_value": str(current),
-            "next_check": (now + timedelta(seconds=config.interval_seconds)).isoformat(),
-        }
-        if config.kind == "price":
-            state["quote_observed_at"] = observation
-        state.pop("code", None)
-        matched = (
-            current == 1
-            if config.kind == "dynamic"
-            else condition_met(config.condition, config.level, current, previous)
-        )
-        previous_lifecycle = state.get("lifecycle", "pending")
-        state, confirmed = advance_watch(
+        evaluation = evaluate_observation(
+            row.id,
             config,
-            state,
-            matched=matched,
-            observation_id=observation,
-            observed_at=evidence_at,
-            now=now,
+            row.state,
+            current,
+            observation,
+            metadata,
+            now,
+            polled=price_update is None and candle_update is None,
         )
-        if isinstance(metadata.get("observation"), dict):
-            state["observation"] = metadata["observation"]
-            detector_state = metadata["observation"].get("state")
-            if detector_state == "forming" and state["lifecycle"] == "pending":
-                state["lifecycle"] = "forming"
-        transition: dict[str, Any] | None = (
-            {
-                "watch_id": row.id,
-                "state": state["lifecycle"],
-                "transition_id": stable_id(
-                    row.id,
-                    previous_lifecycle + ":" + state["lifecycle"] + ":" + observation,
-                ),
-                "account_id": config.account_id,
-                "symbol": config.symbol,
-                "observation": metadata.get("observation"),
-            }
-            if previous_lifecycle != state["lifecycle"]
-            else None
-        )
+        if evaluation is None:
+            return triggered
+        if evaluation.health_event is not None:
+            emit(
+                session,
+                row.owner_id,
+                evaluation.health_event,
+                agent_id=row.agent_id,
+                thread_id=row.thread_id,
+                payload={"watch_id": row.id, "health": evaluation.state["health"]},
+            )
+        state = evaluation.state
+        transition = evaluation.transition
+        previous = evaluation.previous
 
         def announce(woken: str | None) -> None:
             # Emitted once the wake is decided: a confirmation that woke its agent is the
@@ -676,11 +761,8 @@ async def check_watch(
                 )
 
         woken: str | None = None
-        matched = confirmed and (config.kind != "dynamic" or previous_lifecycle != "confirmed")
-        if matched and watch_can_trigger(
-            config.enabled, last_triggered, config.cooldown_seconds, now
-        ):
-            receipt_id = stable_id(row.id, observation + ":" + config.condition)
+        if evaluation.fire:
+            receipt_id = evaluation.receipt_id
             if await session.get(MarketWakeReceiptRow, receipt_id) is None:
                 # A Task-owned watch resumes that logical work through the
                 # resident scheduler. Do not create a competing watch Run.
@@ -746,12 +828,7 @@ async def check_watch(
                     if task_run_id
                     else (run.id if run else None)
                 )
-                state["last_triggered"] = now.isoformat()
-                if config.kind == "calendar":
-                    state["seen_events"] = (
-                        list(state.get("seen_events", []))
-                        + cast(list[str], metadata.get("event_ids", []))
-                    )[-1000:]
+                state = fired_state(config, state, metadata, now)
                 triggered += 1
         announce(woken)
         row.state = state
@@ -761,13 +838,14 @@ async def check_watch(
 async def observe_watch(
     db: Database,
     brokers: BrokerManager,
-    original: MarketWatchRow,
+    original: WatchSubject,
     config: Watch,
     now: datetime,
     price_update: Quote | None,
     candle_update: Candle | None,
     *,
     read_secret: SecretReader | None = None,
+    bind: bool = True,
 ) -> tuple[Decimal, str, dict[str, Any]]:
     if config.kind == "dynamic":
         if (
@@ -804,4 +882,31 @@ async def observe_watch(
     elif candle_update:
         return await observe_stream_indicator(db, original, config)
     else:
-        return await observe(db, brokers, original, config, read_secret=read_secret)
+        return await observe(db, brokers, original, config, read_secret=read_secret, bind=bind)
+
+
+class WatchChecker(Protocol):
+    async def __call__(
+        self,
+        db: Database,
+        brokers: BrokerManager,
+        *,
+        price_update: Quote | None = None,
+        candle_update: Candle | None = None,
+        connection_id: str | None = None,
+        owner_id: str | None = None,
+        read_secret: SecretReader | None = None,
+    ) -> int: ...
+
+
+_checkers: list[WatchChecker] = [check_watches]
+
+
+def install_watch_checker(checker: WatchChecker) -> None:
+    """Under the v2 engine the Worker evaluates the routines' market watches instead
+    (08 §4.3); the stream callbacks and the 2-second step call whichever is installed."""
+    _checkers[0] = checker
+
+
+def watch_checker() -> WatchChecker:
+    return _checkers[0]

@@ -403,6 +403,22 @@
     "packages/agent-runtime/src/lonora_agent/prompts/autonomy_prompt.py": {
       "name": "Routine tool texts",
       "description": "Descriptions and messages of the routine tools."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/watches.py": {
+      "name": "Generic watches",
+      "description": "Model-free http watch of a routine: spec parsing, the HTTPS read through the public-web guard, change detection, the baseline, failure and pause lines; files, command and tool kinds are refused until phase 7."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/market_watch.py": {
+      "name": "Market watches as routines",
+      "description": "Validates the market object of a watch routine, evaluates due or streamed market watches without the model, fires the routine run with untrusted framing once per receipt, and merges v1 market watches at cut-over."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/broker_events.py": {
+      "name": "Broker-event runs",
+      "description": "Turns a closed trade or outside account activity into one unattended, tainted broker_event run in the agent's chat."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/market_prompt.py": {
+      "name": "Market and broker prompts",
+      "description": "The market watch note and the broker-event run text, each wrapping its data in an escaped untrusted block."
     }
   }
 }

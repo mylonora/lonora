@@ -6,7 +6,7 @@ Derived from Rakazo (Apache-2.0): packages/core/src/runs/action-approval.ts
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
@@ -184,7 +184,7 @@ def tool_requires_approval(name: str, *, via_connector: bool, read_only: bool | 
 
 
 def outside_run_tool_requires_approval(trigger: str, name: str) -> bool:
-    return trigger == "webhook" and name not in OUTSIDE_RUN_SAFE_BUILTIN_TOOLS
+    return trigger in ("webhook", "broker_event") and name not in OUTSIDE_RUN_SAFE_BUILTIN_TOOLS
 
 
 def _connector_tool_name(tool: ConnectorTool) -> str:
@@ -197,6 +197,16 @@ def requires_explicit_approval(tool: ConnectorTool) -> bool:
         return tool.name in EXPLICIT_APPROVAL_BUILTIN_TOOLS
     return tool.connector not in BUILTIN_CONNECTORS and (
         _connector_tool_name(tool) == MCP_CONTINUATION_TOOL
+    )
+
+
+def unattended_watch(name: str, args: Mapping[str, Any]) -> bool:
+    """Creating or changing a command or http watch always needs a person (08 §4.2)."""
+    watch = args.get("watch")
+    return (
+        name in ("schedule_create", "schedule_update")
+        and isinstance(watch, Mapping)
+        and cast(Mapping[str, Any], watch).get("kind") in ("command", "http")
     )
 
 

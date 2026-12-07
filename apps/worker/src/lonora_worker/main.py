@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from time import monotonic
 
 from lonora_adapter_kit.tokenization import cached_encoding
+from lonora_agent.autonomy.broker_events import start_broker_event_run
+from lonora_agent.autonomy.market_watch import check_market_watches
 from lonora_agent.autonomy.reconciler import RECONCILE_INTERVAL, reconcile_routines
 from lonora_agent.autonomy.wake import RoutineTimers
 from lonora_agent.models.billing.config_sync import billing_sync, load_dev_config
@@ -20,7 +22,9 @@ from lonora_bus.signals import PostgresSignals
 from lonora_db.client import Database
 from lonora_gateway.service import V1_ONLY_STEPS, Gateway
 from lonora_logging.logger import configure_logging
+from lonora_market.watchers import install_watch_checker
 from lonora_security.envelope import RecordCipher
+from lonora_trading.broker_events import install_broker_event_sink
 
 from .runtime import create_gateway
 from .signals import install_signals
@@ -114,6 +118,9 @@ def billing_hold_check(db: Database) -> PeriodicJob:
 
 async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
     """Serve the v2 run lanes and keyed jobs beside the v1 Gateway's maintenance steps."""
+    # Market watches and broker events start v2 runs (08 §4.3, 10 §10.4).
+    install_watch_checker(check_market_watches)
+    install_broker_event_sink(start_broker_event_run)
     signals = PostgresSignals(db.engine.url)
     host = create_run_host(
         db,
