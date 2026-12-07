@@ -471,6 +471,10 @@
     "packages/agent-runtime/src/lonora_agent/prompts/agents_prompt.py": {
       "name": "Agent tool prompts",
       "description": "Texts of the agent, subagent, agent-message and group tools, the teammate and group directories, wake and handoff framing, and their errors."
+    },
+    "packages/agent-runtime/src/lonora_agent/autonomy/hold.py": {
+      "name": "Billing hold for autonomy",
+      "description": "During a billing hold a routine occurrence is skipped with one history row per episode, a one-shot due then is missed, and a watch's change is suppressed without being consumed."
     }
   }
 }

@@ -187,6 +187,10 @@
     "tests/check_v2_agents.py": {
       "name": "v2 agents check",
       "description": "DB check of idempotent agent creation, the directory and fleet setting, the subagent limit and once-only private results, the hold on returns, message limits, hops and answers, group mentions, posts and handoffs, and archive by exact name."
+    },
+    "tests/check_v2_hold.py": {
+      "name": "v2 billing hold check",
+      "description": "DB check that a hold skips a recurring routine once per episode from now, misses a due one-shot and suppresses a watch's change without consuming it."
     }
   }
 }

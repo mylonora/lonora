@@ -14,9 +14,11 @@ from sqlalchemy import text
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..models.billing.hold import current_billing_hold
 from ..prompts import autonomy_prompt as messages
 from ..runs.messages import create_message
 from ..runs.service import create_run, start_after_commit
+from .hold import skip_occurrence_for_hold, suppress_watch_fire_for_hold
 from .routines import ROUTINE_FIELDS, timing_of
 from .schedule import next_wake
 from .watches import WATCH_DEFAULT_MINUTES, WatchTick, tick_watch
@@ -193,6 +195,7 @@ async def wake_routine(db: Database, routine_id: str, scheduled_for: datetime) -
             if thread_id is None:
                 return "stale"
             prompt = routine.prompt
+            hold = await current_billing_hold(session)
             if routine.kind == "watch":
                 if tick is None:
                     return "stale"
@@ -203,7 +206,15 @@ async def wake_routine(db: Database, routine_id: str, scheduled_for: datetime) -
                 if not tick.run:
                     await _record_watch_check(session, routine, thread_id, tick, nxt)
                     return "skipped"
+                if hold is not None:
+                    await suppress_watch_fire_for_hold(
+                        session, routine, thread_id, scheduled_for, nxt, hold
+                    )
+                    return "skipped"
                 prompt += tick.note
+            elif hold is not None:
+                await skip_occurrence_for_hold(session, routine, thread_id, scheduled_for, hold)
+                return "skipped"
             else:
                 nxt = next_wake(
                     timing_of(routine),
