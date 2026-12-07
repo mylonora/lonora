@@ -8,7 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Stopped at `72` (`ab52b080`), PR #64, exit 1 (2 main red, 3 PR red twice, 4 main red after merge). Fix it, then go on with the table. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
+Open: #64 = 72 (ab52b080), CI running; it merges when green. Then one combined PR for every remaining row below (Ahmed's second choice). Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
 the step's entry again (`pick.py` does it).
 
 ## Merged into main
