@@ -23,6 +23,7 @@ import '../../state/app_state.dart';
 import '../chats/chat_drawer.dart' show ChatDrawerScope;
 import '../chats/chats_home.dart' show unreadElsewhere;
 import '../chats/chats_strings.dart';
+import '../chats/face_flight.dart' show FaceFlightSlot;
 import '../voice/voice_api.dart';
 import 'agent_status_line.dart' show AgentStatusLine;
 import 'conversation_strings.dart';
@@ -206,7 +207,8 @@ class ConversationHeader extends StatelessWidget {
                 leading: leading,
                 center: Builder(
                   builder: (capsule) => TitleCapsule(
-                    avatar: avatar,
+                    // Where a face tapped in a chat list lands (face_flight.dart).
+                    avatar: FaceFlightSlot(child: avatar),
                     title: title,
                     semanticHint: _actionsLabel(l10n),
                     onTap: () => _actions(capsule),

@@ -17,6 +17,7 @@ import '../../state/app_state.dart';
 import '../tasks/ui/tasks_cache.dart';
 import 'chat_rows.dart';
 import 'chat_text.dart';
+import 'face_flight.dart';
 
 /// The smallest touch target of the feature's own buttons (Android's 48 dp).
 const double minTouchTarget = 48;
@@ -155,11 +156,15 @@ class ChatRowTile extends StatefulWidget {
     this.selected = false,
     this.onTap,
     this.menu,
+    this.flyFace = false,
   });
 
   final ChatRow row;
   final Map<String, Agent> agents;
   final bool working;
+
+  /// A tap opens the chat: the row's face flies into the conversation header (face_flight.dart).
+  final bool flyFace;
 
   /// The thread's newest message still in this device's outbox.
   final OutgoingMessage? outgoing;
@@ -178,6 +183,7 @@ class _ChatRowTileState extends State<ChatRowTile>
     with SingleTickerProviderStateMixin {
   late final FPopoverController _menu = FPopoverController(vsync: this);
   List<LnMenuAction<void>> _actions = const [];
+  final _face = GlobalKey(debugLabel: 'chat row face');
 
   @override
   void dispose() {
@@ -227,12 +233,13 @@ class _ChatRowTileState extends State<ChatRowTile>
       preview.text,
       ?time,
     ].where((s) => s.isNotEmpty).join(listSeparator(l10n.lang));
+    final face = ChatRowAvatar(
+      row: row,
+      agents: widget.agents,
+      working: widget.working,
+    );
     final tile = ChatListRow(
-      avatar: ChatRowAvatar(
-        row: row,
-        agents: widget.agents,
-        working: widget.working,
-      ),
+      avatar: KeyedSubtree(key: _face, child: face),
       title: row.name,
       // Isolated so the words keep their own order inside the interface's direction.
       preview: isolate(preview.text),
@@ -245,7 +252,12 @@ class _ChatRowTileState extends State<ChatRowTile>
       muted: isMuted(row),
       selectionMode: widget.selecting,
       selected: widget.selected,
-      onTap: () => widget.onTap?.call(),
+      onTap: () {
+        if (widget.flyFace && !widget.selecting) {
+          FaceFlight.flyFrom(_face.currentContext, face);
+        }
+        widget.onTap?.call();
+      },
       onLongPress: widget.selecting || widget.menu == null ? null : _open,
       semanticLabel: label,
     );

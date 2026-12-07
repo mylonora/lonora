@@ -2,6 +2,48 @@
   "updatedAt": "2026-12-07T22:00:00Z",
   "tasks": [
     {
+      "title": "Tasks UI package: the remaining pieces",
+      "request": "Finish the design gaps: the missing pieces of the tasks UI package.",
+      "summary": "A trade approval's reason wears the agent's mark, the Agents row on Profile leads with the agent's face, and a tapped chat's face flies into the header.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/ask_card.dart",
+          "change": "changed",
+          "note": "Trade reason as AgentWords."
+        },
+        {
+          "ref": "apps/android/lib/design/components/settings.dart",
+          "change": "changed",
+          "note": "LnListTile takes a leading widget."
+        },
+        {
+          "ref": "apps/android/lib/features/me/me_screen.dart",
+          "change": "changed",
+          "note": "Agent face on the Agents row."
+        },
+        {
+          "ref": "apps/android/lib/features/chats/face_flight.dart",
+          "change": "added",
+          "note": "The flight and its header slot."
+        },
+        {
+          "ref": "apps/android/lib/features/chats/chat_drawer.dart",
+          "change": "changed",
+          "note": "Flies the tapped row's face."
+        },
+        {
+          "ref": "apps/android/lib/features/chats/chat_widgets.dart",
+          "change": "changed",
+          "note": "ChatRowTile.flyFace."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_header.dart",
+          "change": "changed",
+          "note": "Marks the avatar as the landing slot."
+        }
+      ]
+    },
+    {
       "title": "Finished steps fold above the reply",
       "request": "Finish the design gaps: step folding, with the engine writing the steps block.",
       "summary": "The engine writes a steps block (names and outcome only) on the reply; the app folds it into one line above the bubble that opens to the steps.",

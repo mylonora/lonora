@@ -102,6 +102,7 @@ class LnListTile extends StatelessWidget with FTileMixin {
     required this.title,
     this.subtitle,
     this.icon,
+    this.leading,
     this.value,
     this.trailing,
     this.onTap,
@@ -117,6 +118,9 @@ class LnListTile extends StatelessWidget with FTileMixin {
   final String title;
   final String? subtitle;
   final IconData? icon;
+
+  /// A leading widget in place of [icon] (an agent's face).
+  final Widget? leading;
 
   /// Muted trailing value ("English", "Dark"), shown in forui's details slot.
   final String? value;
@@ -166,7 +170,9 @@ class LnListTile extends StatelessWidget with FTileMixin {
       enabled: enabled,
       onPress: onTap,
       onLongPress: onLongPress,
-      prefix: icon == null || destructive ? null : Icon(icon),
+      prefix: destructive
+          ? null
+          : leading ?? (icon == null ? null : Icon(icon)),
       title: subtitle != null ? titleText : MinTouchTileTitle(child: titleText),
       subtitle: subtitle == null ? null : Text(subtitle!),
       // The value keeps a 24 dp line too, so it does not outgrow the title in any script.
