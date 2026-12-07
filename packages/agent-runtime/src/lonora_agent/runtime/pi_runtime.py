@@ -497,6 +497,7 @@ class _TurnExecution:
         )
         started = perf_counter()
         disposition: Literal["finished", "failed", "paused"] = "failed"
+        outside = False
         try:
             outcome = await self.tool_host.dispatch(resolved, execution_id, update)
             disposition = (
@@ -504,6 +505,7 @@ class _TurnExecution:
                 if outcome.paused
                 else ("failed" if outcome.result.is_error else "finished")
             )
+            outside = outcome.result.details == {"outside": True}
             return self.tool_host.settle(actual, outcome)
         finally:
             if self.request.on_tool_completed:
@@ -514,6 +516,7 @@ class _TurnExecution:
                         ToolRoute(actual.connector, resolved.via_use_tool),
                         round((perf_counter() - started) * 1_000),
                         disposition,
+                        outside,
                     )
                 )
 

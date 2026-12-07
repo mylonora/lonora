@@ -91,26 +91,3 @@ Future<OwnerProfileData> saveOwnerPreferences(Json body) async =>
 /// apps/web NotifyPages.tsx `save`).
 Json reachMeWith(Json current, Json patch) =>
     {...current, ...patch}..remove('enabled');
-
-/// `GET /usage/summary` (lonora-api-contract §13).
-@immutable
-class UsageSummary {
-  const UsageSummary({
-    required this.input,
-    required this.output,
-    required this.cached,
-  });
-
-  factory UsageSummary.fromJson(Json j) => UsageSummary(
-    input: asInt(j['input_tokens']) ?? 0,
-    output: asInt(j['output_tokens']) ?? 0,
-    cached: asInt(j['cached_tokens']) ?? 0,
-  );
-
-  final int input;
-  final int output;
-  final int cached;
-}
-
-Future<UsageSummary> fetchUsageSummary() async =>
-    UsageSummary.fromJson(asJson(await api.get('/usage/summary')));

@@ -13,8 +13,8 @@
       "description": "Content shared into Lonora from another app (\"Send to Lonora\")."
     },
     "apps/android/lib/app/home_shell.dart": {
-      "name": "Home shell",
-      "description": "The tab shell."
+      "name": "HomeShell",
+      "description": "The tab shell: chats, tasks, market and the profile."
     },
     "apps/android/lib/app/router.dart": {
       "name": "Router",
@@ -157,8 +157,8 @@
       "description": "Section title with a trailing chevron (\"Recommendation ›\"), 16/500 muted."
     },
     "apps/android/lib/design/components/floating_tab_bar.dart": {
-      "name": "Floating tab bar",
-      "description": "One destination of the [FloatingTabBar]."
+      "name": "FloatingTabBar",
+      "description": "The floating tab bar: chats, tasks and market, with the profile circle."
     },
     "apps/android/lib/design/components/glyphs.dart": {
       "name": "Glyphs",
@@ -320,10 +320,6 @@
       "name": "Attention actions",
       "description": "«يحتاج انتباهك» reads and the seen mark."
     },
-    "apps/android/lib/features/attention/attention_screen.dart": {
-      "name": "Attention screen",
-      "description": "«يحتاج انتباهك» — the Attention circle's destination."
-    },
     "apps/android/lib/features/attention/attention_strings.dart": {
       "name": "Attention strings",
       "description": "Android-only labels of «يحتاج انتباهك»."
@@ -371,14 +367,6 @@
     "apps/android/lib/features/cards/execution_receipt_card.dart": {
       "name": "Execution receipt card",
       "description": "The Execution Receipt, laid out like the kit's ScheduleCard."
-    },
-    "apps/android/lib/features/cards/fixed_cards.dart": {
-      "name": "Fixed cards",
-      "description": "The live fixed card a lonora-ui v2 trusted Slot names (docs/genui.md §4a)."
-    },
-    "apps/android/lib/features/cards/owner_action_card.dart": {
-      "name": "Owner action card",
-      "description": "The owner action card (permission card), drawn like the other fixed cards."
     },
     "apps/android/lib/features/cards/peer_card.dart": {
       "name": "Peer card",
@@ -434,7 +422,7 @@
     },
     "apps/android/lib/features/chats/chat_rows.dart": {
       "name": "Chat rows",
-      "description": "The conversation list's rows, filters and selection arithmetic."
+      "description": "The conversation list's rows, filters (with «يحتاج ردك» under protocol 2) and selection arithmetic."
     },
     "apps/android/lib/features/chats/chat_text.dart": {
       "name": "Chat text",
@@ -649,8 +637,8 @@
       "description": "Screen-local reads and writes of the owner's own records (Me tab, account and notification pages)."
     },
     "apps/android/lib/features/me/me_screen.dart": {
-      "name": "Me screen",
-      "description": "The Me tab."
+      "name": "Me tab",
+      "description": "The owner's card, the subscription and balance card (opens Billing), the agents and their work, the services and Settings."
     },
     "apps/android/lib/features/me/me_strings.dart": {
       "name": "Me strings",
@@ -668,30 +656,6 @@
       "name": "Code block",
       "description": "The highlighter engine is flutter_highlighter's own dependency (same pinned version)."
     },
-    "apps/android/lib/features/rich/genui/card_icon.dart": {
-      "name": "Card icon",
-      "description": "One of Lonora's 24-unit stroke icons (packages/ui-tokens/src/icons.ts), as both card renderers draw them."
-    },
-    "apps/android/lib/features/rich/genui/card_icons.g.dart": {
-      "name": "Card icons",
-      "description": "Generated from packages/ui-tokens/src/icons.ts (Lonora's own 24-unit stroke icon set, drawn by the web and mobile card renderers)."
-    },
-    "apps/android/lib/features/rich/genui/expr.dart": {
-      "name": "Expr",
-      "description": "Port of packages/core/src/genui/expr.ts and limits.ts."
-    },
-    "apps/android/lib/features/rich/genui/functions.dart": {
-      "name": "Functions",
-      "description": "Port of packages/core/src/genui/functions.ts."
-    },
-    "apps/android/lib/features/rich/genui/spec.dart": {
-      "name": "Spec",
-      "description": "Ports of packages/core/src/genui/{spec,input,markdown,submit}.ts and packages/contracts/src/genui-catalog.ts."
-    },
-    "apps/android/lib/features/rich/genui/ui_card.dart": {
-      "name": "Ui card",
-      "description": "A lonora-ui v2 card on Android, natively."
-    },
     "apps/android/lib/features/rich/markdown_parse.dart": {
       "name": "Markdown parse",
       "description": "Lonora's Markdown dialect for agent text, parsed into a small block model the renderer draws."
@@ -699,34 +663,6 @@
     "apps/android/lib/features/rich/markdown_view.dart": {
       "name": "Markdown view",
       "description": "Renders Lonora Markdown (agent replies) in the conversation's visual language."
-    },
-    "apps/android/lib/features/rich/rich_actions.dart": {
-      "name": "Rich actions",
-      "description": "A lonora-ui v2 card send."
-    },
-    "apps/android/lib/features/rich/rich_content_view.dart": {
-      "name": "Rich content view",
-      "description": "Renders a message's body."
-    },
-    "apps/android/lib/features/rich/rich_parts.dart": {
-      "name": "Rich parts",
-      "description": "Port of `validateRichContent` (packages/core/src/visual-response.ts) and message-parts.ts."
-    },
-    "apps/android/lib/features/rich/rich_slider.dart": {
-      "name": "Rich slider",
-      "description": "A card slider in the kit's colours."
-    },
-    "apps/android/lib/features/rich/rich_strings.dart": {
-      "name": "Rich strings",
-      "description": "Part of the Android app's features/rich code."
-    },
-    "apps/android/lib/features/rich/visual/visual_document.dart": {
-      "name": "Visual document",
-      "description": "Port of the v1 half of packages/core/src/visual-response.ts."
-    },
-    "apps/android/lib/features/rich/visual/visual_view.dart": {
-      "name": "Visual view",
-      "description": "Legacy v1 visual documents (`rich_content` parts written before lonora-ui v2), drawn natively with the Lonora kit."
     },
     "apps/android/lib/features/rich/voice_note.dart": {
       "name": "Voice note",
@@ -808,22 +744,6 @@
       "name": "Lock section",
       "description": "The Settings page's «قفل التطبيق» rows."
     },
-    "apps/android/lib/features/settings/models/model_picker.dart": {
-      "name": "Model picker",
-      "description": "The model picker sheet of the models page."
-    },
-    "apps/android/lib/features/settings/models/models_data.dart": {
-      "name": "Models data",
-      "description": "Global model routing and Lonora's model lists."
-    },
-    "apps/android/lib/features/settings/models/models_strings.dart": {
-      "name": "Models strings",
-      "description": "Android-only labels of the models page."
-    },
-    "apps/android/lib/features/settings/models_screen.dart": {
-      "name": "Models screen",
-      "description": "«النماذج»."
-    },
     "apps/android/lib/features/settings/notifications_screen.dart": {
       "name": "Notifications screen",
       "description": "Notifications and contact, built from forui tile groups."
@@ -859,26 +779,6 @@
     "apps/android/lib/features/settings/sign_in_ways_page.dart": {
       "name": "Ways to sign in",
       "description": "Settings page to change the password and add or remove Google and Telegram as ways to sign in."
-    },
-    "apps/android/lib/features/settings/usage/usage_data.dart": {
-      "name": "Usage data",
-      "description": "The usage dashboard's data (lonora-api-contract §13."
-    },
-    "apps/android/lib/features/settings/usage/usage_strings.dart": {
-      "name": "Usage strings",
-      "description": "Android-only labels of the usage pages, in the Web's wording."
-    },
-    "apps/android/lib/features/settings/usage/usage_view.dart": {
-      "name": "Usage view",
-      "description": "The usage pages' body."
-    },
-    "apps/android/lib/features/settings/usage/usage_widgets.dart": {
-      "name": "Usage widgets",
-      "description": "The usage dashboard's cards, built from the kit's card surface, segmented control, chips and type scale, with an fl_chart bar chart in the app's tokens."
-    },
-    "apps/android/lib/features/settings/usage_screen.dart": {
-      "name": "Usage screen",
-      "description": "«الاستهلاك العام» and «تفاصيل الاستهلاك»."
     },
     "apps/android/lib/features/settings/voice_settings_screen.dart": {
       "name": "Voice settings screen",
@@ -930,7 +830,7 @@
     },
     "apps/android/lib/features/trading/trade_flows.dart": {
       "name": "Trade flows",
-      "description": "The owner's order flows."
+      "description": "The owner's order flows: close, close all, edit stop and target, cancel."
     },
     "apps/android/lib/features/trading/trade_numbers.dart": {
       "name": "Trade numbers",
@@ -954,11 +854,11 @@
     },
     "apps/android/lib/features/trading/trades_data.dart": {
       "name": "Trades data",
-      "description": "The owner's own orders."
+      "description": "The owner's own orders: held identities, the executor send, the owner close and close-all routes, and the owner's attest."
     },
     "apps/android/lib/features/trading/trades_screen.dart": {
       "name": "Trades screen",
-      "description": "«الصفقات» (Routes.agentTrades)."
+      "description": "«الصفقات» (Routes.agentTrades): positions, close all, pending orders, unresolved operations with attest, and the order log."
     },
     "apps/android/lib/features/trading/trading_strings.dart": {
       "name": "Trading strings",
@@ -1227,6 +1127,266 @@
     "apps/android/test/features/settings_ext/subscription_providers_test.dart": {
       "name": "Subscription settings tests",
       "description": "Checks the named settings screens and subscription allowance in both themes and reading directions."
+    },
+    "apps/android/lib/core/models/blocks.dart": {
+      "name": "Message blocks",
+      "description": "Protocol 2 message blocks: one class per kind (text, card, ask with its type, image/file, chart, trade receipt, page, app, billing notice, call request, small rows, hidden, unknown) and the plain text used for previews."
+    },
+    "apps/android/lib/state/live_rows.dart": {
+      "name": "Live rows",
+      "description": "The live row of a working run under protocol 2: thinking, busy with a tool, and the latest progress text."
+    },
+    "apps/android/lib/features/conversation/blocks/blocks_strings.dart": {
+      "name": "Block strings",
+      "description": "Arabic and English words for protocol 2 blocks: approval actions, trade order facts, settle answers, secret asks and the six billing notice sentences."
+    },
+    "apps/android/lib/features/conversation/blocks/ask_card.dart": {
+      "name": "Ask card",
+      "description": "A protocol 2 ask: question with choices, approval (Allow once, Always allow, Deny), trade approval with the order's facts, settle card, or a secret request with a masked sheet. A tap waits for the answered card; a billing hold puts it back with a notice."
+    },
+    "apps/android/lib/features/conversation/blocks/block_message.dart": {
+      "name": "Block message",
+      "description": "Draws a protocol 2 message block by block: text in one bubble, then ask cards, fact cards, files, trade receipts, the billing notice with Top up or Renew, and small rows; hidden and unknown kinds draw nothing."
+    },
+    "apps/android/lib/platform/push/push.dart": {
+      "name": "Push",
+      "description": "FCM on this phone (11 §11.7): registration after sign-in under protocol 2 when the build carries the Firebase client options, removal before sign-out, and the background handler that shows a data message as a local notification."
+    },
+    "apps/android/lib/platform/push/push_notice.dart": {
+      "name": "Push notice",
+      "description": "One FCM data message as this phone shows it: kind, title, body, one notification per chat or for billing, and where its tap goes."
+    },
+    "apps/android/lib/core/models/message_parts.dart": {
+      "name": "Message parts",
+      "description": "Validates a message's stored `rich_content` (fail closed) into text, voice, call and command parts; a retired card part is skipped because the message's content carries its words."
+    },
+    "apps/android/lib/features/conversation/message_body.dart": {
+      "name": "Message body",
+      "description": "Draws a message's body: Markdown text, voice notes, the call-log row and slash-command chips; the owner's own text and the typing preview."
+    },
+    "apps/android/lib/l10n/message_strings.dart": {
+      "name": "Message strings",
+      "description": "The labels the message body uses (voice, call log, commands, link prompts) in every language."
+    },
+    "apps/android/test/core/message_parts_test.dart": {
+      "name": "Message parts test",
+      "description": "Validation of stored message parts: fail closed, voice peaks, call and command parts, retired card parts skipped."
+    },
+    "apps/android/test/features/conversation/message_body_test.dart": {
+      "name": "Message body test",
+      "description": "A retired card and malformed content fall back to the message text; voice, call and command parts draw."
+    },
+    "apps/android/test/features/settings_ext/usage_running_test.dart": {
+      "name": "What is running tests",
+      "description": "What the running page reads and writes, live updates; goldens."
+    },
+    "apps/android/lib/features/pages/page_viewer_document.dart": {
+      "name": "Page viewer document",
+      "description": "The page viewer document and the bridge parsers, byte for byte as the server's viewer.py builds them."
+    },
+    "apps/android/lib/features/pages/page_bridge.dart": {
+      "name": "Page bridge",
+      "description": "The kit's messages from a page: size caps, parsing, the one-tap gate and the answers sent back."
+    },
+    "apps/android/lib/features/pages/sandboxed_web_view.dart": {
+      "name": "Sandboxed page view",
+      "description": "A locked WebView per open page: only its document loads, no permission, file, cookie or token."
+    },
+    "apps/android/lib/features/pages/page_host.dart": {
+      "name": "Page host",
+      "description": "One open page: reads the newest version (or a review's draft), builds its document and answers its bridge messages, including the review's headings."
+    },
+    "apps/android/lib/features/pages/page_runtime_cache.dart": {
+      "name": "Page runtime cache",
+      "description": "The page runtime (ETag revalidated) and the last opened version of each page, kept on the phone."
+    },
+    "apps/android/lib/features/pages/pages_api.dart": {
+      "name": "Pages API",
+      "description": "The owner's pages over HTTP: list, one page, settings, state, pictures, asks, shared pages, grants, comments and revisions."
+    },
+    "apps/android/lib/features/pages/page_screen.dart": {
+      "name": "Page screen",
+      "description": "One page full screen in the sandboxed host; in app mode (opened from its home-screen shortcut) the page may post a local notification. The owner's menu shares the page or adds it to, or removes it from, the home screen."
+    },
+    "apps/android/lib/features/pages/pages_strings.dart": {
+      "name": "Pages strings",
+      "description": "The Pages screens' labels in Arabic and English."
+    },
+    "apps/android/lib/features/pages/pages_screen.dart": {
+      "name": "Pages list",
+      "description": "An agent's or a group's pages: pinned first, Show more paging, a long-press menu (open, rename, share, copy link, pin, delete) and a re-read after every change."
+    },
+    "apps/android/lib/features/pages/page_share_screen.dart": {
+      "name": "Page sharing",
+      "description": "The owner's sharing screen: only you, specific people (grants by email) or anyone with the link (copy or share sheet)."
+    },
+    "apps/android/lib/features/pages/shared_pages_screen.dart": {
+      "name": "Pages shared with you",
+      "description": "Pages other people of the installation shared with the person; a row opens the review."
+    },
+    "apps/android/lib/features/pages/page_review_screen.dart": {
+      "name": "Page review",
+      "description": "The page with headings marked and its comments: add, go to a section, resolve, ask for a revision, preview a ready draft and publish it."
+    },
+    "apps/android/lib/features/pages/page_card.dart": {
+      "name": "Page card",
+      "description": "A page block in a chat: a scaled live preview, title and sharing label; an older card of the same page shows its title only; a deleted page says so."
+    },
+    "apps/android/test/features/pages/pages_screens_test.dart": {
+      "name": "Pages screens tests",
+      "description": "The list, its menu, sharing, the shared list, the chat card and its newest-card rule, with goldens."
+    },
+    "apps/android/lib/features/pages/page_app_shortcut.dart": {
+      "name": "Page on the home screen",
+      "description": "Adds a page to the home screen: creates the page app, keeps its token in secure storage under the app id, pins the shortcut through the platform channel; removal deletes the app and disables the shortcut."
+    },
+    "apps/android/test/features/pages/page_app_shortcut_test.dart": {
+      "name": "Page shortcut tests",
+      "description": "The token stays per app and page, the shortcut opens the page from its app, and a phone that cannot pin removes the app."
+    },
+    "apps/android/lib/features/pages/mcp_app_document.dart": {
+      "name": "MCP app shell",
+      "description": "Builds the MCP app's shell document byte for byte as the server's mcp_app.py: the app in a sandboxed srcdoc frame with its CSP first; the shell relays messages to the host channel and back."
+    },
+    "apps/android/lib/features/pages/mcp_app_host.dart": {
+      "name": "MCP app host",
+      "description": "One MCP app view: reads its HTML from the hidden artifact, loads the shell, answers ui/initialize, ping, display mode, tap-gated links and messages, and height reports; the app calls no tool; a view that does not start in 15 seconds is dropped."
+    },
+    "apps/android/lib/features/conversation/blocks/app_card.dart": {
+      "name": "MCP app card",
+      "description": "An MCP app block in the chat: the server's name above the view at its reported height; a link asks first, a message goes into the composer; a view that fails draws nothing."
+    },
+    "apps/android/test/features/pages/mcp_app_document_test.dart": {
+      "name": "MCP app shell tests",
+      "description": "The shell matches the server's fixture byte for byte."
+    },
+    "apps/android/test/features/pages/mcp_app_host_test.dart": {
+      "name": "MCP app host tests",
+      "description": "Initialize and the call's data, tap-gated links and messages, no tool calls, height clamps, a view that never starts; card golden."
+    },
+    "apps/android/lib/features/billing/billing_api.dart": {
+      "name": "Billing data",
+      "description": "GET /billing, refresh (the last known state when the billing site is down), payments, usage by day and its CSV; the transfer id and wallet shape rules; billingStore, read again on the billing change frame and on reconnect."
+    },
+    "apps/android/lib/features/billing/billing_screen.dart": {
+      "name": "Billing screen",
+      "description": "«الاشتراك والرصيد»: Overview (subscription, balance, top-up options, read-only model), Usage (date range, total, bars by day, by agent and by operation, CSV) and Payments (status and staff reason, long press copies the transfer id)."
+    },
+    "apps/android/lib/features/billing/payment_sheet.dart": {
+      "name": "Payment sheet",
+      "description": "Three steps: what is paid, the validated wallet with Copy and its QR code on TRON (TRC-20), then the transfer id, enabled only at 64 hex digits; server errors inline."
+    },
+    "apps/android/lib/features/billing/hold_banner.dart": {
+      "name": "Billing hold banner",
+      "description": "A strip that cannot be dismissed above the Chats, conversation and agent screens while Lonora is paused for the balance or the subscription, with Top up or Renew."
+    },
+    "apps/android/lib/features/billing/billing_strings.dart": {
+      "name": "Billing labels",
+      "description": "Arabic and English labels of the Billing screen, the payment sheet and the hold banner."
+    },
+    "apps/android/test/features/billing/billing_test.dart": {
+      "name": "Billing tests",
+      "description": "Transfer id and wallet rules, usage sums, the payment sheet's steps and errors, the hold banner; goldens."
+    },
+    "apps/android/lib/features/voice/call_session.dart": {
+      "name": "Call by turns",
+      "description": "A protocol 2 call: listens until you stop talking, has the server write down what you said, sends it into the chat as a message, follow-up or answer, and speaks the agent's reply back. Approvals and codes stay on screen."
+    },
+    "apps/android/lib/features/voice/call_request_card.dart": {
+      "name": "Call request card",
+      "description": "An agent's request to call you, in the chat: Answer and Decline while it rings, then missed, declined or answered; also the one-line summary of a finished call."
+    },
+    "apps/android/test/features/voice/call_session_test.dart": {
+      "name": "Call by turns tests",
+      "description": "Where each utterance goes, the call nonce on sent words, the reply spoken back, approvals left to the screen and the agent's farewell ending the call."
+    },
+    "apps/android/test/features/voice/call_request_card_test.dart": {
+      "name": "Call request card tests",
+      "description": "Goldens for ringing, missed, declined and answered calls, and Decline posting to the server."
+    },
+    "apps/android/lib/features/tasks/ui/tasks_tab_screen.dart": {
+      "name": "TasksTabScreen",
+      "description": "The Tasks tab: today and all tasks, the composer that adds one, and the voice entry."
+    },
+    "apps/android/lib/features/tasks/ui/tasks_cache.dart": {
+      "name": "TasksCache",
+      "description": "The tasks list kept for the tab and the bar's badge; re-read on the 'tickets' change signal and on reconnect."
+    },
+    "apps/android/lib/features/tasks/ui/task_row.dart": {
+      "name": "TaskRow",
+      "description": "One task in the list: status ring, title, state word and the agent's next step."
+    },
+    "apps/android/lib/features/tasks/ui/task_page.dart": {
+      "name": "TaskPage",
+      "description": "A task's own page: timeline, steps and results."
+    },
+    "apps/android/lib/features/tasks/ui/task_page_route.dart": {
+      "name": "TaskPageRoute",
+      "description": "The route that opens a task's page from its row."
+    },
+    "apps/android/lib/features/tasks/ui/task_details_sheet.dart": {
+      "name": "TaskDetailsSheet",
+      "description": "A task's details in a sheet."
+    },
+    "apps/android/lib/features/tasks/ui/task_extras.dart": {
+      "name": "Task extras",
+      "description": "The timeline and other parts of a task's page."
+    },
+    "apps/android/lib/features/tasks/ui/task_results.dart": {
+      "name": "TaskResults",
+      "description": "The files and links a task produced."
+    },
+    "apps/android/lib/features/tasks/ui/task_motion.dart": {
+      "name": "Task motion",
+      "description": "The tasks tab's motion values."
+    },
+    "apps/android/lib/features/tasks/ui/task_skeleton.dart": {
+      "name": "TaskSkeleton",
+      "description": "The tasks list while it loads."
+    },
+    "apps/android/lib/features/tasks/ui/task_strip.dart": {
+      "name": "TaskStrip",
+      "description": "A conversation's strip of its open tasks (not shown yet: tickets carry no origin thread)."
+    },
+    "apps/android/lib/features/tasks/ui/face_refresh.dart": {
+      "name": "FaceRefresh",
+      "description": "Pull to refresh with the agent's face."
+    },
+    "apps/android/lib/features/tasks/ui/tasks_ui_strings.dart": {
+      "name": "Tasks tab strings",
+      "description": "Labels of the Tasks tab (tku_*)."
+    },
+    "apps/android/lib/app/tab_slide.dart": {
+      "name": "TabSlideStack",
+      "description": "The shell's branches side by side, swiped and slid between."
+    },
+    "apps/android/lib/app/open_chat.dart": {
+      "name": "OpenChat",
+      "description": "Which conversation is on screen, for the bar and the tasks badge."
+    },
+    "apps/android/lib/design/components/agent_words.dart": {
+      "name": "AgentWords",
+      "description": "The agent's own words with its mark, in a block or inline."
+    },
+    "apps/android/lib/design/components/snap_sheet.dart": {
+      "name": "SnapSheet",
+      "description": "A sheet that snaps between heights."
+    },
+    "apps/android/lib/features/market/market_desk.dart": {
+      "name": "MarketDesk",
+      "description": "The Market desk: orders, opportunities, watches and calendar as pages of one card."
+    },
+    "apps/android/lib/features/market/market_redesign.dart": {
+      "name": "Market redesign parts",
+      "description": "The account chip, the account card and the link row of the Market tab."
+    },
+    "apps/android/lib/features/conversation/blocks/helper_card.dart": {
+      "name": "HelperCard",
+      "description": "A helper agent's card in the conversation (the 'subagent' block): its name, Working, Done or Did not finish, and Stop while it runs."
+    },
+    "apps/android/lib/features/conversation/chat_find.dart": {
+      "name": "Chat find",
+      "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place."
     }
   }
 }

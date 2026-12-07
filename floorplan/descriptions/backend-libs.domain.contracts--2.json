@@ -126,7 +126,15 @@
     },
     "packages/contracts/src/lonora_contracts/pages.py": {
       "name": "Page limits",
-      "description": "The page size limit the server shares with the page kit."
+      "description": "The page limits the server and page kit share: title, source, pictures, abilities, reader state, comments, link tokens and the share path."
+    },
+    "packages/contracts/src/lonora_contracts/blocks.py": {
+      "name": "Message blocks",
+      "description": "The v2 message block union (Rakazo kinds plus trade_receipt and billing_notice), strict validation for writes with system-only kinds, lenient reads, derived plain text and the billing notice catalog."
+    },
+    "packages/contracts/src/lonora_contracts/threads.py": {
+      "name": "Protocol 2 thread contracts",
+      "description": "ThreadMessage (never tool_history), MessagePage, FollowUp, Snooze and NotificationPreferences, and the X-Lonora-Protocol header a protocol 2 client sends."
     }
   }
 }

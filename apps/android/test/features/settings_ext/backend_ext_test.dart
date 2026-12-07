@@ -1,7 +1,7 @@
-// The WP-A2 data layer against a REAL Lonora server (no API mocks): providers, routing, model
-// lists, capabilities, trading connections, usage (series, rank, summary, CSV), what is running
-// and the owner's runs. Writes are only reversible ones, undone in the same test: the routing
-// is saved back unchanged, an RSS feed is added then deleted, a removed trusted source is
+// The WP-A2 data layer against a REAL Lonora server (no API mocks): providers, capabilities,
+// trading connections, usage (series, rank, summary, CSV), what is running and the owner's
+// runs. Writes are only reversible ones, undone in the same test: an RSS feed is added then
+// deleted, a removed trusted source is
 // restored then removed again, and a simulation connection (no credential at all) is linked
 // then unlinked. Adding the feed trusts its domain and deleting it revokes that trust, so each
 // run leaves one more revoked `a2-check.example.org` source (no route deletes a trusted
@@ -24,9 +24,7 @@ import 'package:lonora/core/json.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
 import 'package:lonora/features/settings/integrations/integrations_data.dart';
-import 'package:lonora/features/settings/models/models_data.dart';
 import 'package:lonora/features/settings/running/running_data.dart';
-import 'package:lonora/features/settings/usage/usage_data.dart';
 import 'package:lonora/state/actions/session_actions.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';
@@ -98,29 +96,11 @@ void main() {
 
   final skip = creds == null ? 'LONORA_TEST_CREDS is not set' : false;
 
-  test('providers and model lists: status only, never a key', () async {
+  test('providers: status only, never a key', () async {
     final providers = await fetchProviders();
     expect(providers.map((p) => p.id), containsAll(['openai', 'anthropic']));
     final raw = jsonEncode(await api.get('/providers'));
     expect(raw, isNot(contains('api_key')));
-    final models = await fetchModels('openai');
-    expect(models, isNotEmpty);
-    expect(models.every((m) => m.provider == 'openai'), isTrue);
-    // Connected lists only (none on a fresh server is fine).
-    final connected = await fetchConnectedModels(providers);
-    expect(
-      connected.every(
-        (m) => providers.any((p) => p.id == m.provider && p.configured),
-      ),
-      isTrue,
-    );
-  }, skip: skip);
-
-  test('global routing reads and saves back unchanged', () async {
-    final before = await fetchRouting();
-    final saved = await saveRouting(before);
-    expect(saved, before);
-    expect(await fetchRouting(), before);
   }, skip: skip);
 
   test(
@@ -204,36 +184,6 @@ void main() {
       (await fetchConnections()).map((c) => c.id),
       before.map((c) => c.id),
     );
-  }, skip: skip);
-
-  test('usage: series, rank, summary and the CSV export', () async {
-    // No zone is sent (as on the Web): the server answers in the owner's stored zone.
-    final month = await fetchSeries(UsagePeriod.month);
-    expect(month.points, hasLength(30));
-    expect(month.timezone, isNotEmpty);
-    final day = await fetchSeries(UsagePeriod.day);
-    expect(day.hourly, isTrue);
-    expect(day.points, hasLength(24));
-    final week = await fetchSeries(UsagePeriod.week);
-    expect(week.points, hasLength(7));
-    final rank = await fetchRank(UsagePeriod.month);
-    expect(rank.totals.requests, greaterThanOrEqualTo(0));
-    final agentId = rank.agents.where((a) => a.agentId != null).firstOrNull;
-    if (agentId != null) {
-      final mine = await fetchSeries(
-        UsagePeriod.month,
-        agentId: agentId.agentId,
-      );
-      expect(mine.totals.requests, lessThanOrEqualTo(month.totals.requests));
-    }
-    final summary = await fetchUsageSummary();
-    expect(summary.input, greaterThanOrEqualTo(0));
-    final file = File(
-      '${(await Directory.systemTemp.createTemp('a2csv')).path}/u.csv',
-    );
-    await downloadUsageCsv(file.path, UsagePeriod.week);
-    final bytes = await file.readAsBytes();
-    expect(bytes.take(3), [0xEF, 0xBB, 0xBF]); // UTF-8 BOM
   }, skip: skip);
 
   test('what is running and the owner runs', () async {

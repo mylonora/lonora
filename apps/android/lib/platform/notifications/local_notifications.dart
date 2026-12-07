@@ -153,6 +153,12 @@ abstract final class LnNotifications {
         playSound: false,
         enableVibration: false,
       ),
+      AndroidNotificationChannel(
+        LnChannels.billing,
+        l10n.t('pf_channelBilling'),
+        description: l10n.t('pf_channelBillingDesc'),
+        importance: Importance.high,
+      ),
     ];
     for (final channel in channels) {
       try {
@@ -262,6 +268,7 @@ abstract final class LnNotifications {
     LnChannels.messages => l10n.t('pf_channelMessages'),
     LnChannels.attention => l10n.t('sh_updates'),
     LnChannels.calls => l10n.t('pf_channelCalls'),
+    LnChannels.billing => l10n.t('pf_channelBilling'),
     _ => l10n.t('pf_channelStatus'),
   };
 
@@ -312,6 +319,41 @@ abstract final class LnNotifications {
         payload: const NotificationPayload.update().encode(),
       );
     } catch (_) {}
+  }
+
+  /// A page's notification in app mode (one per page, replaced by the next); its tap opens
+  /// the page from its home-screen app.
+  static Future<void> showPage({
+    required String pageId,
+    required String appId,
+    required String title,
+    required String body,
+    required L10n l10n,
+  }) async {
+    if (!_ready) return;
+    try {
+      await plugin.show(
+        id: pageNotificationId(pageId),
+        title: title,
+        body: body.isEmpty ? null : body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            LnChannels.attention,
+            l10n.t('sh_updates'),
+            icon: 'ic_stat_lonora',
+            color: _accent,
+            importance: Importance.high,
+            priority: Priority.high,
+            styleInformation: BigTextStyleInformation(body),
+            autoCancel: true,
+            visibility: NotificationVisibility.private,
+          ),
+        ),
+        payload: NotificationPayload.page(pageId, app: appId).encode(),
+      );
+    } catch (_) {
+      // Posting is best effort (permission revoked, channel blocked).
+    }
   }
 
   /// Everything Lonora posted (sign-out).

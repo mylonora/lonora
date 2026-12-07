@@ -125,7 +125,7 @@ async def check_request_secret(fixture: Fixture) -> str:
         ).one()
     block = ask.blocks[0]
     assert block["input"] == "secret" and block["text"] == "To read your repositories."
-    assert block["secret"] == {
+    assert block["credential"] == {
         "name": "GITHUB_TOKEN",
         "origin": ORIGIN,
         "header": {"kind": "bearer"},

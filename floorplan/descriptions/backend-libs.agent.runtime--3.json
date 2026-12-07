@@ -531,6 +531,102 @@
     "packages/agent-runtime/src/lonora_agent/prompts/mcp_prompt.py": {
       "name": "MCP tool texts",
       "description": "Descriptions of add_mcp_server, remove_mcp_server and connect_app, the unavailable stand-in text and MCP refusal texts."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/computer_tools.py": {
+      "name": "Computer tools",
+      "description": "The agent's tools for its own computer: run a command, read, write and list files, open a page or file, start an app, and see and use the screen. A sleeping computer's files are read without waking it, and repeating the same action on an unchanged screen is refused."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/browser_tools.py": {
+      "name": "Page browser tools",
+      "description": "browser_navigate, browser_snapshot and browser_act: one page per run, on the agent's computer when it is already running, otherwise in the protected browser service, with the same snapshot and action scripts on both."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/web_tools.py": {
+      "name": "Web search and fetch tools",
+      "description": "web_search over SearXNG and web_fetch of public https pages as text, with redirects checked again and the sites read added to the run's trusted sites."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/web_prompt.py": {
+      "name": "Web tool texts",
+      "description": "The descriptions and error texts of the web and page browser tools."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/store.py": {
+      "name": "Page store",
+      "description": "Keeps pages and their versions: create, new version only on the expected version, the owner's list with pinned pages first, reads for the owner and grantees, rename, pin, visibility and removal, telling readers when pages change."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/shares.py": {
+      "name": "Page links",
+      "description": "Gives a page shared by link a fresh token, keeps only its hash on the page and the sealed token in secrets, and swaps or drops it when visibility changes."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/images.py": {
+      "name": "Page pictures",
+      "description": "Turns a page picture upright, scales it to at most 1600 pixels, stores it once per page as WebP in the object store and records it."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/reader_state.py": {
+      "name": "Page reader state",
+      "description": "Saves each reader's small page state, checking keys and depth and dropping the oldest keys when it grows too big."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/tools.py": {
+      "name": "save_page tool",
+      "description": "The save_page tool: help, list, read, icon, create and edit with the page check, secret scan, pictures and version compare; the card for a page others can see."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/viewer.py": {
+      "name": "Page viewer document",
+      "description": "The viewer HTML the link viewer serves and the Android host mirrors: the sandboxed page CSP, the inlined runtime with closing script tags escaped, boot data with < escaped, the touch/reply/ask/confirm flags and bottom inset; and the bridge parsers for reply, ask, copy, link, state and review anchors."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/ask.py": {
+      "name": "Page asks",
+      "description": "A page's question to its agent: the chat it goes to, the busy check for someone else's run, the run that answers it, and an NDJSON stream of working heartbeats and the answer, following the run through event notifications."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/apps.py": {
+      "name": "Page apps",
+      "description": "Home-screen page apps: install with an lnpa_ token (hash stored, at most 50 per person, abilities limited to the version's and ask only for the owner), opening marks it used, removal, and the page.app_unused job that removes an app never opened within an hour."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/mcp_app.py": {
+      "name": "MCP app documents",
+      "description": "The app block's shell and app documents: declared connect and resource domains cleaned (public https only, no IP literals, internal, broker, venue or excluded hosts, at most 32), one CSP for shell and app, the app in a srcdoc frame sandboxed to scripts and forms, and a relay script that answers nothing itself."
+    },
+    "packages/agent-runtime/src/lonora_agent/pages/revisions.py": {
+      "name": "Page grants, comments and revisions",
+      "description": "Grants to installation users (at most 50, from the current version, bound on first open), idempotent section comments (30 per hour per author, each listed with the newest revision its reader may follow), revision requests with daily limits and a billing-hold refusal, the page.revise job (one metered model call with no tools, fence stripping, secret scan and page check, up to three drafts) and the owner's publish as a new version that resolves the comment."
+    },
+    "packages/agent-runtime/src/lonora_agent/prompts/page_revision_prompt.py": {
+      "name": "Page revision prompt",
+      "description": "PAGE_REVISION_INSTRUCTIONS with the page kit guide, and the JSON prompt of source, reviewed section and feedback."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/conversation.py": {
+      "name": "Conversation tools",
+      "description": "ask_user and message_user definitions; message_user posts a capped interim message once per call."
+    },
+    "packages/agent-runtime/src/lonora_agent/notifications/push.py": {
+      "name": "Push over FCM",
+      "description": "Who a run's completion, failure, help or takeover notice reaches (trigger table, space members or the run user, preferences, mute and snooze), the billing push to the owners once per hold transition, one keyed job per phone, and the FCM HTTP v1 sender that removes unregistered phones."
+    },
+    "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py": {
+      "name": "Thread reads and marks (protocol 2)",
+      "description": "Message pages with blocks for protocol 2 clients (before, around, older_seq), the chat snapshot (event cursor, last page, active runs, group members), per-chat inbox state (unread, waiting question, active run), a person's retry of a failed reply no tool touched, the legacy projection the shipped app reads, stopping a thread's runs and helpers, read/unread/snooze marks and a member's notification preferences."
+    },
+    "packages/agent-runtime/src/lonora_agent/artifacts.py": {
+      "name": "Run artifacts",
+      "description": "Files a run posts with its reply: an ln_artifacts row whose id comes from the run and tool call, its file, and the block the reply shows; the executor adds a run's blocks when the run completes."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/__init__.py": {
+      "name": "Voice package",
+      "description": "Speech and agent-started calls for the one engine."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/speech.py": {
+      "name": "Speech",
+      "description": "Turns audio into text and text into audio with the configured voice models, metered to the customer's balance like every other model call."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/calls.py": {
+      "name": "Agent calls",
+      "description": "An agent's request to call the owner: rings the phone, records answered, declined or missed, keeps one answer across devices, and ends the call with a summary line."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/tool_definitions.py": {
+      "name": "Call tools",
+      "description": "The call_user and end_call tools the agent sees."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/tools.py": {
+      "name": "Call tools at work",
+      "description": "Runs call_user (off unless phone calls are enabled, with a cooldown) and end_call (only on a call)."
     }
   }
 }

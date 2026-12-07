@@ -12,7 +12,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'artifact_image.dart';
-import 'rich_parts.dart';
+import '../../core/models/message_parts.dart';
 
 class VoiceNoteView extends StatefulWidget {
   const VoiceNoteView({

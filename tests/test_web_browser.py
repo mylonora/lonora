@@ -286,3 +286,47 @@ def test_actions_and_output_remain_bounded_with_multibyte_content() -> None:
     )
     assert value["truncated"] is True
     assert len(json.dumps(value, ensure_ascii=False).encode()) < 96000
+
+
+@pytest.mark.asyncio
+async def test_a_run_page_session_snapshots_acts_and_refuses_password_fields(
+    chromium: Browser,
+) -> None:
+    from lonora_agent.tools.browser_tools import ACT_SCRIPT, SNAPSHOT_SCRIPT
+
+    page = document(
+        '<title>Sign up</title><input aria-label="Email"><input type="password" aria-label="Pin">'
+        "<button onclick=\"document.title='Sent'\">Send</button>"
+    )
+
+    async def read(url: str, _: str = "GET") -> PublicResponse:
+        await public_address(url)
+        return page
+
+    browser_service.app.state.browser = chromium
+    browser_service.app.state.sessions = {}
+    with (
+        patch("lonora_security.public_http.socket.getaddrinfo", side_effect=dns),
+        patch.object(browser_service, "public_get", side_effect=read),
+    ):
+        opened = await browser_service.session_navigate(
+            "run-1", browser_service.NavigateBody(url="https://example.test/")
+        )
+        assert opened["title"] == "Sign up"
+
+        async def run(script: str, arg: Any) -> Any:
+            body = browser_service.EvaluateBody(script=script, arg=arg)
+            return (await browser_service.session_evaluate("run-1", body))["value"]
+
+        seen = await run(SNAPSHOT_SCRIPT, "")
+        assert '[e1] textbox "Email"' in seen["text"] and '[e3] button "Send"' in seen["text"]
+        assert await run(ACT_SCRIPT, {"kind": "fill", "ref": "e2", "text": "1234"}) == {
+            "error": "field_refused"
+        }
+        assert await run(ACT_SCRIPT, {"kind": "fill", "ref": "e1", "text": "a@b.test"}) == {
+            "ok": True
+        }
+        await run(ACT_SCRIPT, {"kind": "click", "ref": "e3"})
+        assert (await run(SNAPSHOT_SCRIPT, "email"))["title"] == "Sent"
+        await browser_service.session_close("run-1")
+    assert not chromium.contexts

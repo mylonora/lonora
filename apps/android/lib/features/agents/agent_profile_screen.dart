@@ -6,6 +6,8 @@
 // explains), Settings; memory, skills, routines, files, charts; for a trading agent its Mandate
 // (read-only here, changed in settings through the Mandate card) and its watches (pause, resume,
 // cancel); stop / turn on; delete (confirmed, the server's refusal shown).
+import '../billing/hold_banner.dart';
+
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -27,6 +29,7 @@ import '../../state/actions/shell_actions.dart';
 import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
+import '../pages/pages_strings.dart';
 import '../routines/routines_data.dart';
 import '../routines/routines_strings.dart';
 import '../trading/trading_strings.dart';
@@ -351,6 +354,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
     registerAgentStrings(l10n);
     registerRoutinesStrings(l10n);
     registerTradingStrings(l10n);
+    registerPagesStrings(l10n);
     final ln = context.ln;
     final agent = context.select((AppState s) => s.shell.agents[_id]);
     final running = context.select(
@@ -492,6 +496,12 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
             onTap: () => context.push(Routes.artifacts(agentId: agent.id)),
           ),
           WrapTile(
+            icon: FIcons.fileText,
+            title: l10n.t('pg_pages'),
+            trailing: const TileChevron(),
+            onTap: () => context.push(Routes.agentPages(agent.id)),
+          ),
+          WrapTile(
             icon: FIcons.chartCandlestick,
             title: l10n.t('charts'),
             trailing: const TileChevron(),
@@ -629,22 +639,24 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
 
     return Scaffold(
       backgroundColor: ln.colors.profileBottom,
-      body: Stack(
-        children: [
-          // Screen-fixed: the rows scroll over it.
-          Positioned.fill(
-            child: DecoratedBox(decoration: _profileFill(ln.colors)),
-          ),
-          LnRefresh(
-            onRefresh: _load,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              children: [hero, ...sections],
+      body: HoldBannerFrame(
+        child: Stack(
+          children: [
+            // Screen-fixed: the rows scroll over it.
+            Positioned.fill(
+              child: DecoratedBox(decoration: _profileFill(ln.colors)),
             ),
-          ),
-          Positioned(left: 0, right: 0, top: 0, child: header),
-        ],
+            LnRefresh(
+              onRefresh: _load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [hero, ...sections],
+              ),
+            ),
+            Positioned(left: 0, right: 0, top: 0, child: header),
+          ],
+        ),
       ),
     );
   }

@@ -3,7 +3,7 @@
 // functions (no widgets) ported from Lonora's clients:
 // - apps/mobile/lib/conversation-projection.ts (`projectConversation`: where a preview goes),
 // - packages/core/src/thread-questions.ts, run-state.ts (`retryableFailure`, `stopTargets`),
-// - packages/core/src/genui/submit.ts (`submitMark`), apps/mobile/lib/message-actions.ts,
+// - apps/mobile/lib/message-actions.ts,
 // - packages/core/src/time-separators.ts (via the l10n port).
 import 'dart:math' as math;
 
@@ -92,9 +92,7 @@ const _activeOrWaiting = {
 };
 const _drawnPhases = {'streaming', 'committed', 'cancelled', 'failed'};
 
-bool streamHasContent(LiveReplyStream? s) =>
-    s != null &&
-    (s.text.isNotEmpty || asJsonList(s.richContent?['parts']).isNotEmpty);
+bool streamHasContent(LiveReplyStream? s) => s != null && s.text.isNotEmpty;
 
 /// Orders everything the conversation shows (oldest first).
 List<TimelineItem> buildTimeline({
@@ -102,7 +100,10 @@ List<TimelineItem> buildTimeline({
   List<OutgoingMessage> outbox = const [],
   List<TimelineCard> cards = const [],
 }) {
-  final canonical = thread.messages;
+  final canonical = [
+    for (final m in thread.messages)
+      if (!m.hidden) m,
+  ];
   final items = <TimelineItem>[for (final m in canonical) MessageItem(m)];
   final last = canonical.isEmpty ? 0 : canonical.last.seq;
   final minimum = canonical.isEmpty ? 0 : canonical.first.seq;
@@ -125,7 +126,7 @@ List<TimelineItem> buildTimeline({
 
   for (final run in thread.runs.values) {
     if (run.threadId.isNotEmpty && run.threadId != thread.threadId) continue;
-    final stream = thread.streams[run.id];
+    final stream = thread.streams[run.id] ?? _liveStream(thread, run);
     if (stream?.messageId != null && ids.contains(stream!.messageId)) continue;
     final active = _activeOrWaiting.contains(run.status);
     if (stream?.phase == 'committed' && canonical.isEmpty) continue;
@@ -178,6 +179,27 @@ List<TimelineItem> buildTimeline({
     return byTie != 0 ? byTie : a.key.compareTo(b.key);
   });
   return items;
+}
+
+/// Protocol 2: a run's progress text drawn as its reply preview (the live row, 11 §11.4).
+LiveReplyStream? _liveStream(ThreadState thread, Run run) {
+  final row = thread.liveRows[run.id];
+  if (row == null || row.text.isEmpty) return null;
+  return LiveReplyStream(
+    runId: run.id,
+    threadId: thread.threadId,
+    agentId: run.agentId,
+    turnId: run.id,
+    fence: 0,
+    generation: 0,
+    sequence: 0,
+    text: row.text,
+    truncated: false,
+    phase: 'streaming',
+    cursor: 0,
+    gap: false,
+    chunks: const [],
+  );
 }
 
 /// A failed reply is reported unless it ran in the background (then only a model access or
@@ -233,7 +255,7 @@ double _cardOrder(TimelineCard card, List<Message> canonical, int last) {
 String senderOf(TimelineItem item) => switch (item) {
   MessageItem(:final message) => switch (message.role) {
     'user' => 'owner',
-    'assistant' => 'agent:${message.agentId ?? ''}',
+    'assistant' || 'agent' => 'agent:${message.agentId ?? ''}',
     _ => 'event',
   },
   OutgoingItem() => 'owner',
@@ -248,6 +270,36 @@ DateTime? timeOf(TimelineItem item) => switch (item) {
   PreviewItem(:final at) => at,
   _ => null,
 };
+
+/// Where «New messages» goes: above the first agent message after [readSeq] (up to [newestSeq],
+/// the newest one when the owner opened the conversation), with the count of those messages.
+/// None when nothing sits above it or when something of the owner's follows it.
+({String key, int count})? unreadDivider(
+  List<TimelineItem> items, {
+  required int readSeq,
+  required int newestSeq,
+}) {
+  String? key;
+  var count = 0;
+  for (final (i, item) in items.indexed) {
+    final sender = senderOf(item);
+    if (sender == 'owner') {
+      if (key != null) return null;
+      continue;
+    }
+    if (item is MessageItem &&
+        sender.startsWith('agent:') &&
+        item.message.seq > readSeq &&
+        item.message.seq <= newestSeq) {
+      if (key == null) {
+        if (i == 0) return null;
+        key = item.key;
+      }
+      count++;
+    }
+  }
+  return key == null ? null : (key: key, count: count);
+}
 
 /// A transcript row with its presentation: the time separator above it, the gap to the row
 /// before it, whether a group conversation names its sender, and whether its bubble joins the
@@ -479,13 +531,13 @@ List<Run> stopTargets(Iterable<Run> runs, String threadId) => runs
 bool _drawnPart(Message m) => m.parts.any((p) => p['type'] != 'text');
 
 /// «تعديل وإعادة الإرسال»: the owner's own plain text (no voice note, no files), not yet
-/// replaced, never a card's send.
+/// replaced, never an automated message.
 bool canEditAndResend(Message m) =>
     m.fromOwner &&
     m.attachmentIds.isEmpty &&
     !_drawnPart(m) &&
     m.supersededBy == null &&
-    m.origin != 'ui_submit';
+    m.origin == 'owner';
 
 /// «تحويل إلى مهمة»: a text message, never a drawn answer, a voice note or files.
 bool canTurnIntoTask(Message m) =>
@@ -494,13 +546,6 @@ bool canTurnIntoTask(Message m) =>
 /// The owner's own quick reaction on a message.
 String? ownerReaction(List<Reaction> reactions) =>
     reactions.where((r) => r.reactor == 'owner').firstOrNull?.emoji;
-
-/// A card's send that never ran says so: superseded (edited) or not carried out.
-String? submitMark(Message m) {
-  if (m.origin != 'ui_submit' || m.uiSubmit == null) return null;
-  if (m.uiSubmit!['started_at'] != null) return null;
-  return asString(m.uiSubmit!['mark']) ?? asString(m.raw['ui_mark']);
-}
 
 /// One readable line of a message for quotes and previews (Markdown marks stripped).
 String plainLine(String text) => text

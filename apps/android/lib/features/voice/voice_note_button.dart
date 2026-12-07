@@ -3,12 +3,14 @@
 // locked) uploads the audio to `/artifacts/upload` with the conversation's `thread_id` and sends
 // `{voice: {artifact_id, duration, peaks}}` through the conversation's SendMessageAction, as
 // Lonora Web does (apps/web/src/conversation/Composer.tsx:513-533). The server transcribes the
-// note into the message. A tap on the mic records hands-free at once (also the way for screen
+// note into the message; under protocol 2 the app has it transcribed (`/voice/transcribe`) and
+// sends the words. A tap on the mic records hands-free at once (also the way for screen
 // readers, which cannot hold). Voice notes never wait in the offline queue.
 //
 // While recording, the design kit's recording bar takes the composer pill's place: the cancel
 // circle, the levels, the mm:ss timer, pause (locked) and the send disc.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -19,6 +21,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 
 import '../../app/services.dart';
+import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../design/design.dart';
@@ -98,6 +101,26 @@ Future<void> _sendVoiceNote(
   // The app store (not the context's): the conversation may close during the upload.
   final store = appStore;
   try {
+    if (eventsProtocol == 2) {
+      // Protocol 2: the note is transcribed (metered, refused during a hold) and its words are
+      // sent as the message (11 §12.4).
+      final read = asJson(
+        await api.post('/voice/transcribe', {
+          'audio_base64': base64Encode(await File(path).readAsBytes()),
+          'mime_type': 'audio/mp4',
+          'language': L10n.instance.locale.languageCode,
+          'duration_ms': (seconds * 1000).round(),
+        }),
+      );
+      final words = asString(read['text'])?.trim() ?? '';
+      if (words.isEmpty) {
+        throw ApiError(status: 422, code: 'voice_note_empty');
+      }
+      await store.dispatchAndWait(
+        SendMessageAction(threadId, {'content': words}),
+      );
+      return;
+    }
     final row = asJson(
       await api.upload(
         '/artifacts/upload',

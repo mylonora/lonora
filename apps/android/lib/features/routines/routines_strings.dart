@@ -52,6 +52,13 @@ const Map<String, List<String>> _routinesStrings = {
   'rt_everyMinutesN': ['كل {n} دقيقة', 'Every {n} min'],
   // Detail and list.
   'rt_status': ['الحالة', 'Status'],
+  // A routine run that never started because of a billing hold, and a one-time routine
+  // missed during one (08 §3.11).
+  'rt_skippedHold': [
+    'تُخطّي: لونورا متوقّف بسبب الرصيد أو الاشتراك',
+    'Skipped: Lonora was paused for billing',
+  ],
+  'rt_missed': ['فات موعده', 'Missed'],
   'rt_lastRun': ['آخر تنفيذ', 'Last run'],
   'rt_agent': ['الوكيل', 'Agent'],
   'rt_editSchedule': ['تعديل الجدول', 'Edit schedule'],

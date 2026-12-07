@@ -57,3 +57,73 @@ def agent_environment_instruction(names: list[str]) -> str | None:
         f"{', '.join(sorted(names))}. Use them without printing, logging, or embedding their "
         "values in files or messages."
     )
+
+
+# The computer tools (09 §7.4) and their results.
+SHELL = (
+    "Run a bash command on your computer and return its output. It runs in a login shell as "
+    "your user; cwd defaults to the agent's home folder, which is kept between runs. A command "
+    "still running at the time limit keeps running in the background: the result says where its "
+    "output continues, so read that file later instead of running it again. Install what you "
+    "need into the home folder (pip install --user, npm, downloads)."
+)
+SHELL_COMMAND = "The bash command to run."
+SHELL_CWD = "Working directory inside the home folder; defaults to the home folder."
+READ_FILE = (
+    "Read a text file from your computer's home folder. Use offset and limit to page through "
+    "long files; a binary file returns only its size."
+)
+READ_FILE_PATH = "Path of the file, absolute or relative to the home folder."
+READ_FILE_OFFSET = "First line to read, counting from 1."
+READ_FILE_LIMIT = "How many lines to read."
+WRITE_FILE = (
+    "Write a text file in your computer's home folder, creating folders as needed and replacing "
+    "any file already there."
+)
+WRITE_FILE_PATH = "Path of the file, absolute or relative to the home folder."
+WRITE_FILE_CONTENT = "The whole content of the file."
+LIST_FILES = "List a folder in your computer's home folder: names, kinds and sizes."
+LIST_FILES_PATH = "The folder, absolute or relative to the home folder; defaults to the home."
+OPEN_PATH = (
+    "Open a file from the home folder or a web address on your computer's desktop, in the "
+    "application that handles it."
+)
+OPEN_PATH_PATH = "A file path in the home folder."
+OPEN_PATH_URL = "An http or https address to open in the desktop browser."
+LAUNCH_APP = "Start an application on your computer's desktop: browser or terminal."
+LAUNCH_APP_APPLICATION = "browser or terminal."
+LAUNCH_APP_URI = "An address or file for the application to open."
+ATTACH_FILE = (
+    "Send the user a file from your computer's home folder: it appears with your reply and in "
+    "their Files. Up to 50 MB."
+)
+ATTACH_FILE_PATH = "Path of the file, absolute or relative to the home folder."
+COMPUTER_OBSERVE = "Take a screenshot of your computer's desktop and name the active window."
+COMPUTER_ACT = (
+    "Use your computer's desktop with up to 24 mouse and keyboard actions in one call, then "
+    "observe the screen unless observe is false. Coordinates are screen pixels from the last "
+    "screenshot. Kinds: click (x, y, button, count), move (x, y), down and up (button), type "
+    "(text), key (keys, such as ctrl+l Return), scroll (x, y, dy, dx), wait (ms) and focus "
+    "(window, part of its title)."
+)
+COMPUTER_ACT_ACTIONS = "The actions, run in order; the first that fails stops the rest."
+COMPUTER_ACT_OBSERVE = "Take a screenshot after the actions (default true)."
+COMPUTER_ACT_SETTLE = "Milliseconds to wait after the last action before observing."
+
+STILL_RUNNING = "Still running in the background; its output continues in the file named here."
+OUTPUT_TRUNCATED = "The output was shortened to its start and end."
+COMPUTER_BUSY = "Another run is using this computer. Try again shortly."
+COMPUTER_UNAVAILABLE = "The computer could not start. Try again later or tell the user."
+COMPUTER_RECOVERY = (
+    "The computer needs the owner to reset it before it can start again. Tell the user."
+)
+PATH_OUTSIDE_HOME = "That path is outside the home folder."
+FILE_NOT_FOUND = "No such file or folder."
+FILE_TOO_LARGE = "That file is too large."
+CONTENT_TOO_LARGE = "The content is over 2 MB; write it in parts or with the shell."
+URL_REFUSED = "Only http and https addresses that are not trading venues can be opened."
+NEEDS_PATH_OR_URL = "Give a path or a url."
+LOOP_REFUSED = (
+    "The same actions twice left the screen unchanged. Observe and try something different."
+)
+CONTROL_FAILED = "The desktop did not respond. Observe the screen and try again."

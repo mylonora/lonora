@@ -93,6 +93,10 @@ describe("page words", () => {
     expect(ru.t("ratings", { count: 5 })).toBe("5 оценок");
     expect(wordsFor("en").t("photos", { count: 1 })).toBe("1 photo");
     expect(wordsFor("en").t("photos", { count: 2 })).toBe("2 photos");
+    const ar = wordsFor("ar-SY");
+    expect(ar.dir).toBe("rtl");
+    expect(ar.t("ratings", { count: 1 })).toBe("تقييم واحد");
+    expect(ar.t("ratings", { count: 2 })).toBe("تقييمان");
   });
 
   it.each([

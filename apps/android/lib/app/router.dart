@@ -5,11 +5,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/agents/agent_memory_screen.dart';
+import '../features/billing/billing_screen.dart';
 import '../features/agents/agent_profile_screen.dart';
 import '../features/agents/agent_settings_screen.dart';
 import '../features/agents/instructions_screen.dart';
 import '../features/agents/agents_screen.dart';
-import '../features/attention/attention_screen.dart';
 import '../features/auth/connect_screen.dart';
 import '../features/auth/server_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -22,6 +22,11 @@ import '../features/conversation/conversation_screen.dart';
 import '../features/files/artifact_screen.dart';
 import '../features/files/artifacts_screen.dart';
 import '../features/files/image_viewer_screen.dart';
+import '../features/pages/page_review_screen.dart';
+import '../features/pages/page_screen.dart';
+import '../features/pages/page_share_screen.dart';
+import '../features/pages/pages_screen.dart';
+import '../features/pages/shared_pages_screen.dart';
 import '../features/groups/group_settings_screen.dart';
 import '../features/groups/new_group_screen.dart';
 import '../features/market/market_screen.dart';
@@ -32,20 +37,21 @@ import '../features/settings/about_screen.dart';
 import '../features/settings/account_screen.dart';
 import '../features/settings/appearance_screen.dart';
 import '../features/settings/integrations_screen.dart';
-import '../features/settings/models_screen.dart';
 import '../features/settings/notifications_screen.dart';
 import '../features/settings/running_screen.dart';
 import '../features/settings/settings_screen.dart';
-import '../features/settings/usage_screen.dart';
 import '../features/settings/voice_settings_screen.dart';
 import '../features/trading/recovery_screen.dart';
 import '../features/trading/trades_screen.dart';
 import '../features/skills/skills_screen.dart';
 import '../features/tasks/tasks_screen.dart';
+import '../features/tasks/ui/tasks_tab_screen.dart';
+import '../design/design.dart' show TabTrack;
 import '../state/app_state.dart';
 import 'home_shell.dart';
 import 'routes.dart';
 import 'splash_screen.dart';
+import 'tab_slide.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
@@ -130,11 +136,19 @@ GoRouter buildRouter(Store<AppState> store) {
         ),
       ),
       GoRoute(path: Routes.server, builder: (_, _) => const ServerScreen()),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, shell) =>
             HomeShell(shell: shell, location: state.uri.toString()),
+        navigatorContainerBuilder: (context, shell, children) => TabSlideStack(
+          index: shell.currentIndex,
+          swipeableCount: 4,
+          track: TabTrack.main,
+          onSwipe: shell.goBranch,
+          children: children,
+        ),
         branches: [
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: Routes.chats,
@@ -171,6 +185,16 @@ GoRouter buildRouter(Store<AppState> store) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
+            routes: [
+              GoRoute(
+                path: Routes.tasksTab,
+                builder: (_, _) => const TasksTabScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: Routes.market,
@@ -179,16 +203,9 @@ GoRouter buildRouter(Store<AppState> store) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(path: Routes.me, builder: (_, _) => const MeScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.attention,
-                builder: (_, _) => const AttentionScreen(),
-              ),
             ],
           ),
         ],
@@ -231,6 +248,10 @@ GoRouter buildRouter(Store<AppState> store) {
             path: 'skills',
             builder: (_, s) => SkillsScreen(agentId: s.pathParameters['id']!),
           ),
+          GoRoute(
+            path: 'pages',
+            builder: (_, s) => PagesScreen(agentId: s.pathParameters['id']!),
+          ),
         ],
       ),
       GoRoute(
@@ -257,6 +278,11 @@ GoRouter buildRouter(Store<AppState> store) {
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
+        path: '/groups/:id/pages',
+        builder: (_, s) => PagesScreen(groupId: s.pathParameters['id']!),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
         path: '/files',
         builder: (_, s) => ArtifactsScreen(
           threadId: s.uri.queryParameters['thread'],
@@ -274,6 +300,32 @@ GoRouter buildRouter(Store<AppState> store) {
                     ImageViewerScreen(artifactId: s.pathParameters['id']!),
               ),
             ],
+          ),
+        ],
+      ),
+      // Before '/pages/:id', which would take «shared» for a page id.
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/pages/shared',
+        builder: (_, _) => const SharedPagesScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/pages/:id',
+        builder: (_, s) => PageScreen(
+          pageId: s.pathParameters['id']!,
+          threadId: s.uri.queryParameters['thread'],
+          appId: s.uri.queryParameters['app'],
+        ),
+        routes: [
+          GoRoute(
+            path: 'share',
+            builder: (_, s) => PageShareScreen(pageId: s.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'review',
+            builder: (_, s) =>
+                PageReviewScreen(pageId: s.pathParameters['id']!),
           ),
         ],
       ),
@@ -320,11 +372,6 @@ GoRouter buildRouter(Store<AppState> store) {
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
-        path: Routes.models,
-        builder: (_, _) => const ModelsScreen(),
-      ),
-      GoRoute(
-        parentNavigatorKey: rootNavigatorKey,
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),
       ),
@@ -345,8 +392,9 @@ GoRouter buildRouter(Store<AppState> store) {
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
-        path: Routes.usage,
-        builder: (_, _) => const UsageScreen(),
+        path: Routes.billing,
+        builder: (_, s) =>
+            BillingScreen(tab: billingTabOf(s.uri.queryParameters['tab'])),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,

@@ -15,6 +15,10 @@
     "apps/api/src/lonora_api/middleware/request_id.py": {
       "name": "Request id",
       "description": "Tags every request with an id so it can be followed through the logs."
+    },
+    "apps/api/src/lonora_api/middleware/owner.py": {
+      "name": "Owner dependency",
+      "description": "require_owner and the minimal runtime view (settings, database, signals) for routes that must not import the trading gateway."
     }
   }
 }

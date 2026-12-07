@@ -34,6 +34,16 @@ void registerConversationStrings([L10n? l10n]) {
     ],
     // The composer hint of a direct conversation names its agent.
     'conv_messageTo': ['أرسل رسالة إلى {0}', 'Message {0}'],
+    'conv_replyTo': ['الرد على {0}', 'Replying to {0}'],
+    'conv_replyToYou': ['الرد على رسالتك', 'Replying to yourself'],
+    'conv_newMessages': ['رسائل جديدة', 'New messages'],
+    'conv_newMessagesCount': ['رسائل جديدة: {0}', 'New messages: {0}'],
+    'conv_find': ['البحث في المحادثة', 'Search this conversation'],
+    'conv_findCount': ['{0} من {1}', '{0} of {1}'],
+    'conv_findNone': ['لا نتائج', 'No results'],
+    'conv_findOlder': ['النتيجة الأقدم', 'Older result'],
+    'conv_findNewer': ['النتيجة الأحدث', 'Newer result'],
+    'conv_findClose': ['إغلاق البحث', 'Close search'],
     // The empty, unfocused composer: a long press records a voice note, a tap types.
     'conv_holdToTalk': [
       'اضغط مطولاً للتحدث، انقر للكتابة',

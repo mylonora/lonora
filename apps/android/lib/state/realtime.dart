@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 
 import '../app/services.dart';
-import '../core/api/api_client.dart' show serverAllowed;
+import '../core/api/api_client.dart' show eventsProtocol, serverAllowed;
 import '../core/json.dart';
 import '../core/models/models.dart';
 import '../core/realtime/event_stream.dart';
@@ -51,12 +51,8 @@ class RealtimeController {
 
   static const fallbackPollEvery = Duration(seconds: 15);
 
-  /// The feed protocol this build asks for: 1 (default) until the v2 engine ships;
-  /// `--dart-define=LONORA_EVENTS_PROTOCOL=2` asks for protocol 2.
-  static const protocol = int.fromEnvironment(
-    'LONORA_EVENTS_PROTOCOL',
-    defaultValue: 1,
-  );
+  /// The feed protocol this build asks for ([eventsProtocol]).
+  static const protocol = eventsProtocol;
 
   final Store<AppState> store;
   late final EventStream _stream;
@@ -197,8 +193,9 @@ class ApplyEventAction extends AppAction {
     final kind = e.kind;
     var next = state;
 
-    // Protocol 2 kinds are the v2 engine's: until their reducer lands, re-read the snapshots.
-    if (e.protocol == 2) return _refetch(next, e);
+    if (e.protocol == 2 && kind != 'message.reaction_updated') {
+      return _applyV2(next, e);
+    }
 
     if (kind == 'message.created' || kind == 'message.updated') {
       final message = Message.fromJson(e.payload);
@@ -370,6 +367,76 @@ class ApplyEventAction extends AppAction {
 
     // Everything else: refetch the affected snapshots (debounced).
     return _refetch(next, e);
+  }
+
+  /// The v2 engine's kinds (11 §11.4, a port of Rakazo's `reduceThreadSnapshot`).
+  AppState? _applyV2(AppState s, LonoraEvent e) {
+    final threadId = e.threadId;
+    final runId = e.runId;
+    final t = threadId == null ? null : s.threads[threadId];
+    final p = e.payload;
+    switch (e.kind) {
+      case 'thread.message.created':
+        if (threadId == null) return null;
+        final message = Message.fromJson({
+          'id': p['message_id'],
+          'thread_id': threadId,
+          'seq': p['seq'],
+          'role': p['role'],
+          'author_kind': p['author_kind'],
+          'author_agent_id': e.agentId,
+          'blocks': p['blocks'],
+          'automated': p['automated'],
+          'run_id': runId,
+          'created_at': e.createdAt?.toUtc().toIso8601String(),
+        });
+        var next = s;
+        if (t != null) {
+          var updated = withoutCleared(s, t.mergeMessages([message]));
+          // The run's words arrived as a message: its live row goes.
+          if (message.fromAgent && runId != null) {
+            updated = updated.copyWith(
+              liveRows: {...updated.liveRows}..remove(runId),
+            );
+          }
+          next = next.withThread(updated);
+        }
+        if (!message.hidden) next = _bumpInbox(next, threadId, message);
+        _scheduleShell();
+        return next;
+      case 'thread.message.updated':
+        final id = asString(p['message_id']);
+        final old = t?.messages.where((m) => m.id == id).firstOrNull;
+        if (t == null || old == null) return _refetch(s, e);
+        final raw = {...old.raw, 'blocks': p['blocks']}..remove('content');
+        return s.withThread(t.mergeMessages([Message.fromJson(raw)]));
+      case 'thread.progress' || 'thread.meta' || 'agent.tool.called':
+        if (t == null || runId == null) return null;
+        final row = t.liveRows[runId] ?? LiveRow(runId: runId);
+        final thinking = asJson(p['activity'])['thinking'];
+        final live = switch (e.kind) {
+          'thread.progress' => row.copyWith(
+            text: asStr(p['text']),
+            thinking: false,
+          ),
+          'thread.meta' => row.copyWith(thinking: thinking == true),
+          _ => row.copyWith(busy: true),
+        };
+        return s.withThread(t.copyWith(liveRows: {...t.liveRows, runId: live}));
+      case 'run.completed' ||
+          'run.failed' ||
+          'run.cancelled' ||
+          'run.waiting_input' ||
+          'run.waiting_takeover':
+        var next = s;
+        if (t != null && runId != null && t.liveRows.containsKey(runId)) {
+          next = next.withThread(
+            t.copyWith(liveRows: {...t.liveRows}..remove(runId)),
+          );
+        }
+        return _refetch(next, e) ?? next;
+    }
+    return _refetch(s, e);
   }
 
   AppState? _refetch(AppState s, LonoraEvent e) {

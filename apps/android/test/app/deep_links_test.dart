@@ -62,4 +62,13 @@ void main() {
       isNull,
     );
   });
+
+  test(
+    'a page shortcut opens the page from its app; a bad app id is dropped',
+    () {
+      expect(map('lonora://pages/p1'), Routes.page('p1'));
+      expect(map('lonora://pages/p1?app=a-1'), '/pages/p1?app=a-1');
+      expect(map('lonora://pages/p1?app=a%2F1'), '/pages/p1');
+    },
+  );
 }

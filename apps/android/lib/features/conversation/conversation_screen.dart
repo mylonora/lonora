@@ -4,6 +4,8 @@
 // `around` landing with a flash), live reply previews from the fenced stream, run rows,
 // questions, cards of the cards feature, the outbox, the run banner and the composer above the
 // floating tab bar (on the keyboard while it is open).
+import '../billing/hold_banner.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -17,6 +19,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/deep_links.dart';
+import '../../app/open_chat.dart';
 import '../../app/routes.dart';
 import '../../avatar/avatar.dart';
 import '../../core/json.dart';
@@ -29,12 +32,11 @@ import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
 import '../../state/reply_stream.dart';
-import '../cards/owner_action_card.dart' show TimelineCardJumpNotification;
 import '../cards/thread_cards.dart';
-import '../rich/rich_content_view.dart';
-import '../rich/rich_parts.dart' show CallPart, drawnSlots, validateRichContent;
+import '../../core/models/message_parts.dart' show callPartOf;
 import '../settings/integrations/integrations_data.dart'
     show legacyProviderAccount;
+import '../pages/page_card.dart' show newestPageCards;
 import '../settings/integrations/provider_usage_view.dart';
 import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
@@ -43,6 +45,9 @@ import 'conversation_actions.dart';
 import 'conversation_composer.dart';
 import 'conversation_header.dart';
 import 'conversation_strings.dart';
+import 'blocks/block_message.dart';
+import 'message_body.dart';
+import 'chat_find.dart';
 import 'conversation_timeline.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
@@ -146,6 +151,16 @@ class _ConversationScreenState extends State<ConversationScreen>
   late bool _following = widget.around == null;
   int _seenSeq = 0;
   int _markedSeq = 0;
+
+  /// What the owner had read, and the newest message, when the conversation first loaded: the
+  /// «New messages» divider sits between them.
+  ({int read, int newest})? _atOpen;
+  ({String key, int count})? _unread;
+
+  /// Find in the conversation: the query's hits (timeline keys, oldest first) and the one shown.
+  TextEditingController? _find;
+  List<String> _findHits = const [];
+  int _findAt = -1;
   int? _jumpedAround;
   String? _flashKey;
 
@@ -239,6 +254,7 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   @override
   void dispose() {
+    OpenChat.instance.hide(this);
     pendingShare.removeListener(_consumeShare);
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
@@ -249,6 +265,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     _hide();
     _safety?.dispose();
     _events.dispose();
+    _find?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -377,20 +394,13 @@ class _ConversationScreenState extends State<ConversationScreen>
     );
   }
 
-  /// «حسم»: this conversation rests on the card when it holds it (its own row, or the agent's
-  /// message that draws it as a slot); otherwise the card's conversation opens around it
-  /// (AgentSheet.tsx `openCard`), this one too when the card is outside the loaded page.
+  /// «حسم»: the card's conversation opens around it (AgentSheet.tsx `openCard`).
   void _resolve(ResolveCard card) {
     if (!mounted) return;
     final thread = asStr(card['thread_id']);
     final seq = asInt(card['timeline_seq']);
     if (thread.isEmpty) return;
     if (thread == _threadId) {
-      final key = _cardRow(asStr(card['id']));
-      if (key != null) {
-        _jumpTo(_rows, key);
-        return;
-      }
       if (seq != null && seq == widget.around) {
         // Already opened around it (the route would not change): land on it again.
         _jumpedAround = null;
@@ -400,22 +410,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       }
     }
     context.go(Routes.thread(thread, around: seq));
-  }
-
-  /// The row that shows owner-action card [id] here: its own row, or the agent's message
-  /// whose drawn slots hold it (thread_cards.dart `cardAnchors` gives that card no row).
-  String? _cardRow(String id) {
-    final own = 'c:owner_action:$id';
-    if (_rows.any((r) => r.item.key == own)) return own;
-    final t = _store?.state.threads[_threadId];
-    final undrawn = t == null ? const <String>{} : undrawnMessages(t);
-    final slots = {for (final slot in slotOwnerActionKinds.keys) '$slot:$id'};
-    for (final row in _rows) {
-      final item = row.item;
-      if (item is! MessageItem || undrawn.contains(item.message.id)) continue;
-      if (drawnSlots([item.message]).any(slots.contains)) return item.key;
-    }
-    return null;
   }
 
   void _load() {
@@ -546,6 +540,37 @@ class _ConversationScreenState extends State<ConversationScreen>
     });
   }
 
+  void _openFind() => setState(() {
+    _find ??= TextEditingController();
+    _find!.clear();
+    _findHits = const [];
+    _findAt = -1;
+  });
+
+  void _closeFind() => setState(() {
+    _find?.dispose();
+    _find = null;
+    _findHits = const [];
+    _findAt = -1;
+  });
+
+  /// A new query lands on its newest hit.
+  void _findQuery(String query) {
+    final hits = findHits([for (final r in _rows) r.item], query);
+    setState(() {
+      _findHits = hits;
+      _findAt = hits.length - 1;
+    });
+    if (hits.isNotEmpty) _jumpTo(_rows, hits.last);
+  }
+
+  void _findStep(int d) {
+    final n = _findHits.length;
+    if (n == 0) return;
+    setState(() => _findAt = (_findAt + d + n) % n);
+    _jumpTo(_rows, _findHits[_findAt]);
+  }
+
   /// Rests the list on a row (centred) and marks it for a moment.
   void _jumpTo(List<TimelineRow> rows, String key) {
     final index = rows.indexWhere((r) => r.item.key == key);
@@ -575,7 +600,11 @@ class _ConversationScreenState extends State<ConversationScreen>
   Future<void> _runControl(Run run, String control) async {
     if (_busyRuns.contains(run.id)) return;
     setState(() => _busyRuns.add(run.id));
-    final action = ConversationRunControlAction(run.id, control);
+    final action = ConversationRunControlAction(
+      run.id,
+      control,
+      threadId: _threadId,
+    );
     await _store?.dispatchAndWait(action);
     if (!mounted) return;
     setState(() {
@@ -594,7 +623,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     final targets = stopTargets(t.runs.values, _threadId);
     if (targets.isEmpty) return;
     _stopping = true;
-    final action = StopConversationRunsAction([for (final r in targets) r.id]);
+    final action = StopConversationRunsAction([
+      for (final r in targets) r.id,
+    ], threadId: _threadId);
     await _store?.dispatchAndWait(action);
     _stopping = false;
     _toast(action.errorCode);
@@ -818,6 +849,8 @@ class _ConversationScreenState extends State<ConversationScreen>
         : null;
     final group = groupId == null ? null : view.groups[groupId];
     final agent = agentId == null ? null : view.agents[agentId];
+    // The Tasks tab follows this conversation (null for a group).
+    OpenChat.instance.show(this, agentId);
     _syncSafety(
       agent?.id,
       agent != null && hasSafetyPill(agent),
@@ -873,6 +906,17 @@ class _ConversationScreenState extends State<ConversationScreen>
           item.run.id,
     });
     final newestSeq = view.messages.isEmpty ? 0 : view.messages.last.seq;
+    if (_atOpen == null && view.loaded) {
+      final read = _store?.state.shell.entryFor(_threadId)?.lastReadSeq;
+      _atOpen = (read: read ?? newestSeq, newest: newestSeq);
+    }
+    _unread = _atOpen == null
+        ? null
+        : unreadDivider(
+            items,
+            readSeq: _atOpen!.read,
+            newestSeq: _atOpen!.newest,
+          );
     // Messages count as new (the jump button's badge) only when they arrive after the owner
     // first saw this conversation or while the list rests away from the latest one.
     if (_following || (_seenSeq == 0 && view.loaded)) {
@@ -913,190 +957,213 @@ class _ConversationScreenState extends State<ConversationScreen>
         ? _empty(context, agent, group, members)
         : _list(context, view, t, rows, agent, group, members);
 
-    return ColoredBox(
-      color: ln.colors.bg,
-      child: Column(
-        children: [
-          NetworkStrip(
-            status: strip,
-            label: switch (strip) {
-              NetworkStripStatus.offline => l10n.t('sh_netOff'),
-              NetworkStripStatus.reconnected => l10n.t('sh_netBack'),
-              _ => l10n.t('reconnecting'),
-            },
-          ),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: strip != NetworkStripStatus.hidden,
-              child: Builder(
-                builder: (context) => Stack(
-                  children: [
-                    Positioned.fill(child: body),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      child: ValueListenableBuilder(
-                        valueListenable: _events,
-                        builder: (context, events, _) => ConversationHeader(
-                          threadId: _threadId,
-                          title: title,
-                          agent: agent,
-                          group: group,
-                          members: members,
-                          avatarState: _avatarState(
-                            agent,
-                            threadRuns,
-                            t,
-                            view.connection,
-                            events,
-                          ),
-                          callable:
-                              agent != null && !agent.paused && !unavailable,
-                          home: widget.home,
-                          providerUsage: safety != null
-                              ? ListenableBuilder(
-                                  listenable: safety,
-                                  builder: (context, _) {
-                                    final state = safety.state;
-                                    final limit = asJson(
-                                      state?['provider_limit'],
-                                    );
-                                    final model = limit.isEmpty
-                                        ? asJson(state?['current_model'])
-                                        : limit;
-                                    final provider = asStr(model['provider']);
-                                    final account =
-                                        asString(model['account_id']) ??
-                                        (provider == chatgptProvider
-                                            ? legacyProviderAccount
-                                            : null);
-                                    if (account == null) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final backup = asJson(limit['using']);
-                                    return AccountUsageView(
-                                      provider: provider,
-                                      account: account,
-                                      agentId: agent?.id,
-                                      backup: asString(backup['model']),
-                                      ring: true,
-                                    );
-                                  },
-                                )
-                              : null,
-                          safety: safety != null && _safetyShown
-                              ? SafetyPill(
-                                  controller: safety,
-                                  onTap: () => _openSafety(agent),
-                                )
-                              : null,
-                          status: safety != null && _statusShown
-                              ? AgentStatusLine(controller: safety)
-                              : null,
-                        ),
-                      ),
-                    ),
-                    // The transcript fades into the canvas over the 18 dp above the composer.
-                    if (!unavailable)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: _bottomFade,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  ln.colors.bg.withValues(alpha: 0),
-                                  ln.colors.bg.withValues(alpha: 0.7),
-                                ],
+    // Back closes the find bar first.
+    return PopScope(
+      canPop: _find == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeFind();
+      },
+      child: ColoredBox(
+        color: ln.colors.bg,
+        child: Column(
+          children: [
+            NetworkStrip(
+              status: strip,
+              label: switch (strip) {
+                NetworkStripStatus.offline => l10n.t('sh_netOff'),
+                NetworkStripStatus.reconnected => l10n.t('sh_netBack'),
+                _ => l10n.t('reconnecting'),
+              },
+            ),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: strip != NetworkStripStatus.hidden,
+                child: HoldBannerFrame(
+                  child: Builder(
+                    builder: (context) => Stack(
+                      children: [
+                        Positioned.fill(child: body),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          child: ValueListenableBuilder(
+                            valueListenable: _events,
+                            builder: (context, events, _) => ConversationHeader(
+                              threadId: _threadId,
+                              title: title,
+                              agent: agent,
+                              group: group,
+                              members: members,
+                              avatarState: _avatarState(
+                                agent,
+                                threadRuns,
+                                t,
+                                view.connection,
+                                events,
                               ),
+                              callable:
+                                  agent != null &&
+                                  !agent.paused &&
+                                  !unavailable,
+                              home: widget.home,
+                              onFind: unavailable ? null : _openFind,
+                              find: _find == null
+                                  ? null
+                                  : ChatFindBar(
+                                      controller: _find!,
+                                      hits: _findHits.length,
+                                      at: _findAt,
+                                      onChanged: _findQuery,
+                                      onStep: _findStep,
+                                      onClose: _closeFind,
+                                    ),
+                              providerUsage: safety != null
+                                  ? ListenableBuilder(
+                                      listenable: safety,
+                                      builder: (context, _) {
+                                        final state = safety.state;
+                                        final limit = asJson(
+                                          state?['provider_limit'],
+                                        );
+                                        final model = limit.isEmpty
+                                            ? asJson(state?['current_model'])
+                                            : limit;
+                                        final provider = asStr(
+                                          model['provider'],
+                                        );
+                                        final account =
+                                            asString(model['account_id']) ??
+                                            (provider == chatgptProvider
+                                                ? legacyProviderAccount
+                                                : null);
+                                        if (account == null) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final backup = asJson(limit['using']);
+                                        return AccountUsageView(
+                                          provider: provider,
+                                          account: account,
+                                          agentId: agent?.id,
+                                          backup: asString(backup['model']),
+                                          ring: true,
+                                        );
+                                      },
+                                    )
+                                  : null,
+                              safety: safety != null && _safetyShown
+                                  ? SafetyPill(
+                                      controller: safety,
+                                      onTap: () => _openSafety(agent),
+                                    )
+                                  : null,
+                              status: safety != null && _statusShown
+                                  ? AgentStatusLine(controller: safety)
+                                  : null,
                             ),
                           ),
                         ),
+                        // The transcript fades into the canvas over the 18 dp above the composer.
+                        if (!unavailable)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: _bottomFade,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      ln.colors.bg.withValues(alpha: 0),
+                                      ln.colors.bg.withValues(alpha: 0.7),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        // At the end side, 16 dp from the edge and 20 dp above the composer (the
+                        // button's 48 dp touch target reaches 6 dp beyond its 36 dp disc).
+                        PositionedDirectional(
+                          end: LnSpace.pageGutter - _jumpTouchMargin,
+                          bottom: 20 - LnSpace.xs - _jumpTouchMargin,
+                          child: JumpToLatestButton(
+                            visible: !_following && rows.isNotEmpty,
+                            unreadCount: unread,
+                            semanticLabel: jumpLabel,
+                            onTap: _jumpToLatest,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (!unavailable)
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  LnSpace.chromeGutter,
+                  LnSpace.xs,
+                  LnSpace.chromeGutter,
+                  bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (banner != null) _runBanner(banner, view),
+                    if (agentGone)
+                      _Notice(text: l10n.t('conv_agentUnavailable'))
+                    else if (agent != null && agent.paused)
+                      _Notice(
+                        text: l10n.t('agent_paused'),
+                        action: RowTextButton(
+                          label: l10n.t('agentSettings'),
+                          onTap: () =>
+                              context.push(Routes.agentSettings(agent.id)),
+                        ),
                       ),
-                    // At the end side, 16 dp from the edge and 20 dp above the composer (the
-                    // button's 48 dp touch target reaches 6 dp beyond its 36 dp disc).
-                    PositionedDirectional(
-                      end: LnSpace.pageGutter - _jumpTouchMargin,
-                      bottom: 20 - LnSpace.xs - _jumpTouchMargin,
-                      child: JumpToLatestButton(
-                        visible: !_following && rows.isNotEmpty,
-                        unreadCount: unread,
-                        semanticLabel: jumpLabel,
-                        onTap: _jumpToLatest,
-                      ),
+                    ConversationComposer(
+                      key: _composer,
+                      threadId: _threadId,
+                      running: running,
+                      webSearch: model?.webSearch ?? false,
+                      enabled: !agentGone,
+                      agentName: group == null ? agent?.name : null,
+                      suggestion: view.chatPrefs.assist
+                          ? _suggestion(t, items)
+                          : null,
+                      onSent: () => _toBottom(animate: false),
+                      onStop: _stop,
+                      agent: agent,
+                      group: group,
+                      members: members,
+                      agents: _store?.state.shell.orderedAgents ?? const [],
+                      collaborationSessionId: collaborationSessionOf(t),
+                      assist: view.chatPrefs.assist,
+                      callable: agent != null && !agent.paused && !unavailable,
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-          if (!unavailable)
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                LnSpace.chromeGutter,
-                LnSpace.xs,
-                LnSpace.chromeGutter,
-                bottom,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (banner != null) _runBanner(banner, view),
-                  if (agentGone)
-                    _Notice(text: l10n.t('conv_agentUnavailable'))
-                  else if (agent != null && agent.paused)
-                    _Notice(
-                      text: l10n.t('agent_paused'),
-                      action: RowTextButton(
-                        label: l10n.t('agentSettings'),
-                        onTap: () =>
-                            context.push(Routes.agentSettings(agent.id)),
-                      ),
-                    ),
-                  ConversationComposer(
-                    key: _composer,
-                    threadId: _threadId,
-                    running: running,
-                    webSearch: model?.webSearch ?? false,
-                    enabled: !agentGone,
-                    agentName: group == null ? agent?.name : null,
-                    suggestion: view.chatPrefs.assist
-                        ? _suggestion(t, items)
-                        : null,
-                    onSent: () => _toBottom(animate: false),
-                    onStop: _stop,
-                    agent: agent,
-                    group: group,
-                    members: members,
-                    agents: _store?.state.shell.orderedAgents ?? const [],
-                    collaborationSessionId: collaborationSessionOf(t),
-                    assist: view.chatPrefs.assist,
-                    callable: agent != null && !agent.paused && !unavailable,
-                  ),
-                ],
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   /// The agent's own suggested reply under its last answer: a conversational answer (no
-  /// generated interface, no question) that nothing came after (apps/mobile thread.tsx).
+  /// question) that nothing came after (apps/mobile thread.tsx).
   String? _suggestion(ThreadState t, List<TimelineItem> items) {
     if (items.isEmpty || items.last is! MessageItem) return null;
     final last = (items.last as MessageItem).message;
     final suggested = last.suggestedReply;
     if (!last.fromAgent || suggested == null || suggested.isEmpty) return null;
-    if (RichContentView.drawsOwnBubbles(last.richContent)) return null;
     if (threadQuestions(t.runs.values, _threadId).containsKey(last.id)) {
       return null;
     }
@@ -1221,6 +1288,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   ) {
     final l10n = context.l10n;
     final byId = {for (final m in t.messages) m.id: m};
+    final newestPages = newestPageCards(t.messages);
     final questions = threadQuestions(t.runs.values, _threadId);
     final artifacts = {
       for (final a in asJsonList(t.side[artifactsSideKey])) asStr(a['id']): a,
@@ -1254,6 +1322,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           row: row,
           callLog: callLog,
           byId: byId,
+          newestPages: newestPages,
           view: view,
           questions: questions,
           answering: answering,
@@ -1352,6 +1421,12 @@ class _ConversationScreenState extends State<ConversationScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_unread case (:final key, :final count) when key == item.key)
+                UnreadDivider(
+                  label: l10n.t('conv_newMessages'),
+                  semanticLabel: l10n.t('conv_newMessagesCount', [count]),
+                  bottom: row.separator != null ? 2 : LnSpace.md,
+                ),
               if (row.separator != null)
                 DateSeparator(
                   label: l10n.timeSeparator(row.separator!),
@@ -1366,22 +1441,28 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
 
     final count = rows.length + (older ? 1 : 0);
-    // «Show the latest» on a replaced card asks for the card that replaced it.
-    return NotificationListener<TimelineCardJumpNotification>(
-      onNotification: (n) {
-        _jumpTo(_rows, 'c:${n.key}');
-        return true;
-      },
-      child: ListViewObserver(
-        controller: _observer,
-        child: RawScrollbar(
+    return ListViewObserver(
+      controller: _observer,
+      child: RawScrollbar(
+        controller: _scroll,
+        thickness: 3,
+        radius: const Radius.circular(1.5),
+        thumbColor: context.ln.colors.fg.withValues(alpha: 0.45),
+        minThumbLength: 36,
+        fadeDuration: LnMotion.medium,
+        timeToFade: const Duration(milliseconds: 900),
+        padding: EdgeInsets.only(
+          top: conversationHeaderExtent(
+            context,
+            safety: _safetyShown,
+            status: _statusShown,
+          ),
+          bottom: LnSpace.md,
+        ),
+        child: ListView.builder(
           controller: _scroll,
-          thickness: 3,
-          radius: const Radius.circular(1.5),
-          thumbColor: context.ln.colors.fg.withValues(alpha: 0.45),
-          minThumbLength: 36,
-          fadeDuration: LnMotion.medium,
-          timeToFade: const Duration(milliseconds: 900),
+          reverse: true,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.only(
             top: conversationHeaderExtent(
               context,
@@ -1389,39 +1470,26 @@ class _ConversationScreenState extends State<ConversationScreen>
               status: _statusShown,
             ),
             bottom: LnSpace.md,
+            left: LnSpace.pageGutter,
+            right: LnSpace.pageGutter,
           ),
-          child: ListView.builder(
-            controller: _scroll,
-            reverse: true,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.only(
-              top: conversationHeaderExtent(
-                context,
-                safety: _safetyShown,
-                status: _statusShown,
-              ),
-              bottom: LnSpace.md,
-              left: LnSpace.pageGutter,
-              right: LnSpace.pageGutter,
-            ),
-            itemCount: count,
-            findChildIndexCallback: (key) {
-              if (key is! ValueKey<String>) return null;
-              final i = rows.indexWhere((r) => r.item.key == key.value);
-              return i < 0 ? null : rows.length - 1 - i;
-            },
-            itemBuilder: (context, index) {
-              if (index >= rows.length) {
-                return _olderFailed && !view.loadingOlder
-                    ? _OlderFailedRow(onRetry: _retryOlder)
-                    : const Padding(
-                        padding: EdgeInsets.symmetric(vertical: LnSpace.md),
-                        child: Center(child: LnSpinner(size: 18)),
-                      );
-              }
-              return build(rows[rows.length - 1 - index]);
-            },
-          ),
+          itemCount: count,
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<String>) return null;
+            final i = rows.indexWhere((r) => r.item.key == key.value);
+            return i < 0 ? null : rows.length - 1 - i;
+          },
+          itemBuilder: (context, index) {
+            if (index >= rows.length) {
+              return _olderFailed && !view.loadingOlder
+                  ? _OlderFailedRow(onRetry: _retryOlder)
+                  : const Padding(
+                      padding: EdgeInsets.symmetric(vertical: LnSpace.md),
+                      child: Center(child: LnSpinner(size: 18)),
+                    );
+            }
+            return build(rows[rows.length - 1 - index]);
+          },
         ),
       ),
     );
@@ -1434,24 +1502,24 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   static bool _isCallLog(Message m) =>
-      m.role == 'system' &&
-      (validateRichContent(m.richContent)?.any((p) => p is CallPart) ?? false);
+      m.role == 'system' && callPartOf(m) != null;
 
   /// Whether [m] draws as a text bubble at its top (an owner or agent message that is not a
-  /// generated interface, a question with choices or files alone): a bubble run joins it.
+  /// question with choices or files alone): a bubble run joins it.
   static bool _drawsBubble(
     BuildContext context,
     Message m,
     Map<String, InputRequest> questions,
   ) {
-    if (m.role != 'user' && m.role != 'assistant') return false;
+    if (!m.fromOwner && !m.fromAgent) return false;
+    if (hasOwnBlockViews(m)) return m.blocks.firstOrNull is TextBlock;
     if ((questions[m.id]?.choices.isNotEmpty ?? false)) return false;
     if (m.fromOwner) {
       return !(m.attachmentIds.isNotEmpty &&
           m.parts.isEmpty &&
           isAttachPlaceholder(context, m.content));
     }
-    return !RichContentView.drawsOwnBubbles(m.richContent);
+    return true;
   }
 
   Widget _messageRow(
@@ -1459,6 +1527,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     required TimelineRow row,
     required bool callLog,
     required Map<String, Message> byId,
+    required Map<String, String> newestPages,
     required _View view,
     required Map<String, InputRequest> questions,
     required Map<String, String> answering,
@@ -1466,10 +1535,24 @@ class _ConversationScreenState extends State<ConversationScreen>
     required String? taskAgentId,
     VoidCallback? callBack,
   }) {
+    if (hasOwnBlockViews(message)) {
+      return BlockMessage(
+        message: message,
+        threadId: _threadId,
+        artifacts: artifacts,
+        newestPages: newestPages,
+        textBubble: (textOnly) => MessageTile(
+          message: textOnly,
+          threadId: _threadId,
+          artifacts: artifacts,
+          joinTop: row.joinTop,
+        ),
+      );
+    }
     if (message.role == 'system') {
       // A voice call's log (server-written): the call row, a tap calls the agent back.
       if (callLog) {
-        return RichContentView(
+        return MessageBody(
           threadId: _threadId,
           text: message.content,
           richContent: message.richContent,
@@ -1570,15 +1653,14 @@ class _ConversationScreenState extends State<ConversationScreen>
     ];
     Widget? reply;
     if (p.visible && stream != null) {
-      final content = RichContentView(
-        threadId: _threadId,
-        text: stream.text,
-        richContent: stream.richContent,
-        streaming: stream.streaming,
+      reply = MessageBubble(
+        sender: BubbleSender.agent,
+        child: MessageBody(
+          threadId: _threadId,
+          text: stream.text,
+          streaming: stream.streaming,
+        ),
       );
-      reply = RichContentView.drawsOwnBubbles(stream.richContent)
-          ? content
-          : MessageBubble(sender: BubbleSender.agent, child: content);
     }
     return ValueListenableBuilder(
       valueListenable: _events,

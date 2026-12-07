@@ -78,6 +78,21 @@ async def register_device(
     row.token_hash = digest
     row.token_ciphertext = cipher.encrypt(token)
     row.updated_at = utcnow()
+    if body.provider == "expo":
+        return  # the v1 registration keeps its row as it was
+    await session.flush()
+    # 0212 columns, outside the mapping so the previous release's code still writes rows.
+    await session.execute(
+        text("""UPDATE ln_push_devices SET user_id = :owner, provider = :provider,
+                presentation = :presentation, app_version = :version WHERE id = :id"""),
+        dict(
+            id=row.id,
+            owner=owner_id,
+            provider=body.provider,
+            presentation=body.presentation,
+            version=body.app_version,
+        ),
+    )
 
 
 async def remove_device(session: AsyncSession, owner_id: str, device_id: str) -> bool:

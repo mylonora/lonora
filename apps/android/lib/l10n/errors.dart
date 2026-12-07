@@ -43,6 +43,17 @@ String? _serverText(String code, String locale) {
 /// Lonora's catalogs have no words for, where «try again» would be the wrong advice. Each says
 /// what the server's check means (where it is raised is noted).
 const Map<String, List<String>> serverErrorTexts = {
+  // Protocol 2: a person's request refused while the installation is on a billing hold
+  // (apps/api routes/threads.py answer, messages.py send).
+  'billing_hold': [
+    'لونورا متوقّف الآن لنفاد الرصيد أو انتهاء الاشتراك. اشحن الرصيد أو جدّد الاشتراك ثم أعد المحاولة.',
+    'Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.',
+  ],
+  // The card was answered already, on this device or another (runs/pause.py).
+  'card_already_answered': [
+    'أُجيب عن هذه البطاقة من قبل.',
+    'This card was already answered.',
+  ],
   // Caddy refuses every write while the server updates (infra/compose/Caddyfile.prod:15-28:
   // 503 {"error":"maintenance"}, read as this code by ApiError.fromResponse).
   'maintenance': [
@@ -99,5 +110,26 @@ const Map<String, List<String>> serverErrorTexts = {
   'voice_call_already_active': [
     'ما زالت مكالمة أخرى جارية على حسابك. أنهِها أو انتظر قليلًا، ثم حاول مجددًا.',
     'Another call is still active on your account. End it or wait a little, then try again.',
+  ],
+  // Protocol 2 voice (lonora_agent/voice/speech.py, calls.py).
+  'voice_not_configured': [
+    'المكالمات الصوتية غير مفعّلة على هذا الخادم.',
+    'Voice calls are not set up on this server.',
+  ],
+  'voice_transcription_failed': [
+    'تعذّر تحويل الكلام إلى نص. حاول مرة أخرى.',
+    'Your speech could not be turned into text. Try again.',
+  ],
+  'voice_note_empty': [
+    'لم يُسمع كلام في التسجيل، فلم يُرسل.',
+    'No speech was heard in the recording, so it was not sent.',
+  ],
+  'call_answered_elsewhere': [
+    'رُدّ على هذه المكالمة من جهاز آخر.',
+    'This call was answered on another device.',
+  ],
+  'call_not_ringing': [
+    'لم تعد هذه المكالمة ترنّ.',
+    'This call is no longer ringing.',
   ],
 };

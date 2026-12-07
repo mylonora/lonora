@@ -2,7 +2,7 @@
 # A replacement that takes over the same import path removes its entry in that change.
 lonora_adapter_kit
 lonora_adapters.models
-lonora_adapters.voice
+lonora_adapters.voice.realtime
 lonora_agent.automation.background
 lonora_agent.automation.routines
 lonora_agent.automation.wakes
@@ -126,6 +126,14 @@ lonora_api.routes.workspace_running
 lonora_api.websocket.voice
 lonora_automation
 lonora_channels
+lonora_contracts.genui
+lonora_contracts.genui_expr
+lonora_contracts.genui_functions
+lonora_contracts.genui_icons
+lonora_contracts.genui_intents
+lonora_contracts.owner_actions
+lonora_contracts.visual_response
+lonora_contracts.visual_values
 lonora_db.account_authority
 lonora_db.activation_acknowledgment
 lonora_db.activation_review

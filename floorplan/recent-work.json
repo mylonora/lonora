@@ -2,6 +2,1045 @@
   "updatedAt": "2026-12-07T03:04:22Z",
   "tasks": [
     {
+      "title": "Financial regressions as their own CI job",
+      "request": "Follow-up: land the financial CI job from codex/rakazo-wip-financial-workflow.",
+      "summary": "CI runs `pytest -m financial` on a migrated database as a separate job, beside the gate.",
+      "items": [
+        {
+          "ref": ".github/workflows/ci.yml",
+          "change": "changed",
+          "note": "Job `financial`, from the archived draft, with the gate's environment."
+        }
+      ]
+    },
+    {
+      "title": "Arabic words for the page kit",
+      "request": "Follow-up: Arabic strings for the page kit.",
+      "summary": "Pages in Arabic, or opened from the app in Arabic, show the kit's buttons and labels in Arabic.",
+      "items": [
+        {
+          "ref": "packages/page-kit/src/kit/locales/ar.ts",
+          "change": "added",
+          "note": "Every kit word in Arabic."
+        },
+        {
+          "ref": "packages/page-kit/src/kit/labels.ts",
+          "change": "changed",
+          "note": "ar among the page locales."
+        },
+        {
+          "ref": "packages/page-kit/src/contracts.ts",
+          "change": "changed",
+          "note": "ar in AppLocaleSchema."
+        }
+      ]
+    },
+    {
+      "title": "Conversation pieces from the chat design",
+      "request": "Apply the chat design (Lonora_Chat_Today_12) where the app already has the data.",
+      "summary": "A helper agent's card with Stop, the New messages divider, and find in the conversation from the actions menu.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/helper_card.dart",
+          "change": "added",
+          "note": "The 'subagent' block's card; Stop cancels the helper's run."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/chat_find.dart",
+          "change": "added",
+          "note": "Folding, hits and the find bar."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_timeline.dart",
+          "change": "changed",
+          "note": "unreadDivider: where New messages goes."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "The divider at open, the find bar and its jumps."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_header.dart",
+          "change": "changed",
+          "note": "Search in the actions menu; the find bar over the circles' row."
+        },
+        {
+          "ref": "apps/android/lib/design/components/message_bubble.dart",
+          "change": "changed",
+          "note": "UnreadDivider."
+        }
+      ]
+    },
+    {
+      "title": "8.x: Android Tasks tab and Market desk",
+      "request": "Apply the lonora-tasks-ui package on v2.",
+      "summary": "Tasks becomes a tab (Attention removed), reading the board's tickets on protocol 2; the Market gets the account card, link row and desk.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/tasks/ui/",
+          "change": "added",
+          "note": "Tasks tab from the package"
+        },
+        {
+          "ref": "apps/android/lib/features/attention/attention_screen.dart",
+          "change": "deleted",
+          "note": "the Tasks tab replaces it"
+        },
+        {
+          "ref": "apps/android/lib/features/market/market_desk.dart",
+          "change": "added",
+          "note": "desk pages"
+        },
+        {
+          "ref": "apps/android/lib/app/router.dart",
+          "change": "changed",
+          "note": "four preloaded branches in a sliding stack"
+        }
+      ]
+    },
+    {
+      "title": "Phase 8 UI: the person's board on v2",
+      "request": "Back the new Tasks tab with the board (08 §7), since continuous tasks are gone on v2.",
+      "summary": "Ticket functions now take an actor, so agent tools and the person's board routes share them. Every ticket change sends a content-free 'tickets' change frame so open apps re-read the board.",
+      "items": [
+        {
+          "ref": "apps/api/src/lonora_api/routes/board.py",
+          "change": "added",
+          "note": "owner board routes"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "changed",
+          "note": "actor-based core"
+        },
+        {
+          "ref": "packages/bus/src/lonora_bus/v2_events.py",
+          "change": "changed",
+          "note": "tickets change kind"
+        },
+        {
+          "ref": "tests/check_v2_work.py",
+          "change": "changed",
+          "note": "board route checks"
+        }
+      ]
+    },
+    {
+      "title": "8.8 Voice on protocol 2",
+      "request": "Plan step 8.8: voice calls and voice notes without the realtime bridge.",
+      "summary": "Calls on protocol 2 go by turns through the one engine: the app records, the server transcribes and speaks, both metered. Agents can ask to call; the request shows as a chat card and a push. Voice notes become text messages.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/voice/call_session.dart",
+          "change": "added",
+          "note": "turn-based call"
+        },
+        {
+          "ref": "apps/android/lib/features/voice/call_request_card.dart",
+          "change": "added",
+          "note": "call request card"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/voice_calls.py",
+          "change": "added",
+          "note": "voice routes"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/voice",
+          "change": "added",
+          "note": "speech and agent calls"
+        },
+        {
+          "ref": "tests/check_voice_calls.py",
+          "change": "added",
+          "note": "database check"
+        }
+      ]
+    },
+    {
+      "title": "Billing screen (8.7)",
+      "request": "Phase 8 step 8.7: the Android Billing screen and hold banner.",
+      "summary": "One Billing screen with Overview, Usage and Payments on the v2 billing API, a USDT payment sheet that takes only the transfer id, and the hold banner; the old usage pages are gone.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/billing/billing_screen.dart",
+          "change": "added",
+          "note": "Three tabs; pull to refresh asks the billing site."
+        },
+        {
+          "ref": "apps/android/lib/features/billing/payment_sheet.dart",
+          "change": "added",
+          "note": "Wallet, QR code and transfer id."
+        },
+        {
+          "ref": "apps/android/lib/features/billing/hold_banner.dart",
+          "change": "added",
+          "note": "Mounted on Chats, conversation and agent screens."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/usage_screen.dart",
+          "change": "deleted",
+          "note": "Replaced by the Usage tab."
+        },
+        {
+          "ref": "apps/android/pubspec.yaml",
+          "change": "changed",
+          "note": "qr 4.0.1 for the wallet code."
+        }
+      ]
+    },
+    {
+      "title": "attach_file (7.4 follow-up)",
+      "request": "09 §7.4: attach_file copies a computer file to ln_artifacts and posts a file block.",
+      "summary": "attach_file reads a file from the computer's home (a sleeping computer without starting it), stores it as a run artifact up to 50 MB and the run's reply shows it as a file or image block.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/computer_tools.py",
+          "change": "changed",
+          "note": "attach_file."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "Offered when the artifact store is set."
+        }
+      ]
+    },
+    {
+      "title": "MCP app card (8.6)",
+      "request": "Phase 8 step 8.6: MCP app cards on Android.",
+      "summary": "The app block draws the MCP server's view in the sandboxed host, with the call's arguments and result and only the host methods 09 allows.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/mcp_app_host.dart",
+          "change": "added",
+          "note": "The view's host and its JSON-RPC answers."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/app_card.dart",
+          "change": "added",
+          "note": "The chat card."
+        },
+        {
+          "ref": "tests/fixtures/pages/mcp_app_documents.json",
+          "change": "added",
+          "note": "The shell the server and the app build alike."
+        }
+      ]
+    },
+    {
+      "title": "MCP app views (8.6)",
+      "request": "Phase 8 step 8.6: MCP app cards.",
+      "summary": "A tool that declares a ui:// view has the view read after the call; the view and an app block, with secrets hidden and domains filtered, are posted with the run's reply.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/artifacts.py",
+          "change": "added",
+          "note": "Stores a run's files and lists their blocks."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/mcp/",
+          "change": "changed",
+          "note": "Declares the MCP Apps extension, reads the view, builds the app block."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/",
+          "change": "changed",
+          "note": "Posts the view with the reply."
+        }
+      ]
+    },
+    {
+      "title": "Page on the home screen (8.6)",
+      "request": "Phase 8 step 8.6: home-screen shortcut and app-mode notifications.",
+      "summary": "The page screen's menu adds a page to the home screen; its shortcut opens the page in app mode, the only mode where a page's notify posts a local notification.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/page_app_shortcut.dart",
+          "change": "added",
+          "note": "Install, token storage, pin and removal."
+        },
+        {
+          "ref": "apps/android/android/app/src/main/kotlin/ai/lonora/android/PageShortcuts.kt",
+          "change": "added",
+          "note": "Pins and disables the shortcut."
+        },
+        {
+          "ref": "apps/android/lib/platform/notifications/",
+          "change": "changed",
+          "note": "A page notification whose tap reopens the page from its app."
+        }
+      ]
+    },
+    {
+      "title": "Android Pages screens, part 2 (8.6)",
+      "request": "Phase 8 step 8.6: list, share, shared, review screens and the chat card.",
+      "summary": "Adds the pages list, share, shared-with-you and review screens, the live page card in chats, their routes and entry rows; the comments list now carries each comment's newest revision.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/",
+          "change": "added",
+          "note": "Five screens and the card."
+        },
+        {
+          "ref": "apps/android/lib/app/router.dart",
+          "change": "changed",
+          "note": "Routes for the new screens; /pages/shared before /pages/:id."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/revisions.py",
+          "change": "changed",
+          "note": "Comments carry the newest revision the reader may follow."
+        }
+      ]
+    },
+    {
+      "title": "Android Pages host, part 1 (8.6)",
+      "request": "Open a page from chat in a sandboxed WebView, as the plan's step 8.6 says.",
+      "summary": "The app builds the same viewer document as the server, loads it in a locked WebView, answers the page bridge after a tap, keeps the last version offline, and opens pages from chat and lonora://pages links. GET /pages filters by agent or group.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/pages/",
+          "change": "added",
+          "note": "Viewer document, bridge, sandboxed view, host, runtime cache, API, screen, strings."
+        },
+        {
+          "ref": "apps/android/lib/core/api/api_client.dart",
+          "change": "changed",
+          "note": "ETag revalidation, NDJSON POST stream, GET with extra headers."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/block_message.dart",
+          "change": "changed",
+          "note": "A page block opens its page."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/store.py",
+          "change": "changed",
+          "note": "PageStore.list takes agent_id and group_id."
+        },
+        {
+          "ref": "tests/fixtures/pages/viewer_documents.json",
+          "change": "added",
+          "note": "Shared fixture for the Python and Dart viewer document builders."
+        }
+      ]
+    },
+    {
+      "title": "GenUI removal: Android (8.5)",
+      "request": "Phase 8 step 8.5 of the transformation plan.",
+      "summary": "The app no longer draws GenUI or v1 visual cards, owner-action cards or the model picker; messages draw through a smaller message body, and a guard test keeps GenUI names out.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/rich",
+          "change": "deleted",
+          "note": "genui, visual, rich_actions, rich_slider, rich_content_view, rich_parts, rich_strings"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/message_body.dart",
+          "change": "added",
+          "note": "replaces RichContentView"
+        },
+        {
+          "ref": "apps/android/lib/features/cards",
+          "change": "changed",
+          "note": "owner-action and fixed cards removed; approvals and receipts stay"
+        },
+        {
+          "ref": "apps/android/lib/features/settings/models_screen.dart",
+          "change": "deleted",
+          "note": "model picker"
+        },
+        {
+          "ref": "apps/android/lib/state/reply_stream.dart",
+          "change": "changed",
+          "note": "no card stream; a v1 rich_partial only holds its sequence"
+        },
+        {
+          "ref": "tests/test_no_genui_left.py",
+          "change": "added",
+          "note": "guard: no GenUI names in apps, packages, scripts or tests beyond the v1 server paths that leave in 9.6"
+        }
+      ]
+    },
+    {
+      "title": "GenUI removal: legacy blocks (8.5)",
+      "request": "Convert historical v1 messages to v2 blocks and export their v1 rich content before the drop.",
+      "summary": "legacy_blocks, the message backfill and the legacy_rich_content.jsonl writer; contract GenUI modules marked retired for v2.",
+      "items": [
+        {
+          "ref": "packages/db/src/lonora_db/migrations_support/legacy_blocks.py",
+          "change": "added",
+          "note": "11 §3.6.1"
+        },
+        {
+          "ref": "infra/lint/v1_modules.txt",
+          "change": "changed",
+          "note": "GenUI contracts retired for v2"
+        }
+      ]
+    },
+    {
+      "title": "Android: FCM push registration and the «يحتاج ردك» chats filter (8.4 part 4)",
+      "request": "Phase 8.4: push registration on the protocol 2 server.",
+      "summary": "Under protocol 2 the app registers its FCM token with PUT /push/devices/{id} after sign-in and removes it before sign-out; data messages render as local notifications (one per chat, billing opens usage); the background poll is not scheduled. The chats list gains a needs-you filter from the inbox's pending_ask.",
+      "items": [
+        {
+          "ref": "apps/android/lib/platform/push/push.dart",
+          "change": "added",
+          "note": "registration and background handler"
+        },
+        {
+          "ref": "apps/android/lib/platform/push/push_notice.dart",
+          "change": "added",
+          "note": "data message to notification"
+        },
+        {
+          "ref": "apps/android/lib/platform/heads_up.dart",
+          "change": "modified",
+          "note": "push instead of polling under protocol 2"
+        },
+        {
+          "ref": "apps/android/lib/features/chats/chat_rows.dart",
+          "change": "modified",
+          "note": "needsYou filter"
+        }
+      ]
+    },
+    {
+      "title": "Android: owner close, close all, unresolved operations and routine hold history (8.4 part 3)",
+      "request": "Phase 8.4: the trading screen and routines on the protocol 2 server.",
+      "summary": "Under protocol 2 the owner's close goes to the owner close route with the held id as its nonce; close all holds one nonce per account and symbol; ambiguous operations get the owner's three answers; routine history shows billing-hold skips and missed one-shots.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/trading/trades_data.dart",
+          "change": "modified",
+          "note": "owner close route, closeAll, attestOperation"
+        },
+        {
+          "ref": "apps/android/lib/features/trading/trade_flows.dart",
+          "change": "modified",
+          "note": "confirmCloseAll"
+        },
+        {
+          "ref": "apps/android/lib/features/trading/trades_screen.dart",
+          "change": "modified",
+          "note": "close all button, unresolved section"
+        },
+        {
+          "ref": "apps/android/lib/features/routines/routine_board.dart",
+          "change": "modified",
+          "note": "skipped on hold, missed"
+        }
+      ]
+    },
+    {
+      "title": "Android draws protocol 2 ask, approval and billing blocks (8.4, part 2)",
+      "request": "Plan step 8.4: ask and approval card rendering, Allow → 409 billing_hold notice, progress.",
+      "summary": "Protocol 2 messages draw their blocks: approvals with Allow once, Always allow and Deny, trade approvals with the order's facts, settle cards, secret asks with a masked sheet, fact cards, trade receipts and the billing notice. An answer posts to /threads/{id}/answer and waits for the answered card; a billing hold returns the card to pending with a notice. The run's progress text shows as its reply preview; retry and stop use the thread routes under protocol 2.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/ask_card.dart",
+          "change": "added",
+          "note": "ask cards"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/block_message.dart",
+          "change": "added",
+          "note": "block rendering"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/blocks_strings.dart",
+          "change": "added",
+          "note": "strings"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_actions.dart",
+          "change": "changed",
+          "note": "answer, secret, retry and stop under protocol 2"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "block messages"
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_timeline.dart",
+          "change": "changed",
+          "note": "hidden messages, agent role, live row preview"
+        },
+        {
+          "ref": "apps/android/lib/l10n/errors.dart",
+          "change": "changed",
+          "note": "billing_hold and card_already_answered texts"
+        },
+        {
+          "ref": "apps/android/test/features/conversation/blocks_test.dart",
+          "change": "added",
+          "note": "goldens and the billing hold tap"
+        }
+      ]
+    },
+    {
+      "title": "Android reads protocol 2 messages and live rows (8.4, part 1)",
+      "request": "Plan step 8.4: the app's models and event handling for protocol 2.",
+      "summary": "Behind the LONORA_EVENTS_PROTOCOL build flag (default 1), the app sends the protocol 2 header and reads messages as blocks, message pages with older_seq, and the chat snapshot. Protocol 2 events merge new and edited messages, move each run's live row on progress, thinking and tool calls, and drop it when the run's message arrives or the run ends. Protocol 1 keeps working unchanged.",
+      "items": [
+        {
+          "ref": "apps/android/lib/core/models/blocks.dart",
+          "change": "added",
+          "note": "block classes"
+        },
+        {
+          "ref": "apps/android/lib/core/models/models.dart",
+          "change": "changed",
+          "note": "Message blocks, author kind, messagePage"
+        },
+        {
+          "ref": "apps/android/lib/core/api/api_client.dart",
+          "change": "changed",
+          "note": "protocol flag and header"
+        },
+        {
+          "ref": "apps/android/lib/state/realtime.dart",
+          "change": "changed",
+          "note": "protocol 2 reducer"
+        },
+        {
+          "ref": "apps/android/lib/state/live_rows.dart",
+          "change": "added",
+          "note": "LiveRow"
+        },
+        {
+          "ref": "apps/android/lib/state/app_state.dart",
+          "change": "changed",
+          "note": "ThreadState.liveRows"
+        },
+        {
+          "ref": "apps/android/lib/state/actions/thread_actions.dart",
+          "change": "changed",
+          "note": "snapshot and page parsing"
+        },
+        {
+          "ref": "apps/android/test/state/realtime_v2_test.dart",
+          "change": "added",
+          "note": "blocks, pages, live rows"
+        }
+      ]
+    },
+    {
+      "title": "Retry and send answer for protocol 2 (8.3, part 4)",
+      "request": "Plan step 8.3: POST /threads/{id}/retry and the send response.",
+      "summary": "A person retries a failed reply through POST /threads/{id}/retry: only when the failure was stored as retryable, once (a repeat returns the same run), and not during a billing hold; the source message points at the new run. A protocol 2 send also answers message_id, run_id, seq and the event cursor read after commit.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py",
+          "change": "changed",
+          "note": "retry"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "changed",
+          "note": "retry route"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/messages.py",
+          "change": "changed",
+          "note": "protocol 2 send answer"
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/threads.py",
+          "change": "changed",
+          "note": "RunRef"
+        },
+        {
+          "ref": "tests/check_v2_thread_api.py",
+          "change": "changed",
+          "note": "retry and send"
+        }
+      ]
+    },
+    {
+      "title": "Retired endpoints and version for protocol 2 (8.3, part 3)",
+      "request": "Plan step 8.3: 410 table and the compatibility plan.",
+      "summary": "On the v2 server the endpoints that 11 §10.2 deletes answer 410 endpoint_retired, GET /attention and GET /owner-actions answer an empty list so the shipped app's home screens load, and the realtime voice socket is not served. GET /version adds min_client_version from the release manifest and events_protocol; compatibility.json stays as it is until the release after cut-over.",
+      "items": [
+        {
+          "ref": "apps/api/src/lonora_api/routes/retired.py",
+          "change": "added",
+          "note": "410 table"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/version.py",
+          "change": "changed",
+          "note": "min_client_version, events_protocol"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/app.py",
+          "change": "changed",
+          "note": "retired first, no voice socket on v2"
+        },
+        {
+          "ref": "tests/test_version_route.py",
+          "change": "changed",
+          "note": "version shape"
+        },
+        {
+          "ref": "tests/check_v2_thread_api.py",
+          "change": "changed",
+          "note": "retired paths"
+        }
+      ]
+    },
+    {
+      "title": "Thread API for protocol 2 (8.3, part 2)",
+      "request": "Plan step 8.3: chat snapshot, inbox state and event replay.",
+      "summary": "A protocol 2 client opens a chat with one read (cursor, last page, active runs, members), gets unread, waiting-question and active-run state in the inbox, and replays a chat's missed events after a cursor. The shipped app's inbox now shows v2 agent messages as the assistant's and counts them unread.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py",
+          "change": "changed",
+          "note": "snapshot, inbox state"
+        },
+        {
+          "ref": "packages/bus/src/lonora_bus/v2_events.py",
+          "change": "changed",
+          "note": "per-chat replay"
+        },
+        {
+          "ref": "packages/db/src/lonora_db/inbox.py",
+          "change": "changed",
+          "note": "agent role in legacy inbox"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "changed",
+          "note": "snapshot, events, inbox"
+        },
+        {
+          "ref": "tests/check_v2_thread_api.py",
+          "change": "changed",
+          "note": "new cases"
+        }
+      ]
+    },
+    {
+      "title": "Thread API for protocol 2 (8.3, part 1)",
+      "request": "Plan step 8.3: v2 thread endpoints.",
+      "summary": "A client that sends X-Lonora-Protocol: 2 reads message pages with blocks and authors; the shipped app keeps its shape, with agent messages as assistant text and asks telling it to update. New: follow-up, stop, unread, snooze and notification preferences; reading also marks ln_thread_reads; messages accept text as well as content.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py",
+          "change": "added",
+          "note": "pages, projection, marks, prefs"
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/threads.py",
+          "change": "added",
+          "note": "protocol 2 contracts"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/messages.py",
+          "change": "changed",
+          "note": "pages and follow-up"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "changed",
+          "note": "stop, unread, snooze, read"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/notification_prefs.py",
+          "change": "added",
+          "note": "preferences"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/protocol.py",
+          "change": "added",
+          "note": "protocol header"
+        },
+        {
+          "ref": "tests/check_v2_thread_api.py",
+          "change": "added",
+          "note": "thread API on PostgreSQL"
+        }
+      ]
+    },
+    {
+      "title": "Push notifications over FCM (8.2)",
+      "request": "Plan step 8.2: push via FCM.",
+      "summary": "Phones register with an FCM token, platform, presentation and app version. A finished, failed or paused run decides in its own transaction who is told and leaves one keyed job per phone; the billing hold pushes the owners once per transition. The worker sends data-only FCM messages and deletes unregistered phones; push is off until the FCM project and service account are set.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/push.py",
+          "change": "added",
+          "note": "who is told and the sender"
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/push.py",
+          "change": "changed",
+          "note": "FCM registration body"
+        },
+        {
+          "ref": "packages/db/src/lonora_db/push_devices.py",
+          "change": "changed",
+          "note": "provider, presentation, app version"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "completion and failure push"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/pause.py",
+          "change": "changed",
+          "note": "help and takeover push"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/billing/hold.py",
+          "change": "changed",
+          "note": "billing push"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "push job"
+        },
+        {
+          "ref": "tests/check_v2_push.py",
+          "change": "added",
+          "note": "push on PostgreSQL"
+        }
+      ]
+    },
+    {
+      "title": "Message blocks, message_user and reply modes (8.1)",
+      "request": "Plan step 8.1: message block contracts, message_user, reply modes.",
+      "summary": "Every message the server writes is checked against one block contract, and only the system can write trade receipts and billing notices. Agents can ask a multiple-choice question and post short progress updates, and an agent set to messages mode gets the matching reply guidance.",
+      "items": [
+        {
+          "ref": "packages/contracts/src/lonora_contracts/blocks.py",
+          "change": "added",
+          "note": "block union, validation, plain text, notice catalog"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/conversation.py",
+          "change": "added",
+          "note": "ask_user and message_user"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/messages.py",
+          "change": "changed",
+          "note": "validates blocks on write"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "offers the conversation tools, reads the reply mode"
+        },
+        {
+          "ref": "tests/test_blocks.py",
+          "change": "added",
+          "note": "block contract tests"
+        }
+      ]
+    },
+    {
+      "title": "Page grants, comments and revisions (7.9)",
+      "request": "Plan step 7.9: revisions job.",
+      "summary": "Owners share pages with people of the installation, readers comment on sections, and the owner or a grantee can ask the page's agent to revise from a comment. The worker's page.revise job makes one metered model call with no tools, checks the draft, and the owner publishes it as a new version that resolves the comment. A billing hold refuses new revision requests.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/revisions.py",
+          "change": "added",
+          "note": "grants, comments, revisions"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/page_revision_prompt.py",
+          "change": "added",
+          "note": "revision prompt"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/pages.py",
+          "change": "changed",
+          "note": "grant, comment and revision routes"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models/resolution.py",
+          "change": "changed",
+          "note": "role_model helper"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "RunHost exposes its runtime"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "page.revise job"
+        },
+        {
+          "ref": "tests/check_v2_page_routes.py",
+          "change": "changed",
+          "note": "grants, comments, revision"
+        }
+      ]
+    },
+    {
+      "title": "Page apps and MCP app documents (7.8 part 2)",
+      "request": "Plan step 7.8: page-app tokens and the app block shell.",
+      "summary": "A page can be added to the home screen: the server issues an lnpa_ token, marks the app used when the page is opened with it, and removes apps never opened within an hour. The app block's shell and app documents are built here as the template the Android host mirrors, with CSP domains cleaned of broker, venue, internal and IP hosts.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/apps.py",
+          "change": "added",
+          "note": "page apps"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/mcp_app.py",
+          "change": "added",
+          "note": "app block documents"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/pages.py",
+          "change": "changed",
+          "note": "app install, open and removal"
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "page.app_unused job"
+        },
+        {
+          "ref": "tests/test_mcp_app.py",
+          "change": "added",
+          "note": "P-7 app checks"
+        },
+        {
+          "ref": "tests/check_v2_page_routes.py",
+          "change": "changed",
+          "note": "page apps"
+        }
+      ]
+    },
+    {
+      "title": "Pages API and link viewer (7.8 part 1)",
+      "request": "Plan step 7.8: page routes and the link viewer.",
+      "summary": "The owner's pages are served over /api/pages with rename, visibility, pin, state, pictures and removal. A page's ask sends the question to its agent's chat and streams the answer. Shared pages open at /p/<slug>-<token> in a sandboxed viewer with no-store, noindex headers, and the page runtime is served with an ETag. Runs steered by a page ask start tainted.",
+      "items": [
+        {
+          "ref": "apps/api/src/lonora_api/routes/pages.py",
+          "change": "added",
+          "note": "page routes and link viewer"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/viewer.py",
+          "change": "added",
+          "note": "viewer document"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/ask.py",
+          "change": "added",
+          "note": "asks"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/images.py",
+          "change": "changed",
+          "note": "read a picture"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "page-steered runs are tainted"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/middleware/owner.py",
+          "change": "added",
+          "note": "owner dependency without trading"
+        },
+        {
+          "ref": "apps/api/src/lonora_api/v2_admission.py",
+          "change": "added",
+          "note": "shared admission"
+        },
+        {
+          "ref": "tests/check_v2_page_routes.py",
+          "change": "added",
+          "note": "routes on PostgreSQL"
+        }
+      ]
+    },
+    {
+      "title": "Step 7.7: save_page",
+      "request": "Continue the transformation plan with step 7.7.",
+      "summary": "Added the save_page tool, its description and guide, the shared page card, page ask taint and page blocks on the reply.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/tools.py",
+          "change": "added",
+          "note": "The save_page tool."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/prompts/tools_prompt.py",
+          "change": "changed",
+          "note": "save_page texts and the page kit guide."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/host.py",
+          "change": "changed",
+          "note": "Shared page saves ask the person."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/executor.py",
+          "change": "changed",
+          "note": "The reply carries page blocks."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "Offers save_page."
+        },
+        {
+          "ref": "apps/worker/src/lonora_worker/main.py",
+          "change": "changed",
+          "note": "Gives runs the page checker and picture store."
+        },
+        {
+          "ref": "tests/check_v2_save_page.py",
+          "change": "added",
+          "note": "PostgreSQL check."
+        }
+      ]
+    },
+    {
+      "title": "Step 7.5: pages data and store",
+      "request": "Continue the transformation plan with step 7.5.",
+      "summary": "Added the page tables, the page store, link tokens, pictures and reader state, with checks.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0220_pages.py",
+          "change": "added",
+          "note": "The eight page tables."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/store.py",
+          "change": "added",
+          "note": "Page store."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/shares.py",
+          "change": "added",
+          "note": "Link tokens."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/images.py",
+          "change": "added",
+          "note": "Pictures."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/pages/reader_state.py",
+          "change": "added",
+          "note": "Reader state."
+        },
+        {
+          "ref": "packages/contracts/src/lonora_contracts/pages.py",
+          "change": "changed",
+          "note": "All page limits."
+        },
+        {
+          "ref": "tests/check_v2_pages.py",
+          "change": "added",
+          "note": "PostgreSQL check."
+        }
+      ]
+    },
+    {
+      "title": "Step 7.4 part 3: browser and web tools",
+      "request": "Continue the transformation plan (09 §8).",
+      "summary": "Agents get browser_navigate, browser_snapshot and browser_act on their running computer or the protected browser service, plus web_search and web_fetch, behind the outbound site gate.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/browser_tools.py",
+          "change": "added",
+          "note": "two backends, chosen once per run"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/web_tools.py",
+          "change": "added",
+          "note": "SearXNG and public https reads"
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/approvals/sites.py",
+          "change": "added",
+          "note": "per-run trusted sites"
+        },
+        {
+          "ref": "packages/tools/src/lonora_tools/browser_service.py",
+          "change": "changed",
+          "note": "page sessions"
+        },
+        {
+          "ref": "infra/computer/bin/lonora-control",
+          "change": "changed",
+          "note": "page commands over CDP"
+        },
+        {
+          "ref": "packages/computer/src/lonora_computer/supervisor.py",
+          "change": "changed",
+          "note": "browser route"
+        }
+      ]
+    },
+    {
+      "title": "Agents' computers you can use (7.4, part 2)",
+      "request": "Continue the transformation plan: the rest of step 7.4, the computer's desktop, its tools and its deployment.",
+      "summary": "Each agent's computer now has a desktop it can see and use, tools for commands and files, a hand-off for long commands that a cancelled run stops, recovery of computers stuck starting or sleeping, and a deployment with its own supervisor and images, proved on a real Docker host.",
+      "items": [
+        {
+          "ref": "infra/computer/",
+          "change": "added",
+          "note": "The computer and guard images and the scripts inside the computer."
+        },
+        {
+          "ref": "packages/computer/src/lonora_computer/supervisor.py",
+          "change": "changed",
+          "note": "Observe, actions, cancel-run-work and reading a sleeping home routes."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/computer_tools.py",
+          "change": "added",
+          "note": "The computer tools."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/assembly.py",
+          "change": "changed",
+          "note": "Runs get the computer tools; screen tools only for models that see images."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/claim.py",
+          "change": "changed",
+          "note": "A cancelled run queues stopping its computer work."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/computer/service.py",
+          "change": "changed",
+          "note": "Stuck booting or suspending computers are recovered."
+        },
+        {
+          "ref": "infra/compose/docker-compose.prod.yml",
+          "change": "changed",
+          "note": "The computer supervisor service and its images."
+        },
+        {
+          "ref": "tests/check_computer_docker.py",
+          "change": "added",
+          "note": "The computer proved on a real Docker host (P-7)."
+        }
+      ]
+    },
+    {
       "title": "MCP servers and app connections (7.2)",
       "request": "Plan step 7.2: MCP and connect_app.",
       "summary": "An agent's remote MCP servers are discovered once per run and offered as mcp__{slug}__{tool}; a server with more than 20 tools becomes the connectors catalog. Each call re-checks the assignment, allowlist, enabled flag and the revision the approval card pinned. Servers sign in with OAuth (PKCE, dynamic registration, refresh by compare-and-swap). add_mcp_server, remove_mcp_server and connect_app are new tools.",

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -62,6 +63,14 @@ ApiError httpsRequired() => ApiError(status: 0, code: 'auth_httpsRequired');
 
 typedef UnauthorizedHandler = void Function();
 
+/// The protocol this build speaks: 1 (the shipped app) until the v2 engine ships;
+/// `--dart-define=LONORA_EVENTS_PROTOCOL=2` asks for protocol 2 shapes over HTTP
+/// (`X-Lonora-Protocol: 2`) and over the event feed (11 §10).
+const eventsProtocol = int.fromEnvironment(
+  'LONORA_EVENTS_PROTOCOL',
+  defaultValue: 1,
+);
+
 /// The single HTTP client of the app. Every request carries the owner's bearer token and is
 /// fenced by a session generation: signing out or changing server cancels everything in
 /// flight, and late answers of an older generation are dropped as [SessionRequestCancelled].
@@ -112,6 +121,7 @@ class ApiClient {
 
   Map<String, String> get authHeaders => {
     if (_token != null) HttpHeaders.authorizationHeader: 'Bearer $_token',
+    if (eventsProtocol == 2) 'X-Lonora-Protocol': '2',
   };
 
   /// Switches server and/or token. Any change cancels in-flight requests of the old session.
@@ -135,6 +145,10 @@ class ApiClient {
   }) => _send('GET', path, query: query, timeout: timeout);
   Future<dynamic> post(String path, [Object? body]) =>
       _send('POST', path, body: body ?? const <String, Object?>{});
+
+  /// A GET with extra headers (a page opened from its home-screen app sends the app's token).
+  Future<dynamic> getWith(String path, Map<String, String> headers) =>
+      _send('GET', path, headers: headers);
 
   /// A POST whose answer may take longer than the default 30 s receive timeout: the owner's
   /// order (`POST /trading/execute`), which the broker relay holds up to 60 s. A separate
@@ -183,6 +197,7 @@ class ApiClient {
     Map<String, Object?>? query,
     Object? body,
     Duration? timeout,
+    Map<String, String> headers = const {},
   }) async {
     final generation = _generation;
     final cancel = _cancel;
@@ -194,7 +209,7 @@ class ApiClient {
         cancelToken: cancel,
         options: Options(
           method: method,
-          headers: authHeaders,
+          headers: {...authHeaders, ...headers},
           receiveTimeout: timeout,
         ),
       );
@@ -321,6 +336,128 @@ class ApiClient {
         throw const SessionRequestCancelled();
       }
       throw _mapDio(e);
+    }
+  }
+
+  /// The bytes a JSON request answers with (`POST /voice/speak`); a refusal keeps its code.
+  Future<Uint8List> postBytes(String path, Object body) async {
+    final generation = _generation;
+    try {
+      final response = await _dio.requestUri<List<int>>(
+        resolve(path),
+        data: body,
+        cancelToken: _cancel,
+        options: Options(
+          method: 'POST',
+          headers: authHeaders,
+          responseType: ResponseType.bytes,
+        ),
+      );
+      if (generation != _generation) throw const SessionRequestCancelled();
+      final data = response.data ?? const <int>[];
+      final status = response.statusCode ?? 0;
+      if (status < 200 || status >= 300) {
+        Object? error;
+        try {
+          error = jsonDecode(utf8.decode(data));
+        } on FormatException {
+          error = null;
+        }
+        throw ApiError.fromResponse(status, error);
+      }
+      return data is Uint8List ? data : Uint8List.fromList(data);
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e) || generation != _generation) {
+        throw const SessionRequestCancelled();
+      }
+      throw _mapDio(e);
+    }
+  }
+
+  /// An authenticated text read revalidated by [etag]: a null body when it is unchanged (304).
+  Future<({String? body, String? etag})> revalidate(
+    String path,
+    String? etag,
+  ) async {
+    final generation = _generation;
+    try {
+      final response = await _dio.requestUri<String>(
+        resolve(path),
+        cancelToken: _cancel,
+        options: Options(
+          method: 'GET',
+          headers: {...authHeaders, 'If-None-Match': ?etag},
+          responseType: ResponseType.plain,
+        ),
+      );
+      if (generation != _generation) throw const SessionRequestCancelled();
+      final status = response.statusCode ?? 0;
+      final tag = response.headers.value(HttpHeaders.etagHeader);
+      if (status == 304) return (body: null, etag: tag ?? etag);
+      if (status < 200 || status >= 300) {
+        throw ApiError.fromResponse(status, null);
+      }
+      return (body: response.data ?? '', etag: tag);
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e) || generation != _generation) {
+        throw const SessionRequestCancelled();
+      }
+      throw _mapDio(e);
+    }
+  }
+
+  /// A POST answered with newline-delimited JSON: each line's value as it arrives. Cancelling
+  /// [cancel] (or the session) ends the stream.
+  Stream<Object?> postLines(
+    String path,
+    Object body, {
+    CancelToken? cancel,
+  }) async* {
+    final generation = _generation;
+    final token = cancel ?? CancelToken();
+    final sub = _cancel.whenCancel.then((_) => token.cancel('session_changed'));
+    try {
+      final response = await _dio.requestUri<ResponseBody>(
+        resolve(path),
+        data: body,
+        cancelToken: token,
+        options: Options(
+          method: 'POST',
+          headers: authHeaders,
+          responseType: ResponseType.stream,
+          receiveTimeout: const Duration(minutes: 10),
+        ),
+      );
+      final status = response.statusCode ?? 0;
+      final stream = response.data?.stream;
+      if (status < 200 || status >= 300 || stream == null) {
+        final text = stream == null
+            ? null
+            : await utf8.decodeStream(stream.cast<List<int>>());
+        Object? data;
+        try {
+          data = text == null || text.isEmpty ? null : jsonDecode(text);
+        } on FormatException {
+          data = null;
+        }
+        throw ApiError.fromResponse(status, data);
+      }
+      await for (final line
+          in stream
+              .cast<List<int>>()
+              .transform(utf8.decoder)
+              .transform(const LineSplitter())) {
+        if (generation != _generation) throw const SessionRequestCancelled();
+        if (line.trim().isEmpty) continue;
+        yield jsonDecode(line);
+      }
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e) || generation != _generation) {
+        throw const SessionRequestCancelled();
+      }
+      throw _mapDio(e);
+    } finally {
+      unawaited(sub);
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:uuid/uuid.dart';
 
 import '../json.dart';
 
@@ -53,6 +54,7 @@ class SecureStore {
   static const _sessionKey = 'lonora.session';
   static const _serverKey = 'lonora.server';
   static const _emailKey = 'lonora.email';
+  static const _pushDeviceKey = 'lonora.push_device_id';
 
   Future<StoredSession?> readSession() async {
     try {
@@ -86,4 +88,14 @@ class SecureStore {
   Future<String?> lastEmail() => _storage.read(key: _emailKey);
   Future<void> rememberServer(String server) =>
       _storage.write(key: _serverKey, value: server);
+
+  /// This install's push device id (11 §11.7): created once, kept across sign-outs, so the
+  /// server replaces this phone's registration instead of adding one.
+  Future<String> pushDeviceId() async {
+    final stored = await _storage.read(key: _pushDeviceKey);
+    if (stored != null && stored.isNotEmpty) return stored;
+    final id = const Uuid().v4();
+    await _storage.write(key: _pushDeviceKey, value: id);
+    return id;
+  }
 }

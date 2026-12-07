@@ -8,6 +8,7 @@ marker is any other key, kept forever, so work keyed by it happens once.
 import asyncio
 import json
 import logging
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -77,6 +78,27 @@ async def record_marker(session: AsyncSession, key: str, result: Mapping[str, An
         )
         is not None
     )
+
+
+async def claim_sweep(db: Database, name: str, owner: str, seconds: float) -> bool:
+    """One Worker runs a sweep at a time: take its lease when it is free, expired or already
+    ours. A Worker that dies holding it frees it when the lease runs out."""
+    async with db.sessions.begin() as session:
+        taken = await session.scalar(
+            text("""INSERT INTO ln_effect_receipts (key, result, created_at)
+                VALUES (:key, CAST(:lease AS json), now())
+                ON CONFLICT (key) DO UPDATE SET result = EXCLUDED.result
+                WHERE CAST(ln_effect_receipts.result->>'until' AS double precision)
+                        < extract(epoch FROM now())
+                   OR ln_effect_receipts.result->>'owner' = :owner
+                RETURNING key"""),
+            dict(
+                key=f"sweep:{name}",
+                owner=owner,
+                lease=json.dumps({"owner": owner, "until": time.time() + seconds}),
+            ),
+        )
+    return taken is not None
 
 
 async def run_periodic(job: PeriodicJob, stop: asyncio.Event) -> None:

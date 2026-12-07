@@ -8,6 +8,10 @@
 // with `incoming_call_id`), «رفض» declines, «الرد برسالة» steps aside and opens the chat.
 // Nothing answers by itself, and an answered call never authorizes trading.
 //
+// Under protocol 2 the ring is the agent's `call_request` block (11 §12.4): a ringing one that
+// arrives with `thread.message.created` shows the card, its `thread.message.updated` takes it
+// away, and «رد» answers it through `/calls/{id}/answer`. The push brings it in the background.
+//
 // Layout: a card at the top on the toast's surface.
 import 'dart:async';
 
@@ -28,6 +32,26 @@ import '../../platform/navigation.dart';
 import '../../state/app_state.dart';
 import 'voice_api.dart';
 import 'voice_strings.dart';
+
+/// A ringing `call_request` of a protocol 2 event, as the invitation's row; null for any
+/// other event. [agentId] keeps the agent of a row an update leaves out.
+Json? callRequestRow(LonoraEvent event, {String? agentId}) {
+  if (event.kind != 'thread.message.created' &&
+      event.kind != 'thread.message.updated') {
+    return null;
+  }
+  for (final block in MessageBlock.listFromJson(event.payload['blocks'])) {
+    if (block is CallRequestBlock) {
+      return {
+        ...block.raw,
+        'id': block.callId,
+        'thread_id': event.threadId,
+        'agent_id': event.agentId ?? agentId,
+      };
+    }
+  }
+  return null;
+}
 
 /// The first ringing, unexpired call (`visibleIncoming`).
 Json? visibleIncoming(Iterable<Json> rows, DateTime now) {
@@ -55,8 +79,12 @@ class IncomingCallController extends ChangeNotifier {
     this.pollEvery = const Duration(seconds: 3),
     this.policyEvery = const Duration(seconds: 30),
     DateTime Function()? clock,
+    this.turns = eventsProtocol == 2,
   }) : _api = api ?? (() => sl<ApiClient>()),
        _clock = clock ?? DateTime.now;
+
+  /// Protocol 2: rings come from `call_request` blocks; nothing is polled.
+  final bool turns;
 
   static final instance = IncomingCallController();
 
@@ -89,6 +117,11 @@ class IncomingCallController extends ChangeNotifier {
     _store = store;
     _events = events.listen(_onEvent);
     VoiceCalls.active.addListener(notifyListeners);
+    if (turns) {
+      _device = 'this-phone';
+      _enabled = true;
+      return;
+    }
     unawaited(refresh());
     _poll = Timer.periodic(pollEvery, (_) {
       final read = _policyAt;
@@ -123,6 +156,20 @@ class IncomingCallController extends ChangeNotifier {
   }
 
   void _onEvent(LonoraEvent event) {
+    if (turns) {
+      final row = callRequestRow(event, agentId: asString(_call?['agent_id']));
+      if (row == null) return;
+      final id = asStr(row['id']);
+      if (row['status'] == 'ringing' &&
+          !_aside.contains(id) &&
+          _foreground &&
+          visibleIncoming([row], _clock()) != null) {
+        _set(row);
+      } else if (asString(_call?['id']) == id) {
+        _set(null);
+      }
+      return;
+    }
     if (event.kind != 'voice.incoming.updated') return;
     final row = asJson(event.payload['call'] ?? event.payload);
     final id = asString(row['id']);
@@ -144,6 +191,7 @@ class IncomingCallController extends ChangeNotifier {
   /// `GET /voice/incoming/policy` (enabled? device), then `GET /voice/incoming`.
   Future<void> refresh({bool policy = true}) async {
     final store = _store;
+    if (turns) return;
     if (_loading || store == null || !store.state.session.signedIn) return;
     if (!_foreground || VoiceCalls.active.value) return;
     _loading = true;
@@ -194,6 +242,19 @@ class IncomingCallController extends ChangeNotifier {
     notifyListeners();
     try {
       final id = asStr(row['id']);
+      if (turns) {
+        _set(null);
+        if (accept) {
+          await VoiceCalls.answerRequest(
+            callId: id,
+            agentId: asStr(row['agent_id']),
+            threadId: asStr(row['thread_id']),
+          );
+        } else {
+          await VoiceCalls.declineRequest(id);
+        }
+        return;
+      }
       final result = asJson(
         await _api().post(
           '/voice/incoming/${Uri.encodeComponent(id)}/respond',

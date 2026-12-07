@@ -59,6 +59,10 @@
     "apps/api/src/lonora_api/admin.py": {
       "name": "Staff CLI",
       "description": "lonora-admin credits: list holds, settle one awaiting review, print the balance."
+    },
+    "apps/api/src/lonora_api/v2_admission.py": {
+      "name": "v2 message admission",
+      "description": "Admits a v2 message's runs, one agent or the group's, records them, and lets a caller name the run's nonce; shared by messages and page asks."
     }
   },
   "routes": {

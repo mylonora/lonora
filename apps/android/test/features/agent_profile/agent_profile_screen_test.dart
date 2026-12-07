@@ -122,6 +122,11 @@ void main() {
     expect(find.text('Call'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.textContaining('Trade only XAUUSD.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Morning gold brief'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('Morning gold brief'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Watches'),
@@ -190,6 +195,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Stop the agent'));
+    await tester.pumpAndSettle();
     await tapAndSettle(tester, find.text('Stop the agent'));
     expect(fakeApi.callsTo('PATCH', '/agents/a-gold').single.body, {
       'paused': true,
@@ -301,6 +308,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(trades);
+      await tester.pumpAndSettle();
       await tapAndSettle(tester, trades);
       expect(shownRoute(tester), '/agent/a-gold/trades');
       await pumpScreen(
@@ -408,6 +417,11 @@ void main() {
       tester,
       const AgentProfileScreen(agentId: 'a-gold'),
       locale: 'en',
+    );
+    await tester.scrollUntilVisible(
+      find.text('View all'),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Create routine'), findsNothing);
     expect(find.text('View all'), findsOneWidget);

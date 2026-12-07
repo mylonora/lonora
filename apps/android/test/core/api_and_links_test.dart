@@ -137,6 +137,11 @@ void main() {
         '/agent/a1',
       );
       expect(
+        DeepLinks.locationFor(Uri.parse('lonora://pages/p1')),
+        '/pages/p1',
+      );
+      expect(DeepLinks.locationFor(Uri.parse('lonora://pages')), isNull);
+      expect(
         DeepLinks.locationFor(Uri.parse('https://evil.example/thread/t1')),
         isNull,
       );
@@ -203,7 +208,6 @@ void main() {
       expect(o({'content': 'hi'}).isPlain, isTrue);
       expect(o({'content': 'x', 'edited_from': 'm'}).isPlain, isFalse);
       expect(o({'content': 'x', 'input_answer': {}}).isPlain, isFalse);
-      expect(o({'ui_submit': {}}).isPlain, isFalse);
       expect(o({'voice': {}}).isPlain, isFalse);
     });
     test('a send in flight when the app died is restored as queued', () {

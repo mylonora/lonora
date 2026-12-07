@@ -6,7 +6,7 @@ import 'package:lonora/core/models/models.dart';
 import 'package:lonora/features/agents/profile/agent_data.dart'
     show Watch, parsePriceCondition;
 import 'package:lonora/features/routines/routine_board.dart'
-    show routineTime, routineWhen;
+    show routineTime, routineWhen, skippedOnHold;
 import 'package:lonora/features/routines/routines_data.dart';
 import 'package:lonora/features/routines/routines_strings.dart';
 import 'package:lonora/l10n/l10n.dart';
@@ -302,4 +302,23 @@ void main() {
       'question',
     );
   });
+
+  test(
+    'a run refused on a billing hold before it started reads as skipped',
+    () {
+      Run run(Map<String, Object?> j) =>
+          Run.fromJson({'id': 'x', 'status': 'failed', ...j});
+      expect(skippedOnHold(run({'error_code': 'billing_hold'})), isTrue);
+      expect(
+        skippedOnHold(
+          run({
+            'error_code': 'billing_hold',
+            'started_at': '2026-12-06T09:00:00Z',
+          }),
+        ),
+        isFalse,
+      );
+      expect(skippedOnHold(run({'error_code': 'model_error'})), isFalse);
+    },
+  );
 }

@@ -1,0 +1,27 @@
+[
+ {
+  "inputs": {
+   "app_html": "<p class=\"a\">Hi & 'bye'</p><script>parent.postMessage({a:1},\"*\")</script>",
+   "domains": {
+    "connectDomains": [],
+    "resourceDomains": []
+   }
+  },
+  "html": "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>html,body{margin:0;padding:0;background:transparent}iframe{display:block;width:100%;border:0}</style></head><body><iframe id=\"app\" sandbox=\"allow-scripts allow-forms\" srcdoc=\"&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27;; style-src &#x27;unsafe-inline&#x27;; img-src data: blob:; font-src data:; media-src data: blob:; connect-src &#x27;none&#x27;; form-action &#x27;none&#x27;; base-uri &#x27;none&#x27;&quot;&gt;&lt;p class=&quot;a&quot;&gt;Hi &amp; &#x27;bye&#x27;&lt;/p&gt;&lt;script&gt;parent.postMessage({a:1},&quot;*&quot;)&lt;/script&gt;\"></iframe><script>(function(){var f=document.getElementById(\"app\");\nwindow.addEventListener(\"message\",function(e){if(e.source!==f.contentWindow)return;\nif(window.LonoraHost)window.LonoraHost.postMessage(JSON.stringify(e.data));});\nwindow.lonoraToApp=function(m){f.contentWindow.postMessage(JSON.parse(m),\"*\");};})();</script></body></html>"
+ },
+ {
+  "inputs": {
+   "app_html": "<!doctype html><html><body>مرحبا <b>\"x\"</b></body></html>",
+   "domains": {
+    "connectDomains": [
+     "https://api.example.com"
+    ],
+    "resourceDomains": [
+     "https://cdn.example.com",
+     "https://*.fonts.example.com"
+    ]
+   }
+  },
+  "html": "<!doctype html><html><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' https://cdn.example.com https://*.fonts.example.com; style-src 'unsafe-inline' https://cdn.example.com https://*.fonts.example.com; img-src data: blob: https://cdn.example.com https://*.fonts.example.com; font-src data: https://cdn.example.com https://*.fonts.example.com; media-src data: blob: https://cdn.example.com https://*.fonts.example.com; connect-src https://api.example.com; form-action 'none'; base-uri 'none'\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>html,body{margin:0;padding:0;background:transparent}iframe{display:block;width:100%;border:0}</style></head><body><iframe id=\"app\" sandbox=\"allow-scripts allow-forms\" srcdoc=\"&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#x27;none&#x27;; script-src &#x27;unsafe-inline&#x27; https://cdn.example.com https://*.fonts.example.com; style-src &#x27;unsafe-inline&#x27; https://cdn.example.com https://*.fonts.example.com; img-src data: blob: https://cdn.example.com https://*.fonts.example.com; font-src data: https://cdn.example.com https://*.fonts.example.com; media-src data: blob: https://cdn.example.com https://*.fonts.example.com; connect-src https://api.example.com; form-action &#x27;none&#x27;; base-uri &#x27;none&#x27;&quot;&gt;&lt;!doctype html&gt;&lt;html&gt;&lt;body&gt;مرحبا &lt;b&gt;&quot;x&quot;&lt;/b&gt;&lt;/body&gt;&lt;/html&gt;\"></iframe><script>(function(){var f=document.getElementById(\"app\");\nwindow.addEventListener(\"message\",function(e){if(e.source!==f.contentWindow)return;\nif(window.LonoraHost)window.LonoraHost.postMessage(JSON.stringify(e.data));});\nwindow.lonoraToApp=function(m){f.contentWindow.postMessage(JSON.parse(m),\"*\");};})();</script></body></html>"
+ }
+]

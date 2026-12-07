@@ -131,6 +131,11 @@ async def main() -> None:
             # The cut-over backfill gives the v1-created agent and thread their space.
             await connection.run_sync(tenancy.module.backfill)
 
+        phone = await fixture.client.put(
+            "/api/push/devices/chat-phone-0123456789",
+            json={"provider": "fcm", "token": "c" * 160, "platform": "android"},
+        )
+        assert phone.status_code == 200, phone.text
         sent = await fixture.request(
             "POST",
             f"/threads/{thread['id']}/messages",
@@ -139,6 +144,15 @@ async def main() -> None:
         (first,) = sent["run_ids"]
         outcome = await finished(fixture, first)
         assert outcome == ("completed", None), outcome
+        # The reply is announced once to the phone (11 §8).
+        assert (
+            await scalar(
+                fixture,
+                "SELECT count(*) FROM ln_effect_receipts WHERE key LIKE :key",
+                key=f"job:push:completion:{first}:%",
+            )
+            == 1
+        )
         memory = await scalar(fixture, "SELECT string_agg(content, '') FROM ln_memory_documents")
         assert FACT in memory, memory
         assert (

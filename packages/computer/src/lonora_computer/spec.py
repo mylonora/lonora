@@ -15,6 +15,8 @@ from dataclasses import dataclass
 
 HOME = "/home/lonora"
 USER = "1000:1000"
+# The computer image's entrypoint: a virtual display and window manager (infra/computer).
+DESKTOP = "/opt/lonora/bin/lonora-desktop"
 NETWORK = "lonora-computers"
 MANAGED = "lonora.managed"
 ROLE = "lonora.role"
@@ -89,7 +91,7 @@ def computer_options(
         "Image": image,
         "User": USER,
         "WorkingDir": HOME,
-        "Entrypoint": ["sleep", "infinity"],
+        "Entrypoint": [DESKTOP],
         "Env": [
             "DISPLAY=:1",
             f"HOME={HOME}",

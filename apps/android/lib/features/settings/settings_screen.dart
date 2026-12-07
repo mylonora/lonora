@@ -17,6 +17,7 @@ import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/actions/prefs_actions.dart';
 import '../../state/app_state.dart';
+import '../billing/billing_strings.dart';
 import '../conversation/conversation_header.dart' show showChatPrefsSheet;
 import '../me/me_actions.dart';
 import '../me/me_data.dart';
@@ -131,6 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     ensureCoreSettingsStrings(context);
     ensureTradingStrings(context);
+    registerBillingStrings(context.l10n);
     final lang = context.l10n.lang;
     final theme = context.select((AppState s) => s.prefs.themeMode);
     final locale = context.select((AppState s) => s.prefs.locale);
@@ -214,6 +216,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SectionGap(),
         const LockSettingsSection(),
+        const SectionGap(),
+        LnSection(
+          children: [
+            LnListTile(
+              icon: FIcons.wallet,
+              title: context.t('bl_title'),
+              onTap: () => open(Routes.billing),
+            ),
+          ],
+        ),
         const SectionGap(),
         // «التعطل والاستعادة»: each broker connection's recovery state.
         LnSection(

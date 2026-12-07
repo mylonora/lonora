@@ -39,11 +39,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agents.outcomes import return_run_outcome
 from ..approvals.effects import deny_intended
+from ..artifacts import run_artifact_blocks
 from ..autonomy.completion import on_routine_run_complete
 from ..engine.tools import AgentToolResult
 from ..models.billing.hold import current_billing_hold
 from ..models.errors import BillingHold, ModelNotConfigured, ModelUnpriced
+from ..notifications import push
 from ..notifications.billing_notice import PERSON_TRIGGERS, post_billing_notice
+from ..pages.store import run_page_blocks
 from ..prompts.run_status_prompt import TAKEOVER_EXPIRED_RESULT
 from ..runtime.history import TurnTranscript
 from ..runtime.port import (
@@ -168,14 +171,16 @@ async def finalize_run(
     if run.trigger == "routine":
         did_work = bool(reply) or bool(tool_history and tool_history.get("tools"))
         await on_routine_run_complete(session, run, error_code=error_code, did_work=did_work)
-    if reply:
+    pages = await run_page_blocks(session, run.id, routine=run.trigger == "routine")
+    pages += await run_artifact_blocks(session, run.id)
+    if reply or pages:
         await create_message(
             session,
             thread_id=run.thread_id,
             agent_id=run.agent_id,
             role="agent",
             run_id=run.id,
-            blocks=[{"kind": "text", "text": reply}],
+            blocks=([{"kind": "text", "text": reply}] if reply else []) + pages,
             client_nonce=f"reply:{run.id}",
             automated=run.trigger not in {"user", "follow_up", "resume"},
             cipher=cipher,
@@ -210,7 +215,21 @@ async def finalize_run(
         text("DELETE FROM ln_computer_execution_leases WHERE run_id = :id AND fence = :fence"),
         dict(id=run.id, fence=lease.fence),
     )
-    return await create_pending_steering_run(session, run)
+    follow_up = await create_pending_steering_run(session, run)
+    if error_code:
+        await push.notify_run(
+            session,
+            run.model_copy(update={"error_code": error_code}),
+            "failure",
+            body=push.FAILURE_BODY,
+            delivery_id=f"failure:{run.id}",
+        )
+    elif reply and follow_up is None:
+        # A run continued by the person's next words announces nothing: that run answers.
+        await push.notify_run(
+            session, run, "completion", body=reply, delivery_id=f"completion:{run.id}"
+        )
+    return follow_up
 
 
 class RunExecutor:

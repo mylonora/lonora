@@ -1,0 +1,9 @@
+#!/bin/bash
+# The computer's entrypoint: a virtual display and a window manager, then nothing else.
+# Chromium starts when the page browser or the agent first asks for it.
+set -u
+mkdir -p "$HOME" /tmp/lonora-output 2>/dev/null
+Xvfb :1 -screen 0 1280x800x24 -nolisten tcp -nolisten unix >/tmp/lonora-xvfb.log 2>&1 &
+for _ in $(seq 50); do xdpyinfo -display :1 >/dev/null 2>&1 && break; sleep 0.1; done
+fluxbox >/tmp/lonora-fluxbox.log 2>&1 &
+exec sleep infinity

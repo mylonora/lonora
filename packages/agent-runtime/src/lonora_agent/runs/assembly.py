@@ -5,6 +5,7 @@ import json
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, cast
 
 from lonora_contracts.agent_runtime import ConnectorTool
@@ -23,11 +24,14 @@ from ..agents import subagents
 from ..agents import tools as agent_tools
 from ..agents.settings_tool import update_agent
 from ..agents.tool_definitions import UPDATE_AGENT
+from ..artifacts import store_run_artifact
 from ..autonomy import routines, scratchpad, tickets
 from ..autonomy import tools as routine_tools
 from ..autonomy.check_in import CHECK_IN_SAFE_TOOLS, check_in_tool_allowed, is_check_in
 from ..autonomy.routines import fleet_management
 from ..autonomy.run_context import routine_turn
+from ..computer.homes import AgentHomeStore
+from ..computer.service import ComputerService, LazyComputer, RunRef
 from ..engine.tools import AgentToolResult, ToolArgs, ToolUpdate
 from ..memory import tool_definitions as memory_tools
 from ..memory.context import load_agent_memory_context
@@ -37,13 +41,19 @@ from ..models.billing.hold import dev_unmetered
 from ..models.config import load_current_config
 from ..models.credits.meter import CreditMeter
 from ..models.resolution import resolve_run_model
-from ..prompts import tools_prompt
+from ..pages.tools import SAVE_PAGE, Checker, PageTools, page_handlers, shared_page_card
+from ..prompts import computer_prompt, tools_prompt
 from ..prompts.agents_prompt import (
     render_agent_directory,
     render_agent_group_directory,
     render_group_members_context,
 )
-from ..prompts.reply_prompt import run_allows_silent_empty, run_reply_guidance
+from ..prompts.reply_prompt import (
+    reply_guidance_for_offered_tools,
+    run_allows_silent_empty,
+    run_reply_guidance,
+    run_reply_mode,
+)
 from ..prompts.run_instructions_prompt import FLEET_WRITE_TOOLS, TurnInstructionContext
 from ..prompts.skills_prompt import format_skills_catalog_instruction
 from ..prompts.system_prompt import build
@@ -56,14 +66,28 @@ from ..skills.library import catalog_entries
 from ..skills.tool_definitions import SKILL_READ
 from ..skills.tools import skill_read
 from ..tools import secrets as secret_tools
+from ..tools.browser_tools import BROWSER_TOOLS, RunBrowser, browser_handlers
 from ..tools.builtin.trading import CONNECTOR as TRADING
 from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
+from ..tools.computer_tools import (
+    ATTACH_FILE,
+    FILE_TOOLS,
+    SCREEN_TOOLS,
+    RunComputer,
+    computer_handlers,
+    shell_timeout_ms,
+)
 from ..tools.connections import CONNECT_APP, connect_app
+from ..tools.conversation import ASK_USER, message_user, message_user_tool
 from ..tools.mcp.connector import CONNECTOR as MCP
 from ..tools.mcp.connector import McpConnector, McpRunTools
 from ..tools.mcp.tools import ADD_MCP_SERVER, REMOVE_MCP_SERVER, mcp_server_handlers
 from ..tools.registry import assemble_toolset
 from ..tools.run import ToolRun, tool_error
+from ..tools.web_tools import WEB_FETCH, WEB_SEARCH, web_handlers
+from ..voice.calls import call_id_of
+from ..voice.tool_definitions import CALL_USER, END_CALL
+from ..voice.tools import call_user, end_call, phone_calls_enabled
 from .claim import Claim
 
 Handler = Callable[[ToolRun, ToolArgs], Awaitable[AgentToolResult]]
@@ -130,7 +154,7 @@ def _agent_tools(reach: AgentReach) -> list[tuple[ConnectorTool, Handler]]:
 
 
 async def _answered_by_person(run: ToolRun, args: ToolArgs) -> AgentToolResult:
-    raise AssertionError("request_secret pauses in the tool host")
+    raise AssertionError("ask_user and request_secret pause in the tool host")
 
 
 def _secret_tools(
@@ -174,7 +198,11 @@ def _tools(
         (routine_tools.SCHEDULE_UPDATE, routines.schedule_update),
         (routine_tools.SCHEDULE_CANCEL, routines.schedule_cancel),
         (routine_tools.SCHEDULE_LIST, routines.schedule_list),
+        (ASK_USER, _answered_by_person),
     ]
+    # Background ticket work reports on the board, never in chat (09 §1.4).
+    if reach is None or reach.trigger != "tickets":
+        offered.append((message_user_tool(), message_user))
     offered += [
         (tool, WORK_HANDLERS[tool.name])
         for tool in (*routine_tools.SCRATCHPAD_TOOLS, *routine_tools.TICKET_TOOLS)
@@ -312,6 +340,16 @@ class RunAssembly:
     secrets: SecretBox | None = None
     # The agent's MCP servers, discovered once per run (09 §2).
     mcp: McpConnector | None = None
+    # The agents' computers; without it no computer tool is offered (09 §§5–7).
+    computers: ComputerService | None = None
+    # SearXNG for web_search and the protected browser service for the page tools (09 §8).
+    searxng_url: str | None = None
+    browser_url: str | None = None
+    # The page kit's check and the picture store; without them no save_page (09 §9.4).
+    page_checker: Checker | None = None
+    page_objects: AgentHomeStore | None = None
+    # Where files a run posts with its reply are kept; without it MCP app views are not shown.
+    artifact_root: Path | None = None
 
     async def prepare(self, claim: Claim) -> AgentRunRequest:
         run = claim.run
@@ -320,7 +358,7 @@ class RunAssembly:
             model = await resolve_run_model(session, run.id)
             agent = (
                 await session.execute(
-                    text("""SELECT name, description, instructions, owner_id
+                    text("""SELECT name, description, instructions, owner_id, settings
                         FROM ln_agents WHERE id = :id"""),
                     {"id": run.agent_id},
                 )
@@ -426,6 +464,61 @@ class RunAssembly:
                 **mcp_server_handlers(self.secrets),
             },
         )
+        on_call = call_id_of(run.client_nonce) is not None
+        if on_call:
+            tools[END_CALL.name] = (END_CALL, end_call)
+        if phone_calls_enabled() and not check_in and run.trigger != "helper":
+            tools[CALL_USER.name] = (CALL_USER, call_user)
+        computer = (
+            None
+            if self.computers is None or check_in
+            else await self.computers.computer_for(run.agent_id)
+        )
+        sees_images = "image" in model.input
+        computer_unavailable: dict[str, str] = {}
+        lazy = (
+            None
+            if computer is None or self.computers is None
+            else LazyComputer(self.computers, run.agent_id, RunRef(run.id, claim.lease.fence))
+        )
+        if not check_in:
+            web = web_handlers(self.searxng_url)
+            for tool in (WEB_SEARCH, WEB_FETCH) if self.searxng_url else (WEB_FETCH,):
+                tools[tool.name] = (tool, web[tool.name])
+            if lazy is not None or self.browser_url:
+                pages = browser_handlers(RunBrowser(self.browser_url, self.computers, lazy, run.id))
+                for tool in BROWSER_TOOLS:
+                    tools[tool.name] = (tool, pages[tool.name])
+        run_computer = (
+            None
+            if lazy is None or self.computers is None
+            else RunComputer(
+                self.computers,
+                lazy,
+                env=secret_values,
+                timeout_ms=shell_timeout_ms(),
+                artifact_root=self.artifact_root,
+            )
+        )
+        if run_computer is not None:
+            handlers = computer_handlers(run_computer)
+            attach = (ATTACH_FILE,) if self.artifact_root is not None else ()
+            for tool in FILE_TOOLS + attach + (SCREEN_TOOLS if sees_images else ()):
+                tools[tool.name] = (tool, handlers[tool.name])
+            if not sees_images:
+                computer_unavailable = {
+                    tool.name: computer_prompt.MODEL_CANNOT_SEE for tool in SCREEN_TOOLS
+                }
+        if self.page_checker is not None and self.page_objects is not None and not check_in:
+            page_tools = PageTools(
+                self.page_checker,
+                self.page_objects,
+                web_fetch="web_fetch" in tools,
+                read_path=None
+                if run_computer is None or "read_file" not in tools
+                else run_computer.read,
+            )
+            tools[SAVE_PAGE.name] = (SAVE_PAGE, page_handlers(page_tools)[SAVE_PAGE.name])
         directory = "\n\n".join(
             part
             for part in (
@@ -437,6 +530,9 @@ class RunAssembly:
             if part
         )
         person = run.trigger in ("user", "follow_up")
+        no_messages = frozenset[str]() if "message_user" in tools else frozenset({"message_user"})
+        settings = cast(dict[str, Any], agent.settings or {})
+        reply_mode = run_reply_mode(run.trigger, settings.get("reply_mode", "chat"), no_messages)
         instructions = build(
             TurnInstructionContext(
                 trigger=cast(Any, run.trigger),
@@ -444,12 +540,30 @@ class RunAssembly:
                 agent_description=agent.description or "",
                 agent_instructions=agent.instructions or "",
                 offered_builtins=frozenset(tools),
+                computer_instruction=""
+                if computer is None
+                else " ".join(
+                    (
+                        computer_prompt.COMPUTER_USE_INSTRUCTION,
+                        computer_prompt.GRAPHICAL_COMPUTER_INSTRUCTION
+                        if sees_images
+                        else computer_prompt.SANDBOX_COMPUTER_INSTRUCTION,
+                    )
+                ),
+                workspace_instruction=""
+                if computer is None
+                else computer_prompt.PRIVATE_WORKSPACE_INSTRUCTION,
+                agent_environment_instruction=None
+                if computer is None
+                else computer_prompt.agent_environment_instruction(list(secret_values)),
                 history_retrieval_enabled=True,
                 history_my_chats=my_chats,
                 skills_line=format_skills_catalog_instruction(
                     catalog_entries(list(builtin_skills().values()))
                 ),
-                reply_guidance=run_reply_guidance(run.trigger, "chat"),
+                reply_guidance=reply_guidance_for_offered_tools(
+                    run_reply_guidance(run.trigger, reply_mode), no_messages
+                ),
                 current_turn_data_in_prompt=person,
                 memory_context=memory,
                 scratchpad_context=open_work,
@@ -472,6 +586,8 @@ class RunAssembly:
                 user_time_zone=time_zone,
                 routine_note=routine.note if routine else None,
                 late_routine_note=routine.late_note if routine else None,
+                voice_call=on_call,
+                end_call_offered=on_call,
             )
         )
         tool_run = ToolRun(
@@ -487,6 +603,7 @@ class RunAssembly:
             my_chats_allowed=my_chats,
             trigger=run.trigger,
             secrets=secret_values,
+            prompt=run.prompt,
         )
 
         mcp: McpRunTools | None = (
@@ -494,6 +611,25 @@ class RunAssembly:
             if self.mcp is None or check_in
             else await self.mcp.discover(run.space_id, run.agent_id)
         )
+        if mcp is not None and self.artifact_root is not None:
+            root = self.artifact_root
+
+            async def post_app(call_id: str, html: str, block: dict[str, Any]) -> None:
+                await store_run_artifact(
+                    self.db,
+                    root,
+                    run_id=run.id,
+                    call_id=call_id,
+                    agent_id=run.agent_id,
+                    thread_id=run.thread_id,
+                    name="app.html",
+                    content=html.encode(),
+                    media_type="text/html",
+                    block=block,
+                    hidden=True,
+                )
+
+            mcp.post_app = post_app
         toolset = assemble_toolset(
             [tool for tool, _ in tools.values()]
             + (trading_tools() if trading else [])
@@ -507,6 +643,7 @@ class RunAssembly:
                     check_in=check_in,
                 ),
                 **(mcp.unavailable if mcp else {}),
+                **computer_unavailable,
             },
             catalog_labels={MCP: "Connectors"},
         )
@@ -518,6 +655,9 @@ class RunAssembly:
                 return await trading.summarize(definition, args, effect_key)
             if mcp is not None and definition.connector == MCP:
                 return await mcp.summarize(definition, args, effect_key)
+            if definition.connector == "builtin" and definition.name == SAVE_PAGE.name:
+                async with self.db.sessions() as session:
+                    return await shared_page_card(session, tool_run, args)
             return None
 
         async def dispatch(
@@ -526,10 +666,12 @@ class RunAssembly:
             if route.connector == TRADING and trading is not None:
                 return await trading(name, args, execution_id, route, update)
             if route.connector == MCP and mcp is not None:
-                return await mcp.execute(name, args, route.effect)
+                return await mcp.execute(name, args, route.effect, call_id=execution_id)
             if not check_in_tool_allowed(run.client_nonce, name):
                 return tool_error(CHECK_IN_TOOL_NOT_ALLOWED)
-            return await tools[name][1](replace(tool_run, call_id=execution_id), args)
+            return await tools[name][1](
+                replace(tool_run, call_id=execution_id, effect=route.effect), args
+            )
 
         return AgentRunRequest(
             space_id=run.space_id,
@@ -547,7 +689,7 @@ class RunAssembly:
             unavailable_tools=dict(toolset.unavailable),
             tool_catalogs=dict(toolset.catalogs),
             result_secrets=secret_values,
-            summarize_call=summarize if trading or mcp else None,
+            summarize_call=summarize,
             reconcile_call=trading.reconcile if trading else None,
             model=model,
             # Private returns and group members may stay silent with NO_RESPONSE (03 §5.4).

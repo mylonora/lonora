@@ -21,14 +21,13 @@ import 'package:lonora/core/json.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/design/design.dart';
-import 'package:lonora/features/cards/owner_action_card.dart';
-import 'package:lonora/features/cards/cards_actions.dart' show SideKeys;
 import 'package:lonora/features/conversation/conversation_composer.dart';
+import 'package:lonora/features/conversation/chat_find.dart';
 import 'package:lonora/features/conversation/conversation_screen.dart';
 import 'package:lonora/features/conversation/message_widgets.dart';
 import 'package:lonora/features/conversation/question_card.dart';
 import 'package:lonora/features/conversation/run_rows.dart';
-import 'package:lonora/features/rich/rich_content_view.dart';
+import 'package:lonora/features/conversation/message_body.dart';
 import 'package:lonora/features/voice/voice_note_button.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
@@ -267,6 +266,26 @@ void main() {
   });
 
   group('behaviour', () {
+    testWidgets('find in the conversation counts its hits and closes', (
+      tester,
+    ) async {
+      await pumpScreen(tester, Store<AppState>(initialState: mixedState('en')));
+      await tester.tap(find.byType(TitleCapsule));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Search this conversation'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatFindBar), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'eur/usd');
+      await tester.pumpAndSettle();
+      expect(find.textContaining(RegExp(r'^\d+ of \d+$')), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('No results'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close search'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatFindBar), findsNothing);
+    });
+
     testWidgets('shows the mixed conversation and its states', (tester) async {
       await pumpScreen(tester, Store<AppState>(initialState: mixedState('en')));
       // The capsule's name and the quote's author.
@@ -356,10 +375,10 @@ void main() {
       expect(find.text(l10n.timeSeparator(at(6))), findsWidgets);
       await tester.tap(find.text('Reply'));
       await tester.pump(const Duration(milliseconds: 600));
-      // The reply bar quotes the message; its quote mark says it is a reply.
+      // The reply bar quotes the message and names whom it answers.
       final bar = find.byType(ComposerReplyBar);
       expect(bar, findsOneWidget);
-      expect(tester.widget<ComposerReplyBar>(bar).title, isNull);
+      expect(tester.widget<ComposerReplyBar>(bar).title, 'Replying to Atlas');
       expect(
         find.descendant(
           of: bar,
@@ -383,7 +402,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));
       final sheet = find.byWidgetPredicate(
-        (w) => w is RichContentView && w.selectable,
+        (w) => w is MessageBody && w.selectable,
       );
       expect(sheet, findsOneWidget);
       expect(
@@ -908,63 +927,6 @@ void main() {
       await pumpScreen(tester, store);
       expect(store.state.openThreadId, threadId);
       expect(reads(), [4, 5]);
-    });
-
-    testWidgets('«Show the latest» on a replaced card jumps to its successor', (
-      tester,
-    ) async {
-      Json action(String id, int timelineSeq, {String? supersededBy}) => {
-        'id': id,
-        'kind': 'trading_mode',
-        'status': supersededBy == null ? 'pending' : 'expired',
-        'status_reason': null,
-        'superseded_by': supersededBy,
-        'source': 'system',
-        'agent_id': agentId,
-        'thread_id': threadId,
-        'run_id': null,
-        'timeline_seq': timelineSeq,
-        'facts': {
-          'several_accounts': false,
-          'agent': {'exists': true, 'id': agentId, 'name': 'Atlas'},
-          'trading_mode': 'ask',
-          'active_grant': false,
-        },
-        'requires_passkey': false,
-        'result': <String, Object?>{},
-        'expires_at': '2036-11-24T02:11:09.161728+00:00',
-        'decided_at': null,
-        'decided_via': null,
-        'created_at': iso(at(5)),
-        'updated_at': iso(at(5)),
-      };
-      final base = mixedState('en');
-      final t = base.thread(threadId);
-      final state = base.withThread(
-        t.copyWith(
-          runs: const {},
-          side: {
-            SideKeys.ownerActions: [
-              action('oa-1', 2, supersededBy: 'oa-2'),
-              action('oa-2', 4),
-            ],
-          },
-        ),
-      );
-      await pumpScreen(tester, Store<AppState>(initialState: state));
-      await scrollBack(tester);
-      await tester.tap(find.text('Show the latest'));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(flashOf(tester, 'c:owner_action:oa-2'), isNotNull);
-      await tester.pump(const Duration(seconds: 2));
-
-      // A card that is not in the loaded transcript says so.
-      const TimelineCardJumpNotification('owner_action:gone')
-          .dispatch(tester.element(find.byType(MessageTile).first));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('The message is no longer available.'), findsOneWidget);
-      await settleToasts(tester);
     });
 
     testWidgets('a call log is a call row that calls the agent back', (

@@ -151,9 +151,10 @@ Future<ScriptedApi> setUpServices({
   Map<String, Object> prefs = const {},
   int permission = 1,
   StoredSession? stored,
+  ScriptedApi? scripted,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
-  final api = ScriptedApi();
+  final api = scripted ?? ScriptedApi();
   final secure = MemorySecureStore()
     ..session = stored
     ..server = stored?.server;
@@ -248,12 +249,11 @@ GoRouter testRouter(
     Routes.recovery,
     Routes.account,
     Routes.integrations,
-    Routes.models,
     Routes.notifications,
     Routes.voice,
     Routes.running,
     Routes.appearance,
-    Routes.usage,
+    Routes.billing,
     Routes.about,
     Routes.agentSettings('agent-1'),
   };

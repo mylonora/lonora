@@ -17,7 +17,7 @@ import 'package:lonora/features/conversation/conversation_composer.dart';
 import 'package:lonora/features/conversation/conversation_screen.dart';
 import 'package:lonora/features/conversation/message_widgets.dart';
 import 'package:lonora/features/conversation/run_rows.dart';
-import 'package:lonora/features/rich/rich_content_view.dart';
+import 'package:lonora/features/conversation/message_body.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';

@@ -26,6 +26,9 @@ abstract final class LnChannels {
 
   /// Quiet notices: informational attention items, an available update.
   static const status = 'status';
+
+  /// A billing hold or its end (11 §11.7): high importance, no full-screen intent.
+  static const billing = 'billing';
 }
 
 /// Fixed notification ids (per-thread and per-item ids come from [notificationIdFor]).
@@ -42,11 +45,20 @@ abstract final class LnNotificationGroups {
   static const attention = 'ai.lonora.android.ATTENTION';
 }
 
-enum NotificationTarget { thread, attention, agent, call, update, recovery }
+enum NotificationTarget {
+  thread,
+  attention,
+  agent,
+  call,
+  update,
+  recovery,
+  billing,
+  page,
+}
 
 /// The data a notification tap brings back.
 class NotificationPayload {
-  const NotificationPayload._(this.target, {this.id, this.around});
+  const NotificationPayload._(this.target, {this.id, this.around, this.app});
 
   const NotificationPayload.thread(String threadId, {int? around})
     : this._(NotificationTarget.thread, id: threadId, around: around);
@@ -67,12 +79,22 @@ class NotificationPayload {
   const NotificationPayload.recovery({String? account})
     : this._(NotificationTarget.recovery, id: account);
 
+  /// A billing hold or its end (push kind `billing`): the tap opens the Billing screen.
+  const NotificationPayload.billing() : this._(NotificationTarget.billing);
+
+  /// A page's notification in app mode: the tap opens the page from its home-screen [app].
+  const NotificationPayload.page(String pageId, {required String app})
+    : this._(NotificationTarget.page, id: pageId, app: app);
+
   final NotificationTarget target;
   final String? id;
   final int? around;
 
+  /// The home-screen app of a page notification.
+  final String? app;
+
   String encode() =>
-      jsonEncode({'t': target.name, 'id': ?id, 'around': ?around});
+      jsonEncode({'t': target.name, 'id': ?id, 'around': ?around, 'app': ?app});
 
   /// Null for anything that is not a payload this app wrote (or carries an unsafe id).
   static NotificationPayload? decode(String? raw) {
@@ -103,6 +125,12 @@ class NotificationPayload {
       NotificationTarget.call => const NotificationPayload.call(),
       NotificationTarget.update => const NotificationPayload.update(),
       NotificationTarget.recovery => NotificationPayload.recovery(account: id),
+      NotificationTarget.billing => const NotificationPayload.billing(),
+      NotificationTarget.page => switch (asString(j['app'])) {
+        final String app when id != null && _safeId.hasMatch(app) =>
+          NotificationPayload.page(id, app: app),
+        _ => null,
+      },
     };
   }
 
@@ -111,9 +139,11 @@ class NotificationPayload {
   String? get location => switch (target) {
     NotificationTarget.thread => Routes.thread(id!, around: around),
     NotificationTarget.attention =>
-      id == null ? Routes.attention : Routes.thread(id!, around: around),
+      id == null ? Routes.chats : Routes.thread(id!, around: around),
     NotificationTarget.agent => Routes.agent(id!),
     NotificationTarget.recovery => recoveryLocation(account: id),
+    NotificationTarget.billing => Routes.billing,
+    NotificationTarget.page => Routes.page(id!, appId: app),
     NotificationTarget.call || NotificationTarget.update => null,
   };
 
@@ -122,10 +152,11 @@ class NotificationPayload {
       other is NotificationPayload &&
       other.target == target &&
       other.id == id &&
-      other.around == around;
+      other.around == around &&
+      other.app == app;
 
   @override
-  int get hashCode => Object.hash(target, id, around);
+  int get hashCode => Object.hash(target, id, around, app);
 
   @override
   String toString() => 'NotificationPayload(${encode()})';
@@ -133,6 +164,8 @@ class NotificationPayload {
 
 /// Server ids are UUIDs; anything else never reaches the router.
 final _safeId = RegExp(r'^[A-Za-z0-9_-]{1,80}$');
+
+bool safeNotificationId(String id) => _safeId.hasMatch(id);
 
 /// A stable positive 31-bit id for [key] (FNV-1a), the same in every isolate and every run
 /// (`String.hashCode` is neither). Ids below 10 000 are reserved for [LnNotificationIds].
@@ -151,3 +184,5 @@ int threadNotificationId(String threadId) =>
 
 int attentionNotificationId(String attentionId) =>
     notificationIdFor('attention:$attentionId');
+
+int pageNotificationId(String pageId) => notificationIdFor('page:$pageId');

@@ -24,6 +24,7 @@ import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
 import 'package:lonora/design/design.dart';
+import 'package:lonora/features/me/me_screen.dart' show OwnerInitialAvatar;
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';
@@ -466,11 +467,11 @@ Future<void> unmount(WidgetTester tester) async {
 
 /// A tab-root screen under the floating tab bar, as HomeShell shows it.
 class TabFrame extends StatelessWidget {
-  const TabFrame({super.key, required this.child, this.index = 1});
+  const TabFrame({super.key, required this.child, this.index = 2});
 
   final Widget child;
 
-  /// Selected tab (0 chats, 1 market, 2 me); -1 selects the attention circle.
+  /// Selected tab (0 chats, 1 tasks, 2 market); -1 selects the profile circle.
   final int index;
 
   @override
@@ -484,6 +485,7 @@ class TabFrame extends StatelessWidget {
         child: FloatingTabBar(
           selectedIndex: index,
           onSelect: (_) {},
+          track: TabTrack.main,
           items: const [
             LnTabItem(
               icon: LnGlyph(LnGlyphs.chats),
@@ -491,19 +493,18 @@ class TabFrame extends StatelessWidget {
               label: 'chats',
             ),
             LnTabItem(
+              icon: Icon(FIcons.listTodo),
+              selectedIcon: Icon(FIcons.listTodo),
+              label: 'tasks',
+            ),
+            LnTabItem(
               icon: LnGlyph(LnGlyphs.market),
               selectedIcon: LnGlyph(LnGlyphs.marketFilled),
               label: 'market',
             ),
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.me),
-              selectedIcon: LnGlyph(LnGlyphs.meFilled),
-              label: 'me',
-            ),
           ],
-          actionIcon: const LnGlyph(LnGlyphs.attention),
-          actionSelectedIcon: const LnGlyph(LnGlyphs.attentionFilled),
-          actionLabel: 'attention',
+          actionIcon: const OwnerInitialAvatar(name: 'Owner', size: 40),
+          actionLabel: 'profile',
           actionSelected: index == -1,
           onAction: () {},
         ),

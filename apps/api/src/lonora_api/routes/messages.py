@@ -1,26 +1,26 @@
 import hashlib
-import json
 import logging
 from time import perf_counter
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
-from lonora_agent.agents.groups import admit_group_message, group_members
-from lonora_agent.models.billing.hold import HoldState, current_billing_hold
-from lonora_agent.notifications.billing_notice import post_billing_notice
+from lonora_agent.models.billing.hold import current_billing_hold
 from lonora_agent.runs.service import start_after_commit
-from lonora_agent.runs.steering import admit_message
+from lonora_agent.runs.thread_reads import legacy_projection, message_page
+from lonora_agent.voice.calls import call_id_of
 from lonora_auth.identity import OwnerIdentity
+from lonora_bus.v2_events import current_v2_cursor
 from lonora_contracts.domain import MessageCreate
+from lonora_contracts.threads import FollowUp
 from lonora_db.genui_submit import decorate, expire_submits, unlock_card
 from lonora_db.messages import history, history_around, messages_data, send_message
 from lonora_db.reactions import owner_reaction
 from lonora_db.thread_prefs import consumed, consumed_seq, hidden_floor, steered_message_ids
 from lonora_db.transactions import owned_thread
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..middleware.auth import require_owner, runtime
+from ..protocol import protocol_2
+from ..v2_admission import admit_v2
 
 router = APIRouter()
 log = logging.getLogger("lonora.chat")
@@ -34,13 +34,19 @@ async def messages(
     before: int | None = None,
     around: int | None = Query(default=None, ge=1),
     owner: OwnerIdentity = Depends(require_owner),
-) -> list[dict[str, Any]]:
+) -> Any:
     """The owner's view of the history: nothing before the «مسح» cursor; ``around`` centres
-    the page on one message (a search hit); owner messages carry ``consumed``."""
+    the page on one message (a search hit); owner messages carry ``consumed``. A protocol 2
+    client reads ``{messages, older_seq}`` with blocks (11 §10.1)."""
     async with runtime(request).db.sessions() as session, session.begin():
         floor = await hidden_floor(session, owner.id, thread_id)
-        # Rule L, settled lazily on read: a submission not started in 30 minutes expires.
         await owned_thread(session, owner.id, thread_id)
+        if protocol_2(request):
+            page = await message_page(
+                session, thread_id, floor=floor, limit=limit, before=before, around=around
+            )
+            return page.model_dump(mode="json")
+        # Rule L, settled lazily on read: a submission not started in 30 minutes expires.
         await expire_submits(session, thread_id)
         rows = (
             await history_around(session, owner.id, thread_id, around, limit, floor=floor)
@@ -55,6 +61,8 @@ async def messages(
         )
         for item in items:
             item["consumed"] = consumed(item, started, steered)
+        if runtime(request).settings.engine == "v2":
+            await legacy_projection(session, items)
         return items
 
 
@@ -97,78 +105,16 @@ async def unreact(
         return await owner_reaction(session, owner.id, thread_id, message_id, None)
 
 
-async def _admit_v2(
-    session: AsyncSession,
-    owner_id: str,
+@router.post("/threads/{thread_id}/follow-up", status_code=202)
+async def follow_up(
+    request: Request,
     thread_id: str,
-    result: dict[str, Any],
-    hold: HoldState | None,
-) -> list[str]:
-    """Start the thread agent's run, or the group members' runs, for a v2 message; during a
-    billing hold the message is stored with a notice instead (07 §4.11.3, 08 §13.4)."""
-    message = result["message"]
-    # The message was written by the shared store; give it its v2 author, space and blocks.
-    thread = (
-        await session.execute(
-            text("""UPDATE ln_messages m SET space_id = t.space_id, author_kind = 'user',
-                    author_user_id = :owner, blocks = CAST(:blocks AS jsonb)
-                FROM ln_threads t WHERE m.id = :id AND t.id = m.thread_id
-                RETURNING t.agent_id, t.kind, t.group_id"""),
-            {
-                "id": message["id"],
-                "owner": owner_id,
-                "blocks": json.dumps([{"kind": "text", "text": message["content"]}]),
-            },
-        )
-    ).one()
-    agent_id = thread.agent_id
-    if agent_id is None and thread.kind == "group" and thread.group_id is not None:
-        members = await group_members(session, thread.group_id)
-        agent_id = members[0].id if members and hold is not None else None
-        if hold is None:
-            runs = await admit_group_message(
-                session,
-                thread_id=thread_id,
-                user_id=owner_id,
-                message_id=message["id"],
-                content=message["content"],
-            )
-            return await _record_runs(session, result, [run.id for run in runs])
-    if agent_id is None:
-        return []
-    if hold is not None:
-        await post_billing_notice(
-            session,
-            thread_id=thread_id,
-            agent_id=agent_id,
-            reason=hold.reason,
-            stopped="message",
-            run_id=None,
-            hold_since=hold.since,
-        )
-        return []
-    run = await admit_message(
-        session,
-        thread_id=thread_id,
-        agent_id=agent_id,
-        user_id=owner_id,
-        message_id=message["id"],
-        prompt=message["content"],
-    )
-    return await _record_runs(session, result, [] if run is None else [run.id])
-
-
-async def _record_runs(
-    session: AsyncSession, result: dict[str, Any], run_ids: list[str]
-) -> list[str]:
-    if not run_ids:
-        return []
-    result["run_ids"] = run_ids
-    await session.execute(
-        text("UPDATE ln_effect_receipts SET result = CAST(:result AS json) WHERE key = :key"),
-        {"key": "message:" + result["message"]["id"], "result": json.dumps({"run_ids": run_ids})},
-    )
-    return run_ids
+    body: FollowUp,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    """Words for the agent at work: they steer its running run, else start one (03)."""
+    message = MessageCreate(content=body.text, client_nonce=body.client_nonce)
+    return await send(request, thread_id, message, owner)
 
 
 @router.post("/threads/{thread_id}/messages", status_code=202)
@@ -187,11 +133,24 @@ async def send(
             hold = await current_billing_hold(session) if v2 else None
             result = await send_message(session, owner.id, thread_id, body, admit=not v2)
             if v2 and not result["deduplicated"]:
-                started_runs = await _admit_v2(session, owner.id, thread_id, result, hold)
+                # A spoken turn keeps its call nonce, so the run knows it is on a call (11 §12.4).
+                spoken = body.client_nonce if call_id_of(body.client_nonce) else None
+                started_runs = await admit_v2(
+                    session, owner.id, thread_id, result, hold, run_nonce=spoken
+                )
             if hold is not None:
                 result["billing_hold"] = hold.reason
         for run_id in started_runs:
             await start_after_commit(session, run_id)
+        if protocol_2(request):
+            # Read after the commit, so the cursor covers the message's own events.
+            cursor = await current_v2_cursor(session, owner.id)
+            result |= {
+                "message_id": result["message"]["id"],
+                "run_id": next(iter(result["run_ids"]), None),
+                "seq": result["message"]["seq"],
+                "cursor": cursor,
+            }
     duration = round((perf_counter() - started) * 1000, 2)
     request.state.message_db_ms = duration
     # Correlate admission with the existing request/run IDs; user-controlled

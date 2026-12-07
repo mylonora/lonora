@@ -105,6 +105,7 @@ class LnListTile extends StatelessWidget with FTileMixin {
     this.value,
     this.trailing,
     this.onTap,
+    this.onLongPress,
     this.showChevron,
     this.destructive = false,
     this.enabled,
@@ -124,6 +125,9 @@ class LnListTile extends StatelessWidget with FTileMixin {
   /// unless [trailingIsAction].
   final Widget? trailing;
   final VoidCallback? onTap;
+
+  /// A row's menu (a page's actions in its list).
+  final VoidCallback? onLongPress;
 
   /// Defaults to true when [onTap] is set and there is no [trailing] widget.
   final bool? showChevron;
@@ -161,6 +165,7 @@ class LnListTile extends StatelessWidget with FTileMixin {
     return FTile(
       enabled: enabled,
       onPress: onTap,
+      onLongPress: onLongPress,
       prefix: icon == null || destructive ? null : Icon(icon),
       title: subtitle != null ? titleText : MinTouchTileTitle(child: titleText),
       subtitle: subtitle == null ? null : Text(subtitle!),

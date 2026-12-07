@@ -19,6 +19,7 @@ from ..approvals import effects
 from ..approvals.cards import APPROVAL_ACTIONS, card_expires, unattended_expire_after_ms
 from ..approvals.rules import Rule, effective_target, save_rule, tool_allows_standing_approval
 from ..models.billing.hold import current_billing_hold
+from ..notifications import push
 from ..notifications.billing_notice import post_billing_notice
 from ..prompts.runtime_prompt import APPROVAL_EXPIRED_RESULT
 from ..tools.secrets import save_secret
@@ -68,7 +69,7 @@ async def pause_run(
             block["approval_effect_id"] = event.approval_effect_id
         if event.secret is not None:
             block["input"] = "secret"
-            block["secret"] = event.secret.model_dump(exclude_none=True)
+            block["credential"] = event.secret.model_dump(exclude_none=True)
         elif event.actions:
             block["actions"] = [action.model_dump() for action in event.actions]
         else:
@@ -133,6 +134,20 @@ async def pause_run(
         kind=f"run.{target}",
         payload={"message_id": message_id},
     )
+    if isinstance(event, TakeoverEvent):
+        await push.notify_run(
+            session, run, "takeover", body=event.reason, delivery_id=f"takeover:{message_id}"
+        )
+    else:
+        secret = event.secret is not None
+        await push.notify_run(
+            session,
+            run,
+            "help",
+            key="help.secret" if secret else "help.approval" if event.approval_effect_id else None,
+            body=push.SECRET_BODY if secret else event.text,
+            delivery_id=f"help:{message_id}",
+        )
     return await create_pending_steering_run(session, run)
 
 
@@ -364,7 +379,7 @@ async def answer_secret(
         session, thread_id=thread_id, run_id=run_id, message_id=message_id, user_id=user_id
     )
     block = dict(blocks[0])
-    ask = block.get("secret")
+    ask = block.get("credential")
     if block.get("status") != "pending" or block.get("input") != "secret" or not ask:
         raise LonoraError("ask_not_answerable", 409)
     saved = await load_checkpoint(session, run.id, cipher)

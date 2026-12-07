@@ -27,7 +27,7 @@ def test_the_production_stack_runs_web_search_and_the_research_browser() -> None
     assert (
         gateway["environment"]["LONORA_BROWSER_URL"] == "${LONORA_BROWSER_URL:-http://browser:8090}"
     )
-    assert set(gateway["networks"]) == {"default", "research"}
+    assert set(gateway["networks"]) == {"default", "research", "computers"}
     assert services["searxng"]["networks"] == ["research"]
     assert services["browser"]["networks"] == ["research"]
     assert services["browser"]["command"] == ["python", "-m", "lonora_tools.browser_service"]
@@ -129,7 +129,7 @@ def test_compose_never_merges_a_retired_overlay(tmp_path: Path) -> None:
         "set -euo pipefail; STATE=state; COMPOSE_FILE_MAIN=infra/compose/docker-compose.prod.yml; "
         'die() { echo "$*" >&2; exit 1; }; docker() { printf \'%s\\n\' "$@"; }; '
         "source <(sed -n -e '/^env_value() {/,/^}/p' -e '/^project() {/p' -e '/^mode_file() {/p' "
-        "-e '/^RETIRED_OVERLAYS=/p' -e '/^compose() {/,/^}/p' "
+        "-e '/^RETIRED_OVERLAYS=/p' -e '/^compose() {/,/^}/p' -e '/^computer_token() {/,/^}/p' "
         + str(ROOT / "infra/compose/lonora")
         + "); compose ps"
     )

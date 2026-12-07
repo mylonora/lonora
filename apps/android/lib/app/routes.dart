@@ -5,11 +5,11 @@ abstract final class Routes {
   static const connect = '/connect';
   static const server = '/server';
 
-  // Tab branches (floating tab bar): Chats · Market · Me, plus the Attention circle.
+  // Tab branches (floating tab bar): Chats · Tasks · Market, plus the profile circle (Me).
   static const chats = '/chats';
+  static const tasksTab = '/my-tasks';
   static const market = '/market';
   static const me = '/me';
-  static const attention = '/attention';
 
   static String thread(String id, {int? around}) =>
       around == null ? '$chats/thread/$id' : '$chats/thread/$id?around=$around';
@@ -36,12 +36,14 @@ abstract final class Routes {
   static String agentInstructions(String id) => '/agent/$id/instructions';
   static String agentTrades(String id) => '/agent/$id/trades';
   static String agentSkills(String id) => '/agent/$id/skills';
+  static String agentPages(String id) => '/agent/$id/pages';
   static String routines({String? agentId}) =>
       agentId == null ? '/routines' : '/routines?agent=$agentId';
   static String newGroup({List<String> members = const []}) => members.isEmpty
       ? '/groups/new'
       : '/groups/new?members=${members.join(',')}';
   static String groupSettings(String id) => '/groups/$id/settings';
+  static String groupPages(String id) => '/groups/$id/pages';
 
   static String artifacts({String? threadId, String? agentId}) {
     final q = {'thread': ?threadId, 'agent': ?agentId};
@@ -51,6 +53,19 @@ abstract final class Routes {
   }
 
   static String artifact(String id) => '/files/$id';
+  static String page(String id, {String? threadId, String? appId}) {
+    final query = {'thread': ?threadId, 'app': ?appId};
+    return Uri(
+      path: '/pages/${Uri.encodeComponent(id)}',
+      queryParameters: query.isEmpty ? null : query,
+    ).toString();
+  }
+
+  static String pageShare(String id) =>
+      '/pages/${Uri.encodeComponent(id)}/share';
+  static String pageReview(String id) =>
+      '/pages/${Uri.encodeComponent(id)}/review';
+  static const sharedPages = '/pages/shared';
   static String image(String id) => '/files/$id/image';
   static String charts({String? threadId, String? agentId, String? chartId}) {
     final q = {'thread': ?threadId, 'agent': ?agentId, 'chart': ?chartId};
@@ -65,11 +80,13 @@ abstract final class Routes {
   static const recovery = '/settings/recovery';
   static const account = '/settings/account';
   static const integrations = '/settings/integrations';
-  static const models = '/settings/models';
   static const notifications = '/settings/notifications';
   static const voice = '/settings/voice';
   static const running = '/settings/running';
   static const appearance = '/settings/appearance';
-  static const usage = '/settings/usage';
+  static const billing = '/settings/billing';
+
+  /// The Billing screen on [tab] (`overview`, `usage` or `payments`).
+  static String billingTab(String tab) => '$billing?tab=$tab';
   static const about = '/settings/about';
 }

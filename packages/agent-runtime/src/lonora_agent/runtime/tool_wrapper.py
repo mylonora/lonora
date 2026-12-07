@@ -187,7 +187,7 @@ class ToolHost:
         )
 
     def _ask(self, args: ToolArgs, execution_id: str) -> ToolOutcome:
-        question, choices = args.get("text"), args.get("options")
+        question, choices = args.get("question"), args.get("options")
         if not isinstance(question, str) or not question.strip() or not isinstance(choices, list):
             return ToolOutcome(text_result(BAD_CHOICES, is_error=True))
         values = cast(list[Any], choices)

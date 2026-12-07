@@ -121,7 +121,7 @@
       "steps": [
         { "node": "server.websocket", "note": "You open voice in the app, and a live connection opens for the call." },
         { "node": "backend-libs.voice", "note": "The voice path connects the call to the agent." },
-        { "node": "ai", "note": "It uses a live voice model, routed to the same agent and tools." }
+        { "node": "ai", "note": "On the new path the app records each turn; the server writes it down, runs the same agent, and speaks the answer back, all charged to the balance." }
       ]
     }
   ],

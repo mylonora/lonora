@@ -24,7 +24,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import IO
+from typing import IO, Literal, cast
 
 import uvicorn
 from fastapi import FastAPI, Request, Response
@@ -55,6 +55,15 @@ LIST_LIMIT = 500
 READY_SECONDS = 30
 CHUNK = 64 * 2**10
 CACHE_TAG = "CACHEDIR.TAG"
+ACTION_LIMIT = 24
+CONTROL = "/opt/lonora/bin/lonora-control"
+CANCEL_RUN_WORK = "/opt/lonora/bin/lonora-background-cancel"
+# Inside the computer: refuse a path whose links lead out of the home (exit 3).
+INSIDE_HOME = (
+    'p=$(realpath -m -- "$1") || exit 3; '
+    'case "$p" in /home/lonora|/home/lonora/*) ;; *) exit 3;; esac; '
+)
+OUTSIDE_HOME = 3
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 log = logging.getLogger("lonora.computer.supervisor")
 Holder = tuple[str, int]
@@ -98,7 +107,9 @@ class Settings:
         return cls(
             token=token,
             homes=Path(environ.get("LONORA_COMPUTER_HOMES", "/data/homes")),
-            computer_image=environ.get("LONORA_COMPUTER_IMAGE", image),
+            computer_image=environ.get(
+                "LONORA_COMPUTER_IMAGE", "ghcr.io/mylonora/lonora-computer:main"
+            ),
             guard_image=environ.get("LONORA_NETGUARD_IMAGE", image),
             space_limit=int(environ.get("LONORA_COMPUTER_SPACE_LIMIT", "10")),
             limits=Limits.from_env(environ),
@@ -111,6 +122,27 @@ class ProvisionBody(BaseModel):
     space_id: str
     tz: str = Field("UTC", pattern=r"^[A-Za-z0-9_+/-]{1,64}$")
     lang: str = Field("en_US.UTF-8", pattern=r"^[A-Za-z0-9_.@-]{1,32}$")
+
+
+class ActionsBody(BaseModel):
+    actions: list[dict[str, object]] = Field(
+        default_factory=list[dict[str, object]], max_length=ACTION_LIMIT
+    )
+    observe: bool = True
+    settle_ms: int = Field(300, ge=0, le=5000)
+
+
+class BrowserBody(BaseModel):
+    command: Literal["navigate", "evaluate", "upload"]
+    url: str | None = Field(None, max_length=2048)
+    ref: str | None = Field(None, max_length=20)
+    path: str | None = Field(None, max_length=4096)
+    script: str | None = Field(None, max_length=20_000)
+    arg: object = None
+
+
+class CancelBody(BaseModel):
+    run_id: str
 
 
 class ExecBody(BaseModel):
@@ -295,7 +327,7 @@ class Supervisor:
                 yield ndjson({"type": kind, "data": text})
 
     async def read(self, name: str, path: str) -> Response:
-        script = (
+        script = INSIDE_HOME + (
             'if [ -d "$1" ]; then printf D; find "$1" -mindepth 1 -maxdepth 1 '
             "-printf '%y\\t%s\\t%f\\n' | head -n $2; "
             'else printf F; head -c $3 -- "$1"; fi'
@@ -305,18 +337,11 @@ class Supervisor:
             ["sh", "-c", script, "sh", path, str(LIST_LIMIT + 1), str(FILE_LIMIT + 1)],
             user=USER,
         )
+        if code == OUTSIDE_HOME:
+            raise Refusal(400, "path_outside_home")
         if code != 0 or not out:
             raise Refusal(404, "file_not_found")
-        if out[:1] == b"D":
-            rows = [line.split("\t", 2) for line in out[1:].decode(errors="replace").splitlines()]
-            entries = [
-                {"name": n, "type": "directory" if k == "d" else "file", "size": int(s)}
-                for k, s, n in rows[:LIST_LIMIT]
-            ]
-            return JSONResponse({"entries": entries, "truncated": len(rows) > LIST_LIMIT})
-        if len(out) - 1 > FILE_LIMIT:
-            raise Refusal(413, "file_too_large")
-        return Response(out[1:], media_type="application/octet-stream")
+        return listing_or_file(out[:1] == b"D", out[1:])
 
     async def write(self, name: str, path: str, data: bytes) -> dict[str, object]:
         if len(data) > FILE_LIMIT:
@@ -324,13 +349,40 @@ class Supervisor:
         staged = f"/tmp/lonora-upload-{secrets.token_hex(16)}"
         await self.docker.put_archive(name, "/tmp", tar_with(staged[5:], data))
         # Moved by the computer user, so the home's own links and permissions apply.
-        move = (
+        move = INSIDE_HOME.replace("$1", "$2") + (
             'mkdir -p -- "$(dirname -- "$2")" && mv -fT -- "$1" "$2" || { rm -f -- "$1"; exit 1; }'
         )
         code, _ = await self.docker.run(name, ["sh", "-c", move, "sh", staged, path], user=USER)
+        if code == OUTSIDE_HOME:
+            await self.docker.run(name, ["rm", "-f", "--", staged], user=USER)
+            raise Refusal(400, "path_outside_home")
         if code != 0:
             raise Refusal(400, "file_write_failed")
         return {"path": path, "size": len(data)}
+
+    async def control(self, name: str, argv: list[str]) -> dict[str, object]:
+        """Run the desktop controls in the computer (infra/computer/bin/lonora-control)."""
+        code, out = await self.docker.run(name, [CONTROL, *argv], user=USER)
+        try:
+            result: object = json.loads(out)
+        except ValueError:
+            result = None
+        if code != 0 or not isinstance(result, dict):
+            raise Refusal(502, "control_failed")
+        return cast(dict[str, object], result)
+
+    async def cancel_run_work(self, name: str, run_id: str) -> None:
+        await self.docker.run(name, [CANCEL_RUN_WORK, checked_id(run_id)], user=USER)
+
+    async def home_file(self, agent_id: str, path: str) -> Response:
+        """Read a sleeping computer's home from the host, without starting it."""
+        running = await self.docker.running(
+            {MANAGED: "1", ROLE: "computer", AGENT_ID: checked_id(agent_id)}
+        )
+        if running:
+            raise Refusal(409, "computer_running")
+        home = self.home_dir(agent_id)
+        return listing_or_file(*await asyncio.to_thread(read_home, home, path))
 
     async def stop(self, computer_id: str) -> None:
         async with self.locks[checked_id(computer_id)]:
@@ -367,6 +419,40 @@ class Supervisor:
                 spool.write(chunk)
             spool.flush()
             await asyncio.to_thread(restore_home, Path(spool.name), self.home_dir(agent_id))
+
+
+def read_home(home: Path, path: str) -> tuple[bool, bytes]:
+    """A directory listing (True) or a file's bytes from a home on the host. Links that lead
+    out of the home are refused."""
+    home = home.resolve()
+    target = Path(os.path.realpath(home / PurePosixPath(path).relative_to(HOME)))
+    if target != home and home not in target.parents:
+        raise Refusal(400, "path_outside_home")
+    if target.is_dir():
+        rows: list[str] = []
+        with os.scandir(target) as entries:
+            for entry in sorted(entries, key=lambda e: e.name)[: LIST_LIMIT + 1]:
+                kind = "d" if entry.is_dir(follow_symlinks=False) else "f"
+                rows.append(f"{kind}\t{entry.stat(follow_symlinks=False).st_size}\t{entry.name}")
+        return True, "\n".join(rows).encode()
+    if not target.is_file():
+        raise Refusal(404, "file_not_found")
+    if target.stat().st_size > FILE_LIMIT:
+        raise Refusal(413, "file_too_large")
+    return False, target.read_bytes()
+
+
+def listing_or_file(directory: bool, out: bytes) -> Response:
+    if directory:
+        rows = [line.split("\t", 2) for line in out.decode(errors="replace").splitlines()]
+        entries = [
+            {"name": n, "type": "directory" if k == "d" else "file", "size": int(s)}
+            for k, s, n in rows[:LIST_LIMIT]
+        ]
+        return JSONResponse({"entries": entries, "truncated": len(rows) > LIST_LIMIT})
+    if len(out) > FILE_LIMIT:
+        raise Refusal(413, "file_too_large")
+    return Response(out, media_type="application/octet-stream")
 
 
 def tar_with(name: str, data: bytes) -> bytes:
@@ -437,6 +523,36 @@ def create_app(supervisor: Supervisor) -> FastAPI:
             if len(data) > FILE_LIMIT:
                 raise Refusal(413, "file_too_large")
         return await supervisor.write(name, home_path(path), bytes(data))
+
+    @app.post("/computers/{computer_id}/observe")
+    async def observe(computer_id: str, request: Request) -> dict[str, object]:
+        supervisor.fenced(computer_id, holder_of(request))
+        name = await supervisor.require_running(computer_id)
+        return await supervisor.control(name, ["observe"])
+
+    @app.post("/computers/{computer_id}/actions")
+    async def actions(computer_id: str, body: ActionsBody, request: Request) -> dict[str, object]:
+        supervisor.fenced(computer_id, holder_of(request))
+        name = await supervisor.require_running(computer_id)
+        return await supervisor.control(name, ["act", body.model_dump_json()])
+
+    @app.post("/computers/{computer_id}/browser")
+    async def browser(computer_id: str, body: BrowserBody, request: Request) -> dict[str, object]:
+        supervisor.fenced(computer_id, holder_of(request))
+        name = await supervisor.require_running(computer_id)
+        if body.path is not None:
+            body.path = home_path(body.path)
+        return await supervisor.control(name, ["browser", body.model_dump_json()])
+
+    @app.post("/computers/{computer_id}/cancel-run-work")
+    async def cancel_run_work(computer_id: str, body: CancelBody) -> dict[str, str]:
+        name = await supervisor.require_running(computer_id)
+        await supervisor.cancel_run_work(name, body.run_id)
+        return {"state": "cancelled"}
+
+    @app.get("/homes/{agent_id}/files")
+    async def home_file(agent_id: str, path: str) -> Response:
+        return await supervisor.home_file(agent_id, home_path(path))
 
     @app.post("/computers/{computer_id}/stop")
     async def stop(computer_id: str) -> dict[str, str]:

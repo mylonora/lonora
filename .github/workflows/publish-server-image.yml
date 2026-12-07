@@ -34,3 +34,37 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Agents' computers and their network guards (09 §6), pulled by `lonora` start.
+      - uses: docker/metadata-action@v5
+        id: computer
+        with:
+          images: ghcr.io/mylonora/lonora-computer
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=sha
+      - uses: docker/build-push-action@v6
+        with:
+          context: infra/computer
+          push: true
+          tags: ${{ steps.computer.outputs.tags }}
+          labels: ${{ steps.computer.outputs.labels }}
+          cache-from: type=gha,scope=computer
+          cache-to: type=gha,mode=max,scope=computer
+      - uses: docker/metadata-action@v5
+        id: netguard
+        with:
+          images: ghcr.io/mylonora/lonora-netguard
+          tags: |
+            type=ref,event=branch
+            type=ref,event=tag
+            type=sha
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/computer/netguard.Dockerfile
+          push: true
+          tags: ${{ steps.netguard.outputs.tags }}
+          labels: ${{ steps.netguard.outputs.labels }}
+          cache-from: type=gha,scope=netguard
+          cache-to: type=gha,mode=max,scope=netguard

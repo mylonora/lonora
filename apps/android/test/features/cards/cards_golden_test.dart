@@ -1,7 +1,6 @@
 // Goldens of the conversation's fixed cards (light/dark × ar/en, 393 × 852 dp at DPR 2), as
 // `threadCards` builds them from `ThreadState.side`: pending (trade approval on a simulation
-// account, the real Mandate card), acted (a completed approval and an answered Settle card: the
-// disabled past-state stadium), refused (an Approve tap the server refused: the reason in the
+// account), acted (a completed approval: the disabled past-state stadium), refused (an Approve tap the server refused: the reason in the
 // owner's words and the card read again), and an execution receipt with a peer exchange.
 //
 // Regenerate with: flutter test --update-goldens test/features/cards
@@ -15,7 +14,7 @@ import 'package:lonora/core/models/models.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/cards/cards_actions.dart';
 import 'package:lonora/features/cards/thread_cards.dart';
-import 'package:lonora/features/rich/rich_content_view.dart';
+import 'package:lonora/features/conversation/message_body.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 
@@ -117,12 +116,10 @@ void main() {
     testWidgets('pending $v', (tester) async {
       final store = storeWith({
         SideKeys.approvals: [approval()],
-        SideKeys.ownerActions: [mandateCard()],
         SideKeys.accounts: {accountId: 'simulation'},
       });
       await shoot(tester, store, 'cards_pending_$v', brightness, locale);
-      // The Mandate button applies the other mode; the approval offers Reject / Approve.
-      expect(find.text(ownerActionText(locale).modeFull), findsOneWidget);
+      // The approval offers Reject / Approve.
       expect(find.text(l10n.t('approve')), findsOneWidget);
       expect(find.text(l10n.t('reject')), findsOneWidget);
       expect(find.text(ownerActionText(locale).simulation), findsOneWidget);
@@ -142,9 +139,6 @@ void main() {
               },
             ],
           ),
-        ],
-        SideKeys.ownerActions: [
-          settleCard(status: 'confirmed', result: {'outcome': 'not_executed'}),
         ],
         SideKeys.accounts: {accountId: 'metaapi'},
       });
@@ -243,7 +237,7 @@ void main() {
                   alignment: AlignmentDirectional.centerStart,
                   child: MessageBubble(
                     sender: BubbleSender.agent,
-                    child: RichContentView(
+                    child: MessageBody(
                       threadId: threadId,
                       text: peerMessage.content,
                       message: peerMessage,
@@ -260,8 +254,7 @@ void main() {
     });
   }
 
-  // Large text: the Reject / Approve pair and the fact rows at 1.3× (Arabic, light), and
-  // every other card kind laid out at 1.3× without overflow.
+  // Large text: the Reject / Approve pair and the fact rows at 1.3× (Arabic, light).
   testWidgets('cards at text scale 1.3', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -276,21 +269,6 @@ void main() {
       'ar',
     );
     expect(tester.takeException(), isNull);
-    for (final row in [
-      mandateCard(),
-      settleCard(),
-      secretCard(),
-      settleCard(status: 'expired'),
-    ]) {
-      final store = storeWith({
-        SideKeys.ownerActions: [row],
-      });
-      await tester.pumpWidget(
-        richTestApp(l10n: l10n, store: store, child: timeline(store)),
-      );
-      await settle(tester);
-      expect(tester.takeException(), isNull, reason: '${row['kind']}');
-    }
   });
   // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
   for (final lang in ['he', 'ja', 'de']) {
@@ -298,7 +276,6 @@ void main() {
       await tester.runAsync(() => l10n.useLanguage(lang));
       final store = storeWith({
         SideKeys.approvals: [approval()],
-        SideKeys.ownerActions: [mandateCard()],
         SideKeys.accounts: {accountId: 'simulation'},
       });
       await shoot(
@@ -308,7 +285,6 @@ void main() {
         Brightness.light,
         lang,
       );
-      expect(find.text(ownerActionText(lang).modeFull), findsOneWidget);
       expect(find.text(l10n.t('approve')), findsOneWidget);
     });
   }

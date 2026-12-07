@@ -1,9 +1,19 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from lonora_agent.runs.pause import answer_run, answer_secret, refused_on_hold
 from lonora_agent.runs.service import start_after_commit
+from lonora_agent.runs.thread_reads import (
+    inbox_state,
+    mark_thread_read,
+    mark_thread_unread,
+    retry_thread_run,
+    snooze_thread,
+    stop_thread,
+    thread_snapshot,
+)
 from lonora_auth.identity import OwnerIdentity
+from lonora_bus.v2_events import thread_events
 from lonora_contracts.domain import ThreadCreate, ThreadOptions
 from lonora_contracts.runs import AskAnswer, AskSecretValue
 from lonora_contracts.thread_prefs import (
@@ -12,6 +22,7 @@ from lonora_contracts.thread_prefs import (
     ThreadPrefsUpdate,
     ThreadSettings,
 )
+from lonora_contracts.threads import RunRef, Snooze
 from lonora_core.user_error import LonoraError
 from lonora_db.authority_lock import authority_lock
 from lonora_db.inbox import inbox_projection
@@ -19,6 +30,7 @@ from lonora_db.management_task import ensure_management_task
 from lonora_db.obligations import prepare_delete
 from lonora_db.thread_prefs import (
     clear_history,
+    hidden_floor,
     mark_read,
     read_all,
     set_thread_settings,
@@ -38,6 +50,7 @@ from lonora_security.envelope import RecordCipher
 from lonora_security.secrets import SecretBox
 
 from ..middleware.auth import require_owner, runtime
+from ..protocol import protocol_2
 
 router = APIRouter(prefix="/threads")
 
@@ -49,7 +62,11 @@ async def inbox(
     request: Request, owner: OwnerIdentity = Depends(require_owner)
 ) -> list[dict[str, Any]]:
     async with runtime(request).db.sessions() as session:
-        return await inbox_projection(session, owner.id)
+        items = await inbox_projection(session, owner.id)
+        if protocol_2(request):
+            state = await inbox_state(session, owner.id, [item["thread_id"] for item in items])
+            items = [{**item, **state.get(item["thread_id"], {})} for item in items]
+        return items
 
 
 @router.post("/read-all")
@@ -105,7 +122,24 @@ async def thread(
     request: Request, thread_id: str, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, Any]:
     async with runtime(request).db.sessions() as session:
-        return thread_data(await owned_thread(session, owner.id, thread_id))
+        data = thread_data(thread := await owned_thread(session, owner.id, thread_id))
+        if not protocol_2(request):
+            return data
+        floor = await hidden_floor(session, owner.id, thread.id)
+        return {"thread": data, **await thread_snapshot(session, owner.id, thread.id, floor=floor)}
+
+
+@router.get("/{thread_id}/events")
+async def events(
+    request: Request,
+    thread_id: str,
+    after: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, Any]:
+    async with runtime(request).db.sessions() as session:
+        await owned_thread(session, owner.id, thread_id)
+        return await thread_events(session, owner.id, thread_id, after, limit)
 
 
 @router.delete("/{thread_id}")
@@ -164,6 +198,19 @@ async def answer_ask(
                 answer=body.answer,
                 cipher=cipher,
             )
+        await start_after_commit(session, run_id)
+    return {"run_id": run_id}
+
+
+@router.post("/{thread_id}/retry", status_code=202)
+async def retry(
+    thread_id: str, body: RunRef, request: Request, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, str]:
+    """Retry a failed reply that no tool had touched (03 §7.15)."""
+    async with runtime(request).db.sessions() as session:
+        async with session.begin():
+            await owned_thread(session, owner.id, thread_id)
+            run_id = await retry_thread_run(session, thread_id, body.run_id)
         await start_after_commit(session, run_id)
     return {"run_id": run_id}
 
@@ -227,7 +274,44 @@ async def read(
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
     async with runtime(request).db.sessions() as session, session.begin():
-        return await mark_read(session, owner.id, thread_id, body.seq)
+        marked = await mark_read(session, owner.id, thread_id, body.seq)
+        await mark_thread_read(session, thread_id, owner.id, body.seq)
+        return marked
+
+
+@router.post("/{thread_id}/unread")
+async def unread(
+    request: Request, thread_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, bool]:
+    async with runtime(request).db.sessions() as session, session.begin():
+        await owned_thread(session, owner.id, thread_id)
+        await mark_thread_unread(session, thread_id, owner.id)
+    return {"ok": True}
+
+
+@router.post("/{thread_id}/snooze")
+async def snooze(
+    request: Request,
+    thread_id: str,
+    body: Snooze,
+    owner: OwnerIdentity = Depends(require_owner),
+) -> dict[str, bool]:
+    """Holds completion pushes until ``until`` (null clears it); questions still come."""
+    async with runtime(request).db.sessions() as session, session.begin():
+        await owned_thread(session, owner.id, thread_id)
+        await snooze_thread(session, thread_id, owner.id, body.until)
+    return {"ok": True}
+
+
+@router.post("/{thread_id}/stop")
+async def stop(
+    request: Request, thread_id: str, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    """Stop the agent's work in this chat: every unfinished run and its helpers."""
+    async with runtime(request).db.sessions() as session, session.begin():
+        await owned_thread(session, owner.id, thread_id)
+        stopped = await stop_thread(session, thread_id)
+    return {"ok": True, "run_ids": stopped}
 
 
 @router.patch("/{thread_id}/prefs")

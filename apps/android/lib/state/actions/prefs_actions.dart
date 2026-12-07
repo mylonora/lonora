@@ -111,6 +111,10 @@ class FollowSystemLocaleAction extends AppAction {
 
 /// The stored [NotifyPrefs] (both on when unset). The background check's isolate has no
 /// store and reads them here too.
+/// The app's language as stored on this phone; null while it follows the system.
+String? readStoredLocale(SharedPreferences prefs) =>
+    prefs.getString(_localeKey);
+
 NotifyPrefs readNotifyPrefs(SharedPreferences prefs) => NotifyPrefs(
   inApp: prefs.getBool(_notifyInAppKey) ?? true,
   preview: prefs.getBool(_notifyPreviewKey) ?? true,

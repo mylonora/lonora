@@ -18,6 +18,11 @@ DISCOVERY_TIMEOUT = 20.0
 TOOL_TIMEOUT = 360.0
 RAW_MAX = 16_000_000
 MAX_DISCOVERED_TOOLS = 200
+APP_RESOURCE_TIMEOUT = 10.0
+APP_RESOURCE_MAX = 2_000_000
+APP_MIME_TYPE = "text/html;profile=mcp-app"
+# The MCP Apps extension: servers offer an app's view only to a host that declares it.
+UI_EXTENSION = "io.modelcontextprotocol/ui"
 
 CheckUrl = Callable[[str], Awaitable[str]]
 
@@ -154,7 +159,7 @@ class McpSession:
             "initialize",
             {
                 "protocolVersion": PROTOCOL_VERSION,
-                "capabilities": {},
+                "capabilities": {"extensions": {UI_EXTENSION: {"mimeTypes": [APP_MIME_TYPE]}}},
                 "clientInfo": {"name": "Lonora", "version": "2"},
             },
             DISCOVERY_TIMEOUT,
@@ -221,6 +226,26 @@ class McpSession:
         if not isinstance(result.get("content", []), list):
             raise LonoraError("mcp_response_invalid", 502)
         return result
+
+    async def read_app(self, uri: str) -> tuple[str, dict[str, Any]]:
+        """An MCP app's HTML (10 s, at most 2,000,000 bytes) and the `_meta.ui` it came with."""
+        await self.open()
+        result = await self._call("resources/read", {"uri": uri}, APP_RESOURCE_TIMEOUT)
+        for value in cast(list[Any], result.get("contents") or []):
+            if not isinstance(value, dict):
+                continue
+            item = cast(dict[str, Any], value)
+            body = item.get("text")
+            if not isinstance(body, str) or not str(item.get("mimeType", "")).startswith(
+                "text/html"
+            ):
+                continue
+            if len(body.encode()) > APP_RESOURCE_MAX:
+                raise LonoraError("mcp_app_too_large", 502)
+            meta = item.get("_meta")
+            ui = cast(dict[str, Any], meta).get("ui") if isinstance(meta, dict) else None
+            return body, cast(dict[str, Any], ui) if isinstance(ui, dict) else {}
+        raise LonoraError("mcp_app_missing", 502)
 
     async def close(self) -> None:
         await self.client.aclose()

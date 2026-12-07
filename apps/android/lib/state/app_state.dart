@@ -4,6 +4,8 @@ import '../core/json.dart';
 import '../core/models/models.dart';
 import '../core/realtime/lonora_event.dart';
 import 'reply_stream.dart';
+export 'live_rows.dart';
+import 'live_rows.dart';
 
 enum SessionStatus { unknown, signedOut, signedIn }
 
@@ -188,10 +190,9 @@ class OutgoingMessage {
   String? get replyTo => asString(body['reply_to']);
   List<String> get attachmentIds => asStringList(body['attachment_ids']);
 
-  /// Only plain owner text waits for the network; answers, edits, card submits and voice notes never do.
+  /// Only plain owner text waits for the network; answers, edits and voice notes never do.
   bool get isPlain =>
       body['input_answer'] == null &&
-      body['ui_submit'] == null &&
       body['voice'] == null &&
       body['edited_from'] == null;
 
@@ -247,6 +248,7 @@ class ThreadState {
     this.messages = const [],
     this.runs = const {},
     this.streams = const {},
+    this.liveRows = const {},
     this.toolActivity = const {},
     this.hasOlder = false,
     this.loadingOlder = false,
@@ -263,6 +265,9 @@ class ThreadState {
   final List<Message> messages;
   final Map<String, Run> runs;
   final Map<String, LiveReplyStream> streams;
+
+  /// Protocol 2: the live row of each working run, by run id.
+  final Map<String, LiveRow> liveRows;
 
   /// Latest tool event per run: `{name, call_id, effect, state}`.
   final Map<String, Json> toolActivity;
@@ -289,6 +294,7 @@ class ThreadState {
     List<Message>? messages,
     Map<String, Run>? runs,
     Map<String, LiveReplyStream>? streams,
+    Map<String, LiveRow>? liveRows,
     Map<String, Json>? toolActivity,
     bool? hasOlder,
     bool? loadingOlder,
@@ -303,6 +309,7 @@ class ThreadState {
     messages: messages ?? this.messages,
     runs: runs ?? this.runs,
     streams: streams ?? this.streams,
+    liveRows: liveRows ?? this.liveRows,
     toolActivity: toolActivity ?? this.toolActivity,
     hasOlder: hasOlder ?? this.hasOlder,
     loadingOlder: loadingOlder ?? this.loadingOlder,

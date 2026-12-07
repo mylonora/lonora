@@ -179,7 +179,9 @@ async def main() -> None:
         async with db.sessions() as session:
             record = await load_run(session, check_in)
         request = await assembly.prepare(cast(Claim, SimpleNamespace(run=record)))
-        assert request.tools == [] and FOLLOW_UP not in request.instructions
+        assert [tool.name for tool in request.tools] == [
+            "ask_user"
+        ] and FOLLOW_UP not in request.instructions
         assert request.execute_tool is not None
         refused = cast(
             AgentToolResult,
@@ -257,9 +259,32 @@ async def main() -> None:
             await scalar(fixture, "SELECT agent_id FROM ln_runs WHERE trigger = 'tickets'")
             == builder["id"]
         )
+
+        # The person's board (the Tasks tab): a ticket given to an agent wakes it, the comment
+        # names the person, closing sets the completion time, and refusals are client errors.
+        board = fixture.client
+        answer = await board.post(
+            "/api/board/tickets", json={"title": "Check the hedge", "agent_id": builder["id"]}
+        )
+        assert answer.status_code == 201, answer.text
+        added = answer.json()
+        assert (added["ref"], added["created_by_user_id"]) == ("LON-3", user), added
+        assert await scalar(fixture, wakes) == 2
+        mine = await board.get("/api/board/tickets", params={"agent_id": builder["id"]})
+        assert [row["ref"] for row in mine.json()["tickets"]] == ["LON-3", "LON-1"], mine.text
+        note = await board.post("/api/board/tickets/LON-3/comments", json={"body": "Demo only"})
+        assert note.status_code == 201, note.text
+        author = "SELECT author_user_id FROM ln_ticket_comments WHERE body = 'Demo only'"
+        assert await scalar(fixture, author) == user
+        closed = (await board.patch("/api/board/tickets/lon-3", json={"status": "closed"})).json()
+        assert closed["status"] == "closed" and closed["completed_at"], closed
+        assert (await board.get("/api/board/tickets/LON-99")).status_code == 404
+        assert (await board.patch("/api/board/tickets/LON-3", json={})).status_code == 422
+        stranger = {"title": "Who?", "agent_id": "nobody"}
+        assert (await board.post("/api/board/tickets", json=stranger)).status_code == 422
         print(
             "PASS v2 work: scratchpad limits and context, follow-ups on a person's turn, "
-            "daily check-in guard/backoff/parking/hold, stuck-work overrides, ticket refs and wakes"
+            "daily check-in guard/backoff/parking/hold, stuck-work overrides, ticket refs and wakes, the person's board"
         )
     finally:
         await fixture.client.aclose()

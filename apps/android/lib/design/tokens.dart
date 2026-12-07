@@ -440,9 +440,6 @@ abstract final class LnSize {
   static const EdgeInsets tabBarPadding = EdgeInsets.fromLTRB(9, 4, 9, 4);
   static const double tabItemHeight = 54;
 
-  /// The selection highlight extends this far beyond each side of its tab.
-  static const double tabIndicatorOutset = 6;
-
   /// 54 dp disc plus 4 dp padding.
   static const double actionCircle = 62;
   static const double actionCirclePadding = 4;
@@ -532,7 +529,7 @@ abstract final class LnMotion {
   static const emphasized = Curves.easeOutCubic;
   static const standard = Curves.easeInOutCubic;
 
-  static const tabIndicator = Duration(milliseconds: 180);
+  static const tabIndicator = Duration(milliseconds: 220);
   static const drawer = Duration(milliseconds: 320);
   static const typingLoop = Duration(milliseconds: 1050);
   static const typingStagger = Duration(milliseconds: 83);

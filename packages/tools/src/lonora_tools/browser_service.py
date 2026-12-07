@@ -8,15 +8,17 @@ and JavaScript subresources. Unhandled/background requests cannot use the networ
 import asyncio
 import json
 import os
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import Annotated, Any, cast
 from urllib.parse import urljoin
 
 import httpx
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Path
 from lonora_core.user_error import LonoraError
 from lonora_security.public_http import PublicResponse, public_address, public_get
 from playwright.async_api import (
@@ -34,6 +36,7 @@ from playwright.async_api import (
 from playwright.async_api import (
     TimeoutError as PlaywrightTimeout,
 )
+from pydantic import BaseModel, Field
 
 from .browser import BrowseInput
 
@@ -92,9 +95,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         )
         app.state.browser = browser
         app.state.capacity = asyncio.Semaphore(2)
+        app.state.sessions = {}
         try:
             yield
         finally:
+            for session in sessions().values():
+                with suppress(PlaywrightError):
+                    await session.guarded.close()
             await browser.close()
 
 
@@ -113,52 +120,76 @@ async def close_websocket(route: WebSocketRoute) -> None:
     await route.close()
 
 
-async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
-    await public_address(body.url)
-    context: BrowserContext = await browser.new_context(
-        accept_downloads=False,
-        java_script_enabled=True,
-        service_workers="block",
-        permissions=[],
-        viewport={"width": 1280, "height": 900},
-    )
-    blocked = 0
-    requests = 0
-    transferred = 0
-    request_slots = asyncio.Semaphore(6)
-    route_tasks: set[asyncio.Task[Any]] = set()
-    document_failure: str | None = None
-    page: Page | None = None
-    next_navigation: str | None = None
-    navigation_redirects = 0
+class GuardedPage:
+    """One page whose every request is fetched by the public-address-pinned reader, with
+    the request, byte and redirect budgets of one navigation."""
 
-    async def route_one(route: Route, request: Request) -> None:
-        nonlocal blocked, requests, transferred, document_failure, next_navigation
+    def __init__(self, context: BrowserContext) -> None:
+        self.context = context
+        self.page: Page | None = None
+        self.blocked = 0
+        self.requests = 0
+        self.transferred = 0
+        self.request_slots = asyncio.Semaphore(6)
+        self.route_tasks: set[asyncio.Task[Any]] = set()
+        self.document_failure: str | None = None
+        self.next_navigation: str | None = None
+        self.navigation_redirects = 0
+
+    @classmethod
+    async def open(cls, browser: Browser) -> "GuardedPage":
+        context: BrowserContext = await browser.new_context(
+            accept_downloads=False,
+            java_script_enabled=True,
+            service_workers="block",
+            permissions=[],
+            viewport={"width": 1280, "height": 900},
+        )
+        guarded = cls(context)
+        try:
+            await context.route("**/*", guarded.route_request)
+            await context.route_web_socket("**/*", close_websocket)
+            guarded.page = await context.new_page()
+            guarded.page.set_default_timeout(4000)
+            guarded.page.set_default_navigation_timeout(15000)
+
+            async def close_popup(popup: Any) -> None:
+                if popup != guarded.page:
+                    await popup.close()
+
+            context.on("page", close_popup)
+        except BaseException:
+            await guarded.close()
+            raise
+        return guarded
+
+    async def route_one(self, route: Route, request: Request) -> None:
+        page = self.page
         main_navigation = bool(
             request.is_navigation_request() and page and request.frame == page.main_frame
         )
-        requests += 1
+        self.requests += 1
         if (
-            requests > MAX_REQUESTS
-            or transferred >= MAX_TOTAL_BYTES
+            self.requests > MAX_REQUESTS
+            or self.transferred >= MAX_TOTAL_BYTES
             or request.method not in {"GET", "HEAD"}
             or request.resource_type not in ALLOWED_RESOURCES
         ):
-            blocked += 1
+            self.blocked += 1
             await route.abort("blockedbyclient")
             return
         try:
-            async with request_slots:
+            async with self.request_slots:
                 target = request.url
                 result: PublicResponse | None = None
                 for hop in range(MAX_REDIRECTS + 1):
                     if hop:
-                        requests += 1
-                    if requests > MAX_REQUESTS or transferred >= MAX_TOTAL_BYTES:
+                        self.requests += 1
+                    if self.requests > MAX_REQUESTS or self.transferred >= MAX_TOTAL_BYTES:
                         raise LonoraError("research_source_too_large", 413)
                     result = await public_get(target, request.method)
-                    transferred += len(result.body)
-                    if transferred > MAX_TOTAL_BYTES:
+                    self.transferred += len(result.body)
+                    if self.transferred > MAX_TOTAL_BYTES:
                         raise LonoraError("research_source_too_large", 413)
                     if result.status not in range(300, 400):
                         break
@@ -170,7 +201,7 @@ async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
                     if main_navigation:
                         # Chromium's routing callback is skipped after HTTP redirects.
                         # Abort and navigate explicitly so final URL/origin stay real.
-                        next_navigation = target
+                        self.next_navigation = target
                         await route.abort("blockedbyclient")
                         return
             assert result is not None
@@ -185,12 +216,12 @@ async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
                 raise LonoraError("browser_source_unavailable", 502)
             await route.fulfill(status=result.status, headers=result.headers, body=result.body)
         except (LonoraError, httpx.HTTPError) as error:
-            blocked += 1
+            self.blocked += 1
             if main_navigation:
                 if isinstance(error, LonoraError):
-                    document_failure = error.code
+                    self.document_failure = error.code
                 else:
-                    document_failure = (
+                    self.document_failure = (
                         "browser_timeout"
                         if isinstance(error, httpx.TimeoutException)
                         else "tool_connection_failure"
@@ -198,56 +229,61 @@ async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
             with suppress(PlaywrightError):
                 await route.abort("blockedbyclient")
 
-    async def route_request(route: Route, request: Request) -> None:
+    async def route_request(self, route: Route, request: Request) -> None:
         task = asyncio.current_task()
         if task:
-            route_tasks.add(task)
+            self.route_tasks.add(task)
         try:
-            await route_one(route, request)
+            await self.route_one(route, request)
         except PlaywrightError:
             # Closing a context cancels pending page requests during cleanup.
             pass
         finally:
             if task:
-                route_tasks.discard(task)
+                self.route_tasks.discard(task)
 
+    async def navigate(self, target: str) -> None:
+        assert self.page is not None
+        while True:
+            self.next_navigation = None
+            self.document_failure = None
+            try:
+                await self.page.goto(target, wait_until="domcontentloaded")
+            except PlaywrightError:
+                if self.next_navigation:
+                    self.navigation_redirects += 1
+                    if self.navigation_redirects > MAX_REDIRECTS:
+                        raise LonoraError("browser_source_unavailable", 502) from None
+                    target = self.next_navigation
+                    continue
+                if self.document_failure:
+                    raise LonoraError(self.document_failure, 502) from None
+                raise
+            return
+
+    async def follow(self) -> None:
+        """A navigation a page action started, through the same checks."""
+        if self.next_navigation:
+            await self.navigate(self.next_navigation)
+
+    async def close(self) -> None:
+        pending = list(self.route_tasks)
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        await self.context.close()
+
+
+async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
+    await public_address(body.url)
+    guarded = await GuardedPage.open(browser)
+    page = guarded.page
+    assert page is not None
     try:
-        await context.route("**/*", route_request)
-        await context.route_web_socket("**/*", close_websocket)
-        page = await context.new_page()
-        page.set_default_timeout(4000)
-        page.set_default_navigation_timeout(15000)
-
-        async def close_popup(popup: Any) -> None:
-            if popup != page:
-                await popup.close()
-
-        context.on("page", close_popup)
-
-        async def navigate(target: str) -> None:
-            nonlocal next_navigation, document_failure, navigation_redirects
-            assert page is not None
-            while True:
-                next_navigation = None
-                document_failure = None
-                try:
-                    await page.goto(target, wait_until="domcontentloaded")
-                except PlaywrightError:
-                    if next_navigation:
-                        navigation_redirects += 1
-                        if navigation_redirects > MAX_REDIRECTS:
-                            raise LonoraError("browser_source_unavailable", 502) from None
-                        target = next_navigation
-                        continue
-                    if document_failure:
-                        raise LonoraError(document_failure, 502) from None
-                    raise
-                return
-
-        await navigate(body.url)
+        await guarded.navigate(body.url)
         await page.wait_for_timeout(400)
-        if next_navigation:
-            await navigate(next_navigation)
+        await guarded.follow()
         for action in body.actions:
             await page.evaluate(
                 """() => [...document.querySelectorAll('a[href],button,input,textarea,select,[role="button"]')]
@@ -258,7 +294,7 @@ async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
                 try:
                     await page.locator("css=" + (action.selector or "")).first.click()
                 except PlaywrightError:
-                    if not next_navigation:
+                    if not guarded.next_navigation:
                         raise
             elif action.action == "fill":
                 target = page.locator("css=" + (action.selector or "")).first
@@ -271,10 +307,9 @@ async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
             else:
                 await page.wait_for_timeout(action.milliseconds)
             await page.wait_for_timeout(150)
-            if next_navigation:
-                await navigate(next_navigation)
-        if document_failure:
-            raise LonoraError(document_failure, 502)
+            await guarded.follow()
+        if guarded.document_failure:
+            raise LonoraError(guarded.document_failure, 502)
         # A navigation to a non-HTTP scheme is never an acceptable final source.
         await public_address(page.url)
         snapshot: dict[str, Any] = await page.evaluate(
@@ -296,15 +331,10 @@ async def render(browser: Browser, body: BrowseInput) -> dict[str, Any]:
             "source": page.url,
             "observed_at": datetime.now(UTC).isoformat(),
             **bounded_snapshot(snapshot),
-            "blocked_requests": blocked,
+            "blocked_requests": guarded.blocked,
         }
     finally:
-        pending = list(route_tasks)
-        for task in pending:
-            task.cancel()
-        if pending:
-            await asyncio.gather(*pending, return_exceptions=True)
-        await context.close()
+        await guarded.close()
 
 
 @app.post("/browse")
@@ -325,6 +355,118 @@ async def browse(body: BrowseInput) -> dict[str, Any]:
         raise HTTPException(502, "browser_action_failed") from None
     finally:
         capacity.release()
+
+
+# Page sessions (09 §8.4): one page per run that the agent drives with browser_navigate,
+# browser_snapshot and browser_act. The run's tools evaluate the snapshot and action scripts;
+# every request still goes through the pinned public reader, and nothing persists.
+SESSION_LIMIT = 4
+SESSION_IDLE_SECONDS = 600
+NAVIGATION_SECONDS = 8
+SESSION_ID = r"^[A-Za-z0-9_-]{1,80}$"
+
+
+class NavigateBody(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+
+
+class EvaluateBody(BaseModel):
+    script: str = Field(min_length=1, max_length=20_000)
+    arg: Any = None
+
+
+@dataclass
+class Session:
+    guarded: GuardedPage
+    used: float = field(default_factory=time.monotonic)
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+def sessions() -> dict[str, Session]:
+    return cast(dict[str, Session], app.state.sessions)
+
+
+async def expire_sessions() -> None:
+    now = time.monotonic()
+    for key, session in list(sessions().items()):
+        if now - session.used > SESSION_IDLE_SECONDS and not session.lock.locked():
+            del sessions()[key]
+            await session.guarded.close()
+
+
+async def session_for(session_id: str, *, create: bool) -> Session:
+    await expire_sessions()
+    current = sessions().get(session_id)
+    if current is None:
+        if not create:
+            raise HTTPException(404, "browser_session_missing")
+        if len(sessions()) >= SESSION_LIMIT:
+            raise HTTPException(503, "browser_busy")
+        current = Session(await GuardedPage.open(cast(Browser, app.state.browser)))
+        assert current.guarded.page is not None
+        current.guarded.page.set_default_navigation_timeout(NAVIGATION_SECONDS * 1000)
+        sessions()[session_id] = current
+    current.used = time.monotonic()
+    return current
+
+
+def page_failure(error: Exception) -> HTTPException:
+    if isinstance(error, LonoraError):
+        return HTTPException(error.status, error.code)
+    if isinstance(error, (TimeoutError, PlaywrightTimeout)):
+        return HTTPException(504, "browser_timeout")
+    return HTTPException(502, "browser_action_failed")
+
+
+@app.post("/sessions/{session_id}/navigate")
+async def session_navigate(
+    session_id: Annotated[str, Path(pattern=SESSION_ID)], body: NavigateBody
+) -> dict[str, Any]:
+    await public_address(body.url)
+    session = await session_for(session_id, create=True)
+    async with session.lock:
+        guarded = session.guarded
+        page = guarded.page
+        assert page is not None
+        guarded.requests = guarded.transferred = guarded.navigation_redirects = 0
+        try:
+            async with asyncio.timeout(NAVIGATION_SECONDS + 4):
+                await guarded.navigate(body.url)
+                await page.wait_for_timeout(300)
+                await guarded.follow()
+            await public_address(page.url)
+            return {"url": page.url, "title": (await page.title())[:300]}
+        except (LonoraError, PlaywrightError, TimeoutError) as error:
+            raise page_failure(error) from None
+
+
+@app.post("/sessions/{session_id}/evaluate")
+async def session_evaluate(
+    session_id: Annotated[str, Path(pattern=SESSION_ID)], body: EvaluateBody
+) -> dict[str, Any]:
+    session = await session_for(session_id, create=False)
+    async with session.lock:
+        guarded = session.guarded
+        page = guarded.page
+        assert page is not None
+        try:
+            async with asyncio.timeout(NAVIGATION_SECONDS + 4):
+                value = await page.evaluate(body.script, body.arg)
+                await page.wait_for_timeout(150)
+                await guarded.follow()
+            if guarded.document_failure:
+                raise LonoraError(guarded.document_failure, 502)
+            return {"value": value, "url": page.url}
+        except (LonoraError, PlaywrightError, TimeoutError) as error:
+            raise page_failure(error) from None
+
+
+@app.delete("/sessions/{session_id}")
+async def session_close(session_id: Annotated[str, Path(pattern=SESSION_ID)]) -> dict[str, str]:
+    session = sessions().pop(session_id, None)
+    if session is not None:
+        await session.guarded.close()
+    return {"state": "closed"}
 
 
 def main() -> None:

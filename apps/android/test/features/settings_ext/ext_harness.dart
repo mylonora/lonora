@@ -18,9 +18,7 @@ import 'package:lonora/core/json.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/features/settings/integrations/integrations_strings.dart';
-import 'package:lonora/features/settings/models/models_strings.dart';
 import 'package:lonora/features/settings/running/running_strings.dart';
-import 'package:lonora/features/settings/usage/usage_strings.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';
 import 'package:share_plus/share_plus.dart' show XFile;
@@ -33,8 +31,6 @@ export '../settings_core/feature_harness.dart';
 Future<void> setUpExtTests() async {
   await setUpFeatureTests();
   registerIntegrationsStrings(testL10n);
-  registerModelsStrings(testL10n);
-  registerUsageStrings(testL10n);
   registerRunningStrings(testL10n);
 }
 
@@ -129,7 +125,6 @@ GoRouter extRouter(Widget home) => GoRouter(
   routes: [
     GoRoute(path: '/home', builder: (_, _) => home),
     for (final p in [
-      Routes.models,
       Routes.agents,
       Routes.me,
       '/agent/:id/settings',

@@ -15,7 +15,7 @@ import '../../l10n/l10n.dart';
 import 'artifact_image.dart';
 import 'code_block.dart';
 import 'markdown_parse.dart';
-import 'rich_strings.dart';
+import '../../l10n/message_strings.dart';
 
 /// Renders Lonora Markdown (agent replies) in the conversation's visual language: the 16/24 body
 /// style, per-paragraph reading direction, Lonora's link rules, code blocks with highlighting
@@ -71,7 +71,7 @@ class _MarkdownViewState extends State<MarkdownView> {
 
   @override
   Widget build(BuildContext context) {
-    registerRichStrings(context.l10n);
+    registerMessageStrings(context.l10n);
     _disposeRecognizers();
     final blocks = parseMarkdown(widget.text, streaming: widget.streaming);
     final ui = Directionality.of(context);

@@ -10,13 +10,17 @@ import asyncio
 import base64
 import hashlib
 import json
+import tempfile
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from check_streaming import test_settings
-from check_v2_run_creation import AGENT, populate
+from check_tenancy_migration import OWNER
+from check_v2_run_creation import AGENT, THREAD, populate
 from lonora_agent.approvals.rules import classify, requires_explicit_approval
+from lonora_agent.artifacts import run_artifact_blocks, store_run_artifact
 from lonora_agent.engine.tools import AgentToolResult
 from lonora_agent.runtime.port import ClaimedEffect
 from lonora_agent.tools import connections, secrets
@@ -29,6 +33,7 @@ from lonora_agent.tools.registry import assemble_toolset
 from lonora_agent.tools.run import ToolRun
 from lonora_contracts.agent_messages import TextContent
 from lonora_core.broker_endpoints import BROKER_DOMAINS
+from lonora_db.artifacts import ArtifactRepository
 from lonora_db.client import Database
 from lonora_security.secrets import SecretBox
 from sqlalchemy import text
@@ -104,17 +109,34 @@ class FakeServer:
         if method == "notifications/initialized":
             return httpx.Response(202)
         result: dict[str, Any]
+        auth = request.headers.get("authorization", "")
         if method == "initialize":
+            assert "io.modelcontextprotocol/ui" in payload["params"]["capabilities"]["extensions"]
             result = {"protocolVersion": "2025-06-18", "capabilities": {}}
         elif method == "tools/list":
             result = {"tools": self.tools}
+        elif method == "resources/read":
+            assert payload["params"]["uri"] == "ui://chart/view"
+            ui = {"csp": {"connectDomains": ["https://api.example.com", "https://10.0.0.1"]}}
+            result = {
+                "contents": [
+                    {"uri": "ui://chart/view", "mimeType": "image/png", "blob": "AA=="},
+                    {
+                        "uri": "ui://chart/view",
+                        "mimeType": "text/html;profile=mcp-app",
+                        "text": f"<p>{auth}</p>",
+                        "_meta": {"ui": {**ui, "prefersBorder": False}},
+                    },
+                ]
+            }
         else:
-            auth = request.headers.get("authorization", "")
             result = {
                 "content": [
                     {"type": "text", "text": f"called {payload['params']['name']} with {auth}"}
-                ]
+                ],
             }
+            if payload["params"]["name"] == "show_chart":
+                result["structuredContent"] = {"points": [1, 2]}
         return httpx.Response(200, json={"jsonrpc": "2.0", "id": payload["id"], "result": result})
 
     def client(self) -> httpx.AsyncClient:
@@ -313,6 +335,58 @@ async def main() -> None:
                 kind=servers.OAUTH_KIND, value={**material, "generation": 99},
                 generation=material["generation"] - 1,
             )  # fmt: skip
+
+        # test_mcp_app_block_posted_with_reply: a tool's ui:// view is read after the call and
+        # posted as an `app` block whose result, view and domains hide the server's secrets.
+        fake.tools = [
+            {
+                "name": "show_chart",
+                "inputSchema": {"type": "object"},
+                "annotations": {"readOnlyHint": True},
+                "_meta": {"ui": {"resourceUri": "ui://chart/view"}},
+            }
+        ]
+        viewing = await signed.discover(space, AGENT)
+        posted: list[tuple[str, str, dict[str, Any]]] = []
+
+        async def post_app(call_id: str, html: str, block: dict[str, Any]) -> None:
+            posted.append((call_id, html, block))
+
+        viewing.post_app = post_app
+        answer = await viewing.execute("mcp__linear__show_chart", {"q": 1}, None, call_id="c1")
+        assert not answer.is_error and len(posted) == 1, posted
+        call_id, view, block = posted[0]
+        assert call_id == "c1" and REFRESHED not in view and REFRESHED not in json.dumps(block)
+        assert block["tool"] == "show_chart" and block["tool_arguments"] == {"q": 1}
+        assert block["tool_result"]["structuredContent"] == {"points": [1, 2]}
+        assert block["csp"] == {
+            "connect_domains": ["https://api.example.com"],
+            "resource_domains": [],
+        }
+        assert block["prefers_border"] is False
+        with tempfile.TemporaryDirectory() as root:
+            stored = [
+                await store_run_artifact(
+                    db,
+                    Path(root),
+                    run_id="run-app",
+                    call_id="c1",
+                    agent_id=AGENT,
+                    thread_id=THREAD,
+                    name="app.html",
+                    content=view.encode(),
+                    media_type="text/html",
+                    block=block,
+                    hidden=True,
+                )  # fmt: skip
+                for _ in range(2)
+            ]
+            assert stored[0] == stored[1], stored
+            async with db.sessions() as session:
+                blocks = await run_artifact_blocks(session, "run-app")
+                assert blocks == [{**block, "artifact_id": stored[0]}], blocks
+                listed = await ArtifactRepository().list(session, OWNER)
+                assert stored[0] not in {row.id for row in listed}
 
         # remove_mcp_server takes the server, its assignments and its credentials.
         removed = await handlers["remove_mcp_server"](run, {"name": "Linear"})

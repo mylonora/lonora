@@ -68,7 +68,7 @@ void main() {
     expect(find.bySemanticsLabel('Cancel the selection'), findsOneWidget);
     expect(handles.last, isTrue);
 
-    tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).onSelect(1);
+    tester.widget<FloatingTabBar>(find.byType(FloatingTabBar)).onSelect(2);
     await settle(tester);
     expect(find.byType(MarketScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
