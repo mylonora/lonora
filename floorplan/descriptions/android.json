@@ -1387,6 +1387,10 @@
     "apps/android/lib/features/conversation/chat_find.dart": {
       "name": "Chat find",
       "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place. ChatFindScope and FindMarker mark the hits inside the bubbles."
+    },
+    "apps/android/lib/features/conversation/finished_steps.dart": {
+      "name": "Finished steps",
+      "description": "The folded line above an agent's reply (Done · N steps · time) that opens to the last steps it took, grouped, with failures marked. Reads the reply's 'steps' block."
     }
   }
 }

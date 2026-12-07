@@ -51,6 +51,7 @@ import 'blocks/block_message.dart';
 import 'message_body.dart';
 import 'chat_find.dart';
 import 'conversation_timeline.dart';
+import 'finished_steps.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
 import 'question_card.dart';
@@ -891,8 +892,12 @@ class _ConversationScreenState extends State<ConversationScreen>
     ];
     final items = _timeline(context, t, view, outbox);
     final questions = threadQuestions(t.runs.values, _threadId);
-    bool startsWithBubble(TimelineItem item) =>
+    bool drawsBubble(TimelineItem item) =>
         item is MessageItem && _drawsBubble(context, item.message, questions);
+    // A reply's folded steps sit above its bubble, so it starts a new run of bubbles.
+    bool startsWithBubble(TimelineItem item) =>
+        drawsBubble(item) &&
+        !(item as MessageItem).message.blocks.any((b) => b is StepsBlock);
     final rows = presentTimeline(
       items,
       group: groupId != null,
@@ -902,7 +907,7 @@ class _ConversationScreenState extends State<ConversationScreen>
       startsWithBubble: startsWithBubble,
       // Files and reactions under a bubble keep the next one at the usual distance.
       endsWithBubble: (item) =>
-          startsWithBubble(item) &&
+          drawsBubble(item) &&
           (item as MessageItem).message.attachmentIds.isEmpty &&
           item.message.reactions.isEmpty,
     );
@@ -1392,6 +1397,22 @@ class _ConversationScreenState extends State<ConversationScreen>
           child: Builder(builder: card.builder),
         ),
       };
+      if (item case MessageItem(:final message) when message.fromAgent) {
+        final steps = message.blocks.whereType<StepsBlock>().firstOrNull;
+        if (steps != null) {
+          child = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FinishedSteps(block: steps),
+              ),
+              child,
+            ],
+          );
+        }
+      }
       if (item case MessageItem(:final message)
           when strips[message.id] != null) {
         child = Column(
@@ -1544,7 +1565,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     Map<String, InputRequest> questions,
   ) {
     if (!m.fromOwner && !m.fromAgent) return false;
-    if (hasOwnBlockViews(m)) return m.blocks.firstOrNull is TextBlock;
+    if (hasOwnBlockViews(m)) {
+      return m.blocks.where((b) => b is! StepsBlock).firstOrNull is TextBlock;
+    }
     if ((questions[m.id]?.choices.isNotEmpty ?? false)) return false;
     if (m.fromOwner) {
       return !(m.attachmentIds.isNotEmpty &&

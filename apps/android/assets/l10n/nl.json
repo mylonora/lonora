@@ -2056,7 +2056,32 @@
   "conv_findNone": "Geen resultaten",
   "conv_findOlder": "Ouder resultaat",
   "conv_findNewer": "Nieuwer resultaat",
-  "conv_findClose": "Zoeken sluiten"
+  "conv_findClose": "Zoeken sluiten",
+  "conv_stepsDone": "Klaar",
+  "conv_stepsSeconds": "{0} s",
+  "conv_stepsMinutes": "{0} min",
+  "conv_stepsEarlier": "+{0} eerdere stappen",
+  "conv_stepFailed": "mislukt",
+  "conv_stepWebSearch": "Zoeken op internet",
+  "conv_stepWebFetch": "Pagina lezen",
+  "conv_stepBrowser": "Website bekijken",
+  "conv_stepComputer": "Computer gebruiken",
+  "conv_stepFiles": "Met bestanden werken",
+  "conv_stepShell": "Opdracht uitvoeren",
+  "conv_stepMemory": "Opgeslagen in geheugen",
+  "conv_stepHistory": "Chats doorzoeken",
+  "conv_stepAsk": "Vraag aan jou",
+  "conv_stepQuote": "Prijs ophalen",
+  "conv_stepCandles": "Candles lezen",
+  "conv_stepMarket": "Marktoverzicht",
+  "conv_stepAccount": "Rekening lezen",
+  "conv_stepTrade": "Trade plaatsen",
+  "conv_stepClose": "Posities sluiten",
+  "conv_stepTask": "Taken bijwerken",
+  "conv_stepSchedule": "Inplannen",
+  "conv_stepAgent": "Praten met een agent",
+  "conv_stepSubagent": "Helper uitvoeren",
+  "conv_stepTool": "Een tool"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Deze agent kan analyseren en bewaken, maar niet handelen. Kies een ruimere bevoegdheid om handelen toe te staan.",
@@ -2670,6 +2695,10 @@
   "writeTools": {
    "one": "{count} tool voor niet-financiële schrijfacties",
    "other": "{count} tools voor niet-financiële schrijfacties"
+  },
+  "steps": {
+   "one": "{count} stap",
+   "other": "{count} stappen"
   }
  }
 }

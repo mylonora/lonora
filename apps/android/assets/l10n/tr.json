@@ -2056,7 +2056,32 @@
   "conv_findNone": "Sonuç yok",
   "conv_findOlder": "Daha eski sonuç",
   "conv_findNewer": "Daha yeni sonuç",
-  "conv_findClose": "Aramayı kapat"
+  "conv_findClose": "Aramayı kapat",
+  "conv_stepsDone": "Tamamlandı",
+  "conv_stepsSeconds": "{0} sn",
+  "conv_stepsMinutes": "{0} dk",
+  "conv_stepsEarlier": "+{0} önceki adım",
+  "conv_stepFailed": "başarısız",
+  "conv_stepWebSearch": "Web araması",
+  "conv_stepWebFetch": "Sayfa okunuyor",
+  "conv_stepBrowser": "Site geziliyor",
+  "conv_stepComputer": "Bilgisayar kullanılıyor",
+  "conv_stepFiles": "Dosyalarla çalışılıyor",
+  "conv_stepShell": "Komut çalıştırılıyor",
+  "conv_stepMemory": "Belleğe kaydedildi",
+  "conv_stepHistory": "Sohbetlerde arama",
+  "conv_stepAsk": "Size soru",
+  "conv_stepQuote": "Fiyat alınıyor",
+  "conv_stepCandles": "Mumlar okunuyor",
+  "conv_stepMarket": "Piyasa özeti",
+  "conv_stepAccount": "Hesap okunuyor",
+  "conv_stepTrade": "İşlem açılıyor",
+  "conv_stepClose": "Pozisyonlar kapatılıyor",
+  "conv_stepTask": "Görevler güncelleniyor",
+  "conv_stepSchedule": "Zamanlanıyor",
+  "conv_stepAgent": "Bir ajanla konuşuluyor",
+  "conv_stepSubagent": "Yardımcı çalıştırılıyor",
+  "conv_stepTool": "Bir araç"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",
@@ -2670,6 +2695,10 @@
   "writeTools": {
    "one": "{count} mali olmayan yazma aracı",
    "other": "{count} mali olmayan yazma aracı"
+  },
+  "steps": {
+   "one": "{count} adım",
+   "other": "{count} adım"
   }
  }
 }

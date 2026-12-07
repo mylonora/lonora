@@ -2056,7 +2056,32 @@
   "conv_findNone": "无结果",
   "conv_findOlder": "较早的结果",
   "conv_findNewer": "较新的结果",
-  "conv_findClose": "关闭搜索"
+  "conv_findClose": "关闭搜索",
+  "conv_stepsDone": "完成",
+  "conv_stepsSeconds": "{0} 秒",
+  "conv_stepsMinutes": "{0} 分钟",
+  "conv_stepsEarlier": "+{0} 个更早的步骤",
+  "conv_stepFailed": "失败",
+  "conv_stepWebSearch": "网页搜索",
+  "conv_stepWebFetch": "读取页面",
+  "conv_stepBrowser": "浏览网站",
+  "conv_stepComputer": "使用电脑",
+  "conv_stepFiles": "处理文件",
+  "conv_stepShell": "运行命令",
+  "conv_stepMemory": "已保存到记忆",
+  "conv_stepHistory": "搜索聊天",
+  "conv_stepAsk": "向你提问",
+  "conv_stepQuote": "获取价格",
+  "conv_stepCandles": "读取K线",
+  "conv_stepMarket": "市场概览",
+  "conv_stepAccount": "读取账户",
+  "conv_stepTrade": "下单交易",
+  "conv_stepClose": "平仓",
+  "conv_stepTask": "更新任务",
+  "conv_stepSchedule": "安排计划",
+  "conv_stepAgent": "与智能体对话",
+  "conv_stepSubagent": "运行助手",
+  "conv_stepTool": "工具"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",
@@ -2660,6 +2685,9 @@
   },
   "writeTools": {
    "other": "{count} 个非资金类写入工具"
+  },
+  "steps": {
+   "other": "{count} 个步骤"
   }
  }
 }

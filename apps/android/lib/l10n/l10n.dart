@@ -247,6 +247,7 @@ class L10n {
 
   /// «محادثة واحدة», «محادثتان», «3 محادثات», «11 محادثة».
   String chatsWord(int count) => plurals.chatsWord(lang, count);
+  String stepsWord(int count) => plurals.stepsWord(lang, count);
 
   /// «وكيل واحد», «وكيلان», «3 وكلاء», «11 وكيلًا», «100 وكيل».
   String agentsWord(int count) => plurals.agentsWord(lang, count);

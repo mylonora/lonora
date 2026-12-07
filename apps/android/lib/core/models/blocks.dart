@@ -36,7 +36,8 @@ sealed class MessageBlock {
     'tool_question' ||
     'skill_draft' ||
     'feedback_receipt' => GenericCardBlock(j),
-    'delivery' || 'steps' || 'progress' => HiddenBlock(j),
+    'steps' => StepsBlock(j),
+    'delivery' || 'progress' => HiddenBlock(j),
     _ => UnknownBlock(j),
   };
 
@@ -170,9 +171,21 @@ final class GenericCardBlock extends MessageBlock {
   const GenericCardBlock(super.raw);
 }
 
-/// Never rendered (`delivery`, `steps`, `progress`).
+/// Never rendered in the body (`delivery`, `progress`).
 final class HiddenBlock extends MessageBlock {
   const HiddenBlock(super.raw);
+}
+
+/// The tools a finished reply's run called, drawn folded above the reply, not in its body.
+final class StepsBlock extends MessageBlock {
+  const StepsBlock(super.raw);
+
+  /// Each call in order: its tool's name and `ok` or `failed`.
+  List<({String name, String status})> get steps => [
+    for (final s in asJsonList(raw['steps']))
+      (name: asStr(s['name']), status: asStr(s['status'], 'ok')),
+  ];
+  int get durationMs => asInt(raw['duration_ms']) ?? 0;
 }
 
 /// A kind this build does not know: renders nothing.

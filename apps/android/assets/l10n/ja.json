@@ -2056,7 +2056,32 @@
   "conv_findNone": "結果なし",
   "conv_findOlder": "前の結果",
   "conv_findNewer": "次の結果",
-  "conv_findClose": "検索を閉じる"
+  "conv_findClose": "検索を閉じる",
+  "conv_stepsDone": "完了",
+  "conv_stepsSeconds": "{0}秒",
+  "conv_stepsMinutes": "{0}分",
+  "conv_stepsEarlier": "+{0}件の前のステップ",
+  "conv_stepFailed": "失敗",
+  "conv_stepWebSearch": "ウェブ検索",
+  "conv_stepWebFetch": "ページを読む",
+  "conv_stepBrowser": "サイトを閲覧",
+  "conv_stepComputer": "コンピューターを使用",
+  "conv_stepFiles": "ファイルを操作",
+  "conv_stepShell": "コマンドを実行",
+  "conv_stepMemory": "メモリに保存",
+  "conv_stepHistory": "チャットを検索",
+  "conv_stepAsk": "あなたへの質問",
+  "conv_stepQuote": "価格を取得",
+  "conv_stepCandles": "ローソク足を読む",
+  "conv_stepMarket": "市場の概要",
+  "conv_stepAccount": "口座を読む",
+  "conv_stepTrade": "取引を発注",
+  "conv_stepClose": "ポジションを決済",
+  "conv_stepTask": "タスクを更新",
+  "conv_stepSchedule": "予定を設定",
+  "conv_stepAgent": "エージェントと会話",
+  "conv_stepSubagent": "ヘルパーを実行",
+  "conv_stepTool": "ツール"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",
@@ -2660,6 +2685,9 @@
   },
   "writeTools": {
    "other": "金融以外の書き込みツール{count}件"
+  },
+  "steps": {
+   "other": "{count}ステップ"
   }
  }
 }
