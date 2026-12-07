@@ -30,13 +30,28 @@ when green. If red, find the breaking commit (bisect locally), fix it on the bra
 Never merge red. 9.3 stays skipped; 9.6 and 9.7 wait for cutover.
 
 
+## Design gaps (Ahmed, Dec 7 20:54 UTC: "the three, without 4")
+
+One PR each on `claude/project-thread-9khrqr`, landed with `/tmp/tools/land.py --pr N`
+(waits for build and financial on the head, then merges). Plans, wallet and credit packs are
+dropped for good.
+
+1. TaskStrip: merged, PR #67 (main `9be1d986`). Tickets carry `origin_thread_id` and
+   `origin_run_id` (migration 0221); the strip sits under the reply of the run that added it.
+2. Find marks the matches inside bubbles: PR #68 (commit `d4b2a459`).
+3. Step folding: local commit `3b16b15b` on top of gap 2. The engine prepends a `steps` block
+   (tool names and ok/failed, no arguments, total attempt time) to the final reply; the app
+   folds it above the bubble (`finished_steps.dart`). Includes the 13 languages' texts.
+4. The rest of the tasks UI package: local commit `ea4e8fce` on top of gap 3. §8d: a trade
+   approval's reason is `AgentWords` (other approval details are server-written arguments and
+   stay plain); §14: the Agents row on Profile leads with the personal agent's face
+   (`LnListTile.leading`); §16.6: `face_flight.dart`, the tapped row's face flies into the
+   header (`FaceFlightSlot`). Not applicable in v2: §7 (no agent discussions), §10 and the
+   companion parts of §16 (no GlassCompanion), §15 beyond task details (none of its sheets
+   exist; short sheets stay on showLnSheet).
+
 ## Not started
 
-- Chat design (`docs/design/inputs/Lonora_Chat_Today_12.html`): the rest of the chat parts.
-  Folded finished steps need the engine to write the `steps` block, which it does not yet.
-  Find jumps to a hit and flashes its row; it does not mark the words inside bubbles. The
-  prototype also draws plans, a wallet, a card and credit packs: deleted systems
-  (AGENTS.md), they stay out.
 - The Arabic text sweep to فصحى across Android strings (list every changed string).
 - Removing leftover v1 Android screens; flipping `LONORA_EVENTS_PROTOCOL` to 2.
 - Phase 9: 9.1–9.5 are the cutover on live installations (owner); 9.6/9.7 come after it,
@@ -55,9 +70,8 @@ Never merge red. 9.3 stays skipped; 9.6 and 9.7 wait for cutover.
   kept only for data carry-over can go with 9.7.
 - The change-frame kind `tickets` is a Lonora addition to the v2 realtime protocol.
 - Tasks UI package (`docs/design/inputs/lonora-tasks-ui/`, PATCHES.md): Tasks is a tab and
-  the Attention circle is gone; the profile takes the circle. Skipped: §5 TaskStrip (tickets
-  carry no origin thread), §7, §8d, §10 and the companion parts of §14/§16 (files missing
-  from the package), §14 (no leading slot in LnListTile), §15 (those sheets do not exist).
+  the Attention circle is gone; the profile takes the circle. §5, §8d, §14 and §16.6 are now
+  done (see Design gaps); §7, §10 and the companion parts of §16 stay out.
   The board has no due time, so a new task's due date is dropped on protocol 2.
 - Market desk fixes against the package: the screen is built whole so the links can scroll to
   the desk; the account card's balance line is solid white and its pill darker (ma:C0
