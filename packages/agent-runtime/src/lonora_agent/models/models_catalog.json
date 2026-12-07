@@ -1,0 +1,4313 @@
+{
+ "providers": {
+  "anthropic": [
+   {
+    "context_window": 1000000,
+    "id": "claude-fable-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-fable-5-1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-fable-5-2",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "claude-haiku-4-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "claude-haiku-4-5-20251001",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-haiku-5-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "claude-opus-4-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "claude-opus-4-5-20251101",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-opus-4-6",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-opus-4-7",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-opus-4-8",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-opus-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-opus-5-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "claude-sonnet-4-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "claude-sonnet-4-5-20250929",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-sonnet-4-6",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-sonnet-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "claude-sonnet-5-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   }
+  ],
+  "deepseek": [
+   {
+    "context_window": 1000000,
+    "id": "deepseek-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 384000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "deepseek-v4-pro",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 384000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   }
+  ],
+  "openai": [
+   {
+    "context_window": 400000,
+    "id": "chat-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 8192,
+    "id": "gpt-4",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 8192,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-4-turbo",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 1047576,
+    "id": "gpt-4.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 1047576,
+    "id": "gpt-4.1-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 1047576,
+    "id": "gpt-4.1-nano",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-4o",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-4o-2024-05-13",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-4o-2024-08-06",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-4o-2024-11-20",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-4o-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-5-chat-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5-nano",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5.2",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5.2-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5.3-codex",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 128000,
+    "id": "gpt-5.3-codex-spark",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-5.4",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5.4-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5.4-nano",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 1050000,
+    "id": "gpt-5.4-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-5.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 1050000,
+    "id": "gpt-5.5-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-5.6-cyber",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-5.6-luna",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-5.6-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-5.6-terra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-6-astra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 1050000,
+    "id": "gpt-6-cyber",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-6-luna",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-6-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-6.1-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-6.1-terra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-6.2-astra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 272000,
+    "id": "gpt-6.2-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 1050000,
+    "id": "gpt-daybreak-blue-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 400000,
+    "id": "gpt-daybreak-red-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 200000,
+    "id": "o1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 200000,
+    "id": "o1-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 200000,
+    "id": "o3",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 200000,
+    "id": "o3-mini",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 200000,
+    "id": "o3-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   },
+   {
+    "context_window": 200000,
+    "id": "o4-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-responses"
+   }
+  ],
+  "openrouter": [
+   {
+    "context_window": 131072,
+    "id": "aion-labs/aion-2.0",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "aion-labs/aion-3.0",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "aion-labs/aion-3.0-mini",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "aion-labs/aion-3.5",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "aion-labs/aion-3.5-mini",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "amazon/nova-2-lite-v1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65535,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 300000,
+    "id": "amazon/nova-lite-v1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 5120,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "amazon/nova-micro-v1",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 5120,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "amazon/nova-premier-v1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 300000,
+    "id": "amazon/nova-pro-v1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 5120,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-fable-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-fable-5.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-fable-5.2",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "anthropic/claude-haiku-4.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-haiku-5.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "anthropic/claude-opus-4.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 200000,
+    "id": "anthropic/claude-opus-4.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-opus-4.6",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-opus-4.7",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-opus-4.8",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-opus-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-opus-5.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-sonnet-4.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-sonnet-4.6",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-sonnet-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "anthropic/claude-sonnet-5.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 2000000,
+    "id": "auto",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 30000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1024000,
+    "id": "baidu/ernie-5.5-flash-preview:free",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 921600,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1024000,
+    "id": "baidu/ernie-light-dt-1.0-intl",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "bytedance-seed/seed-2-1-turbo",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "bytedance-seed/seed-2.0-lite",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "bytedance-seed/seed-2.0-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 256000,
+    "id": "cohere/command-a",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 8192,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 192000,
+    "id": "cohere/command-a-plus",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "cohere/command-r-08-2024",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 4000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "cohere/command-r-plus-08-2024",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 4000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "cohere/command-r7b-12-2024",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 4000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "deepseek/deepseek-chat",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "deepseek/deepseek-chat-v3-0324",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 115200,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 163840,
+    "id": "deepseek/deepseek-chat-v3.1",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 147456,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "deepseek/deepseek-r1-0528",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 163840,
+    "id": "deepseek/deepseek-v3.1-terminus",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 147456,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 163840,
+    "id": "deepseek/deepseek-v3.2",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 147456,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 163840,
+    "id": "deepseek/deepseek-v3.2-exp",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 147456,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "deepseek/deepseek-v4-flash",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 393216,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "deepseek/deepseek-v4-flash-0731",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048575,
+    "id": "deepseek/deepseek-v4-flash-vision-exp",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943717,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "deepseek/deepseek-v4-pro",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 393216,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "deepseek/deepseek-v4-pro-0813",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "deepseek/deepseek-v4.1-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "deepseek/deepseek-v4.1-flash-1017",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 393216,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 512000,
+    "id": "dots-studio/dots-3-note-preview:free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 460800,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "elorian/glimpse",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 256000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "fireworks/ember-1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-2.5-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65535,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-2.5-flash-lite",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65535,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-2.5-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-2.5-pro-preview",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3-flash-preview",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 65536,
+    "id": "google/gemini-3-pro-image",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.1-flash-lite",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.1-flash-lite-preview",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.1-pro-preview",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.1-pro-preview-customtools",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.5-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.5-flash-lite",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.6-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.7-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-3.8-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-4-argon",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-4-carbon",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-4-hydrogen",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "google/gemini-4-neon",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 65536,
+    "id": "google/gemini-nano-banana-2.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 58982,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "google/gemma-3-12b-it",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "google/gemma-3-27b-it",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "google/gemma-4-26b-a4b-it",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "google/gemma-4-26b-a4b-it:free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "google/gemma-4-31b-it",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "google/gemma-4-31b-it:free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "ibm-granite/granite-4.2-8b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 117964,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "inclusionai/ling-3.0-flash",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "inclusionai/ling-3.0-flash-vl",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "inclusionai/ling-3.0-tiny",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 250000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "inclusionai/ling-3.1-flash",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 262144,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "inclusionai/ling-3.2-flash:free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 262144,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 261795,
+    "id": "kt/midm-k-3.0-pro",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235615,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "liquid/lfm-2.5-24b-a2b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 8192,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "liquid/lfm-3-1.7b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 8192,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "liquid/lfm-3-1.7b:free",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 8192,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048756,
+    "id": "meituan/longcat-2.0",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 262144,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "meta-llama/llama-3.1-70b-instruct",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 8192,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "meta-llama/llama-3.1-8b-instruct",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "meta-llama/llama-3.3-70b-instruct",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 115200,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 524288,
+    "id": "meta-llama/llama-4-maverick",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 327680,
+    "id": "meta-llama/llama-4-scout",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-ember",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "meta/muse-glimmer-30b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 117964,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-spark-1.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-spark-1.2",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-spark-1.2-contributor",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-spark-1.3",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-spark-1.3-contributor",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-spark-open",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "meta/muse-wonder",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 196608,
+    "id": "minimax/minimax-m2.5",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 176947,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 196608,
+    "id": "minimax/minimax-m2.7",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 176947,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 524288,
+    "id": "minimax/minimax-m3",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 512000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "minimax/minimax-m3.1-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 524288,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 256000,
+    "id": "mistralai/codestral-2508",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 204800,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "mistralai/devstral-2512",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 209715,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "mistralai/ministral-14b-2512",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 209715,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "mistralai/ministral-3b-2512",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 104857,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "mistralai/ministral-8b-2512",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 209715,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "mistralai/mistral-large",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 102400,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "mistralai/mistral-large-2407",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 104857,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "mistralai/mistral-large-2512",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 209715,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "mistralai/mistral-large-4-0",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 262144,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "mistralai/mistral-medium-3",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 104857,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "mistralai/mistral-medium-3-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 209715,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "mistralai/mistral-medium-3.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 104857,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "mistralai/mistral-nemo",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 32768,
+    "id": "mistralai/mistral-saba",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 26214,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "mistralai/mistral-small-2603",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 209715,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "mistralai/mistral-small-3.1-24b-instruct",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 102400,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "mistralai/mistral-small-3.2-24b-instruct",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 65536,
+    "id": "mistralai/mixtral-8x22b-instruct",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 52428,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 32768,
+    "id": "mistralai/voxtral-small-24b-2507",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 26214,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "moonshotai/kimi-k2",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 98304,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "moonshotai/kimi-k2-0905",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 98304,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "moonshotai/kimi-k2-thinking",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 98304,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "moonshotai/kimi-k2.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "moonshotai/kimi-k2.6",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "moonshotai/kimi-k2.7-code",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "moonshotai/kimi-k3",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "moonshotai/kimi-k3.1-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "motif-technologies/motif-3",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "nex-agi/nex-n2.5-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "nex-agi/nex-n2.6",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "nvidia/nemotron-3-nano-30b-a3b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 256000,
+    "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "nvidia/nemotron-3-super-120b-a12b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "nvidia/nemotron-3-ultra-550b-a55b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "nvidia/nemotron-3.5-lightning",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "nvidia/nemotron-3.5-lightning:free",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "nvidia/nemotron-3.5-super-vl",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "nvidia/nemotron-3.5-super-vl:free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 4095,
+    "id": "openai/gpt-3.5-turbo-0613",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 3685,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 16385,
+    "id": "openai/gpt-3.5-turbo-16k",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 8191,
+    "id": "openai/gpt-4",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1047576,
+    "id": "openai/gpt-4.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1047576,
+    "id": "openai/gpt-4.1-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1047576,
+    "id": "openai/gpt-4.1-nano",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 942818,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-4o",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-4o-2024-05-13",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-4o-2024-08-06",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-4o-2024-11-20",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-4o-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-4o-mini-2024-07-18",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5-nano",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.1-codex",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.1-codex-max",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.1-codex-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.2",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-5.2-chat",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.2-codex",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.2-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.3-codex",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.4",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.4-mini",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-5.4-nano",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.4-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.5-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.6-luna",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.6-luna-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.6-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.6-sol-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.6-terra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-5.6-terra-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6-astra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6-astra-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6-luna",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6-luna-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6-sol-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.1-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.1-sol-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.1-terra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.1-terra-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.2-astra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.2-astra-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.2-sol",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "openai/gpt-6.2-sol-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-audio",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "openai/gpt-audio-mini",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "openai/gpt-chat-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "openai/gpt-oss-120b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 117964,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "openai/gpt-oss-20b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 117964,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "openai/gpt-oss-safeguard-20b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 200000,
+    "id": "openai/o3",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 200000,
+    "id": "openai/o3-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 100000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 2000000,
+    "id": "openrouter/auto",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 2000000,
+    "id": "openrouter/auto-beta",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 2000000,
+    "id": "openrouter/auto-code",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 200000,
+    "id": "openrouter/free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "openrouter/fusion",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 30000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 2000000,
+    "id": "openrouter/pareto-code",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 4096,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "particle-ai/particle-1",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "particle-ai/particle-1:free",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 36864,
+    "id": "perceptron/perceptron-mk1.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 8192,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "prism-ml/ternary-bonsai-2-27b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "prism-ml/ternary-bonsai-2-9b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 32768,
+    "id": "qwen/qwen-2.5-72b-instruct",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen-plus",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 40960,
+    "id": "qwen/qwen3-14b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "qwen/qwen3-235b-a22b-2507",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 117964,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 128000,
+    "id": "qwen/qwen3-235b-a22b-thinking-2507",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 40960,
+    "id": "qwen/qwen3-30b-a3b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3-30b-a3b-instruct-2507",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 40960,
+    "id": "qwen/qwen3-32b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3-coder",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3-coder-30b-a3b-instruct",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3-coder-flash",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3-coder-next",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3-next-80b-a3b-instruct",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "qwen/qwen3-vl-235b-a22b-instruct",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3-vl-30b-a3b-instruct",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3-vl-8b-instruct",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.5-122b-a10b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.5-27b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 81920,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.5-35b-a3b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 81920,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.5-397b-a17b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 81920,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.5-9b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.5-flash-02-23",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.5-plus-02-15",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.5-plus-20260420",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.6-27b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 81920,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.6-35b-a3b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.6-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.6-plus",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.7-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.7-max",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.7-plus",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.8-2.4t-a95b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "qwen/qwen3.8-27b",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.8-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.8-max-0902",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.8-max-prime",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen3.8-omni-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "qwen/qwen4-max",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "recursive/flint-v1.0:free",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "reflection/beam-1.0-501b-a23b",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 16384,
+    "id": "rekaai/reka-edge",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 14745,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 256000,
+    "id": "relace/relace-search",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "ricursiveai/ripple-65b-preview",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "sakana/fugu-max",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "sakana/fugu-ultra",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "sakana/fugu-ultra-v2",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "sakana/sakana-namazu",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 256000,
+    "id": "stepfun/step-3.7-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 230400,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "stepfun/step-5-preview",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "tencent/hy3",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "tencent/hy3-preview",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "tencent/hy4",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "tencent/hy4-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "tencent/hy4-preview",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 64000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 524288,
+    "id": "thinkingmachines/inkling",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 471859,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "thinkingmachines/inkling-2-small",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 524288,
+    "id": "thinkingmachines/inkling-small",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 262144,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "typesafe/jev-router",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "unbiased/pareto-26.10",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "unbiased/pareto-26.10-preview",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "unbiased/pareto-26.9",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 524288,
+    "id": "upstage/solar-mini4",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 524288,
+    "id": "upstage/solar-pro4",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 2000000,
+    "id": "x-ai/grok-4.20",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 1800000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "x-ai/grok-4.3",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 900000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 500000,
+    "id": "x-ai/grok-4.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 450000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 500000,
+    "id": "x-ai/grok-4.6",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 450000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 500000,
+    "id": "x-ai/grok-4.7",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 450000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "xiaomi/mimo-v2.5",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 65536,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 262144,
+    "id": "xiaomi/mimo-v2.5-pro",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 235929,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "xiaomi/mimo-v2.6-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "xiaomi/mimo-v2.6-pro",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "xiaomi/mimo-v2.6-pro-ultraspeed",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "z-ai/glm-4.5",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 98304,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "z-ai/glm-4.5-air",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 98304,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 65536,
+    "id": "z-ai/glm-4.5v",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 16384,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 202752,
+    "id": "z-ai/glm-4.6",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "z-ai/glm-4.6v",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 32768,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 202752,
+    "id": "z-ai/glm-4.7",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 131072,
+    "id": "z-ai/glm-4.7-flash",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 117964,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 202752,
+    "id": "z-ai/glm-5",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 202752,
+    "id": "z-ai/glm-5-turbo",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 204800,
+    "id": "z-ai/glm-5.1",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "z-ai/glm-5.2",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "z-ai/glm-5.3",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "z-ai/glm-5.3-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "z-ai/glm-5.3-flashx",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "z-ai/glm-5.3-flashx-legal",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "z-ai/glm-5.3-prime",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 202752,
+    "id": "z-ai/glm-5v-turbo",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "~anthropic/claude-fable-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "~anthropic/claude-haiku-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "~anthropic/claude-opus-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1000000,
+    "id": "~anthropic/claude-sonnet-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "anthropic-messages"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~deepseek/deepseek-flash-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~deepseek/deepseek-pro-latest",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 393216,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~deepseek/deepseek-v4-flash-latest",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~google/gemini-flash-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~google/gemini-pro-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~moonshotai/kimi-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "~openai/gpt-astra-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "~openai/gpt-luna-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 400000,
+    "id": "~openai/gpt-mini-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "~openai/gpt-sol-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1050000,
+    "id": "~openai/gpt-terra-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 128000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~unbiased/pareto-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": false,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 500000,
+    "id": "~x-ai/grok-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 450000,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~z-ai/glm-flash-latest",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1048576,
+    "id": "~z-ai/glm-latest",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 943718,
+    "reasoning": true,
+    "wire": "openai-completions"
+   }
+  ],
+  "zai": [
+   {
+    "context_window": 204800,
+    "id": "glm-4.7",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 200000,
+    "id": "glm-5-turbo",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "glm-5.2",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "glm-5.2-highspeed",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "glm-5.3",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "glm-5.3-flash",
+    "input": [
+     "text",
+     "image"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   },
+   {
+    "context_window": 1000000,
+    "id": "glm-5.3-highspeed",
+    "input": [
+     "text"
+    ],
+    "maximum_output_tokens": 131072,
+    "reasoning": true,
+    "wire": "openai-completions"
+   }
+  ]
+ },
+ "source": "@earendil-works/pi-ai@1.6.0 (the list Rakazo pins); capabilities only, prices removed (07 \u00a74.3)"
+}

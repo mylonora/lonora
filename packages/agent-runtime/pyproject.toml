@@ -13,6 +13,9 @@ dependencies = ["fastapi>=0.115,<1", "opentelemetry-api>=1.44,<1.46", "httpx>=0.
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"lonora_agent.models" = ["*.json"]
+
 [tool.setuptools.data-files]
 "share/lonora/bootstrap" = ["packages/agent-runtime/resources/bootstrap/*.md", "packages/agent-runtime/resources/bootstrap/LICENSE.nanobot"]
 "share/lonora/system" = ["packages/agent-runtime/resources/system/lonora.md", "packages/agent-runtime/resources/system/manifest.json"]

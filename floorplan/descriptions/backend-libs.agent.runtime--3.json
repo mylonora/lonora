@@ -267,6 +267,42 @@
     "packages/agent-runtime/resources/skills/lonora/SKILL.md": {
       "name": "Lonora skill",
       "description": "Built-in product help: agents, chats, approvals, trading accounts, pages, subscription and balance."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/config.py": {
+      "name": "Billing config",
+      "description": "The versioned model and price configuration from Lonora Cloud: its types, the validator shared with the site's schema, and the current and pinned versions."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/billing-config.schema.json": {
+      "name": "Billing config schema",
+      "description": "A copy of the site's JSON schema for the billing config; a test keeps the two identical."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/catalog.py": {
+      "name": "Model descriptors",
+      "description": "Capability descriptors (window, output limit, reasoning, images, cache) for an offering, and the run model built from it."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/models_catalog.json": {
+      "name": "Model catalog",
+      "description": "Copied capability descriptors of known models; no prices are read from it."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/resolution.py": {
+      "name": "Model resolution",
+      "description": "Picks a run's offering (its pin, else its role's offering) and pins the offering and config version on the run."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/errors.py": {
+      "name": "Model errors",
+      "description": "Provider error classes for retry and fallback, and the account errors billing hold, unpriced and not configured."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/pricing.py": {
+      "name": "Model pricing",
+      "description": "Charge rates with the margin, the largest a call could cost, and the charge and provider cost of a call's usage."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/usage.py": {
+      "name": "Usage frames",
+      "description": "Turns a provider's usage frame into token buckets that tell a reported zero from a missing value."
+    },
+    "packages/agent-runtime/src/lonora_agent/models/thinking.py": {
+      "name": "Thinking levels",
+      "description": "The thinking levels and how a requested level is clamped to what the model supports."
     }
   }
 }

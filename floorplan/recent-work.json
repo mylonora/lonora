@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-06T15:09:57Z",
+  "updatedAt": "2026-12-06T15:17:57Z",
   "tasks": [
+    {
+      "title": "Models, prices and resolution (5.6)",
+      "request": "Continue the transformation plan: step 5.6, model configuration, pricing and resolution.",
+      "summary": "Which model a run calls and what it costs now come from the billing config Lonora Cloud sends. The installation checks each version with the same rules as the site, resolves each run's model from its role and pins it, and prices a call's usage with the configured margin.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/models",
+          "change": "added",
+          "note": "Config, descriptors, resolution, errors, pricing, usage and thinking levels."
+        },
+        {
+          "ref": "pyproject.toml",
+          "change": "changed",
+          "note": "Ships the catalog and schema JSON with the package."
+        },
+        {
+          "ref": "tests/test_model_billing_config.py",
+          "change": "added",
+          "note": "Validation, pricing and usage tests."
+        },
+        {
+          "ref": "tests/check_model_resolution.py",
+          "change": "added",
+          "note": "Resolution against Postgres."
+        }
+      ]
+    },
     {
       "title": "Skills catalog and the Lonora skill (5.4)",
       "request": "Plan step 5.4: skills catalog and built-in knowledge skills.",
