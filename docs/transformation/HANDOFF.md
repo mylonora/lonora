@@ -8,7 +8,7 @@ CI is confirmed green before the next step.
 
 ## Where it stands
 
-Merged up to #64 (7.2): main b086ebcc. Open: #65 = every remaining row below as one PR (head c8520548), CI running; it merges when green. If red, bisect and fix on the branch. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
+Merged up to #64 (7.2): main b086ebcc. Open: #65 = every remaining row below as one PR plus the import-boundary fix (a9576e07 on the branch, d5f38c36 on dev); first CI run was red on lint-imports, fixed; CI re-running, merges when green. Each cherry-pick conflicts in `floorplan/recent-work.json`: keep main's file and add
 the step's entry again (`pick.py` does it).
 
 ## Merged into main
