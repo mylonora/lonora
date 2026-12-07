@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora is gepauzeerd: je maandabonnement is afgelopen",
   "bl_holdKept": "Er wordt niets verwijderd.",
   "pf_channelBilling": "Abonnement en saldo",
-  "pf_channelBillingDesc": "Wanneer Lonora pauzeert vanwege saldo of abonnement, en wanneer het verdergaat"
+  "pf_channelBillingDesc": "Wanneer Lonora pauzeert vanwege saldo of abonnement, en wanneer het verdergaat",
+  "vc_missedCall": "Gemiste oproep",
+  "vc_declinedCall": "Geweigerde oproep",
+  "vc_answeredCall": "Beantwoorde oproep",
+  "vc_callAbout": "Oproep: {0}",
+  "vc_approveOnScreen": "Deze goedkeuring geef je niet met je stem. Keur hem goed op het scherm.",
+  "vc_enterCodeOnScreen": "De code zeg je niet hardop. Typ hem op het scherm."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Deze agent kan analyseren en bewaken, maar niet handelen. Kies een ruimere bevoegdheid om handelen toe te staan.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "Dit antwoord kan niet opnieuw worden geprobeerd: het heeft mogelijk al ander werk gestart, zoals een trade. Controleer de chat en je trades voordat je het opnieuw vraagt.",
   "This work cannot be resumed in its current state.": "Dit werk kan in de huidige staat niet worden hervat.",
   "Another call is still active on your account. End it or wait a little, then try again.": "Er is nog een ander gesprek actief op je account. Beëindig het of wacht even en probeer het dan opnieuw.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora is gepauzeerd: je saldo is op of je abonnement is afgelopen. Waardeer op of verleng en probeer het daarna opnieuw."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora is gepauzeerd: je saldo is op of je abonnement is afgelopen. Waardeer op of verleng en probeer het daarna opnieuw.",
+  "Voice calls are not set up on this server.": "Spraakoproepen zijn niet ingesteld op deze server.",
+  "Your speech could not be turned into text. Try again.": "Je spraak kon niet worden omgezet in tekst. Probeer het opnieuw.",
+  "No speech was heard in the recording, so it was not sent.": "In de opname was geen spraak te horen, dus hij is niet verstuurd.",
+  "This call was answered on another device.": "Deze oproep is op een ander apparaat beantwoord.",
+  "This call is no longer ringing.": "Deze oproep gaat niet meer over."
  },
  "plurals": {
   "chats": {

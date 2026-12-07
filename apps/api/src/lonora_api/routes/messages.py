@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from lonora_agent.models.billing.hold import current_billing_hold
 from lonora_agent.runs.service import start_after_commit
 from lonora_agent.runs.thread_reads import legacy_projection, message_page
+from lonora_agent.voice.calls import call_id_of
 from lonora_auth.identity import OwnerIdentity
 from lonora_bus.v2_events import current_v2_cursor
 from lonora_contracts.domain import MessageCreate
@@ -132,7 +133,11 @@ async def send(
             hold = await current_billing_hold(session) if v2 else None
             result = await send_message(session, owner.id, thread_id, body, admit=not v2)
             if v2 and not result["deduplicated"]:
-                started_runs = await admit_v2(session, owner.id, thread_id, result, hold)
+                # A spoken turn keeps its call nonce, so the run knows it is on a call (11 §12.4).
+                spoken = body.client_nonce if call_id_of(body.client_nonce) else None
+                started_runs = await admit_v2(
+                    session, owner.id, thread_id, result, hold, run_nonce=spoken
+                )
             if hold is not None:
                 result["billing_hold"] = hold.reason
         for run_id in started_runs:

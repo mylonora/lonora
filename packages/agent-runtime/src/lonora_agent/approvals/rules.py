@@ -352,6 +352,7 @@ OWN_STATE_RESULT_TOOLS = frozenset(
     {
         "ask_user",
         "attach_file",
+        "call_user",
         "end_call",
         "feedback",
         "generate_secret",

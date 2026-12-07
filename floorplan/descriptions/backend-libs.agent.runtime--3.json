@@ -607,6 +607,26 @@
     "packages/agent-runtime/src/lonora_agent/artifacts.py": {
       "name": "Run artifacts",
       "description": "Files a run posts with its reply: an ln_artifacts row whose id comes from the run and tool call, its file, and the block the reply shows; the executor adds a run's blocks when the run completes."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/__init__.py": {
+      "name": "Voice package",
+      "description": "Speech and agent-started calls for the one engine."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/speech.py": {
+      "name": "Speech",
+      "description": "Turns audio into text and text into audio with the configured voice models, metered to the customer's balance like every other model call."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/calls.py": {
+      "name": "Agent calls",
+      "description": "An agent's request to call the owner: rings the phone, records answered, declined or missed, keeps one answer across devices, and ends the call with a summary line."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/tool_definitions.py": {
+      "name": "Call tools",
+      "description": "The call_user and end_call tools the agent sees."
+    },
+    "packages/agent-runtime/src/lonora_agent/voice/tools.py": {
+      "name": "Call tools at work",
+      "description": "Runs call_user (off unless phone calls are enabled, with a cooldown) and end_call (only on a call)."
     }
   }
 }

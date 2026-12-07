@@ -34,6 +34,7 @@ from lonora_agent.runs.jobs import JobRunner, PeriodicJob, run_periodic
 from lonora_agent.tools.mcp.connector import McpConnector
 from lonora_agent.tools.mcp.oauth import CALLBACK_PATH as MCP_CALLBACK_PATH
 from lonora_agent.tools.mcp.oauth import McpOAuthBroker
+from lonora_agent.voice.calls import CALL_MISSED_JOB, call_missed_job
 from lonora_api.env import Settings, get_settings, refuse_unsafe_billing
 from lonora_bus.signals import PostgresSignals
 from lonora_db.client import Database
@@ -221,6 +222,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
             PAGE_APP_UNUSED_JOB: lambda payload: remove_unused_page_app(db, payload),
             PAGE_REVISE_JOB: PageReviser(db, host.runtime, checker, box),
             PUSH_JOB: push_send,
+            CALL_MISSED_JOB: lambda payload: call_missed_job(db, payload),
         },
         worker_id=gateway.identity,
         periodic=[

@@ -139,6 +139,10 @@
     "apps/api/src/lonora_api/routes/retired.py": {
       "name": "Retired endpoints (v2)",
       "description": "On the v2 server, answers 410 endpoint_retired for the endpoints 11 §10.2 deletes, and an empty list for the shipped app's GET /attention and GET /owner-actions; removed with the shim."
+    },
+    "apps/api/src/lonora_api/routes/voice_calls.py": {
+      "name": "Voice call routes",
+      "description": "Protocol 2 voice: turn a recording into text, speak text aloud (both charged to the balance), and answer, decline, confirm, release or end an agent's call request."
     }
   },
   "routes": {

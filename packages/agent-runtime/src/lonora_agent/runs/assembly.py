@@ -85,6 +85,9 @@ from ..tools.mcp.tools import ADD_MCP_SERVER, REMOVE_MCP_SERVER, mcp_server_hand
 from ..tools.registry import assemble_toolset
 from ..tools.run import ToolRun, tool_error
 from ..tools.web_tools import WEB_FETCH, WEB_SEARCH, web_handlers
+from ..voice.calls import call_id_of
+from ..voice.tool_definitions import CALL_USER, END_CALL
+from ..voice.tools import call_user, end_call, phone_calls_enabled
 from .claim import Claim
 
 Handler = Callable[[ToolRun, ToolArgs], Awaitable[AgentToolResult]]
@@ -461,6 +464,11 @@ class RunAssembly:
                 **mcp_server_handlers(self.secrets),
             },
         )
+        on_call = call_id_of(run.client_nonce) is not None
+        if on_call:
+            tools[END_CALL.name] = (END_CALL, end_call)
+        if phone_calls_enabled() and not check_in and run.trigger != "helper":
+            tools[CALL_USER.name] = (CALL_USER, call_user)
         computer = (
             None
             if self.computers is None or check_in
@@ -578,6 +586,8 @@ class RunAssembly:
                 user_time_zone=time_zone,
                 routine_note=routine.note if routine else None,
                 late_routine_note=routine.late_note if routine else None,
+                voice_call=on_call,
+                end_call_offered=on_call,
             )
         )
         tool_run = ToolRun(

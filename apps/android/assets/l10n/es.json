@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora está en pausa: tu suscripción mensual terminó",
   "bl_holdKept": "No se borra nada.",
   "pf_channelBilling": "Suscripción y saldo",
-  "pf_channelBillingDesc": "Cuando Lonora se pausa por saldo o suscripción, y cuando se reanuda"
+  "pf_channelBillingDesc": "Cuando Lonora se pausa por saldo o suscripción, y cuando se reanuda",
+  "vc_missedCall": "Llamada perdida",
+  "vc_declinedCall": "Llamada rechazada",
+  "vc_answeredCall": "Llamada contestada",
+  "vc_callAbout": "Llamada: {0}",
+  "vc_approveOnScreen": "Esta aprobación no se da por voz. Apruébala en la pantalla.",
+  "vc_enterCodeOnScreen": "El código no se dice en voz alta. Escríbelo en la pantalla."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Este agente puede analizar y vigilar, pero no operar. Elige un permiso más amplio para permitir el trading.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "Esta respuesta no se puede reintentar: puede que ya haya iniciado otro trabajo, como una operación. Revisa el chat y tus operaciones antes de pedirlo de nuevo.",
   "This work cannot be resumed in its current state.": "Este trabajo no se puede reanudar en su estado actual.",
   "Another call is still active on your account. End it or wait a little, then try again.": "Otra llamada sigue activa en tu cuenta. Finalízala o espera un poco, y vuelve a intentarlo.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora está en pausa: tu saldo se agotó o tu suscripción terminó. Recarga o renueva y vuelve a intentarlo."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora está en pausa: tu saldo se agotó o tu suscripción terminó. Recarga o renueva y vuelve a intentarlo.",
+  "Voice calls are not set up on this server.": "Las llamadas de voz no están configuradas en este servidor.",
+  "Your speech could not be turned into text. Try again.": "No se pudo convertir tu voz en texto. Inténtalo de nuevo.",
+  "No speech was heard in the recording, so it was not sent.": "No se oyó voz en la grabación, así que no se envió.",
+  "This call was answered on another device.": "Esta llamada se contestó en otro dispositivo.",
+  "This call is no longer ringing.": "Esta llamada ya no está sonando."
  },
  "plurals": {
   "chats": {

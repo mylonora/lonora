@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora は一時停止中です：月額サブスクリプションが終了しました",
   "bl_holdKept": "何も削除されません。",
   "pf_channelBilling": "サブスクリプションと残高",
-  "pf_channelBillingDesc": "残高やサブスクリプションで Lonora が一時停止したときと再開したとき"
+  "pf_channelBillingDesc": "残高やサブスクリプションで Lonora が一時停止したときと再開したとき",
+  "vc_missedCall": "不在着信",
+  "vc_declinedCall": "拒否した通話",
+  "vc_answeredCall": "応答した通話",
+  "vc_callAbout": "通話: {0}",
+  "vc_approveOnScreen": "この承認は音声ではできません。画面で承認してください。",
+  "vc_enterCodeOnScreen": "コードは声に出しません。画面で入力してください。"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "この返信は再試行できません。取引など、ほかの作業をすでに始めている可能性があります。もう一度頼む前に、チャットと取引を確認してください。",
   "This work cannot be resumed in its current state.": "この作業は、現在の状態では再開できません。",
   "Another call is still active on your account. End it or wait a little, then try again.": "あなたのアカウントで別の通話がまだ続いています。終了するか少し待ってから、もう一度お試しください。",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora は一時停止中です: 残高を使い切ったか、サブスクリプションが終了しました。チャージまたは更新してから、もう一度お試しください。"
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora は一時停止中です: 残高を使い切ったか、サブスクリプションが終了しました。チャージまたは更新してから、もう一度お試しください。",
+  "Voice calls are not set up on this server.": "このサーバーでは音声通話が設定されていません。",
+  "Your speech could not be turned into text. Try again.": "音声をテキストに変換できませんでした。もう一度お試しください。",
+  "No speech was heard in the recording, so it was not sent.": "録音から話し声が聞き取れなかったため、送信されませんでした。",
+  "This call was answered on another device.": "この通話は別のデバイスで応答されました。",
+  "This call is no longer ringing.": "この通話はもう鳴っていません。"
  },
  "plurals": {
   "chats": {

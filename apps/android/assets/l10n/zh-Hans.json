@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora 已暂停：月度订阅已结束",
   "bl_holdKept": "不会删除任何内容。",
   "pf_channelBilling": "订阅与余额",
-  "pf_channelBillingDesc": "Lonora 因余额或订阅暂停以及恢复时"
+  "pf_channelBillingDesc": "Lonora 因余额或订阅暂停以及恢复时",
+  "vc_missedCall": "未接来电",
+  "vc_declinedCall": "已拒绝的通话",
+  "vc_answeredCall": "已接听的通话",
+  "vc_callAbout": "通话：{0}",
+  "vc_approveOnScreen": "此批准不能通过语音给出。请在屏幕上批准。",
+  "vc_enterCodeOnScreen": "代码不要说出来。请在屏幕上输入。"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "无法重试此回复：它可能已经开始了其他工作，例如一笔交易。再次请求前，请先检查对话和你的交易。",
   "This work cannot be resumed in its current state.": "这项工作在当前状态下无法恢复。",
   "Another call is still active on your account. End it or wait a little, then try again.": "你的账户上仍有另一个通话在进行。请结束它或稍等片刻，然后重试。",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora 已暂停：你的余额已用完或订阅已到期。请充值或续订后重试。"
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora 已暂停：你的余额已用完或订阅已到期。请充值或续订后重试。",
+  "Voice calls are not set up on this server.": "此服务器未设置语音通话。",
+  "Your speech could not be turned into text. Try again.": "无法将你的语音转换为文字。请重试。",
+  "No speech was heard in the recording, so it was not sent.": "录音中没有听到说话，因此未发送。",
+  "This call was answered on another device.": "此通话已在另一台设备上接听。",
+  "This call is no longer ringing.": "此通话已不再响铃。"
  },
  "plurals": {
   "chats": {

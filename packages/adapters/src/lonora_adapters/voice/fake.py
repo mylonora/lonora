@@ -12,5 +12,7 @@ class ScriptedSpeech:
     ) -> str:
         return self.transcript
 
-    async def synthesize(self, text: str, model: str, voice: str) -> bytes:
+    async def synthesize(
+        self, text: str, model: str, voice: str = "alloy", *, response_format: str = "wav"
+    ) -> bytes:
         return self.audio

@@ -35,6 +35,7 @@ CHECKS = (
     "check_agent_skills.py",
     "check_model_resolution.py",
     "check_credit_ledger.py",
+    "check_voice_calls.py",
     "check_billing_sync.py",
     "check_billing_hold.py",
     "check_v2_chat.py",

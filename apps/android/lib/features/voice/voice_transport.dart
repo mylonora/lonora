@@ -41,6 +41,8 @@ class VoiceTransportCallbacks {
     required this.onError,
     required this.onActivity,
     required this.onClosed,
+    this.onFragment,
+    this.onScreen,
   });
 
   final void Function() onConnected;
@@ -49,6 +51,12 @@ class VoiceTransportCallbacks {
   final void Function(String code) onError;
   final void Function(VoiceActivity activity) onActivity;
   final void Function() onClosed;
+
+  /// A protocol 2 call's words, as transcript fragments of `input` or `output`.
+  final void Function(String channel, Json fragment)? onFragment;
+
+  /// A protocol 2 turn needs the screen (an approval or a code is answered there).
+  final void Function()? onScreen;
 }
 
 /// One call's media and server session.

@@ -1991,7 +1991,13 @@
   "bl_holdSubscription": "Lonora가 일시 중지됨: 월 구독이 종료되었습니다",
   "bl_holdKept": "아무것도 삭제되지 않습니다.",
   "pf_channelBilling": "구독 및 잔액",
-  "pf_channelBillingDesc": "잔액이나 구독 때문에 Lonora가 일시 중지되거나 다시 시작될 때"
+  "pf_channelBillingDesc": "잔액이나 구독 때문에 Lonora가 일시 중지되거나 다시 시작될 때",
+  "vc_missedCall": "부재중 전화",
+  "vc_declinedCall": "거절한 통화",
+  "vc_answeredCall": "받은 통화",
+  "vc_callAbout": "통화: {0}",
+  "vc_approveOnScreen": "이 승인은 음성으로 할 수 없습니다. 화면에서 승인하세요.",
+  "vc_enterCodeOnScreen": "코드는 소리 내어 말하지 않습니다. 화면에 입력하세요."
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "이 에이전트는 분석과 감시는 할 수 있지만 거래는 할 수 없어요. 거래를 허용하려면 더 넓은 권한을 고르세요.",
@@ -2558,7 +2564,12 @@
   "This reply cannot be retried: it may already have started other work, such as a trade. Check the conversation and your trades before asking again.": "이 답변은 다시 시도할 수 없어요. 이미 거래 같은 다른 작업을 시작했을 수 있어요. 다시 요청하기 전에 대화와 거래 내역을 확인하세요.",
   "This work cannot be resumed in its current state.": "현재 상태에서는 이 작업을 재개할 수 없어요.",
   "Another call is still active on your account. End it or wait a little, then try again.": "계정에서 다른 통화가 아직 진행 중이에요. 그 통화를 끝내거나 잠시 기다린 뒤 다시 시도하세요.",
-  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora가 일시 중지됐어요: 잔고를 다 썼거나 구독이 끝났어요. 충전하거나 갱신한 뒤 다시 시도해 주세요."
+  "Lonora is paused: your balance is used up or your subscription has ended. Top up or renew, then try again.": "Lonora가 일시 중지됐어요: 잔고를 다 썼거나 구독이 끝났어요. 충전하거나 갱신한 뒤 다시 시도해 주세요.",
+  "Voice calls are not set up on this server.": "이 서버에는 음성 통화가 설정되어 있지 않습니다.",
+  "Your speech could not be turned into text. Try again.": "음성을 텍스트로 변환하지 못했습니다. 다시 시도하세요.",
+  "No speech was heard in the recording, so it was not sent.": "녹음에서 말소리가 들리지 않아 보내지 않았습니다.",
+  "This call was answered on another device.": "이 통화는 다른 기기에서 받았습니다.",
+  "This call is no longer ringing.": "이 통화는 더 이상 울리지 않습니다."
  },
  "plurals": {
   "chats": {

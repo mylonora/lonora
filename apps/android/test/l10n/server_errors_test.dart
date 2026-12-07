@@ -21,6 +21,11 @@ const _codes = [
   'run_not_retryable',
   'run_cannot_resume',
   'voice_call_already_active',
+  'voice_not_configured',
+  'voice_transcription_failed',
+  'voice_note_empty',
+  'call_answered_elsewhere',
+  'call_not_ringing',
 ];
 
 final _arabic = RegExp('[؀-ۿ]');

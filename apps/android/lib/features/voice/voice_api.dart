@@ -18,6 +18,7 @@ import 'package:async_redux/async_redux.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:uuid/uuid.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../app/services.dart';
@@ -33,6 +34,7 @@ import '../../state/app_state.dart';
 import '../../state/realtime.dart';
 import '../cards/cards_actions.dart'
     show SideKeys, mergeApproval, mergeSideRows, sideList;
+import 'call_session.dart';
 import 'call_transcript.dart';
 import 'voice_strings.dart';
 import 'voice_transport.dart';
@@ -185,9 +187,12 @@ class VoiceCallController extends ChangeNotifier {
     this.endedLinger = const Duration(milliseconds: 1600),
     this.approvalsEvery = const Duration(seconds: 2),
     this.snapshotEvery = const Duration(seconds: 2),
+    this.turns = eventsProtocol == 2,
   }) : _api = api ?? (() => sl<ApiClient>()),
        _store = store ?? (() => appStore),
-       _transport = transport ?? WebRtcVoiceTransport.new,
+       _transport =
+           transport ??
+           (eventsProtocol == 2 ? _turnSession : WebRtcVoiceTransport.new),
        _microphone = microphone ?? _requestMicrophone,
        _keepAwake = keepAwake ?? _wakelock,
        _showOngoing = showOngoing ?? _ongoingNotification,
@@ -211,6 +216,10 @@ class VoiceCallController extends ChangeNotifier {
 
   /// How often the session's snapshot is read (its transcript and status).
   final Duration snapshotEvery;
+
+  /// Protocol 2: the call is turns of the chat (11 §12.5); its words come from the session,
+  /// and its approvals are the chat's own cards.
+  final bool turns;
 
   VoiceCallState _state = const VoiceCallState();
   VoiceCallState get state => _state;
@@ -275,11 +284,13 @@ class VoiceCallController extends ChangeNotifier {
         generation != _generation ||
         _store().state.session.owner?.id != ownerId;
     try {
-      final status = asJson(await _api().get('/voice/status'));
-      if (stale()) return;
-      if (status['transport_configured'] != true) {
-        _fail('voice_transport_unconfigured');
-        return;
+      if (!turns) {
+        final status = asJson(await _api().get('/voice/status'));
+        if (stale()) return;
+        if (status['transport_configured'] != true) {
+          _fail('voice_transport_unconfigured');
+          return;
+        }
       }
       final mic = await _microphone();
       if (stale()) return;
@@ -329,12 +340,22 @@ class VoiceCallController extends ChangeNotifier {
             _released();
             if (_state.active) _finish();
           },
+          onFragment: (channel, fragment) {
+            if (_join == join && _transcript.add(channel, fragment)) {
+              _showTranscript();
+            }
+          },
+          onScreen: () {
+            if (_join == join) minimize();
+          },
         ),
         _api(),
       );
       _join = join;
-      _startApprovals(threadId);
-      _startTranscript(join);
+      if (!turns) {
+        _startApprovals(threadId);
+        _startTranscript(join);
+      }
       await join.connect(
         agentId: agentId,
         threadId: threadId,
@@ -629,6 +650,16 @@ class VoiceCallController extends ChangeNotifier {
   /// The owner event feed (lib/state/realtime.dart), once main() made it.
   static Stream<LonoraEvent> _feed() => realtime.events;
 
+  static VoiceTransport _turnSession(
+    VoiceTransportCallbacks callbacks,
+    ApiClient api,
+  ) => CallSession(
+    callbacks,
+    api,
+    state: () => appStore.state,
+    events: _feed,
+  );
+
   static Future<void> _wakelock(bool on) async {
     try {
       await (on ? WakelockPlus.enable() : WakelockPlus.disable());
@@ -685,6 +716,40 @@ abstract final class VoiceCalls {
     threadId: threadId,
     incomingCallId: incomingCallId,
   );
+
+  /// Answers an agent's `call_request` (protocol 2, 11 §12.4): this phone takes the call with
+  /// its own key, starts it (the agent's opening is spoken first), then confirms it; a call
+  /// that could not start rings on for another device.
+  static Future<void> answerRequest({
+    required String callId,
+    required String agentId,
+    required String threadId,
+    ApiClient? api,
+  }) async {
+    final client = api ?? sl<ApiClient>();
+    final key = const Uuid().v4();
+    final path = '/calls/${Uri.encodeComponent(callId)}';
+    await client.post('$path/answer', {'answer_key': key});
+    await controller.start(
+      agentId: agentId,
+      threadId: threadId,
+      incomingCallId: callId,
+    );
+    final started = controller.state.active;
+    try {
+      await client.post(started ? '$path/confirm' : '$path/release', {
+        'answer_key': key,
+      });
+    } on ApiError {
+      // The call's own state says what happened; nothing more to show here.
+    }
+  }
+
+  /// «رفض» on an agent's `call_request`.
+  static Future<void> declineRequest(String callId, {ApiClient? api}) =>
+      (api ?? sl<ApiClient>()).post(
+        '/calls/${Uri.encodeComponent(callId)}/decline',
+      );
 
   /// Hangs up whatever runs (sign-out, app closed, the notification's «End call»).
   static Future<void> end({bool finalize = true}) =>
