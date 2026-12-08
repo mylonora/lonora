@@ -2,6 +2,63 @@
   "updatedAt": "2026-12-08T12:00:00Z",
   "tasks": [
     {
+      "title": "Android: protocol 2 only, v1 client paths removed",
+      "request": "Make the Android app speak protocol 2 only, delete the v1 client paths, and render the settle ask.",
+      "summary": "The app checks the server version, draws receipts and settle asks as blocks, and no longer carries the v1 reply stream, question card, trade approval cards, background check, WebRTC call transport or Mandate section.",
+      "items": [
+        {
+          "ref": "apps/android/lib/platform/updates/server_gate.dart",
+          "change": "added",
+          "note": "Reads GET /version: below protocol 2 shows \"updating\"; a newer minimum client opens the update flow."
+        },
+        {
+          "ref": "apps/android/lib/core/realtime/event_stream.dart",
+          "change": "changed",
+          "note": "Protocol 2 only; the LONORA_EVENTS_PROTOCOL switch and every v1 path are gone."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/ask_card.dart",
+          "change": "changed",
+          "note": "A settle ask answers without a run, shows the operation summary and stays open on \"unknown\"."
+        },
+        {
+          "ref": "apps/android/lib/features/cards/execution_receipt_card.dart",
+          "change": "changed",
+          "note": "Draws the trade_receipt block."
+        },
+        {
+          "ref": "apps/android/lib/features/cards/thread_cards.dart",
+          "change": "deleted",
+          "note": "No side reads: approvals are ask blocks, receipts are blocks."
+        },
+        {
+          "ref": "apps/android/lib/state/reply_stream.dart",
+          "change": "deleted",
+          "note": "Live replies are live rows."
+        },
+        {
+          "ref": "apps/android/lib/platform/background",
+          "change": "deleted",
+          "note": "Push replaces the background check."
+        },
+        {
+          "ref": "apps/android/lib/features/voice/voice_transport.dart",
+          "change": "deleted",
+          "note": "Calls are turn-based; flutter_webrtc and workmanager are out of the build."
+        },
+        {
+          "ref": "apps/android/lib/features/voice/incoming_call.dart",
+          "change": "deleted",
+          "note": "A call request is a thread card and a push."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/settings/mandate_section.dart",
+          "change": "deleted",
+          "note": "No Mandate."
+        }
+      ]
+    },
+    {
       "title": "V2 system asks and trade receipts",
       "request": "Settle ask, trade_order on approval asks, receipt message, v2 Gateway step set.",
       "summary": "Under v2 an uncertain agent operation raises one Settle ask, the owner's answer attests it, a confirmed operation posts its receipt message, and only the kept steps run.",

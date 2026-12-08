@@ -26,27 +26,18 @@ const _agents = {
 
 final _tasks = [
   {
-    'id': 't1',
+    'ref': 't1',
     'agent_id': 'a1',
     'title': 'Watch gold before the Fed',
-    'status': 'running',
+    'status': 'doing',
     'version': 2,
-    'steps': [
-      {'id': 's1', 'title': 'Read the calendar', 'state': 'completed'},
-      {
-        'id': 's2',
-        'title': 'Check the price every 5 minutes',
-        'state': 'running',
-      },
-    ],
   },
   {
-    'id': 't2',
+    'ref': 't2',
     'agent_id': 'a2',
     'title': 'Summarize this week\'s trades',
-    'status': 'waiting',
+    'status': 'review',
     'version': 1,
-    'waiting_reason': 'Which account should I use?',
   },
 ];
 
@@ -58,7 +49,11 @@ void main() {
   });
   setUp(() async {
     await sl.reset();
-    sl.registerSingleton<ApiClient>(FakeApi({'GET /tasks': (_) => _tasks}));
+    sl.registerSingleton<ApiClient>(
+      FakeApi({
+        'GET /board/tickets': (_) => {'tickets': _tasks},
+      }),
+    );
     TasksCache.instance.value = const [];
   });
 

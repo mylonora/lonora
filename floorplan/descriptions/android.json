@@ -98,7 +98,7 @@
     },
     "apps/android/lib/core/realtime/event_stream.dart": {
       "name": "Event stream",
-      "description": "The owner's live event feed over `wss://<server>/api/ws/events`, protocol 1 by default and protocol 2 (event and change frames) behind `LONORA_EVENTS_PROTOCOL`."
+      "description": "The owner's live event feed over `wss://<server>/api/ws/events`, protocol 2 only (ready, event and change frames)."
     },
     "apps/android/lib/core/realtime/lonora_event.dart": {
       "name": "Lonora event",
@@ -304,10 +304,6 @@
       "name": "Delivery section",
       "description": "One agent's delivery rules."
     },
-    "apps/android/lib/features/agents/settings/mandate_section.dart": {
-      "name": "Mandate section",
-      "description": "The agent's trading Mandate (Full / Ask), exactly as the Expo settings row and the Web chip menu change it."
-    },
     "apps/android/lib/features/agents/settings/market_section.dart": {
       "name": "Market section",
       "description": "The agent's market scope."
@@ -315,14 +311,6 @@
     "apps/android/lib/features/agents/settings/model_section.dart": {
       "name": "Model section",
       "description": "One agent's model."
-    },
-    "apps/android/lib/features/attention/attention_actions.dart": {
-      "name": "Attention actions",
-      "description": "«يحتاج انتباهك» reads and the seen mark."
-    },
-    "apps/android/lib/features/attention/attention_strings.dart": {
-      "name": "Attention strings",
-      "description": "Android-only labels of «يحتاج انتباهك»."
     },
     "apps/android/lib/features/auth/auth_strings.dart": {
       "name": "Auth strings",
@@ -354,31 +342,11 @@
     },
     "apps/android/lib/features/cards/card_parts.dart": {
       "name": "Card parts",
-      "description": "Shared pieces of the conversation's fixed cards, composed from the Lonora kit."
-    },
-    "apps/android/lib/features/cards/cards_actions.dart": {
-      "name": "Cards actions",
-      "description": "Server reads and owner taps of the conversation's fixed cards."
-    },
-    "apps/android/lib/features/cards/cards_strings.dart": {
-      "name": "Cards strings",
-      "description": "Part of the Android app's features/cards code."
+      "description": "Shared pieces of the receipt and ask cards (kicker, fact rows, evidence line), composed from the Lonora kit."
     },
     "apps/android/lib/features/cards/execution_receipt_card.dart": {
       "name": "Execution receipt card",
-      "description": "The Execution Receipt, laid out like the kit's ScheduleCard."
-    },
-    "apps/android/lib/features/cards/peer_card.dart": {
-      "name": "Peer card",
-      "description": "A persisted exchange between two agents."
-    },
-    "apps/android/lib/features/cards/thread_cards.dart": {
-      "name": "Thread cards",
-      "description": "A fixed card placed in the conversation timeline (owner action, trade approval, execution receipt...)."
-    },
-    "apps/android/lib/features/cards/trade_approval_card.dart": {
-      "name": "Trade approval card",
-      "description": "The trade approval card laid out as an approval card."
+      "description": "The Execution Receipt of a `trade_receipt` block, laid out like the kit's ScheduleCard."
     },
     "apps/android/lib/features/charts/chart_bridge.dart": {
       "name": "Chart bridge",
@@ -515,10 +483,6 @@
     "apps/android/lib/features/conversation/message_widgets.dart": {
       "name": "Message widgets",
       "description": "Transcript rows built from the design kit."
-    },
-    "apps/android/lib/features/conversation/question_card.dart": {
-      "name": "Question card",
-      "description": "The agent's question (`Run.input_requests[]`), drawn in place of the message that holds it, as apps/mobile/components/conversation-question.tsx."
     },
     "apps/android/lib/features/conversation/run_rows.dart": {
       "name": "Run rows",
@@ -872,13 +836,9 @@
       "name": "Call transcript",
       "description": "The call's live transcript, built as Lonora's Web client builds it."
     },
-    "apps/android/lib/features/voice/incoming_call.dart": {
-      "name": "Incoming call",
-      "description": "An agent ringing the owner."
-    },
     "apps/android/lib/features/voice/voice_api.dart": {
       "name": "Voice api",
-      "description": "Voice calls with an agent (GPT-Live over WebRTC, `POST /voice/sessions`), as Lonora's Expo client runs them."
+      "description": "Voice calls with an agent: the turn-based call session, its overlay state and the call requests an agent raises."
     },
     "apps/android/lib/features/voice/voice_note_button.dart": {
       "name": "Voice note button",
@@ -891,10 +851,6 @@
     "apps/android/lib/features/voice/voice_strings.dart": {
       "name": "Voice strings",
       "description": "Android-only labels of voice calls and voice notes."
-    },
-    "apps/android/lib/features/voice/voice_transport.dart": {
-      "name": "Voice transport",
-      "description": "GPT-Live over WebRTC, exactly as Lonora's Expo client joins a call."
     },
     "apps/android/lib/l10n/attention.dart": {
       "name": "Attention",
@@ -1000,18 +956,6 @@
       "name": "Main",
       "description": "Part of the Android app's lib code."
     },
-    "apps/android/lib/platform/background/background_sync.dart": {
-      "name": "Background sync",
-      "description": "The background check."
-    },
-    "apps/android/lib/platform/background/poll_logic.dart": {
-      "name": "Poll logic",
-      "description": "The background check's decisions, pure (unit-tested)."
-    },
-    "apps/android/lib/platform/background/poll_store.dart": {
-      "name": "Poll store",
-      "description": "Where the background check keeps its cursor."
-    },
     "apps/android/lib/platform/google_identity.dart": {
       "name": "Google sign-in",
       "description": "Asks Android for a Google sign-in for Lonora Cloud, on phones with Google services."
@@ -1103,10 +1047,6 @@
     "apps/android/lib/state/realtime.dart": {
       "name": "Realtime",
       "description": "Part of the Android app's state code."
-    },
-    "apps/android/lib/state/reply_stream.dart": {
-      "name": "Reply stream",
-      "description": "Port of packages/core/src/reply-stream.ts (accumulateStream / seedStream)."
     },
     "apps/android/lib/features/settings/integrations/telegram_account_page.dart": {
       "name": "Telegram account page",
@@ -1395,6 +1335,10 @@
     "apps/android/lib/features/chats/face_flight.dart": {
       "name": "Face flight",
       "description": "A chat row's face flies on a short arc into the conversation header's avatar (FaceFlightSlot) when the row is tapped in the drawer or the full list, then fades."
+    },
+    "apps/android/lib/platform/updates/server_gate.dart": {
+      "name": "Server gate",
+      "description": "Reads `GET /version`: a server below protocol 2 shows \"updating\" with Retry (asked again on foreground); a minimum client version above this build opens the update flow."
     }
   }
 }

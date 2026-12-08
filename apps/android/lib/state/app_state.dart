@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/json.dart';
 import '../core/models/models.dart';
 import '../core/realtime/lonora_event.dart';
-import 'reply_stream.dart';
 export 'live_rows.dart';
 import 'live_rows.dart';
 
@@ -239,7 +238,7 @@ class OutgoingMessage {
 }
 
 /// One conversation as the client knows it: canonical server messages (ascending seq), the
-/// thread's runs, live reply previews, tool activity, and side reads used by cards.
+/// thread's runs, live reply previews, and side reads used by cards.
 @immutable
 class ThreadState {
   const ThreadState({
@@ -247,9 +246,7 @@ class ThreadState {
     this.thread,
     this.messages = const [],
     this.runs = const {},
-    this.streams = const {},
     this.liveRows = const {},
-    this.toolActivity = const {},
     this.hasOlder = false,
     this.loadingOlder = false,
     this.loaded = false,
@@ -264,13 +261,9 @@ class ThreadState {
   final Thread? thread;
   final List<Message> messages;
   final Map<String, Run> runs;
-  final Map<String, LiveReplyStream> streams;
 
-  /// Protocol 2: the live row of each working run, by run id.
+  /// The live row of each working run, by run id.
   final Map<String, LiveRow> liveRows;
-
-  /// Latest tool event per run: `{name, call_id, effect, state}`.
-  final Map<String, Json> toolActivity;
   final bool hasOlder;
   final bool loadingOlder;
   final bool loaded;
@@ -279,8 +272,8 @@ class ThreadState {
   /// When opened `around` a seq (search/push landing), the seq to centre and flash.
   final int? focusSeq;
 
-  /// Side reads keyed by name (`owner_actions`, `approvals`, `receipts`, `peer_messages`,
-  /// `artifacts`, `collaboration`): raw server lists owned by the conversation feature.
+  /// Side reads keyed by name (`artifacts`, `collaboration`): raw server lists owned by the
+  /// conversation feature.
   final Map<String, Object?> side;
   final String? error;
 
@@ -293,9 +286,7 @@ class ThreadState {
     Object? thread = _k,
     List<Message>? messages,
     Map<String, Run>? runs,
-    Map<String, LiveReplyStream>? streams,
     Map<String, LiveRow>? liveRows,
-    Map<String, Json>? toolActivity,
     bool? hasOlder,
     bool? loadingOlder,
     bool? loaded,
@@ -308,9 +299,7 @@ class ThreadState {
     thread: identical(thread, _k) ? this.thread : thread as Thread?,
     messages: messages ?? this.messages,
     runs: runs ?? this.runs,
-    streams: streams ?? this.streams,
     liveRows: liveRows ?? this.liveRows,
-    toolActivity: toolActivity ?? this.toolActivity,
     hasOlder: hasOlder ?? this.hasOlder,
     loadingOlder: loadingOlder ?? this.loadingOlder,
     loaded: loaded ?? this.loaded,

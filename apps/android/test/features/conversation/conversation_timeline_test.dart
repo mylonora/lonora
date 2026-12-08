@@ -1,9 +1,7 @@
-// The transcript model: ordering of messages, unsent messages, live previews, run rows and
-// cards; the preview/commit hand-over; rhythm and separators; questions; retry rules.
-import 'package:flutter/widgets.dart';
+// The transcript model: ordering of messages, unsent messages, live rows, run rows; the
+// preview/commit hand-over; rhythm and separators; retry rules.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/models/models.dart';
-import 'package:lonora/features/cards/thread_cards.dart';
 import 'package:lonora/features/conversation/conversation_timeline.dart';
 import 'package:lonora/state/app_state.dart';
 
@@ -12,12 +10,12 @@ import 'conversation_harness.dart';
 ThreadState thread({
   List<Message> messages = const [],
   Map<String, Run> runs = const {},
-  Map<String, dynamic> streams = const {},
+  Map<String, LiveRow> liveRows = const {},
 }) => ThreadState(
   threadId: threadId,
   messages: messages,
   runs: runs,
-  streams: streams.cast(),
+  liveRows: liveRows,
   loaded: true,
 );
 
@@ -109,25 +107,23 @@ void main() {
       expect(preview.visible, isFalse);
     });
 
-    test('the live stream is drawn until its message is committed', () {
-      final live = liveStream('r1', 'Partial answer', inputSeq: 3);
+    test('the live row is drawn until its message is committed', () {
+      const live = LiveRow(runId: 'r1', text: 'Partial answer');
       var items = buildTimeline(
         thread: thread(
           messages: [m1, m2, m3],
           runs: {'r1': run('r1', 'running', inputSeq: 3)},
-          streams: {'r1': live},
+          liveRows: {'r1': live},
         ),
       );
       expect(keys(items).last, 'p:r1');
       expect((items.last as PreviewItem).visible, isTrue);
 
-      final committed = live.copyWith(phase: 'committed', messageId: 'm4');
       final m4 = message('m4', 4, 'assistant', 'Full answer', at(5));
       items = buildTimeline(
         thread: thread(
           messages: [m1, m2, m3, m4],
           runs: {'r1': run('r1', 'completed', inputSeq: 3)},
-          streams: {'r1': committed},
         ),
       );
       expect(keys(items), ['m:m1', 'm:m2', 'm:m3', 'm:m4']);
@@ -153,49 +149,6 @@ void main() {
         thread: thread(messages: [m1, m2, m3], runs: {'r2': background}),
       );
       expect(keys(items), isNot(contains('r:r2')));
-    });
-
-    test('cards follow their anchor message, or their time', () {
-      Widget empty(BuildContext _) => const SizedBox();
-      final items = buildTimeline(
-        thread: thread(messages: [m1, m2, m3]),
-        cards: [
-          TimelineCard(key: 'a', at: at(0), seq: 1, builder: empty),
-          TimelineCard(key: 'b', at: at(2), builder: empty),
-          TimelineCard(key: 'c', at: at(30), builder: empty),
-        ],
-      );
-      expect(keys(items), ['m:m1', 'c:a', 'c:b', 'm:m2', 'm:m3', 'c:c']);
-    });
-
-    test('cards on one seq keep the order of the cards list', () {
-      Widget empty(BuildContext _) => const SizedBox();
-      // A replaced owner action before its replacement, although its id sorts after it.
-      final items = buildTimeline(
-        thread: thread(messages: [m1, m2]),
-        cards: [
-          TimelineCard(
-            key: 'owner_action:z-old',
-            at: at(1),
-            seq: 1,
-            builder: empty,
-          ),
-          TimelineCard(
-            key: 'owner_action:a-new',
-            at: at(2),
-            seq: 1,
-            builder: empty,
-          ),
-          TimelineCard(key: 'receipt:b', at: at(3), seq: 1, builder: empty),
-        ],
-      );
-      expect(keys(items), [
-        'm:m1',
-        'c:owner_action:z-old',
-        'c:owner_action:a-new',
-        'c:receipt:b',
-        'm:m2',
-      ]);
     });
   });
 
@@ -350,38 +303,6 @@ void main() {
       expect(bannerRun([quiet, quota, routine], const {})?.id, 'bq');
       expect(bannerRun([run('w', 'running')], const {}), isNull);
     });
-  });
-
-  test('threadQuestions keys questions by their message', () {
-    final r = run(
-      'r1',
-      'waiting_input',
-      inputRequests: [
-        {
-          'id': 'q1',
-          'run_id': 'r1',
-          'message_id': 'm2',
-          'thread_id': threadId,
-          'question': 'Which?',
-          'choices': [
-            {'id': 'a', 'label': 'A'},
-          ],
-          'status': 'pending',
-        },
-        {
-          'id': 'q2',
-          'run_id': 'r1',
-          'message_id': 'mx',
-          'thread_id': 'other-thread',
-          'question': 'Elsewhere',
-          'choices': const [],
-          'status': 'pending',
-        },
-      ],
-    );
-    final questions = threadQuestions([r], threadId);
-    expect(questions.keys, ['m2']);
-    expect(questions['m2']!.choices.single.label, 'A');
   });
 
   group('retryableFailure', () {

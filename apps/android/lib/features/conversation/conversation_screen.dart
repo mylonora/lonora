@@ -1,8 +1,8 @@
 // The conversation (Lonora apps/mobile/app/thread.tsx): header with the avatar + name capsule (and
 // a trading agent's safety pill while an operation's broker result is unconfirmed, then an
 // agent's status line), the transcript (newest at the bottom, older pages on scroll up,
-// `around` landing with a flash), live reply previews from the fenced stream, run rows,
-// questions, cards of the cards feature, the outbox, the run banner and the composer above the
+// `around` landing with a flash), live reply previews from the run's live row, run rows,
+// ask and receipt blocks, the outbox, the run banner and the composer above the
 // floating tab bar (on the keyboard while it is open).
 import '../billing/hold_banner.dart';
 
@@ -31,8 +31,6 @@ import '../../state/actions/base.dart';
 import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
-import '../../state/reply_stream.dart';
-import '../cards/thread_cards.dart';
 import '../../core/models/message_parts.dart' show callPartOf;
 import '../settings/integrations/integrations_data.dart'
     show legacyProviderAccount;
@@ -54,7 +52,6 @@ import 'conversation_timeline.dart';
 import 'finished_steps.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
-import 'question_card.dart';
 import 'run_rows.dart';
 import 'safety_pill.dart';
 
@@ -84,14 +81,14 @@ class ConversationScreen extends StatefulWidget {
 }
 
 /// Everything the screen reads from the store, identity-compared. A streamed chunk changes
-/// only the stream's text, which the live preview row reads itself ([_LivePreview]): the
-/// screen rebuilds when the transcript's shape changes ([_streamShape]), not per chunk.
+/// only the live row's text, which the live preview row reads itself ([_LivePreview]): the
+/// screen rebuilds when the transcript's shape changes ([_liveShape]), not per chunk.
 typedef _View = ({
   Thread? model,
   List<Message> messages,
   Map<String, Run> runs,
   Map<String, Object?> side,
-  String streams,
+  String live,
   bool loaded,
   bool loading,
   bool loadingOlder,
@@ -107,24 +104,11 @@ typedef _View = ({
   bool signedIn,
 });
 
-/// What of the live streams decides the transcript's rows: phase, whether there is something
-/// to draw, the committed message and the input (never the growing text).
-String _streamShape(Map<String, LiveReplyStream> streams) {
-  if (streams.isEmpty) return '';
-  final b = StringBuffer();
-  for (final s in streams.values) {
-    b
-      ..write(s.runId)
-      ..write(':')
-      ..write(s.phase)
-      ..write(streamHasContent(s) ? '+' : '-')
-      ..write(s.messageId ?? '')
-      ..write(':')
-      ..write(s.inputSeq ?? '')
-      ..write(';');
-  }
-  return b.toString();
-}
+/// What of the live rows decides the transcript's rows: which run has something to draw
+/// (never the growing text).
+String _liveShape(Map<String, LiveRow> rows) =>
+    [for (final r in rows.values) '${r.runId}${liveRowHasText(r) ? '+' : '-'}']
+        .join(';');
 
 class _ConversationScreenState extends State<ConversationScreen>
     with WidgetsBindingObserver {
@@ -425,7 +409,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   void _load() {
     if (!_signedIn) return;
     _dispatch(LoadThreadAction(_threadId, around: widget.around));
-    _dispatch(LoadThreadSideAction(_threadId));
     _dispatch(LoadCollaborationAction(_threadId));
     _dispatch(LoadThreadArtifactsAction(_threadId));
   }
@@ -464,13 +447,9 @@ class _ConversationScreenState extends State<ConversationScreen>
         kind == 'thread.prefs_updated') {
       return;
     }
-    // Cards follow their records: owner actions, approvals, receipts, peer exchanges…
     _sideTimer?.cancel();
     _sideTimer = Timer(const Duration(milliseconds: 400), () {
-      if (mounted && _signedIn) {
-        _dispatch(LoadThreadSideAction(_threadId));
-        _dispatch(LoadCollaborationAction(_threadId));
-      }
+      if (mounted && _signedIn) _dispatch(LoadCollaborationAction(_threadId));
     });
     final files =
         kind == 'artifacts.updated' ||
@@ -641,22 +620,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     _toast(action.errorCode);
   }
 
-  void _answer(InputRequest request, InputChoice choice) {
-    _dispatch(
-      SendMessageAction(_threadId, {
-        'content': choice.label,
-        'reply_to': request.messageId,
-        'input_answer': {
-          'run_id': request.runId,
-          'question_id': request.id,
-          'choice_id': choice.id,
-        },
-        'attachment_ids': <String>[],
-      }),
-    );
-    _toBottom();
-  }
-
   Future<void> _react(Message m, String? emoji) async {
     final action = ConversationReactionAction(
       threadId: _threadId,
@@ -801,20 +764,10 @@ class _ConversationScreenState extends State<ConversationScreen>
     _View view,
     List<OutgoingMessage> outbox,
   ) {
-    final key = (
-      view.messages,
-      view.runs,
-      view.side,
-      view.streams,
-      view.outbox,
-    );
+    final key = (view.messages, view.runs, view.live, view.outbox);
     if (key != _memoKey) {
       _memoKey = key;
-      _memoItems = buildTimeline(
-        thread: t,
-        outbox: outbox,
-        cards: threadCards(context, t),
-      );
+      _memoItems = buildTimeline(thread: t, outbox: outbox);
     }
     return _memoItems;
   }
@@ -829,7 +782,7 @@ class _ConversationScreenState extends State<ConversationScreen>
         messages: t?.messages ?? const <Message>[],
         runs: t?.runs ?? const <String, Run>{},
         side: t?.side ?? const <String, Object?>{},
-        streams: _streamShape(t?.streams ?? const {}),
+        live: _liveShape(t?.liveRows ?? const {}),
         loaded: t?.loaded ?? false,
         loading: t?.loading ?? false,
         loadingOlder: t?.loadingOlder ?? false,
@@ -891,9 +844,8 @@ class _ConversationScreenState extends State<ConversationScreen>
         if (o.threadId == _threadId) o,
     ];
     final items = _timeline(context, t, view, outbox);
-    final questions = threadQuestions(t.runs.values, _threadId);
     bool drawsBubble(TimelineItem item) =>
-        item is MessageItem && _drawsBubble(context, item.message, questions);
+        item is MessageItem && _drawsBubble(context, item.message);
     // A reply's folded steps sit above its bubble, so it starts a new run of bubbles.
     bool startsWithBubble(TimelineItem item) =>
         drawsBubble(item) &&
@@ -1178,9 +1130,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     final last = (items.last as MessageItem).message;
     final suggested = last.suggestedReply;
     if (!last.fromAgent || suggested == null || suggested.isEmpty) return null;
-    if (threadQuestions(t.runs.values, _threadId).containsKey(last.id)) {
-      return null;
-    }
     final mine = t.messages.lastWhere((m) => m.fromOwner, orElse: () => last);
     if (mine.fromOwner && mine.content.trim() == suggested) return null;
     return suggested;
@@ -1205,7 +1154,7 @@ class _ConversationScreenState extends State<ConversationScreen>
       }
       final run = active.first;
       final phase = turnActivity(
-        runJsonFor(run, t.streams[run.id]),
+        runJsonFor(run, t.liveRows[run.id]),
         events,
       ).phase;
       return activityPhaseAvatar[phase] ?? LonoraAvatarState.working;
@@ -1307,7 +1256,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       t.messages,
     );
     final newestPages = newestPageCards(t.messages);
-    final questions = threadQuestions(t.runs.values, _threadId);
     final artifacts = {
       for (final a in asJsonList(t.side[artifactsSideKey])) asStr(a['id']): a,
     };
@@ -1317,12 +1265,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     );
     final taskAgentId =
         agent?.id ?? group?.leadAgentId ?? members.firstOrNull?.id;
-    final answering = <String, String>{
-      for (final o in view.outbox)
-        if (o.threadId == _threadId && o.delivery != Delivery.failed)
-          if (asJson(o.body['input_answer']) case final a when a.isNotEmpty)
-            asStr(a['question_id']): asStr(a['choice_id']),
-    };
     final callBack = agent != null && group == null && !agent.paused
         ? () =>
               VoiceCalls.start(context, agentId: agent.id, threadId: _threadId)
@@ -1342,8 +1284,6 @@ class _ConversationScreenState extends State<ConversationScreen>
           byId: byId,
           newestPages: newestPages,
           view: view,
-          questions: questions,
-          answering: answering,
           artifacts: artifacts,
           taskAgentId: taskAgentId,
           callBack: callBack,
@@ -1374,11 +1314,11 @@ class _ConversationScreenState extends State<ConversationScreen>
         PreviewItem(:final run) => _LivePreview(
           threadId: _threadId,
           runId: run.id,
-          builder: (context, run, stream) => _preview(
+          builder: (context, run, live) => _preview(
             context,
             item,
             run,
-            stream,
+            live,
             view,
             gap: selfSpaced ? row.gap : 0,
           ),
@@ -1391,10 +1331,6 @@ class _ConversationScreenState extends State<ConversationScreen>
               : null,
           busy: _busyRuns.contains(run.id),
           onRetry: () => _runControl(run, 'retry'),
-        ),
-        CardItem(:final card) => Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Builder(builder: card.builder),
         ),
       };
       if (item case MessageItem(:final message) when message.fromAgent) {
@@ -1557,18 +1493,13 @@ class _ConversationScreenState extends State<ConversationScreen>
   static bool _isCallLog(Message m) =>
       m.role == 'system' && callPartOf(m) != null;
 
-  /// Whether [m] draws as a text bubble at its top (an owner or agent message that is not a
-  /// question with choices or files alone): a bubble run joins it.
-  static bool _drawsBubble(
-    BuildContext context,
-    Message m,
-    Map<String, InputRequest> questions,
-  ) {
+  /// Whether [m] draws as a text bubble at its top (an owner or agent message that is not
+  /// files alone): a bubble run joins it.
+  static bool _drawsBubble(BuildContext context, Message m) {
     if (!m.fromOwner && !m.fromAgent) return false;
     if (hasOwnBlockViews(m)) {
       return m.blocks.where((b) => b is! StepsBlock).firstOrNull is TextBlock;
     }
-    if ((questions[m.id]?.choices.isNotEmpty ?? false)) return false;
     if (m.fromOwner) {
       return !(m.attachmentIds.isNotEmpty &&
           m.parts.isEmpty &&
@@ -1584,8 +1515,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     required Map<String, Message> byId,
     required Map<String, String> newestPages,
     required _View view,
-    required Map<String, InputRequest> questions,
-    required Map<String, String> answering,
     required Map<String, Json> artifacts,
     required String? taskAgentId,
     VoidCallback? callBack,
@@ -1618,17 +1547,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       return SystemRow(text: message.content);
     }
     if (message.role == 'tool') return ToolResultRow(message: message);
-    final question = questions[message.id];
-    if (question != null && question.choices.isNotEmpty) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: QuestionCard(
-          request: question,
-          answering: answering[question.id],
-          onAnswer: (choice) => _answer(question, choice),
-        ),
-      );
-    }
     final quoted = byId[message.replyTo];
     final author = quoted == null ? null : _author(quoted, view.agents);
     // The same bubble, redrawn sharp over the blurred transcript while its menu is open.
@@ -1672,15 +1590,15 @@ class _ConversationScreenState extends State<ConversationScreen>
     return tile(bubbleKey: _bubbleKey('m:${message.id}'));
   }
 
-  /// A reply being written: the live stream (replaced by the canonical message once it is
-  /// committed), the typing bubble before any text, and the run's activity line when there is
+  /// A reply being written: the live row's words (replaced by the canonical message once it
+  /// arrives), the typing bubble before any text, and the run's activity line when there is
   /// something to say beyond "writing" (tool steps, waiting, reconnecting, an end). [run] and
-  /// [stream] are the store's current ones ([_LivePreview]). [gap] is the space above it.
+  /// [live] are the store's current ones ([_LivePreview]). [gap] is the space above it.
   Widget _preview(
     BuildContext context,
     PreviewItem p,
     Run run,
-    LiveReplyStream? stream,
+    LiveRow? live,
     _View view, {
     required double gap,
   }) {
@@ -1707,20 +1625,20 @@ class _ConversationScreenState extends State<ConversationScreen>
         ),
     ];
     Widget? reply;
-    if (p.visible && stream != null) {
+    if (p.visible && live != null) {
       reply = MessageBubble(
         sender: BubbleSender.agent,
         child: MessageBody(
           threadId: _threadId,
-          text: stream.text,
-          streaming: stream.streaming,
+          text: live.text,
+          streaming: true,
         ),
       );
     }
     return ValueListenableBuilder(
       valueListenable: _events,
       builder: (context, events, _) {
-        final activity = turnActivity(runJsonFor(run, stream), events);
+        final activity = turnActivity(runJsonFor(run, live), events);
         const quiet = {'queued', 'preparing', 'thinking', 'writing'};
         final showLine =
             waiting ||
@@ -1756,7 +1674,7 @@ class _ConversationScreenState extends State<ConversationScreen>
               if (showLine)
                 ActivityLine(
                   run: run,
-                  stream: stream,
+                  row: live,
                   events: events,
                   connection: view.connection,
                   steps: view.chatPrefs.steps,
@@ -1899,7 +1817,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 }
 
-/// A reply being written reads its own run and stream from the store, so a streamed chunk
+/// A reply being written reads its own run and live row from the store, so a streamed chunk
 /// redraws this row only.
 class _LivePreview extends StatelessWidget {
   const _LivePreview({
@@ -1910,18 +1828,17 @@ class _LivePreview extends StatelessWidget {
 
   final String threadId;
   final String runId;
-  final Widget Function(BuildContext context, Run run, LiveReplyStream? stream)
-  builder;
+  final Widget Function(BuildContext context, Run run, LiveRow? live) builder;
 
   @override
   Widget build(BuildContext context) {
     final live = context.select((AppState s) {
       final t = s.threads[threadId];
-      return (run: t?.runs[runId], stream: t?.streams[runId]);
+      return (run: t?.runs[runId], live: t?.liveRows[runId]);
     });
     final run = live.run;
     if (run == null) return const SizedBox.shrink();
-    return builder(context, run, live.stream);
+    return builder(context, run, live.live);
   }
 }
 

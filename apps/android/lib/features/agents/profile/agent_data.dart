@@ -175,43 +175,6 @@ Future<void> createPriceWatch(
 Future<void> controlWatch(String id, String action) =>
     api.post('/watches/${_enc(id)}/control', {'action': action});
 
-// Mandate (trading mode Full / Ask) ------------------------------------------------------------
-
-/// The agent's live Mandate card or null. Reading never raises one.
-Future<Json?> fetchMandate(String agentId) async {
-  final card = await api.get(
-    '/owner-actions/mandate',
-    query: {'agent_id': agentId},
-  );
-  return card is Map ? asJson(card) : null;
-}
-
-/// Raises (or returns) the agent's Mandate card.
-Future<Json> raiseMandate(String agentId) async => asJson(
-  await api.post('/owner-actions/mandate?agent_id=${_enc(agentId)}', {}),
-);
-
-/// Applies the mode the owner's tap chose on that card. Only the Mandate card sets Full.
-Future<Json> decideMandate(String cardId, String mode) async => asJson(
-  await api.post('/owner-actions/${_enc(cardId)}/decision', {
-    'decision': 'confirm',
-    'trading_mode': mode,
-  }),
-);
-
-/// The other mode a reopen offers; null when the agent has no mode
-/// (apps/mobile/lib/mandate-mode.ts `otherTradingMode`).
-String? otherTradingMode(String? mode) => switch (mode) {
-  'full' => 'ask',
-  'ask' => 'full',
-  _ => null,
-};
-
-/// The mode a decision response applied: Full only when it says Full
-/// (apps/mobile/lib/mandate-mode.ts `appliedTradingMode`).
-String appliedTradingMode(Json? result) =>
-    result?['trading_mode'] == 'full' ? 'full' : 'ask';
-
 // Delivery rules ----------------------------------------------------------------------------------
 
 /// `AgentDeliveryRules`: in-app messages, agent calls and a daily limit (null = none).

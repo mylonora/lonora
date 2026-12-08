@@ -10,8 +10,6 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/app_state.dart';
-import '../cards/cards_actions.dart' show SideKeys;
-import '../cards/peer_card.dart';
 import 'chat_find.dart' show ChatFindScope, FindMarker;
 import 'composer_assist.dart' show mentionNamesKey, mentionPattern;
 import '../../l10n/message_strings.dart';
@@ -27,8 +25,6 @@ import '../rich/voice_note.dart';
 ///   links (web/Expo `plainTextLinkParts`): Markdown marks stay characters.
 /// * Rich content is validated fail closed: one malformed part and the message reads as its
 ///   plain `content`.
-/// * A message that belongs to a peer exchange (`ThreadState.side['peer_messages']`) is
-///   drawn as that exchange (who asked whom, the text, the status).
 /// * «@name» of the conversation's agents (the group's members, or every agent in a direct chat)
 ///   and «@الكل» are marked in the text (apps/web/src/conversation/Markdown.tsx `.mention`).
 /// * While [streaming], the growing text keeps its finished blocks, and the typing dots follow
@@ -36,15 +32,6 @@ import '../rich/voice_note.dart';
 ///
 /// Additive options: [selectable] (default false: the bubble owns long-press; the
 /// "Select text" sheet passes true) and [onCallBack] (a call log's tap).
-final Expando<Map<String, Json>> _peerIndexes = Expando('peer-index');
-
-/// [peersByMessage] of a thread's stored peer list, built once per list (every message's
-/// selector reads it on each store change).
-Map<String, Json> _peerIndex(Object? peers) {
-  if (peers is! List || peers.isEmpty) return const {};
-  return _peerIndexes[peers] ??= peersByMessage(asJsonList(peers));
-}
-
 class MessageBody extends StatelessWidget {
   const MessageBody({
     super.key,
@@ -73,20 +60,6 @@ class MessageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     registerMessageStrings(context.l10n);
     final m = message;
-    if (m != null && !onUserBubble) {
-      final peer = context.select(
-        (AppState s) =>
-            _peerIndex(s.thread(threadId).side[SideKeys.peerMessages])[m.id],
-      );
-      if (peer != null) {
-        final runId = asString(asJson(peer['payload'])['run_id']);
-        final runStatus = context.select(
-          (AppState s) =>
-              runId == null ? null : s.thread(threadId).runs[runId]?.status,
-        );
-        return PeerExchangeView(message: m, peer: peer, runStatus: runStatus);
-      }
-    }
     final parts = validateRichContent(richContent);
     final names = context.select((AppState s) => _mentionNames(s, threadId));
     final mentions = mentionPattern(
@@ -103,7 +76,7 @@ class MessageBody extends StatelessWidget {
     );
     final children = <Widget>[];
     if (parts == null) {
-      children.add(prose(_plainBody(text), last: true));
+      children.add(prose(text, last: true));
     } else {
       var drewText = false;
       for (var i = 0; i < parts.length; i++) {
@@ -169,10 +142,6 @@ class MessageBody extends StatelessWidget {
       ],
     );
   }
-
-  /// A colleague's result reaches the conversation inside a machine wrapper agents read;
-  /// the owner sees only the result.
-  String _plainBody(String value) => peerOutcome(value).body;
 
   /// The names [threadId]'s messages mark as mentions (a string: selectors compare it). Every
   /// bubble asks on every store change (each streaming delta): the string is built again only

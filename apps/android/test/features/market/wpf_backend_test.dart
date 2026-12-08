@@ -19,7 +19,6 @@ import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
-import 'package:lonora/features/attention/attention_actions.dart';
 import 'package:lonora/features/charts/charts_data.dart';
 import 'package:lonora/features/files/files_data.dart';
 import 'package:lonora/features/market/market_data.dart';
@@ -328,23 +327,6 @@ void main() {
     skip: creds == null ? 'LONORA_TEST_CREDS not set' : false,
     timeout: const Timeout(Duration(minutes: 2)),
   );
-
-  test('attention view rows and items are read into the shell', () async {
-    final load = LoadAttentionAction();
-    await store.dispatchAndWait(load);
-    expect(load.error, isNull);
-    final rows = store.state.shell.attentionView;
-    for (final r in rows) {
-      expect(r['id'], isA<String>());
-      expect(r['kind'], isA<String>());
-      expect(r['thread_id'], isA<String>());
-      expect(r['seen'], isA<bool>());
-    }
-    expect(
-      store.state.shell.attentionUnseen,
-      rows.where((r) => r['seen'] != true).length,
-    );
-  }, skip: creds == null ? 'LONORA_TEST_CREDS not set' : false);
 
   test(
     'files: list, read, upload, edit with its version, delete',

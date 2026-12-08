@@ -1,7 +1,6 @@
 // The call UI: a full-screen call page on a soft vertical gradient with the agent's avatar on two
 // rings that swell with the voice level, «Calling…» → the connected timer → «Call ended»
-// (apps/mobile/components/voice-overlay.tsx), error states with Retry, the conversation's trade
-// approvals under the controls (the fixed card: only the owner's tap on it decides), three Ø72
+// (apps/mobile/components/voice-overlay.tsx), error states with Retry, three Ø72
 // controls Speaker · End call · Mute, and the ⌄ circle that minimizes it. Minimized, the call is a
 // pill at the top that brings it back. As Lonora's Web client: the call's transcript under
 // «Transcript», which opens to its last exchanges.
@@ -21,7 +20,6 @@ import '../../core/models/models.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
-import '../cards/trade_approval_card.dart';
 import 'call_transcript.dart';
 import 'voice_api.dart';
 import 'voice_strings.dart';
@@ -77,7 +75,6 @@ class VoiceCallView extends StatelessWidget {
     this.onOpenSettings,
     this.transcriptOpen = false,
     this.onTranscript,
-    this.approvals,
     this.animate = true,
   });
 
@@ -95,9 +92,6 @@ class VoiceCallView extends StatelessWidget {
   /// The transcript shows its exchanges (else only its «Transcript» row).
   final bool transcriptOpen;
   final VoidCallback? onTranscript;
-
-  /// The approval cards under the controls (built by the page; null in goldens).
-  final Widget? approvals;
   final bool animate;
 
   @override
@@ -215,10 +209,6 @@ class VoiceCallView extends StatelessWidget {
                         open: transcriptOpen,
                         onToggle: onTranscript,
                       ),
-                    ],
-                    if (approvals != null) ...[
-                      const SizedBox(height: LnSpace.lg),
-                      approvals!,
                     ],
                   ],
                 ),
@@ -832,7 +822,6 @@ class _CallPageState extends State<_CallPage> {
           final agent = context.getSelect<AppState, Agent?>(
             (st) => st.shell.agents[s.agentId],
           );
-          final threadId = s.threadId;
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: context.ln.isDark
                 ? SystemUiOverlayStyle.light
@@ -853,22 +842,6 @@ class _CallPageState extends State<_CallPage> {
                 transcriptOpen: _transcriptOpen,
                 onTranscript: () =>
                     setState(() => _transcriptOpen = !_transcriptOpen),
-                approvals: threadId == null || s.approvalIds.isEmpty
-                    ? null
-                    : Column(
-                        children: [
-                          for (final id in s.approvalIds)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: LnSpace.sm,
-                              ),
-                              child: TradeApprovalCardView(
-                                threadId: threadId,
-                                approvalId: id,
-                              ),
-                            ),
-                        ],
-                      ),
               ),
             ),
           );

@@ -787,7 +787,7 @@ class ConversationComposerState extends State<ConversationComposer>
       context.dispatch(
         PatchThreadAction(
           threadId,
-          (t) => t.copyWith(messages: const [], streams: const {}),
+          (t) => t.copyWith(messages: const [], liveRows: const {}),
         ),
       );
       context.dispatch(LoadThreadAction(threadId));

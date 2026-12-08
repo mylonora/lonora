@@ -1,12 +1,9 @@
-// Voice calls with an agent (GPT-Live over WebRTC, `POST /voice/sessions`), as Lonora's Expo client
-// runs them (apps/mobile/lib/voice-session.tsx). Controls: Speaker · Mute · End call · Minimize;
-// Calling… → connected timer → Call ended; error states. As Lonora's Web client
-// (apps/web/src/hooks/useVoice.ts): the live transcript, from the event feed's `voice.transcript`
-// events and the `GET /voice/sessions/{id}` snapshot 2 s after the last one ended (whose closed or
-// failed status also ends the call).
+// Voice calls with an agent: turns of the normal chat (11 §12.5; call_session.dart). Controls:
+// Speaker · Mute · End call · Minimize; Calling… → connected timer → Call ended; error states.
+// The words of both sides come from the session as transcript fragments.
 //
 // A call starts only from an explicit owner tap (header, profile, call-back row, an answered
-// incoming call); it is provisional speech and never approves, settles or switches anything.
+// call request); it is provisional speech and never approves, settles or switches anything.
 // While it runs: the screen stays awake, the microphone is held by a visible foreground
 // service with «End call» on its notification, and it ends on sign-out, on «End call» and
 // when the app is closed. On the earpiece (speaker off) the proximity sensor turns the screen
@@ -24,20 +21,15 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../app/services.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
-import '../../core/json.dart';
 import '../../core/realtime/lonora_event.dart';
 import '../../l10n/l10n.dart';
 import '../../platform/notifications/local_notifications.dart';
 import '../../platform/platform_bridge.dart';
-import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
-import '../cards/cards_actions.dart'
-    show SideKeys, mergeApproval, mergeSideRows, sideList;
 import 'call_session.dart';
 import 'call_transcript.dart';
 import 'voice_strings.dart';
-import 'voice_transport.dart';
 
 enum CallPhase {
   idle,
@@ -75,7 +67,6 @@ class VoiceCallState {
     this.level = 0,
     this.error,
     this.openSettings = false,
-    this.approvalIds = const [],
     this.transcript = const [],
   });
 
@@ -94,14 +85,11 @@ class VoiceCallState {
   final bool speaking;
   final double level;
 
-  /// An API error code (`voice_permission_denied`, `voice_transport_unconfigured`, …).
+  /// An API error code (`voice_permission_denied`, `billing_hold`, …).
   final String? error;
 
   /// The microphone is refused for good: the error offers the phone's settings.
   final bool openSettings;
-
-  /// Trade approvals of the call's conversation shown under the controls (newest last).
-  final List<String> approvalIds;
 
   /// What was said so far (the last 16 exchanges, oldest first).
   final List<VoiceExchange> transcript;
@@ -129,7 +117,6 @@ class VoiceCallState {
     double? level,
     Object? error = _k,
     bool? openSettings,
-    List<String>? approvalIds,
     List<VoiceExchange>? transcript,
   }) => VoiceCallState(
     phase: phase ?? this.phase,
@@ -150,7 +137,6 @@ class VoiceCallState {
     level: level ?? this.level,
     error: identical(error, _k) ? this.error : error as String?,
     openSettings: openSettings ?? this.openSettings,
-    approvalIds: approvalIds ?? this.approvalIds,
     transcript: transcript ?? this.transcript,
   );
 }
@@ -183,23 +169,16 @@ class VoiceCallController extends ChangeNotifier {
     Future<void> Function()? hideOngoing,
     Future<void> Function(bool on)? proximity,
     DateTime Function()? clock,
-    Stream<LonoraEvent> Function()? events,
     this.endedLinger = const Duration(milliseconds: 1600),
-    this.approvalsEvery = const Duration(seconds: 2),
-    this.snapshotEvery = const Duration(seconds: 2),
-    this.turns = eventsProtocol == 2,
   }) : _api = api ?? (() => sl<ApiClient>()),
        _store = store ?? (() => appStore),
-       _transport =
-           transport ??
-           (eventsProtocol == 2 ? _turnSession : WebRtcVoiceTransport.new),
+       _transport = transport ?? _turnSession,
        _microphone = microphone ?? _requestMicrophone,
        _keepAwake = keepAwake ?? _wakelock,
        _showOngoing = showOngoing ?? _ongoingNotification,
        _hideOngoing = hideOngoing ?? LnNotifications.stopCall,
        _proximity = proximity ?? PlatformBridge.proximityScreenOff,
-       _clock = clock ?? DateTime.now,
-       _events = events ?? _feed;
+       _clock = clock ?? DateTime.now;
 
   final ApiClient Function() _api;
   final Store<AppState> Function() _store;
@@ -210,16 +189,7 @@ class VoiceCallController extends ChangeNotifier {
   final Future<void> Function() _hideOngoing;
   final Future<void> Function(bool on) _proximity;
   final DateTime Function() _clock;
-  final Stream<LonoraEvent> Function() _events;
   final Duration endedLinger;
-  final Duration approvalsEvery;
-
-  /// How often the session's snapshot is read (its transcript and status).
-  final Duration snapshotEvery;
-
-  /// Protocol 2: the call is turns of the chat (11 §12.5); its words come from the session,
-  /// and its approvals are the chat's own cards.
-  final bool turns;
 
   VoiceCallState _state = const VoiceCallState();
   VoiceCallState get state => _state;
@@ -230,17 +200,7 @@ class VoiceCallController extends ChangeNotifier {
   bool _holding = false;
   bool _screenOffNear = false;
   Timer? _linger;
-  Timer? _approvals;
-
-  /// The running approvals poll; a read that ends after the poll stopped arms nothing.
-  Object? _approvalsPoll;
-  final Set<String> _callRequests = {};
   final CallTranscript _transcript = CallTranscript();
-  StreamSubscription<LonoraEvent>? _transcriptEvents;
-  Timer? _snapshots;
-
-  /// The running snapshot poll; a read that ends after the poll stopped arms nothing.
-  Object? _snapshotPoll;
 
   void _set(VoiceCallState next) {
     _state = next;
@@ -269,7 +229,6 @@ class VoiceCallController extends ChangeNotifier {
     _linger?.cancel();
     final generation = ++_generation;
     _starting = true;
-    _callRequests.clear();
     _transcript.clear();
     _set(
       VoiceCallState(
@@ -284,14 +243,6 @@ class VoiceCallController extends ChangeNotifier {
         generation != _generation ||
         _store().state.session.owner?.id != ownerId;
     try {
-      if (!turns) {
-        final status = asJson(await _api().get('/voice/status'));
-        if (stale()) return;
-        if (status['transport_configured'] != true) {
-          _fail('voice_transport_unconfigured');
-          return;
-        }
-      }
       final mic = await _microphone();
       if (stale()) return;
       if (mic != MicPermission.granted) {
@@ -352,10 +303,6 @@ class VoiceCallController extends ChangeNotifier {
         _api(),
       );
       _join = join;
-      if (!turns) {
-        _startApprovals(threadId);
-        _startTranscript(join);
-      }
       await join.connect(
         agentId: agentId,
         threadId: threadId,
@@ -375,8 +322,6 @@ class VoiceCallController extends ChangeNotifier {
   void _fail(String code, {bool openSettings = false}) {
     final join = _join;
     _join = null;
-    _stopApprovals();
-    _stopTranscript();
     _set(
       _state.copyWith(
         phase: CallPhase.failed,
@@ -401,8 +346,6 @@ class VoiceCallController extends ChangeNotifier {
       return;
     }
     _set(_state.copyWith(phase: CallPhase.ending));
-    _stopApprovals();
-    _stopTranscript();
     try {
       await join.close(finalize: finalize);
     } catch (_) {}
@@ -415,8 +358,6 @@ class VoiceCallController extends ChangeNotifier {
 
   void _finish() {
     final connected = _state.connectedAt;
-    _stopApprovals();
-    _stopTranscript();
     _set(
       _state.copyWith(
         phase: CallPhase.ended,
@@ -496,155 +437,11 @@ class VoiceCallController extends ChangeNotifier {
     }
   }
 
-  // Trade approvals of the call's conversation (voice-session.tsx:95-153): read 2 s after the
-  // last read ended (one at a time on a slow network) into the conversation's side store so
-  // the fixed approval card shows under the controls.
-  // Merged as the cards merge them (`mergeApproval`): a read that left before the owner's tap
-  // never takes a decided card back to pending. Only the owner's tap on that card decides;
-  // the call itself never does.
-  void _startApprovals(String threadId) {
-    _stopApprovals();
-    Future<void> tick() async {
-      try {
-        final read = asJsonList(
-          await _api().get(
-            '/trading/approvals',
-            query: {'thread_id': threadId},
-          ),
-        );
-        if (!_state.active || _state.threadId != threadId) return;
-        final store = _store();
-        store.dispatch(
-          PatchThreadAction(
-            threadId,
-            (t) => t.copyWith(
-              side: {
-                ...t.side,
-                SideKeys.approvals: mergeSideRows(
-                  sideList(t, SideKeys.approvals),
-                  read,
-                  merge: mergeApproval,
-                ),
-              },
-            ),
-          ),
-        );
-        final rows = sideList(store.state.thread(threadId), SideKeys.approvals);
-        final since = _state.startedAt ?? _clock();
-        final ids = <String>[];
-        for (final row in rows) {
-          final id = asString(row['id']);
-          if (id == null) continue;
-          final pending = row['status'] == 'pending';
-          if (pending) _callRequests.add(id);
-          final created = asDate(row['created_at']);
-          if (pending ||
-              _callRequests.contains(id) ||
-              (created != null && !created.isBefore(since))) {
-            ids.add(id);
-          }
-        }
-        final shown = ids.length > 5 ? ids.sublist(ids.length - 5) : ids;
-        if (!listEquals(shown, _state.approvalIds)) {
-          _set(_state.copyWith(approvalIds: shown));
-        }
-      } catch (_) {
-        // The call does not depend on this read.
-      }
-    }
-
-    final poll = _approvalsPoll = Object();
-    Future<void> read() async {
-      await tick();
-      if (identical(_approvalsPoll, poll)) {
-        _approvals = Timer(approvalsEvery, () => unawaited(read()));
-      }
-    }
-
-    unawaited(read());
-  }
-
-  void _stopApprovals() {
-    _approvalsPoll = null;
-    _approvals?.cancel();
-    _approvals = null;
-  }
-
-  // The transcript (useVoice.ts): `voice.transcript` events of this session from the feed, and
-  // the session's snapshot 2 s after the last one ended (useVoice.ts:204: one read at a time),
-  // which also brings what the feed missed (it is closed in the background). Both wait for the
-  // session id; fragments are kept once.
-  void _startTranscript(VoiceTransport join) {
-    _stopTranscript();
-    try {
-      _transcriptEvents = _events().listen((event) {
-        if (event.kind != 'voice.transcript' || _join != join) return;
-        final id = join.sessionId;
-        if (id == null || event.payload['session_id'] != id) return;
-        if (_transcript.add(
-          asString(event.payload['channel']),
-          event.payload,
-        )) {
-          _showTranscript();
-        }
-      });
-    } on Error {
-      // No event feed (a test without one): the snapshot still brings the transcript.
-    }
-    Future<void> tick() async {
-      final id = join.sessionId;
-      if (id == null || _join != join) return;
-      try {
-        final snapshot = asJson(
-          await _api().get('/voice/sessions/${Uri.encodeComponent(id)}'),
-        );
-        if (_join != join ||
-            (_state.phase != CallPhase.calling &&
-                _state.phase != CallPhase.connected)) {
-          return;
-        }
-        var changed = false;
-        for (final side in const ['input', 'output']) {
-          for (final fragment in asJsonList(snapshot[side])) {
-            if (_transcript.add(side, fragment)) changed = true;
-          }
-        }
-        if (changed) _showTranscript();
-        final status = asString(snapshot['status']);
-        if (status == 'closing' || status == 'closed' || status == 'failed') {
-          final error = asString(snapshot['error']);
-          if (error != null) {
-            _fail(error);
-          } else {
-            unawaited(end());
-          }
-        }
-      } catch (_) {
-        // The call does not depend on this read: the next one tries again.
-      }
-    }
-
-    final poll = _snapshotPoll = Object();
-    void next() => _snapshots = Timer(snapshotEvery, () async {
-      await tick();
-      if (identical(_snapshotPoll, poll)) next();
-    });
-    next();
-  }
-
   void _showTranscript() {
     final exchanges = _transcript.exchanges;
     if (!listEquals(exchanges, _state.transcript)) {
       _set(_state.copyWith(transcript: exchanges));
     }
-  }
-
-  void _stopTranscript() {
-    unawaited(_transcriptEvents?.cancel());
-    _transcriptEvents = null;
-    _snapshotPoll = null;
-    _snapshots?.cancel();
-    _snapshots = null;
   }
 
   /// The owner event feed (lib/state/realtime.dart), once main() made it.
@@ -680,13 +477,11 @@ class VoiceCallController extends ChangeNotifier {
   @override
   void dispose() {
     _linger?.cancel();
-    _stopApprovals();
-    _stopTranscript();
     super.dispose();
   }
 }
 
-/// GPT-Live voice calls with an agent over WebRTC (`POST /api/voice/sessions`).
+/// Voice calls with an agent (turns of the chat, 11 §12.5).
 abstract final class VoiceCalls {
   /// Whether a call is active (connecting, ringing or connected).
   static final ValueNotifier<bool> active = ValueNotifier(false);
@@ -701,18 +496,7 @@ abstract final class VoiceCalls {
     required String threadId,
   }) => controller.start(agentId: agentId, threadId: threadId);
 
-  /// Answers an accepted incoming call (`incoming_call_id` links it once).
-  static Future<void> answer({
-    required String agentId,
-    required String threadId,
-    required String incomingCallId,
-  }) => controller.start(
-    agentId: agentId,
-    threadId: threadId,
-    incomingCallId: incomingCallId,
-  );
-
-  /// Answers an agent's `call_request` (protocol 2, 11 §12.4): this phone takes the call with
+  /// Answers an agent's `call_request` (11 §12.4): this phone takes the call with
   /// its own key, starts it (the agent's opening is spoken first), then confirms it; a call
   /// that could not start rings on for another device.
   static Future<void> answerRequest({

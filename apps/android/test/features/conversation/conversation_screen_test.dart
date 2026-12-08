@@ -25,7 +25,6 @@ import 'package:lonora/features/conversation/conversation_composer.dart';
 import 'package:lonora/features/conversation/chat_find.dart';
 import 'package:lonora/features/conversation/conversation_screen.dart';
 import 'package:lonora/features/conversation/message_widgets.dart';
-import 'package:lonora/features/conversation/question_card.dart';
 import 'package:lonora/features/conversation/run_rows.dart';
 import 'package:lonora/features/conversation/message_body.dart';
 import 'package:lonora/features/voice/voice_note_button.dart';
@@ -153,8 +152,8 @@ AppState streamingState(String locale) {
       ),
     ],
     runs: {'r2': run('r2', 'running', inputSeq: 3, createdAt: at(7))},
-    streams: {
-      'r2': liveStream(
+    liveRows: {
+      'r2': liveRow(
         'r2',
         p(
           'Gold is down 0.4% since your entry, so the short is in profit. The next support is',
@@ -311,10 +310,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      // The question replaces the message that holds it.
-      expect(find.byType(QuestionCard), findsOneWidget);
-      expect(find.text('Which timeframe should I use?'), findsNothing);
-      expect(find.text('Daily'), findsOneWidget);
       // Failed outbox entry with its Retry.
       expect(find.text('Message not sent'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
@@ -493,24 +488,6 @@ void main() {
       expect(body['content'], 'Check EUR/USD please');
     });
 
-    testWidgets('a choice answers the question with input_answer', (
-      tester,
-    ) async {
-      final store = Store<AppState>(initialState: mixedState('en'));
-      await pumpScreen(tester, store);
-      await tester.tap(find.text('4 hours'));
-      await tester.pump(const Duration(milliseconds: 50));
-      final body = asJson(fake.calls.lastWhere((c) => c.method == 'POST').body);
-      expect(body['content'], '4 hours');
-      expect(body['reply_to'], 'm4');
-      expect(body['input_answer'], {
-        'run_id': 'r1',
-        'question_id': 'q1',
-        'choice_id': 'c2',
-      });
-      await tester.pump(const Duration(milliseconds: 300));
-    });
-
     testWidgets('Stop cancels the working run', (tester) async {
       await pumpScreen(
         tester,
@@ -520,7 +497,7 @@ void main() {
       await tester.tap(tappable('Stop'));
       await tester.pump(const Duration(milliseconds: 50));
       expect(
-        fake.calls.where((c) => c.path == '/runs/r2/cancel'),
+        fake.calls.where((c) => c.path == '/threads/$threadId/stop'),
         hasLength(1),
       );
     });
@@ -532,15 +509,11 @@ void main() {
       await pumpScreen(tester, store);
       expect(find.textContaining('Gold is down 0.4%'), findsOneWidget);
       final t = store.state.thread(threadId);
-      final committed = t.streams['r2']!.copyWith(
-        phase: 'committed',
-        messageId: 'm4',
-      );
       store.dispatch(
         _Patch(
           t
               .copyWith(
-                streams: {'r2': committed},
+                liveRows: const {},
                 runs: {'r2': t.runs['r2']!.withStatus('completed')},
               )
               .mergeMessages([
@@ -565,16 +538,11 @@ void main() {
       final tiles = tester.widgetList<MessageTile>(find.byType(MessageTile));
       final before = tiles.toList();
       final t = store.state.thread(threadId);
-      final stream = t.streams['r2']!;
+      final row = t.liveRows['r2']!;
       store.dispatch(
         _Patch(
           t.copyWith(
-            streams: {
-              'r2': stream.copyWith(
-                text: '${stream.text} 2,310.',
-                sequence: stream.sequence + 1,
-              ),
-            },
+            liveRows: {'r2': row.copyWith(text: '${row.text} 2,310.')},
           ),
         ),
       );
@@ -595,7 +563,7 @@ void main() {
     ) async {
       final base = streamingState('en');
       final state = base.withThread(
-        base.thread(threadId).copyWith(streams: const {}),
+        base.thread(threadId).copyWith(liveRows: const {}),
       );
       await pumpScreen(tester, Store<AppState>(initialState: state));
       final row = find.byType(WorkingRow);
@@ -734,7 +702,7 @@ void main() {
             .length,
         before + 1,
       );
-      expect(find.text('Daily'), findsOneWidget);
+      expect(find.textContaining('EUR/USD is holding'), findsWidgets);
     });
 
     testWidgets('lands around a message, flashes it, then jumps to latest', (
@@ -1032,7 +1000,7 @@ void main() {
           ),
         },
       );
-      fake.answers['POST /runs/rf/retry'] = (_) => throw ApiError(
+      fake.answers['POST /threads/$threadId/retry'] = (_) => throw ApiError(
         status: 409,
         code: 'run_retry_too_early',
         retryAfter: const Duration(seconds: 1),
@@ -1044,7 +1012,10 @@ void main() {
       expect(retry().enabled, isTrue);
       await tester.tap(tappable('Retry'));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(fake.calls.where((c) => c.path == '/runs/rf/retry'), hasLength(1));
+      expect(
+        fake.calls.where((c) => c.path == '/threads/$threadId/retry'),
+        hasLength(1),
+      );
       expect(retry().enabled, isFalse);
       // Retry-After is wall-clock time: let a real second pass, then the row's timer.
       await tester.runAsync(

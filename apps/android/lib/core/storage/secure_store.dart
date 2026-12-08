@@ -58,21 +58,14 @@ class SecureStore {
 
   Future<StoredSession?> readSession() async {
     try {
-      return await readSessionNoRepair();
+      final raw = await _storage.read(key: _sessionKey);
+      if (raw == null) return null;
+      return StoredSession.fromJson(asJson(jsonDecode(raw)));
     } catch (_) {
       // A corrupted or unreadable entry (e.g. after a Keystore reset) means: sign in again.
       await _storage.delete(key: _sessionKey);
       return null;
     }
-  }
-
-  /// [readSession] without the repair, for the background check: an unreadable entry throws
-  /// and stays, so a passing Keystore failure neither signs the owner out nor reads as "no
-  /// session" (which would stop the check).
-  Future<StoredSession?> readSessionNoRepair() async {
-    final raw = await _storage.read(key: _sessionKey);
-    if (raw == null) return null;
-    return StoredSession.fromJson(asJson(jsonDecode(raw)));
   }
 
   Future<void> writeSession(StoredSession session) async {

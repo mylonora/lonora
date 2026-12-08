@@ -1,5 +1,5 @@
 // Push on this phone (11 §8.5, §11.7): FCM data messages, shown here as local notifications.
-// Registered after sign-in under protocol 2 when the build carries the Firebase client options
+// Registered after sign-in when the build carries the Firebase client options
 // (--dart-define LONORA_FCM_PROJECT_ID, LONORA_FCM_APP_ID, LONORA_FCM_API_KEY,
 // LONORA_FCM_SENDER_ID); removed before sign-out drops the session. In the foreground nothing
 // is posted: the event feed's alert frame drives the in-app heads-up.
@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/services.dart';
-import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/json.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/prefs_actions.dart'
@@ -52,7 +51,7 @@ abstract final class Push {
   /// Registers this phone for the signed-in owner; quiet when the build has no push.
   static Future<void> start() async {
     final options = fcmOptions;
-    if (eventsProtocol != 2 || options == null || _deviceId != null) return;
+    if (options == null || _deviceId != null) return;
     try {
       await Firebase.initializeApp(options: options);
       FirebaseMessaging.onBackgroundMessage(lonoraPushBackground);

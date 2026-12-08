@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/features/voice/call_session.dart';
-import 'package:lonora/features/voice/voice_transport.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 
@@ -159,7 +158,6 @@ void main() {
     LonoraEvent event(String kind, Map<String, Object?> payload) => LonoraEvent(
       cursor: 1,
       kind: kind,
-      protocol: 2,
       threadId: 't1',
       runId: 'r1',
       payload: payload,
@@ -237,7 +235,6 @@ void main() {
           LonoraEvent(
             cursor: 2,
             kind: 'thread.call.ended',
-            protocol: 2,
             threadId: 't1',
             payload: const {'call_id': 'c9', 'farewell': 'Talk soon.'},
           ),

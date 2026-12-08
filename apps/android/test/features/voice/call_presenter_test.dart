@@ -36,7 +36,6 @@ void main() {
         showOngoing: (_) async {},
         hideOngoing: () async {},
         endedLinger: const Duration(milliseconds: 500),
-        approvalsEvery: const Duration(hours: 1),
       );
       platformL10n.setLocale(const Locale('en'));
       await tester.pumpWidget(

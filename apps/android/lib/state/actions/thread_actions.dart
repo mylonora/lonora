@@ -7,7 +7,6 @@ import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/models/models.dart';
 import '../app_state.dart';
-import '../reply_stream.dart';
 import 'base.dart';
 import 'prefs_actions.dart' show rememberLastThread;
 import 'shell_actions.dart';
@@ -76,16 +75,12 @@ class LoadThreadAction extends AppAction {
       }
       t = withoutCleared(state, t.mergeMessages(page));
       final runMap = {...t.runs};
-      final streams = {...t.streams};
       for (final r in runs) {
         runMap[r.id] = r;
-        final seeded = seedStream(streams[r.id], r);
-        if (seeded != null) streams[r.id] = seeded;
       }
       t = t.copyWith(
         thread: thread,
         runs: runMap,
-        streams: streams,
         loaded: true,
         loading: false,
         hasOlder: around != null

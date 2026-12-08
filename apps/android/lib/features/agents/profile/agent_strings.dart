@@ -188,8 +188,8 @@ const Map<String, List<String>> _agentStrings = {
   'ag_factCorrected': ['صُحّحت المعلومة', 'The fact is corrected'],
   'ag_forgetHabitQ': ['نسيان هذه العادة؟', 'Forget this habit?'],
   'ag_forgetHabitBody': [
-    'يعود موجز الصباح إلى الساعة 07:00 حتى تُتعلَّم العادة من جديد.',
-    'Your morning brief goes back to 07:00 until the habit is learned again.',
+    'يتوقف وكيلك عن اتباع هذه العادة حتى تُتعلَّم من جديد.',
+    'Your agent stops following this habit until it is learned again.',
   ],
   'ag_habitForgotten': ['نُسيت العادة', 'Forgotten'],
   'ag_forget': ['انسَ', 'Forget'],

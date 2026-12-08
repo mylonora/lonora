@@ -4,7 +4,7 @@
 // and the instructions editor its own Save.
 //
 // Sections: identity (avatar studio, name, role, description), instructions, model, trading
-// (Mandate through its card; market scope), notifications (per-agent delivery rules), links to
+// (market scope), notifications (per-agent delivery rules), links to
 // memory, skills and routines, pause, delete (confirmed; the server's refusal shown).
 import 'dart:async';
 
@@ -32,7 +32,6 @@ import 'profile/agent_page.dart';
 import 'profile/agent_strings.dart';
 import 'settings/avatar_editor.dart';
 import 'settings/delivery_section.dart';
-import 'settings/mandate_section.dart';
 import 'settings/market_section.dart';
 import 'settings/model_section.dart';
 
@@ -340,13 +339,6 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
       );
     }
 
-    final readiness = asJson(_live?['trading_readiness']);
-    final hasMode = showsTradingControl(
-      agent,
-      hasTradingAccount: readiness['has_trading_account'] is bool
-          ? readiness['has_trading_account'] as bool
-          : null,
-    );
     final nameEmpty = _name.text.trim().isEmpty;
     final fixedPair =
         agent.scopeMode != 'flexible' && (agent.tradingSymbol ?? '').isNotEmpty;
@@ -449,14 +441,6 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
               onTap: _disconnectDevices,
             ),
           ],
-        ),
-      ],
-      if (hasMode) ...[
-        const SectionGap(),
-        MandateSection(
-          key: ValueKey('mandate:${agent.id}:${agent.tradingMode}'),
-          agent: agent,
-          unresolved: asInt(readiness['unresolved_count']),
         ),
       ],
       if (offersMarketScope(agent)) ...[

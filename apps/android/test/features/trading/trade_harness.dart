@@ -48,6 +48,17 @@ class StrictApi extends FakeApi {
   @override
   Future<dynamic> postWithin(String path, Object body, Duration timeout) {
     timeouts.add(timeout);
+    // The owner's close has its own route (10 §3.8); here the executor answers it as well.
+    final close = RegExp(r'^/trading/accounts/([^/]+)/positions/([^/]+)/close$')
+        .firstMatch(path);
+    if (close != null) {
+      return post('/trading/execute', {
+        'action': 'close_position',
+        'account_id': Uri.decodeComponent(close[1]!),
+        'position_id': Uri.decodeComponent(close[2]!),
+        'operation_id': asJson(body)['client_nonce'],
+      });
+    }
     return post(path, body);
   }
 

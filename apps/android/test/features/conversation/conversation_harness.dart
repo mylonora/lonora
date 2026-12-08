@@ -16,7 +16,6 @@ import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
-import 'package:lonora/state/reply_stream.dart';
 
 import '../../design/harness.dart';
 
@@ -281,28 +280,12 @@ Run run(
   'updated_at': iso(createdAt ?? at(10)),
 });
 
-LiveReplyStream liveStream(String runId, String text, {int inputSeq = 3}) =>
-    LiveReplyStream(
-      runId: runId,
-      threadId: threadId,
-      agentId: agentId,
-      turnId: 'turn-1',
-      fence: 1,
-      generation: 1,
-      sequence: 3,
-      text: text,
-      truncated: false,
-      phase: 'streaming',
-      cursor: 0,
-      gap: false,
-      chunks: const [],
-      inputSeq: inputSeq,
-    );
+LiveRow liveRow(String runId, String text) => LiveRow(runId: runId, text: text);
 
 AppState conversationState({
   List<Message> messages = const [],
   Map<String, Run> runs = const {},
-  Map<String, LiveReplyStream> streams = const {},
+  Map<String, LiveRow> liveRows = const {},
   List<OutgoingMessage> outbox = const [],
   bool loaded = true,
   String? error,
@@ -326,7 +309,7 @@ AppState conversationState({
         }),
         messages: messages,
         runs: runs,
-        streams: streams,
+        liveRows: liveRows,
         loaded: loaded,
         error: error,
         focusSeq: focusSeq,

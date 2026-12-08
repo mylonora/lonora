@@ -10,59 +10,39 @@ import 'package:lonora/avatar/avatar.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/design/design.dart'
     show CircleIconButton, LnIcons, LnPalette, LnSize, LnTappable;
-import 'package:lonora/l10n/l10n.dart' show formatDate;
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/features/tasks/tasks_data.dart';
 import 'package:lonora/features/tasks/tasks_screen.dart';
 
 import '../agent_profile/wpe_harness.dart';
 
+/// A board ticket (`GET /board/tickets`): its ref is the id the routes take.
 Map<String, Object?> task(
   String id,
   String title,
   String status, {
   String agent = 'a-gold',
-  bool canPause = false,
-  bool canResume = false,
-  bool canCancel = false,
-  String? due,
-  String criteria = '',
 }) => {
-  'id': id,
+  'ref': id,
   'agent_id': agent,
   'title': title,
   'description': 'Watch the London open and report the range.',
   'version': 4,
   'status': status,
   'origin_thread_id': 't-$agent',
-  'work_thread_id': 'w-$id',
-  'due_at': due,
-  'completion_criteria': criteria,
-  'control_requested': null,
-  'can_pause': canPause,
-  'can_resume': canResume,
-  'can_cancel': canCancel,
 };
 
 List<Map<String, Object?>> tasksFixture() => [
-  task(
-    'k-1',
-    'London open range',
-    'running',
-    canPause: true,
-    canCancel: true,
-    due: '2030-01-02T15:00:00Z',
-    criteria: 'A short report with the high and low.',
-  ),
-  task('k-2', 'تقرير الأسبوع', 'paused', agent: 'a-writer', canResume: true),
-  task('k-3', 'CPI preparation', 'waiting', agent: 'a-research'),
-  task('k-4', 'October review', 'completed'),
-  task('k-5', 'Old idea', 'cancelled', agent: 'a-research'),
+  task('k-1', 'London open range', 'doing'),
+  task('k-2', 'تقرير الأسبوع', 'blocked', agent: 'a-writer'),
+  task('k-3', 'CPI preparation', 'review', agent: 'a-research'),
+  task('k-4', 'October review', 'done'),
+  task('k-5', 'Old idea', 'closed', agent: 'a-research'),
 ];
 
 void scriptTasks() {
   fakeApi
-    ..on('GET /tasks', (_, _) => tasksFixture())
+    ..on('GET /board/tickets', (_, _) => {'tickets': tasksFixture()})
     ..on('GET /routines', (_, _) => []);
 }
 
@@ -88,34 +68,12 @@ void main() {
     await pumpScreen(tester, const TasksScreen(), locale: 'en');
     expect(find.textContaining('London open range'), findsOneWidget);
     expect(find.textContaining('In progress'), findsOneWidget);
-    expect(find.textContaining('Awaiting review'), findsOneWidget);
+    expect(find.textContaining('Awaiting review'), findsNWidgets(2));
     expect(find.textContaining('October review'), findsNothing);
     await tapAndSettle(tester, find.text('Completed').first);
     expect(find.textContaining('October review'), findsOneWidget);
     expect(find.textContaining('Old idea'), findsOneWidget);
     expect(find.textContaining('London open range'), findsNothing);
-  });
-
-  testWidgets('pauses a task with its version', (tester) async {
-    scriptTasks();
-    fakeApi.on(
-      'POST /tasks/control',
-      (_, _) => task('k-1', 'London open range', 'paused', canResume: true),
-    );
-    await pumpScreen(tester, const TasksScreen(), locale: 'en');
-    await tapAndSettle(tester, find.textContaining('London open range'));
-    expect(
-      find.textContaining('A short report with the high and low.'),
-      findsWidgets,
-    );
-    await tapAndSettle(tester, find.text('Pause'));
-    expect(fakeApi.callsTo('POST', '/tasks/control').single.body, {
-      'task_id': 'k-1',
-      'action': 'pause',
-      'expected_version': 4,
-    });
-    expect(find.text('Resume'), findsOneWidget);
-    await settleToasts(tester);
   });
 
   testWidgets('cancelling a task asks first', (tester) async {
@@ -125,19 +83,24 @@ void main() {
     await tapAndSettle(tester, find.text('Cancel task'));
     expect(find.text('Cancel this task?'), findsOneWidget);
     await tapAndSettle(tester, find.text('Keep'));
-    expect(fakeApi.callsTo('POST', '/tasks/control'), isEmpty);
+    expect(fakeApi.callsTo('PATCH', '/board/tickets/k-1'), isEmpty);
   });
 
   testWidgets('a finished task is deleted after confirming', (tester) async {
     scriptTasks();
-    fakeApi.on('DELETE /tickets/k-4', (_, _) => {'deleted': true});
+    fakeApi.on(
+      'PATCH /board/tickets/k-4',
+      (_, _) => task('k-4', 'October review', 'done'),
+    );
     await pumpScreen(tester, const TasksScreen(), locale: 'en');
     await tapAndSettle(tester, find.text('Completed').first);
     await tapAndSettle(tester, find.textContaining('October review'));
     await tapAndSettle(tester, find.text('Delete'));
     expect(find.text('Delete this task?'), findsOneWidget);
     await tapAndSettle(tester, find.text('Delete').last);
-    expect(fakeApi.callsTo('DELETE', '/tickets/k-4'), hasLength(1));
+    expect(fakeApi.callsTo('PATCH', '/board/tickets/k-4').single.body, {
+      'archived': true,
+    });
     await settleToasts(tester);
   });
 
@@ -151,12 +114,10 @@ void main() {
 
   testWidgets('creates a task in the agent conversation', (tester) async {
     scriptTasks();
-    fakeApi
-      ..on('POST /agents/a-lonora/conversation', (_, _) => {'id': 't-l'})
-      ..on(
-        'POST /tasks?agent_id=a-lonora&thread_id=t-l',
-        (_, _) => task('k-9', 'Prepare the brief', 'queued', agent: 'a-lonora'),
-      );
+    fakeApi.on(
+      'POST /board/tickets',
+      (_, _) => task('k-9', 'Prepare the brief', 'todo', agent: 'a-lonora'),
+    );
     await pumpScreen(tester, const TasksScreen(), locale: 'en');
     await tapAndSettle(tester, find.bySemanticsLabel('Create task'));
     await tester.enterText(
@@ -172,19 +133,10 @@ void main() {
     );
     await tapAndSettle(tester, create);
     final body =
-        fakeApi
-                .callsTo('POST', '/tasks?agent_id=a-lonora&thread_id=t-l')
-                .single
-                .body!
+        fakeApi.callsTo('POST', '/board/tickets').single.body!
             as Map<String, Object?>;
     expect(body['title'], 'Prepare the brief');
-    expect(body['due_at'], isNotNull);
-    expect(body.keys.toSet(), {
-      'title',
-      'description',
-      'due_at',
-      'completion_criteria',
-    });
+    expect(body.keys.toSet(), {'title', 'description', 'agent_id'});
     await settleToasts(tester);
   });
 
@@ -335,7 +287,6 @@ void main() {
         'London open range',
         'Watch the London open and report the range.',
         'Gold desk',
-        'A short report with the high and low.',
       ]) {
         final shown = find.text(text).last;
         expect(
@@ -351,24 +302,6 @@ void main() {
       expect(title.left, description.left);
     },
   );
-
-  testWidgets('the due line reads one digit system: Arabic-Indic date and '
-      'time in Arabic', (tester) async {
-    scriptTasks();
-    await pumpScreen(tester, const TasksScreen(), locale: 'ar');
-    await tapAndSettle(tester, find.textContaining('London open range'));
-    final due = DateTime.parse('2030-01-02T15:00:00Z').toLocal();
-    final hh = due.hour.toString().padLeft(2, '0');
-    final mm = due.minute.toString().padLeft(2, '0');
-    final ar = String.fromCharCodes(
-      '$hh:$mm'.codeUnits.map((u) => u >= 0x30 && u <= 0x39 ? u + 0x630 : u),
-    );
-    final line = find.textContaining(formatDate('d MMM y', 'ar', due));
-    expect(line, findsOneWidget);
-    final text = tester.widget<Text>(line).data!;
-    expect(text, endsWith(ar));
-    expect(RegExp('[0-9]').hasMatch(text), isFalse, reason: text);
-  });
 
   group('search', () {
     Future<void> openSearch(WidgetTester tester, {String locale = 'en'}) async {

@@ -26,9 +26,10 @@ final _uuidV4 = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 );
 
-const _gold = MarketPosition(goldPosition);
-final _close = heldKey('close_position', 'acct-1', 'p-1');
-Json _closeBody() => closeRequest(accountId: 'acct-1', p: _gold);
+// A cancel stands for any order sent whole to `POST /trading/execute` (a close has its own route).
+const _gold = MarketOrder(goldOrder);
+final _close = heldKey('cancel_order', 'acct-1', 'o-7');
+Json _closeBody() => cancelRequest(accountId: 'acct-1', o: _gold);
 
 OrderDesk get desk => OrderDesk.instance;
 
@@ -382,7 +383,15 @@ void main() {
 
   test('a ticket gone from the account releases its identity unless still unsettled', () async {
     tradeApi.on('POST /trading/execute', (_, _) => throw ApiError.network());
-    await _runClose();
+    final close = heldKey('close_position', 'acct-1', 'p-1');
+    await desk.run(
+      scope: testScope,
+      key: close,
+      build: () => closeRequest(
+        accountId: 'acct-1',
+        p: const MarketPosition(goldPosition),
+      ),
+    );
     final open = openKey('acct-1');
     await desk.run(
       scope: testScope,
@@ -394,18 +403,18 @@ void main() {
         'volume': '0.1',
       },
     );
-    final id = desk.held(testScope, _close)!.operationId;
+    final id = desk.held(testScope, close)!.operationId;
     final present = AccountSnapshot.fromJson(accountState());
     final gone = AccountSnapshot.fromJson(accountState(positions: const []));
     await desk.dropGone(testScope, 'acct-1', present, const []);
-    expect(desk.held(testScope, _close), isNotNull);
+    expect(desk.held(testScope, close), isNotNull);
     final unsettled = JournalEntry(
       journalRow(id, action: 'close_position', status: 'submitted'),
     );
     await desk.dropGone(testScope, 'acct-1', gone, [unsettled]);
-    expect(desk.held(testScope, _close), isNotNull);
+    expect(desk.held(testScope, close), isNotNull);
     await desk.dropGone(testScope, 'acct-1', gone, const []);
-    expect(desk.held(testScope, _close), isNull);
+    expect(desk.held(testScope, close), isNull);
     expect(desk.held(testScope, open), isNotNull);
   });
 

@@ -12,7 +12,6 @@ LonoraEvent v2(String kind, {Json payload = const {}, String? runId = 'r1'}) =>
     LonoraEvent(
       cursor: 1,
       kind: kind,
-      protocol: 2,
       threadId: 't1',
       runId: runId,
       payload: payload,

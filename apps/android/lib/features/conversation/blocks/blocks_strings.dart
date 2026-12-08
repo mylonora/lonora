@@ -41,6 +41,11 @@ void registerBlockStrings([L10n? l10n]) {
     'blk_executed': ['نُفّذ', 'Executed'],
     'blk_notExecuted': ['لم يُنفّذ', 'Not executed'],
     'blk_unknown': ['لا أعرف', "I don't know"],
+    'blk_unknownKept': [
+      'سيبقى السؤال معلّقًا حتى يتأكد لونورا من الوسيط.',
+      'The question stays open until Lonora confirms with the broker.',
+    ],
+    'blk_settledByBroker': ['حسمه الوسيط', 'Settled by the broker'],
     // Secret ask.
     'blk_enterSecret': ['أدخل القيمة', 'Enter it'],
     'blk_secretField': ['القيمة', 'Value'],

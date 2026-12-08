@@ -1,6 +1,5 @@
 // Conversation-only actions. Writes record the server's refusal in [errorCode] instead of
 // throwing, so a screen can show `context.l10n.errorText(code)` after `dispatchAndWait`.
-import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/models/models.dart';
@@ -112,8 +111,8 @@ class AddThreadArtifactAction extends AppAction {
   }
 }
 
-/// `POST /runs/{id}/cancel|resume|retry` for one run; under protocol 2 a retry is
-/// `POST /threads/{id}/retry` and the run arrives through the event feed.
+/// `POST /runs/{id}/cancel|resume` for one run; a retry is `POST /threads/{id}/retry` and
+/// the run arrives through the event feed.
 class ConversationRunControlAction extends ConversationWriteAction {
   ConversationRunControlAction(this.runId, this.control, {this.threadId});
   final String runId;
@@ -125,7 +124,7 @@ class ConversationRunControlAction extends ConversationWriteAction {
   @override
   Future<AppState?> reduce() async {
     try {
-      if (eventsProtocol == 2 && control == 'retry' && threadId != null) {
+      if (control == 'retry' && threadId != null) {
         await apiClient.post('/threads/$threadId/retry', {'run_id': runId});
         return null;
       }
@@ -143,9 +142,7 @@ class ConversationRunControlAction extends ConversationWriteAction {
   }
 }
 
-/// The composer's Stop: cancels every cancellable run of the conversation (a queued card
-/// submit included), as Lonora's clients do.
-/// Under protocol 2 one `POST /threads/{id}/stop` stops every run of the conversation.
+/// The composer's Stop: one `POST /threads/{id}/stop` stops every run of the conversation.
 class StopConversationRunsAction extends ConversationWriteAction {
   StopConversationRunsAction(this.runIds, {this.threadId});
   final List<String> runIds;
@@ -153,7 +150,7 @@ class StopConversationRunsAction extends ConversationWriteAction {
 
   @override
   Future<AppState?> reduce() async {
-    if (eventsProtocol == 2 && threadId != null) {
+    if (threadId != null) {
       try {
         await apiClient.post('/threads/$threadId/stop', {});
       } on ApiError catch (e) {
@@ -178,12 +175,14 @@ class StopConversationRunsAction extends ConversationWriteAction {
 class AnswerAskAction extends ConversationWriteAction {
   AnswerAskAction({
     required this.threadId,
-    required this.runId,
+    this.runId,
     required this.messageId,
     required this.answer,
   });
   final String threadId;
-  final String runId;
+
+  /// A settle ask belongs to no run and sends none.
+  final String? runId;
   final String messageId;
   final String answer;
 
@@ -191,7 +190,7 @@ class AnswerAskAction extends ConversationWriteAction {
   Future<AppState?> reduce() async {
     try {
       await apiClient.post('/threads/$threadId/answer', {
-        'run_id': runId,
+        'run_id': ?runId,
         'message_id': messageId,
         'answer': answer,
       });

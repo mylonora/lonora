@@ -10,6 +10,7 @@ import '../../../core/models/models.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../cards/card_parts.dart';
+import '../../cards/execution_receipt_card.dart';
 import '../../pages/page_card.dart';
 import '../../voice/call_request_card.dart';
 import '../conversation_timeline.dart' show plainLine;
@@ -112,26 +113,9 @@ class BlockMessage extends StatelessWidget {
         artifactId: block.artifactId,
         artifact: artifacts[block.artifactId],
       ),
-      TradeReceiptBlock() => ActionCard(
-        body: FactRows(
-          rows: [
-            FactRow(l10n.t('blk_account'), asStr(block.raw['account_label'])),
-            FactRow(
-              l10n.t('blk_symbol'),
-              asStr(block.raw['symbol']),
-              ltr: true,
-            ),
-            for (final (key, label) in const [
-              ('volume', 'blk_volume'),
-              ('price', 'blk_price'),
-              ('stop_loss', 'blk_stopLoss'),
-              ('take_profit', 'blk_takeProfit'),
-              ('broker_ticket', 'blk_ticket'),
-            ])
-              if (block.raw[key] != null)
-                FactRow(l10n.t(label), '${block.raw[key]}', ltr: true),
-          ],
-        ),
+      TradeReceiptBlock() => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ExecutionReceiptCard(block: block),
       ),
       BillingNoticeBlock() => BillingNoticeRow(block: block),
       PageBlock() => PageCard(

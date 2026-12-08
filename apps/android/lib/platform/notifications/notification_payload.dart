@@ -1,5 +1,5 @@
 // What a Lonora notification carries and where its tap goes. Pure: unit-tested, and shared by
-// the app isolate and the background (WorkManager) isolate.
+// the app isolate and the push isolate.
 //
 // A payload names only a conversation, the card's position in it, the call, or the broker
 // connection whose health failed, never money facts and never an action: a tap opens the
@@ -33,7 +33,6 @@ abstract final class LnChannels {
 
 /// Fixed notification ids (per-thread and per-item ids come from [notificationIdFor]).
 abstract final class LnNotificationIds {
-  static const messagesSummary = 1;
   static const attentionSummary = 2;
   static const call = 7001;
   static const update = 7002;
@@ -186,3 +185,41 @@ int attentionNotificationId(String attentionId) =>
     notificationIdFor('attention:$attentionId');
 
 int pageNotificationId(String pageId) => notificationIdFor('page:$pageId');
+
+enum PlannedKind { message, attention }
+
+/// One line of a conversation's notification.
+class NoteLine {
+  const NoteLine(this.text, {this.who});
+  final String text;
+  final String? who;
+}
+
+/// One local notification to post (or update in place: same [id]).
+class PlannedNotification {
+  const PlannedNotification({
+    required this.kind,
+    required this.id,
+    required this.channel,
+    required this.title,
+    required this.lines,
+    required this.payload,
+    this.threadId,
+    this.count = 1,
+    this.groupConversation = false,
+    this.when,
+  });
+
+  final PlannedKind kind;
+  final int id;
+  final String channel;
+  final String title;
+  final List<NoteLine> lines;
+  final NotificationPayload payload;
+  final String? threadId;
+  final int count;
+  final bool groupConversation;
+  final DateTime? when;
+
+  String get body => lines.isEmpty ? '' : lines.last.text;
+}

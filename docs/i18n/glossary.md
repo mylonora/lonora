@@ -19,7 +19,6 @@ without *Pan/Pani*, Brazilian Portuguese *você*, Russian *вы*, Turkish *siz*,
 | agent | وكيل | Agent | agente | agent | סוכן | agente | エージェント | 에이전트 | agent | agent | agente | агент | ajan | 智能体 |
 | conversation, chat | محادثة | Chat | chat | conversation | שיחה | chat | チャット | 대화 | chat | czat | conversa | чат | sohbet | 对话 |
 | group | مجموعة | Gruppe | grupo | groupe | קבוצה | gruppo | グループ | 그룹 | groep | grupa | grupo | группа | grup | 群组 |
-| Mandate card | بطاقة التفويض | Mandatskarte | tarjeta de mandato | carte de mandat | כרטיס הרשאה | scheda di mandato | 委任カード | 위임 카드 | mandaatkaart | karta upoważnienia | cartão de mandato | карточка полномочий | yetki kartı | 授权卡片 |
 | trades on its own (Full) | يتداول بنفسه | handelt selbstständig | opera por su cuenta | trade seul | סוחר בעצמו | opera da solo | 自分で取引 | 스스로 거래 | handelt zelfstandig | handluje samodzielnie | opera sozinho | торгует сам | kendi işlem yapar | 自主交易 |
 | supervised, asks first (Ask) | بإشرافك | unter Ihrer Aufsicht | bajo tu supervisión | sous votre supervision | בפיקוחך | sotto la tua supervisione | あなたの監督下 | 감독하에 | onder jouw toezicht | pod twoim nadzorem | sob sua supervisão | под вашим контролем | onayınızla | 由你监督 |
 | Trade Approval card | طلب موافقة | Handelsfreigabe | aprobación de operación | approbation de trade | אישור עסקה | approvazione dell'operazione | 取引承認 | 거래 승인 | handelsgoedkeuring | zatwierdzenie transakcji | aprovação de operação | подтверждение сделки | işlem onayı | 交易审批 |

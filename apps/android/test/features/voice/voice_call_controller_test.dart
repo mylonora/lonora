@@ -1,14 +1,8 @@
-import 'dart:async';
-
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lonora/core/api/api_error.dart';
-import 'package:lonora/core/realtime/lonora_event.dart';
-import 'package:lonora/features/cards/cards_actions.dart';
+import 'package:lonora/features/voice/call_session.dart';
 import 'package:lonora/features/voice/call_transcript.dart';
 import 'package:lonora/features/voice/voice_api.dart';
-import 'package:lonora/features/voice/voice_transport.dart';
-import 'package:lonora/state/actions/thread_actions.dart';
 import 'package:lonora/state/app_state.dart';
 
 import 'voice_fakes.dart';
@@ -21,24 +15,16 @@ void main() {
   late int hidden;
   late Store<AppState> store;
   late List<bool> proximity;
-  late StreamController<LonoraEvent> feed;
   var mic = MicPermission.granted;
 
-  VoiceCallController controller({
-    Duration approvalsEvery = const Duration(hours: 1),
-    Duration snapshotEvery = const Duration(hours: 1),
-  }) {
-    api = FakeApi()
-      ..on('GET /voice/status', (_) => {'transport_configured': true})
-      ..on('GET /trading/approvals', (_) => const []);
+  VoiceCallController controller() {
+    api = FakeApi();
     transport = null;
     awake = [];
     ongoing = [];
     hidden = 0;
     proximity = [];
     store = voiceStore();
-    feed = StreamController.broadcast();
-    addTearDown(feed.close);
     final c = VoiceCallController(
       api: () => api,
       store: () => store,
@@ -50,41 +36,14 @@ void main() {
       hideOngoing: () async => hidden++,
       proximity: (on) async => proximity.add(on),
       endedLinger: const Duration(milliseconds: 20),
-      approvalsEvery: approvalsEvery,
-      snapshotEvery: snapshotEvery,
-      events: () => feed.stream,
     );
-    // Its timers never outlive the test (they read the next test's fake API).
     addTearDown(c.dispose);
     return c;
   }
 
-  LonoraEvent said(
-    String session,
-    String channel,
-    String id,
-    num start,
-    String delta,
-  ) => LonoraEvent(
-    cursor: 1,
-    kind: 'voice.transcript',
-    threadId: 't-sara',
-    payload: {
-      'session_id': session,
-      'channel': channel,
-      'event_id': id,
-      'start_ms': start,
-      'end_ms': start + 50,
-      'delta': delta,
-    },
-  );
-
-  Future<VoiceCallController> connectedCall({
-    Duration snapshotEvery = const Duration(hours: 1),
-  }) async {
-    final c = controller(snapshotEvery: snapshotEvery);
+  Future<VoiceCallController> connectedCall() async {
+    final c = controller();
     await c.start(agentId: 'a-sara', threadId: 't-sara');
-    transport!.sessionId = 's1';
     transport!.callbacks.onConnected();
     return c;
   }
@@ -130,17 +89,6 @@ void main() {
     },
   );
 
-  test('no voice provider: a clear error, no microphone', () async {
-    final c = controller();
-    api.on('GET /voice/status', (_) => {'transport_configured': false});
-    await c.start(agentId: 'a-sara', threadId: 't-sara');
-    expect(c.state.phase, CallPhase.failed);
-    expect(c.state.error, 'voice_transport_unconfigured');
-    expect(transport, isNull);
-    expect(awake, isEmpty);
-    expect(c.state.canRetry, isTrue);
-  });
-
   test('microphone refused (for good: Settings)', () async {
     mic = MicPermission.permanentlyDenied;
     final c = controller();
@@ -161,14 +109,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(transport!.closed, isTrue);
       expect(awake.last, isFalse);
-
-      api.on(
-        'GET /voice/status',
-        (_) => ApiError(status: 409, code: 'agent_paused'),
-      );
-      c.dismiss();
-      await c.start(agentId: 'a-sara', threadId: 't-sara');
-      expect(c.state.error, 'agent_paused');
     },
   );
 
@@ -214,84 +154,6 @@ void main() {
     expect(transport!.incomingCallId, 'ic-1');
   });
 
-  test(
-    'pending trade approvals of the conversation are shown under the controls',
-    () async {
-      final c = controller();
-      final since = DateTime.now().toUtc();
-      api.on(
-        'GET /trading/approvals',
-        (_) => [
-          {
-            'id': 'old',
-            'status': 'approved',
-            'created_at': since
-                .subtract(const Duration(hours: 1))
-                .toIso8601String(),
-          },
-          {
-            'id': 'p1',
-            'status': 'pending',
-            'created_at': since
-                .subtract(const Duration(hours: 1))
-                .toIso8601String(),
-          },
-          {
-            'id': 'new',
-            'status': 'rejected',
-            'created_at': since
-                .add(const Duration(seconds: 5))
-                .toIso8601String(),
-          },
-        ],
-      );
-      await c.start(agentId: 'a-sara', threadId: 't-sara');
-      await Future<void>.delayed(Duration.zero);
-      expect(c.state.approvalIds, ['p1', 'new']);
-    },
-  );
-
-  test(
-    'a late read never takes a card the owner decided back to pending',
-    () async {
-      final c = controller(approvalsEvery: const Duration(milliseconds: 5));
-      final created = DateTime.now()
-          .toUtc()
-          .subtract(const Duration(hours: 1))
-          .toIso8601String();
-      api.on(
-        'GET /trading/approvals',
-        (_) => [
-          {'id': 'p1', 'status': 'pending', 'created_at': created},
-        ],
-      );
-      await c.start(agentId: 'a-sara', threadId: 't-sara');
-      await Future<void>.delayed(Duration.zero);
-      expect(c.state.approvalIds, ['p1']);
-      // The owner approves on the card (TradeApprovalDecisionAction writes the merged row);
-      // reads that left before the tap still answer «pending».
-      store.dispatch(
-        PatchThreadAction(
-          't-sara',
-          (t) => t.copyWith(
-            side: {
-              ...t.side,
-              SideKeys.approvals: [
-                {'id': 'p1', 'status': 'approved', 'created_at': created},
-              ],
-            },
-          ),
-        ),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-      final rows = sideList(store.state.thread('t-sara'), SideKeys.approvals);
-      expect(rows.single['status'], 'approved');
-      // The card the call showed stays under the controls, decided.
-      expect(c.state.approvalIds, ['p1']);
-      await c.end();
-    },
-  );
-
   test('the earpiece turns the screen off at the ear; the speaker and the end release it', () async {
     final c = controller();
     await c.start(agentId: 'a-sara', threadId: 't-sara');
@@ -306,184 +168,47 @@ void main() {
     expect(proximity, [true, false, true, false]);
   });
 
-  group('the transcript', () {
-    test('this session\'s voice.transcript events, each once', () async {
-      final c = await connectedCall();
-      feed.add(said('s1', 'input', 'i1', 0, 'Is gold up?'));
-      feed.add(said('other', 'output', 'x', 10, 'Not this call'));
-      feed.add(
-        const LonoraEvent(
-          cursor: 2,
-          kind: 'run.delta',
-          payload: {'session_id': 's1'},
-        ),
-      );
-      feed.add(said('s1', 'output', 'o1', 100, 'Yes, '));
-      feed.add(said('s1', 'output', 'o2', 200, 'by 1%.'));
-      feed.add(said('s1', 'output', 'o2', 200, 'by 1%.'));
-      await Future<void>.delayed(Duration.zero);
-      expect(c.state.transcript, const [
-        VoiceExchange(
-          id: 'input:i1',
-          side: VoiceSide.input,
-          text: 'Is gold up?',
-        ),
-        VoiceExchange(
-          id: 'output:o1',
-          side: VoiceSide.output,
-          text: 'Yes, by 1%.',
-        ),
-      ]);
-      await c.end();
-      // The ended call keeps its words until it closes; the next call starts empty.
-      expect(c.state.transcript, hasLength(2));
-      await Future<void>.delayed(const Duration(milliseconds: 40));
-      await c.start(agentId: 'a-sara', threadId: 't-sara');
-      expect(c.state.transcript, isEmpty);
-      await c.end();
+  test('the session\'s fragments make the transcript, each once', () async {
+    final c = await connectedCall();
+    final cb = transport!.callbacks;
+    cb.onFragment!('input', const {
+      'event_id': 'i1',
+      'start_ms': 0,
+      'end_ms': 50,
+      'delta': 'Is gold up?',
     });
-
-    test(
-      'the snapshot brings what the feed missed, then nothing twice',
-      () async {
-        final c = await connectedCall(
-          snapshotEvery: const Duration(milliseconds: 5),
-        );
-        api.on(
-          'GET /voice/sessions/s1',
-          (_) => {
-            'session_id': 's1',
-            'status': 'connected',
-            'input': [
-              {'event_id': 'i1', 'start_ms': 0, 'end_ms': 40, 'delta': 'Hello'},
-            ],
-            'output': [
-              {
-                'event_id': 'o1',
-                'start_ms': 60,
-                'end_ms': 90,
-                'delta': 'Hi there',
-              },
-            ],
-          },
-        );
-        feed.add(said('s1', 'output', 'o1', 60, 'Hi there'));
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        expect(c.state.transcript.map((e) => e.text), ['Hello', 'Hi there']);
-        expect(
-          api.calls.where((x) => x.path == '/voice/sessions/s1'),
-          isNotEmpty,
-        );
-        await c.end();
-        final reads = api.calls
-            .where((x) => x.path == '/voice/sessions/s1')
-            .length;
-        await Future<void>.delayed(const Duration(milliseconds: 30));
-        // Stopped with the call.
-        expect(
-          api.calls.where((x) => x.path == '/voice/sessions/s1').length,
-          reads,
-        );
-      },
-    );
-
-    test(
-      'no snapshot before the session exists; a failed read changes nothing',
-      () async {
-        final c = controller(snapshotEvery: const Duration(milliseconds: 5));
-        await c.start(agentId: 'a-sara', threadId: 't-sara');
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(
-          api.calls.where((x) => x.path.startsWith('/voice/sessions/')),
-          isEmpty,
-        );
-        transport!.sessionId = 's1';
-        transport!.callbacks.onConnected();
-        api.on(
-          'GET /voice/sessions/s1',
-          (_) => ApiError(status: 502, code: 'bad_gateway'),
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(c.state.phase, CallPhase.connected);
-        await c.end();
-      },
-    );
-
-    test('a session the server failed ends the call with its reason', () async {
-      final c = await connectedCall(
-        snapshotEvery: const Duration(milliseconds: 5),
-      );
-      api.on(
-        'GET /voice/sessions/s1',
-        (_) => {'status': 'failed', 'error': 'voice_provider_failed'},
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(c.state.phase, CallPhase.failed);
-      expect(c.state.error, 'voice_provider_failed');
-      expect(transport!.closed, isTrue);
+    cb.onFragment!('output', const {
+      'event_id': 'o1',
+      'start_ms': 100,
+      'end_ms': 150,
+      'delta': 'Yes, ',
     });
-
-    test('a session the server closed ends the call', () async {
-      final c = await connectedCall(
-        snapshotEvery: const Duration(milliseconds: 5),
-      );
-      api.on('GET /voice/sessions/s1', (_) => {'status': 'closed'});
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(c.state.phase, isNot(CallPhase.connected));
-      expect(c.state.error, isNull);
-      expect(transport!.closed, isTrue);
+    cb.onFragment!('output', const {
+      'event_id': 'o2',
+      'start_ms': 200,
+      'end_ms': 250,
+      'delta': 'by 1%.',
     });
-  });
-
-  // On a slow network a read can take longer than the 2 s between reads: the next one is
-  // armed only when the last one ended, so reads never pile up, and the call's end leaves no
-  // timer (testWidgets fails on a timer still pending at its end).
-  group('one read at a time', () {
-    int reads(String path) =>
-        api.calls.where((x) => x.method == 'GET' && x.path == path).length;
-
-    testWidgets('a snapshot read that never answers stays the only one; the '
-        'end leaves no poll', (tester) async {
-      final c = await connectedCall(snapshotEvery: const Duration(seconds: 2));
-      final never = Completer<Object?>();
-      api.on('GET /voice/sessions/s1', (_) => never.future);
-      await tester.pump(const Duration(seconds: 20));
-      expect(reads('/voice/sessions/s1'), 1);
-      await c.end();
-      never.complete({'status': 'connected'});
-      await tester.pump(const Duration(seconds: 20));
-      expect(reads('/voice/sessions/s1'), 1);
+    cb.onFragment!('output', const {
+      'event_id': 'o2',
+      'start_ms': 200,
+      'end_ms': 250,
+      'delta': 'by 1%.',
     });
-
-    testWidgets('an approvals read that never answers stays the only one', (
-      tester,
-    ) async {
-      final c = controller(approvalsEvery: const Duration(seconds: 2));
-      final never = Completer<Object?>();
-      api.on('GET /trading/approvals', (_) => never.future);
-      await c.start(agentId: 'a-sara', threadId: 't-sara');
-      await tester.pump(const Duration(seconds: 20));
-      expect(reads('/trading/approvals'), 1);
-      await c.end();
-      never.complete(const <Object?>[]);
-      await tester.pump(const Duration(seconds: 20));
-      expect(reads('/trading/approvals'), 1);
-    });
-
-    testWidgets('a quick read is followed by the next one 2 s after it', (
-      tester,
-    ) async {
-      final c = await connectedCall(snapshotEvery: const Duration(seconds: 2));
-      api.on('GET /voice/sessions/s1', (_) => {'status': 'connected'});
-      await tester.pump(const Duration(seconds: 2));
-      expect(reads('/voice/sessions/s1'), 1);
-      await tester.pump(const Duration(seconds: 2));
-      expect(reads('/voice/sessions/s1'), 2);
-      await tester.pump(const Duration(seconds: 6));
-      expect(reads('/voice/sessions/s1'), 5);
-      await c.end();
-      await tester.pump(const Duration(seconds: 20));
-      expect(reads('/voice/sessions/s1'), 5);
-    });
+    expect(c.state.transcript, const [
+      VoiceExchange(id: 'input:i1', side: VoiceSide.input, text: 'Is gold up?'),
+      VoiceExchange(
+        id: 'output:o1',
+        side: VoiceSide.output,
+        text: 'Yes, by 1%.',
+      ),
+    ]);
+    await c.end();
+    // The ended call keeps its words until it closes; the next call starts empty.
+    expect(c.state.transcript, hasLength(2));
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    await c.start(agentId: 'a-sara', threadId: 't-sara');
+    expect(c.state.transcript, isEmpty);
+    await c.end();
   });
 }

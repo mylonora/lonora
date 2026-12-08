@@ -82,16 +82,28 @@ class VoiceStatus {
 Future<VoiceStatus> fetchVoiceStatus() async =>
     VoiceStatus.fromJson(asJson(await api.get('/voice/status')));
 
-/// `GET /version`: the server's version and web build id.
+/// `GET /version`: the server's version and web build id, the oldest app it accepts and the
+/// event protocol it speaks (11 §10.4; a server that does not say is on protocol 1).
 @immutable
 class ServerVersion {
-  const ServerVersion({required this.version, this.build});
+  const ServerVersion({
+    required this.version,
+    this.build,
+    this.minClientVersion,
+    this.eventsProtocol = 1,
+  });
 
-  factory ServerVersion.fromJson(Json j) =>
-      ServerVersion(version: asStr(j['version']), build: asString(j['build']));
+  factory ServerVersion.fromJson(Json j) => ServerVersion(
+    version: asStr(j['version']),
+    build: asString(j['build']),
+    minClientVersion: asString(j['min_client_version']),
+    eventsProtocol: asInt(j['events_protocol']) ?? 1,
+  );
 
   final String version;
   final String? build;
+  final String? minClientVersion;
+  final int eventsProtocol;
 
   /// «0.2.0» or «0.2.0 · 1a2b3c4» (the Web shows the first 7 characters of the build).
   String get label {

@@ -1,7 +1,5 @@
 import '../features/agents/profile/agent_strings.dart';
-import '../features/attention/attention_strings.dart';
 import '../features/auth/auth_strings.dart';
-import '../features/cards/cards_strings.dart';
 import '../features/charts/charts_strings.dart';
 import '../features/chats/chats_strings.dart';
 import '../features/conversation/blocks/blocks_strings.dart';
@@ -46,13 +44,11 @@ void registerAllStrings() {
   registerConversationStrings(l10n);
   registerBlockStrings(l10n);
   registerMessageStrings(l10n);
-  registerCardsStrings(l10n);
   registerAgentStrings(l10n);
   registerSkillsStrings(l10n);
   registerRoutinesStrings(l10n);
   registerTasksStrings(l10n);
   registerTasksUiStrings(l10n);
-  registerAttentionStrings(l10n);
   registerMarketStrings(l10n);
   registerChartsStrings(l10n);
   registerFilesStrings(l10n);

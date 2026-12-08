@@ -2,7 +2,6 @@
 // both reading directions, semantics, targets and goldens.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/voice
-import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:async_redux/async_redux.dart';
@@ -11,7 +10,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 import 'package:lonora/app/router.dart' show rootNavigatorKey;
-import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/voice/call_overlay.dart';
 import 'package:lonora/features/voice/call_transcript.dart';
@@ -206,8 +204,6 @@ void main() {
     setPlatformViewport(tester);
     final store = voiceStore();
     late FakeTransport transport;
-    final feed = StreamController<LonoraEvent>.broadcast();
-    addTearDown(feed.close);
     final api = FakeApi()
       ..on('GET /voice/status', (_) => {'transport_configured': true})
       ..on('GET /trading/approvals', (_) => const []);
@@ -221,10 +217,7 @@ void main() {
       showOngoing: (_) async {},
       hideOngoing: () async {},
       proximity: (_) async {},
-      events: () => feed.stream,
       endedLinger: const Duration(milliseconds: 100),
-      approvalsEvery: const Duration(hours: 1),
-      snapshotEvery: const Duration(hours: 1),
     );
     platformL10n.setLocale(const Locale('en'));
     await tester.pumpWidget(
@@ -266,25 +259,16 @@ void main() {
       ),
     );
     await controller.start(agentId: 'a-sara', threadId: 't-sara');
-    transport.sessionId = 's1';
     transport.callbacks.onConnected();
     await settle(tester);
     expect(find.text('Transcript'), findsNothing);
 
-    feed.add(
-      const LonoraEvent(
-        cursor: 7,
-        kind: 'voice.transcript',
-        payload: {
-          'session_id': 's1',
-          'channel': 'output',
-          'event_id': 'o1',
-          'start_ms': 10,
-          'end_ms': 90,
-          'delta': 'Gold is up 1%.',
-        },
-      ),
-    );
+    transport.callbacks.onFragment!('output', const {
+      'event_id': 'o1',
+      'start_ms': 10,
+      'end_ms': 90,
+      'delta': 'Gold is up 1%.',
+    });
     await settle(tester);
     await tester.tap(find.text('Transcript'));
     await settle(tester);

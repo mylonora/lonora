@@ -181,6 +181,85 @@ void main() {
     expect(allow.loading, isFalse);
   });
 
+  testWidgets('a settle ask answers without a run and stays open on unknown', (
+    tester,
+  ) async {
+    final fake = FakeApi({
+      'POST /threads/$_thread/answer': (_) => <String, Object?>{},
+    });
+    sl.registerSingleton<ApiClient>(fake);
+    final pending = Message.fromJson({
+      'id': 'm5',
+      'thread_id': _thread,
+      'role': 'system',
+      'seq': 2,
+      'blocks': [
+        {
+          'kind': 'ask',
+          'status': 'pending',
+          'text': 'Did this order go through?',
+          'settle_operation': {
+            'operation_id': 'op1',
+            'account_label': 'Demo',
+            'summary': 'Close XAUUSD',
+          },
+          'actions': [
+            {'id': 'executed', 'label': 'Executed'},
+            {'id': 'unknown', 'label': 'Unknown'},
+          ],
+        },
+      ],
+    });
+    await tester.pumpWidget(
+      richTestApp(
+        l10n: l10n,
+        store: store(),
+        locale: 'en',
+        child: view([pending]),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Close XAUUSD'), findsOneWidget);
+    await tester.tap(find.text(l10n.t('blk_unknown')));
+    await settle(tester);
+    expect(fake.bodies.single, {'message_id': 'm5', 'answer': 'unknown'});
+    final unknown = tester.widget<BlockButton>(
+      find.widgetWithText(BlockButton, l10n.t('blk_unknown')),
+    );
+    expect(unknown.onPressed, isNotNull);
+    expect(unknown.loading, isFalse);
+  });
+
+  testWidgets('a trade_receipt block draws the receipt with the broker facts', (
+    tester,
+  ) async {
+    final receipt = _message('m6', [
+      {
+        'kind': 'trade_receipt',
+        'operation_id': 'op1',
+        'account_label': 'Demo',
+        'symbol': 'XAUUSD',
+        'action': 'open',
+        'volume': 0.1,
+        'price': 2650.5,
+        'broker_ticket': '12345',
+        'simulation': true,
+      },
+    ], role: 'system');
+    await tester.pumpWidget(
+      richTestApp(
+        l10n: l10n,
+        store: store(),
+        locale: 'en',
+        child: view([receipt]),
+      ),
+    );
+    await settle(tester);
+    expect(find.textContaining('12345'), findsOneWidget);
+    expect(find.textContaining('2650.5'), findsOneWidget);
+    expect(find.byType(BlockButton), findsNothing);
+  });
+
   testWidgets('a running helper offers Stop, a finished one does not', (
     tester,
   ) async {
