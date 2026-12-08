@@ -1,5 +1,6 @@
 import json
 import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,9 +13,14 @@ from lonora_agent.tools.builtin.trading import (
     TradingDispatch,
     trading_tools,
 )
+from lonora_agent.tools.builtin.trading.turn_data import unresolved_operations_note
+from lonora_contracts.domain import utcnow
 from lonora_contracts.runs import Lease
 from lonora_db.client import Database
+from lonora_db.schema import BrokerSessionRow, TradingJournalRow
 from lonora_tools.context import ToolContext
+from lonora_tools.market import candles_file
+from lonora_trading.journal import unresolved_operations
 from test_task_runtime import task_db as task_db
 
 Fixture = tuple[Database, str, str, str]
@@ -48,7 +54,8 @@ def test_catalog_is_the_kept_list() -> None:
     assert all(tool.connector == CONNECTOR for tool in tools)
     assert not [tool.name for tool in tools if DELETED.match(tool.name)]
     orders = {tool.name for tool in tools if tool.mutates_money}
-    assert orders == {"trade_execute", "trade_close_positions"}
+    # broker_manage deploy starts an account and may enable code on the terminal (10#6).
+    assert orders == {"trade_execute", "trade_close_positions", "broker_manage"}
     execute = next(tool for tool in tools if tool.name == "trade_execute")
     assert not {"operation_id", "thesis_id"} & set(execute.parameters["properties"])
     assert set(execute.parameters["required"]) <= set(execute.parameters["properties"])
@@ -96,3 +103,64 @@ async def test_a_space_without_an_account_gets_the_no_account_answer(task_db: Fi
 
 async def _no_update(_: Any) -> None:
     return None
+
+
+@pytest.mark.asyncio
+async def test_unresolved_operations_are_told_until_settled(task_db: Fixture) -> None:
+    """10 §5.2: the run is told of unknown outcomes, with the data account_read returns."""
+    db, owner, _agent, _thread = task_db
+    async with db.sessions.begin() as session:
+        assert await unresolved_operations_note(session, owner) is None
+        session.add(
+            BrokerSessionRow(
+                id="acct",
+                owner_id=owner,
+                payload={"provider": "metaapi", "enabled": True},
+                state={"broker_identity": {"login": "1001", "server": "Demo-Live"}},
+            )
+        )
+        for operation_id, status in (("op-unknown", "ambiguous"), ("op-done", "confirmed")):
+            session.add(
+                TradingJournalRow(
+                    operation_id=operation_id,
+                    owner_id=owner,
+                    account_id="acct",
+                    request_hash="h",
+                    request={"symbol": "XAUUSD", "action": "buy", "volume": "0.1"},
+                    status=status,
+                    result={},
+                    submitted_at=utcnow(),
+                )
+            )
+    async with db.sessions() as session:
+        note = await unresolved_operations_note(session, owner)
+        listed = await unresolved_operations(session, owner, "acct")
+    assert note == (
+        "[Automated note from Lonora] 1 trading operation(s) have an unknown outcome and are "
+        "being reconciled: 1001 (Demo-Live), buy, 0.1, XAUUSD, op-unknown. Do not send them "
+        "again. They block new orders on the same account and symbol until settled."
+    )
+    assert [item["operation_id"] for item in listed] == ["op-unknown"]
+
+
+def test_saved_candles_are_csv_and_a_summary() -> None:
+    opened = datetime(2026, 1, 5, 10, tzinfo=UTC)
+    bars = [
+        {
+            "symbol": "XAUUSD",
+            "timeframe": "1h",
+            "time": (opened + timedelta(hours=hour)).isoformat(),
+            "open": "1",
+            "high": "2",
+            "low": "0.5",
+            "close": "1.5",
+            "volume": "10",
+        }
+        for hour in range(2)
+    ]
+    data, summary = candles_file({"candles": bars, "symbol_stated": "gold"})
+    lines = data.decode().splitlines()
+    assert lines[0] == "time,close_time,open,high,low,close,volume,closed"
+    assert lines[1].startswith("2026-01-05T10:00:00+00:00,") and lines[1].endswith(",1")
+    assert summary["rows"] == 2 and summary["closed_rows"] == 2
+    assert summary["symbol_stated"] == "gold" and "candles" not in summary

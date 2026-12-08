@@ -36,6 +36,7 @@ from ....approvals import effects
 from ....runs.claim import require_active_lease
 from ....runtime.port import CardSummary, ClaimedEffect
 from .errors import limit_message
+from .turn_data import account_label
 
 ORDER_SIZE_HINT = (
     "This contract takes sizes from {minimum} to {maximum} in steps of {step}. Nothing was sent."
@@ -92,10 +93,7 @@ async def _account(context: Any, account_id: str) -> tuple[str, bool]:
             row = await BrokerSessionRepository().get(session, context.owner_id, account_id)
         except LonoraError:
             return account_id, False
-    identity: dict[str, Any] = row.state.get("broker_identity") or {}
-    login, server = identity.get("login"), identity.get("server")
-    label = f"{login} ({server})" if login and server else str(login or account_id)
-    return label, row.payload.get("provider") == "simulation"
+    return account_label(row), row.payload.get("provider") == "simulation"
 
 
 async def _order(context: Any, args: dict[str, Any]) -> tuple[TradeRequest, TradeAnnotation, Any]:

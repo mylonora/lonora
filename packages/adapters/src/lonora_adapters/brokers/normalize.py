@@ -51,6 +51,7 @@ def instrument(value: dict[str, Any]) -> Instrument:
         contract_size=positive_decimal(value.get("contractSize")),
         base_currency=currency(value.get("baseCurrency")),
         profit_currency=currency(value.get("profitCurrency")),
+        price_calculation_mode=currency(value.get("priceCalculationMode")),
     )
 
 

@@ -295,6 +295,12 @@ class RunComputer:
         computer = await self.computer()
         return await client.read(path, computer_id=computer.computer_id, **self.fenced)
 
+    async def write(self, path: str, data: bytes) -> dict[str, Any]:
+        ref = await self.computer()
+        return await self.service.client.write(
+            ref.computer_id, home_path(path), data, **self.fenced
+        )
+
     async def shell(self, command: str, cwd: str) -> dict[str, Any]:
         computer = await self.computer()
         env = {name: value for name, value in self.env.items() if _ENV_NAME.match(name)}
@@ -402,11 +408,7 @@ def computer_handlers(computer: RunComputer) -> dict[str, Handler]:
             return tool_error(text.CONTENT_TOO_LARGE)
 
         async def work() -> AgentToolResult:
-            ref = await computer.computer()
-            written = await computer.service.client.write(
-                ref.computer_id, path, data, **computer.fenced
-            )
-            return tool_result(written)
+            return tool_result(await computer.write(path, data))
 
         return await guarded(work)
 

@@ -2,6 +2,43 @@
   "updatedAt": "2026-12-08T12:00:00Z",
   "tasks": [
     {
+      "title": "Trading tools as specified",
+      "request": "Make the trading connector's tools match the trading spec: unresolved operations, performance in account history, saving candles to the computer, economics calculations, and deploy counted as moving money.",
+      "summary": "account_read and every run now carry orders whose outcome is unknown; account_history can add results; market_candles can save a CSV on the agent's computer; market_position_size also calculates P&L, margin and tick values; broker_manage is treated like an order.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/turn_data.py",
+          "change": "added",
+          "note": "The unresolved operations note."
+        },
+        {
+          "ref": "packages/trading/src/lonora_trading/economics.py",
+          "change": "added",
+          "note": "Ported calculations."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/__init__.py",
+          "change": "changed",
+          "note": "Flags, descriptions, save_to and the note after each result."
+        },
+        {
+          "ref": "packages/tools/src/lonora_tools/position_sizing.py",
+          "change": "changed",
+          "note": "The calculate choices."
+        },
+        {
+          "ref": "packages/tools/src/lonora_tools/account.py",
+          "change": "changed",
+          "note": "Unresolved operations and performance."
+        },
+        {
+          "ref": "packages/adapters/src/lonora_adapters/brokers/metaapi.py",
+          "change": "changed",
+          "note": "Broker margin read."
+        }
+      ]
+    },
+    {
       "title": "Glass Bloub avatar",
       "request": "Replace the agent avatar with the owner's design avatar (Lonora-Avatar 3), same public API.",
       "summary": "The avatar is now the glass ball with visor and eyes, ported to Dart with parity tests against the design; states map through one table, taps play the design's reactions, and the colour is the look.",

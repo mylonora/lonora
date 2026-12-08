@@ -2,8 +2,10 @@ from copy import deepcopy
 from typing import Any, cast
 
 from lonora_contracts.execution_quality import ExecutionPolicy, ExecutionSnapshot
-from lonora_contracts.trading import TradeRequest
+from lonora_contracts.trading import UNRESOLVED_STATUSES, TradeRequest
 from lonora_db.schema import TradingJournalRow
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .operation_events import lifecycle, send_state
 
@@ -30,6 +32,32 @@ def journal_data(row: TradingJournalRow) -> dict[str, Any]:
         "timeline_seq": row.timeline_seq,
         **lifecycle(row),
     }
+
+
+async def unresolved_operations(
+    session: AsyncSession, owner_id: str, account_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Operations whose outcome is unknown and being reconciled; they are never sent again."""
+    query = select(TradingJournalRow).where(
+        TradingJournalRow.owner_id == owner_id,
+        TradingJournalRow.status.in_(sorted(UNRESOLVED_STATUSES)),
+    )
+    if account_id is not None:
+        query = query.where(TradingJournalRow.account_id == account_id)
+    rows = await session.scalars(
+        query.order_by(TradingJournalRow.submitted_at, TradingJournalRow.operation_id).limit(20)
+    )
+    return [
+        {
+            "operation_id": row.operation_id,
+            "account_id": row.account_id,
+            "action": row.request.get("action"),
+            "volume": row.request.get("volume"),
+            "symbol": row.request.get("symbol"),
+            "status": row.status,
+        }
+        for row in rows
+    ]
 
 
 def execution_evidence(

@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from time import monotonic
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any, Literal, cast
 from urllib.parse import urlparse
 
 import httpx
@@ -1033,6 +1033,24 @@ class MetaApiBroker:
             return [normalize.order(value) for value in await self.read_rpc("get_orders")]
         except Exception as error:
             raise self.diagnose(error, "orders") from error
+
+    async def required_margin(
+        self, symbol: str, side: Literal["buy", "sell"], volume: Decimal, price: Decimal
+    ) -> Decimal | None:
+        result = await self.read_rpc(
+            "calculate_margin",
+            {
+                "symbol": symbol,
+                "type": "ORDER_TYPE_" + side.upper(),
+                "volume": sdk_number(volume),
+                "openPrice": sdk_number(price),
+            },
+        )
+        try:
+            margin = Decimal(str(result.get("margin")))
+        except (ArithmeticError, AttributeError):
+            return None
+        return margin if margin.is_finite() and margin >= 0 else None
 
     async def execute(
         self, request: TradeRequest, before_send: Callable[[], Awaitable[None]] | None = None

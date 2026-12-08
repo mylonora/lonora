@@ -187,6 +187,10 @@
     "packages/trading/src/lonora_trading/broker_events.py": {
       "name": "Broker event sink",
       "description": "The BrokerEvent a producer emits and the sink the v2 Worker installs; without a sink the producers keep their v1 wakes."
+    },
+    "packages/trading/src/lonora_trading/economics.py": {
+      "name": "Trade economics",
+      "description": "Works out what one price tick is worth, the profit or loss of a position between two prices, and the broker's margin for an order; read-only."
     }
   }
 }
