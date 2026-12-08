@@ -38,7 +38,7 @@
     },
     "apps/android/lib/avatar/avatar.dart": {
       "name": "Avatar",
-      "description": "Lonora agent avatar."
+      "description": "Lonora agent avatar: the Glass Bloub ball and its helpers."
     },
     "apps/android/lib/avatar/src/avatar_colors.dart": {
       "name": "Avatar colors",
@@ -46,15 +46,15 @@
     },
     "apps/android/lib/avatar/src/avatar_faces.dart": {
       "name": "Avatar faces",
-      "description": "Face catalogue of the avatar studio."
+      "description": "Face catalogue ids and words of the avatar studio; resolveAvatarFace."
     },
     "apps/android/lib/avatar/src/avatar_motion.dart": {
       "name": "Avatar motion",
-      "description": "Port of packages/core/src/avatar-motion.ts:15-106 (`AvatarMotion`)."
+      "description": "Director and head spring: app state to engine state (one table), tap reactions, glances."
     },
     "apps/android/lib/avatar/src/avatar_painter.dart": {
       "name": "Avatar painter",
-      "description": "CustomPainter that draws one avatar frame exactly as the native SVG renderer composes it."
+      "description": "CustomPainter drawing the glass ball, visor, eyes, glow and trails; ring and crown."
     },
     "apps/android/lib/avatar/src/avatar_state.dart": {
       "name": "Avatar state",
@@ -62,7 +62,7 @@
     },
     "apps/android/lib/avatar/src/avatar_studio.dart": {
       "name": "Avatar studio",
-      "description": "Embeddable avatar studio body."
+      "description": "Embeddable avatar studio body: preview and shell colours."
     },
     "apps/android/lib/avatar/src/group_avatar.dart": {
       "name": "Group avatar",
@@ -71,10 +71,6 @@
     "apps/android/lib/avatar/src/lonora_avatar.dart": {
       "name": "Lonora avatar",
       "description": "The Lonora agent avatar widget."
-    },
-    "apps/android/lib/avatar/src/motion.dart": {
-      "name": "Motion",
-      "description": "Pure motion and geometry maths of the Lonora avatar."
     },
     "apps/android/lib/core/api/api_client.dart": {
       "name": "Api client",
@@ -1339,6 +1335,10 @@
     "apps/android/lib/platform/updates/server_gate.dart": {
       "name": "Server gate",
       "description": "Reads `GET /version`: a server below protocol 2 shows \"updating\" with Retry (asked again on foreground); a minimum client version above this build opens the update flow."
+    },
+    "apps/android/lib/avatar/src/bloub_engine.dart": {
+      "name": "Bloub engine",
+      "description": "Pure-Dart Glass Bloub maths: sphere projection, 21 states, blends, blinks, colour themes."
     }
   }
 }

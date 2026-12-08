@@ -1,16 +1,12 @@
-// Golden renders of the avatar. Compare by eye with the production Chromium captures in
-// docs/visual/avatar-refinement/ (expressions-*px.png, original-default.png,
-// shell-colors.png, transition-mid-animation.png). Regenerate with
-// `flutter test --update-goldens test/avatar`.
+// Golden renders of the glass avatar. Compare by eye with the owner's design
+// (Lonora_Chat_Today_12.html). Regenerate with `flutter test --update-goldens test/avatar`.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/avatar/avatar.dart';
 
 const _dark = Color(0xFF0D0E11);
 const _light = Color(0xFFFFFFFF);
-const _shells = ['#8B5CF6', '#06B6D4', '#FFFFFF'];
-
-/// The identity the production Chromium captures used (scripts/capture-avatar-refinement.mjs).
+const _shells = ['#8B5CF6', '#06B6D4', '#FFFFFF', '#10B981', '#EF4444'];
 const _reviewId = 'geometry-review';
 
 Future<void> _show(
@@ -67,31 +63,22 @@ Finder get _golden => find.byKey(const ValueKey('golden'));
 
 void main() {
   for (final size in [44.0, 64.0, 128.0]) {
-    testWidgets('all faces at ${size.toInt()} px on three shells', (
+    testWidgets('the glass ball at ${size.toInt()} px on five shells', (
       tester,
     ) async {
       await _show(
         tester,
         Row(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final shell in _shells)
               Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: _grid(
-                  [
-                    for (final face in avatarFaces)
-                      LonoraAvatar(
-                        agentId: _reviewId,
-                        face: face.id,
-                        color: shell,
-                        size: size,
-                        animate: false,
-                      ),
-                  ],
-                  4,
-                  size + 12,
+                padding: const EdgeInsets.all(8),
+                child: LonoraAvatar(
+                  agentId: _reviewId,
+                  color: shell,
+                  size: size,
+                  animate: false,
                 ),
               ),
           ],
@@ -99,60 +86,60 @@ void main() {
       );
       await expectLater(
         _golden,
-        matchesGoldenFile('goldens/faces_${size.toInt()}.png'),
+        matchesGoldenFile('goldens/shells_${size.toInt()}.png'),
       );
     });
   }
 
-  testWidgets('faces on a light background', (tester) async {
+  testWidgets('shells on a light background', (tester) async {
     await _show(
       tester,
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final shell in ['#8B5CF6', '#64748B'])
-            _grid(
-              [
-                for (final face in avatarFaces)
-                  LonoraAvatar(
-                    agentId: _reviewId,
-                    face: face.id,
-                    color: shell,
-                    size: 64,
-                    animate: false,
-                  ),
-              ],
-              4,
-              76,
+          for (final shell in _shells)
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: LonoraAvatar(
+                agentId: _reviewId,
+                color: shell,
+                size: 64,
+                animate: false,
+              ),
             ),
         ],
       ),
       background: _light,
       brightness: Brightness.light,
     );
-    await expectLater(_golden, matchesGoldenFile('goldens/faces_light_64.png'));
+    await expectLater(
+      _golden,
+      matchesGoldenFile('goldens/shells_light_64.png'),
+    );
   });
 
-  testWidgets('rest pose (signal bars) at 256 px', (tester) async {
+  testWidgets('rest pose at 256 px, dark and light', (tester) async {
     await _show(
       tester,
-      const Row(
+      Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LonoraAvatar(
-            agentId: _reviewId,
-            color: '#8B5CF6',
-            size: 256,
-            animate: false,
-          ),
-          SizedBox(width: 16),
-          LonoraAvatar(
-            agentId: _reviewId,
-            face: 'face-smile',
-            color: '#8B5CF6',
-            size: 256,
-            animate: false,
-          ),
+          for (final brightness in Brightness.values)
+            Theme(
+              data: ThemeData(brightness: brightness),
+              child: ColoredBox(
+                color: brightness == Brightness.dark ? _dark : _light,
+                child: const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: LonoraAvatar(
+                    agentId: _reviewId,
+                    color: '#787CFC',
+                    size: 256,
+                    animate: false,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -173,7 +160,7 @@ void main() {
             ),
         ],
         5,
-        108,
+        168,
       ),
     );
     await _run(tester, const Duration(milliseconds: 1200));
@@ -194,58 +181,12 @@ void main() {
             ),
         ],
         10,
-        52,
+        60,
       ),
       background: _light,
       brightness: Brightness.light,
     );
     await expectLater(_golden, matchesGoldenFile('goldens/states_44.png'));
-  });
-
-  testWidgets('expression switch and state morph mid-transition', (
-    tester,
-  ) async {
-    Widget avatars(String face, LonoraAvatarState state) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        LonoraAvatar(
-          agentId: _reviewId,
-          face: face,
-          color: '#8B5CF6',
-          size: 128,
-        ),
-        const SizedBox(width: 16),
-        LonoraAvatar(
-          agentId: _reviewId,
-          color: '#8B5CF6',
-          state: state,
-          size: 128,
-        ),
-      ],
-    );
-    await _show(tester, avatars('face-smile', LonoraAvatarState.idle));
-    await _run(tester, const Duration(milliseconds: 300));
-    await tester.pumpWidget(
-      MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: Align(
-          alignment: Alignment.topLeft,
-          child: RepaintBoundary(
-            key: const ValueKey('golden'),
-            child: ColoredBox(
-              color: _dark,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: avatars('face-wink', LonoraAvatarState.searching),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    // The production Chromium capture waited 420 ms plus screenshot latency.
-    await _run(tester, const Duration(milliseconds: 500));
-    await expectLater(_golden, matchesGoldenFile('goldens/morph_mid.png'));
   });
 
   testWidgets('trades on its own: ring and crown, light and dark', (
@@ -265,7 +206,6 @@ void main() {
                   padding: const EdgeInsets.all(10),
                   child: LonoraAvatar(
                     agentId: 'agent-1',
-                    face: 'face-happy',
                     size: size,
                     tradesOnItsOwn: true,
                     animate: false,
@@ -290,10 +230,10 @@ void main() {
   testWidgets('group avatars: cluster and pair', (tester) async {
     const members = [
       LonoraAvatarMember(agentId: 'agent-1'),
-      LonoraAvatarMember(agentId: 'bot_42', face: 'face-happy'),
-      LonoraAvatarMember(agentId: 'a', face: 'face-wink', color: '#EF4444'),
+      LonoraAvatarMember(agentId: 'bot_42'),
+      LonoraAvatarMember(agentId: 'a', color: '#EF4444'),
       LonoraAvatarMember(agentId: 'x', color: '#10B981'),
-      LonoraAvatarMember(agentId: 'y', face: 'face-laugh'),
+      LonoraAvatarMember(agentId: 'y'),
     ];
     await _show(
       tester,

@@ -2,6 +2,53 @@
   "updatedAt": "2026-12-08T12:00:00Z",
   "tasks": [
     {
+      "title": "Glass Bloub avatar",
+      "request": "Replace the agent avatar with the owner's design avatar (Lonora-Avatar 3), same public API.",
+      "summary": "The avatar is now the glass ball with visor and eyes, ported to Dart with parity tests against the design; states map through one table, taps play the design's reactions, and the colour is the look.",
+      "items": [
+        {
+          "ref": "apps/android/lib/avatar/src/bloub_engine.dart",
+          "change": "added",
+          "note": "Pure maths engine, MIT header."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/avatar_motion.dart",
+          "change": "changed",
+          "note": "Director, head spring, state table."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/avatar_painter.dart",
+          "change": "changed",
+          "note": "Glass renderer."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/lonora_avatar.dart",
+          "change": "changed",
+          "note": "Same API on the new engine."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/avatar_studio.dart",
+          "change": "changed",
+          "note": "Colour only."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/motion.dart",
+          "change": "deleted",
+          "note": "Old bar-glyph maths."
+        },
+        {
+          "ref": "docs/avatar-motion.md",
+          "change": "changed",
+          "note": "Rewritten for the new engine."
+        },
+        {
+          "ref": "THIRD_PARTY_NOTICES.md",
+          "change": "changed",
+          "note": "bloub notice."
+        }
+      ]
+    },
+    {
       "title": "Android: protocol 2 only, v1 client paths removed",
       "request": "Make the Android app speak protocol 2 only, delete the v1 client paths, and render the settle ask.",
       "summary": "The app checks the server version, draws receipts and settle asks as blocks, and no longer carries the v1 reply stream, question card, trade approval cards, background check, WebRTC call transport or Mandate section.",

@@ -4,7 +4,6 @@
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/core/text.dart' show CoreText;
-import 'motion.dart' show resolveAvatarFace;
 
 /// One selectable face. [id] is what `Agent.avatar` stores.
 @immutable
@@ -51,6 +50,10 @@ const List<AvatarFace> avatarFaces = [
   AvatarFace('face-laugh', en: 'Laugh', ar: 'ضاحك'),
   AvatarFace('face-determined', en: 'Determined', ar: 'حازم'),
 ];
+
+/// A stored face id as the catalogue knows it (unknown or missing → `orb`).
+String resolveAvatarFace(String? id) =>
+    avatarFaces.any((face) => face.id == id) ? id! : 'orb';
 
 /// The catalogue entry for a stored face id (unknown → `orb`).
 AvatarFace avatarFaceFor(String? id) {
