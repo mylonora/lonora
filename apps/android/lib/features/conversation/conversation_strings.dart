@@ -101,5 +101,23 @@ void registerConversationStrings([L10n? l10n]) {
     // The agent's status line under the header, as TalkBack reads it (Web's wording,
     // AgentSheet.tsx `StatusLine`): «الحالة: يراقب XAUUSD».
     'conv_status': ['الحالة: {0}', 'Status: {0}'],
+    // Agents talking among themselves: the folded row in the chat and its read-only page.
+    'conv_discussion': ['نقاش بين {0} و{1}', 'Discussion between {0} and {1}'],
+    'conv_viewOnly': ['للاطّلاع فقط', 'View only'],
+    'conv_discussionLive': ['يتناقشون', 'Talking'],
+    'conv_discussionWriting': ['يكتب إلى {0}…', 'Writing to {0}…'],
+    'conv_discussionOpen': ['فتح النقاش', 'Open the discussion'],
+    'conv_discussionNote': [
+      'نقاش بين الوكلاء للاطّلاع فقط، ولا يمكن الرد فيه.',
+      'A discussion between the agents. You can read it, but not reply.',
+    ],
   });
+}
+
+/// A discussion's message count: «رسالة واحدة», «رسالتان», «٣ رسائل», «١١ رسالة».
+String discussionMessagesWord(String locale, int count) {
+  if (locale != 'ar') return count == 1 ? 'one message' : '$count messages';
+  if (count == 1) return 'رسالة واحدة';
+  if (count == 2) return 'رسالتان';
+  return count <= 10 ? '$count رسائل' : '$count رسالة';
 }

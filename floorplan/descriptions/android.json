@@ -1318,11 +1318,15 @@
     },
     "apps/android/lib/features/conversation/blocks/helper_card.dart": {
       "name": "HelperCard",
-      "description": "A helper agent's card in the conversation (the 'subagent' block): its name, Working, Done or Did not finish, and Stop while it runs."
+      "description": "A helper agent's card in the conversation (the 'subagent' block): its name (the agent's words, with its mark), Working, Done or Did not finish, and Stop while it runs."
     },
     "apps/android/lib/features/conversation/chat_find.dart": {
       "name": "Chat find",
-      "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place. ChatFindScope and FindMarker mark the hits inside the bubbles."
+      "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place, hits inside an agents' discussion included. ChatFindScope and FindMarker mark the hits inside the bubbles."
+    },
+    "apps/android/lib/features/conversation/agent_discussion.dart": {
+      "name": "Agents' discussion",
+      "description": "Agents talking among themselves (agent_message_sent/received), folded into one muted row in the chat; tapping it grows a read-only page with both faces, the messages on two sides and a note that it cannot be answered. Live from the timeline; a search hit opens it on that message."
     },
     "apps/android/lib/features/conversation/finished_steps.dart": {
       "name": "Finished steps",

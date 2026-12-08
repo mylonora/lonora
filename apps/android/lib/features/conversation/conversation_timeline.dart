@@ -68,6 +68,103 @@ class RunStatusItem extends TimelineItem {
   int get _rank => 4;
 }
 
+/// One message of agents talking among themselves: `agent_message_sent` in the sender's chat,
+/// `agent_message_received` in the receiver's. [speaker] wrote it; [peerId] is the chat's
+/// other agent.
+typedef DiscussionLine = ({
+  Message message,
+  String speaker,
+  String peerId,
+  String peerName,
+  String intent,
+  String text,
+});
+
+DiscussionLine? discussionLine(Message m) {
+  if (m.blocks.length != 1) return null;
+  final b = m.blocks.single.raw;
+  final (speaker, peerId, peerName) = switch (b['kind']) {
+    'agent_message_sent' => (
+      m.agentId ?? '',
+      asStr(b['to_agent_id']),
+      asStr(b['to_name']),
+    ),
+    'agent_message_received' => (
+      asStr(b['from_agent_id']),
+      asStr(b['from_agent_id']),
+      asStr(b['from_name']),
+    ),
+    _ => (null, '', ''),
+  };
+  if (speaker == null) return null;
+  return (
+    message: m,
+    speaker: speaker,
+    peerId: peerId,
+    peerName: peerName,
+    intent: asStr(b['intent']),
+    text: asStr(b['text']),
+  );
+}
+
+const _asks = {'request', 'question'};
+
+/// Agents talking among themselves, folded into one row; its page shows the exchange. The key is
+/// the first message's, so it stays while the discussion grows.
+class DiscussionItem extends TimelineItem {
+  DiscussionItem(this.lines)
+    : super('d:${lines.first.message.id}', lines.first.message.seq.toDouble());
+  final List<DiscussionLine> lines;
+
+  String get _own => lines.first.message.agentId ?? '';
+  String get peerId => lines.first.peerId;
+
+  /// The agent who opened the discussion, and the other one.
+  String get askerId => lines.first.speaker;
+  String get helperId => askerId == _own ? peerId : _own;
+
+  /// The other agent's name as the server wrote it, for when it is not in the agent list.
+  String fallbackName(String id) => id == peerId ? lines.first.peerName : '';
+
+  /// An ask still waits for its answer, which joins this discussion when it comes.
+  bool get waiting => _asks.contains(lines.last.intent);
+
+  /// The agent still answering: the chat's agent asked and the answer has not come back.
+  /// shortcut: the receiver's chat cannot tell when its own answer went out (no block marks
+  /// it), so it shows none; upgrade when the server marks the returned result.
+  String? get answering =>
+      waiting && lines.last.speaker == _own ? peerId : null;
+
+  bool contains(String messageId) =>
+      lines.any((l) => l.message.id == messageId);
+
+  @override
+  int get _rank => 3;
+}
+
+/// Folds agent messages into discussions, one per other agent. A discussion takes the messages
+/// right after it, and any later one while an ask in it waits for its answer.
+List<TimelineItem> _foldDiscussions(List<TimelineItem> items) {
+  final out = <TimelineItem>[];
+  final open = <String, int>{};
+  for (final item in items) {
+    final line = item is MessageItem ? discussionLine(item.message) : null;
+    if (line == null) {
+      open.removeWhere((_, i) => !(out[i] as DiscussionItem).waiting);
+      out.add(item);
+      continue;
+    }
+    final at = open[line.peerId];
+    if (at == null) {
+      open[line.peerId] = out.length;
+      out.add(DiscussionItem([line]));
+    } else {
+      out[at] = DiscussionItem([...(out[at] as DiscussionItem).lines, line]);
+    }
+  }
+  return out;
+}
+
 const _activeOrWaiting = {
   'queued',
   'leased',
@@ -148,7 +245,7 @@ List<TimelineItem> buildTimeline({
     final byRank = a._rank.compareTo(b._rank);
     return byRank != 0 ? byRank : a.key.compareTo(b.key);
   });
-  return items;
+  return _foldDiscussions(items);
 }
 
 /// A failed reply is reported unless it ran in the background (then only a model access or
@@ -198,13 +295,14 @@ String senderOf(TimelineItem item) => switch (item) {
   },
   OutgoingItem() => 'owner',
   PreviewItem(:final run) => 'agent:${run.agentId}',
-  RunStatusItem() => 'event',
+  RunStatusItem() || DiscussionItem() => 'event',
 };
 
 DateTime? timeOf(TimelineItem item) => switch (item) {
   MessageItem(:final message) => message.createdAt,
   OutgoingItem(:final outgoing) => outgoing.createdAt,
   PreviewItem(:final at) => at,
+  DiscussionItem(:final lines) => lines.first.message.createdAt,
   _ => null,
 };
 

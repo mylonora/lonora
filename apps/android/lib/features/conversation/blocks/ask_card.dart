@@ -21,12 +21,16 @@ class AskCard extends StatefulWidget {
     required this.threadId,
     required this.messageId,
     required this.runId,
+    this.ink,
   });
 
   final AskBlock block;
   final String threadId;
   final String messageId;
   final String? runId;
+
+  /// The agent's colour for the mark on its words.
+  final Color? ink;
 
   @override
   State<AskCard> createState() => _AskCardState();
@@ -174,10 +178,13 @@ class _AskCardState extends State<AskCard> {
               l10n.t('blk_agentWords'),
               style: ln.text.footnote.copyWith(color: c.fgMuted),
             ),
-          // A trade's reason is the agent's own words and wears its mark; any other detail is
-          // what the server wrote (the call's arguments) and stays plain.
-          if (order != null && !block.detailIsCode)
-            AgentWords(detail, style: ln.text.caption)
+          // A trade's reason and a question's detail are the agent's own words and wear its
+          // mark; an approval's arguments and a settle card's facts are the server's and stay
+          // plain.
+          if (!block.detailIsCode &&
+              settle == null &&
+              (order != null || block.approvalEffectId == null))
+            AgentWords(detail, ink: widget.ink, style: ln.text.caption)
           else
             Text(
               detail,

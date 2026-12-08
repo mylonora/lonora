@@ -40,6 +40,7 @@ import '../tasks/ui/task_strip.dart';
 import '../tasks/ui/tasks_cache.dart';
 import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
+import 'agent_discussion.dart';
 import 'agent_status_line.dart';
 import 'conversation_actions.dart';
 import 'conversation_composer.dart';
@@ -158,6 +159,10 @@ class _ConversationScreenState extends State<ConversationScreen>
   List<TimelineRow> _rows = const [];
   Object? _memoKey;
   List<TimelineItem> _memoItems = const [];
+
+  /// Discussions whose page is open, fed from the timeline so they stay live.
+  final Map<String, ValueNotifier<DiscussionItem>> _discussionFeeds = {};
+  final Map<String, GlobalKey> _discussionKeys = {};
   StreamStatus? _lastConnection;
   bool _backOnline = false;
   bool _foreground = true;
@@ -253,6 +258,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     _backTimer?.cancel();
     _hide();
     _safety?.dispose();
+    for (final feed in _discussionFeeds.values) {
+      feed.dispose();
+    }
     _events.dispose();
     _find?.dispose();
     _scroll.dispose();
@@ -560,9 +568,45 @@ class _ConversationScreenState extends State<ConversationScreen>
     _jumpTo(_rows, _findHits[_findAt]);
   }
 
-  /// Rests the list on a row (centred) and marks it for a moment.
+  GlobalKey _discussionKey(String key) =>
+      _discussionKeys.putIfAbsent(key, GlobalKey.new);
+
+  Future<void> _openDiscussion(DiscussionItem item, {String? focus}) async {
+    final feed = _discussionFeeds.putIfAbsent(
+      item.key,
+      () => ValueNotifier(item),
+    );
+    await openAgentDiscussion(
+      context,
+      originKey: _discussionKey(item.key),
+      feed: feed,
+      agents: _store?.state.shell.agents ?? const {},
+      focusMessageId: focus,
+    );
+    _discussionFeeds.remove(item.key)?.dispose();
+  }
+
+  /// Rests the list on a row (centred) and marks it for a moment. A message inside an agents'
+  /// discussion rests on the discussion's row, then opens its page on that message.
   void _jumpTo(List<TimelineRow> rows, String key) {
-    final index = rows.indexWhere((r) => r.item.key == key);
+    var index = rows.indexWhere((r) => r.item.key == key);
+    if (index < 0 && key.startsWith('m:')) {
+      final id = key.substring(2);
+      index = rows.indexWhere(
+        (r) => switch (r.item) {
+          DiscussionItem d => d.contains(id),
+          _ => false,
+        },
+      );
+      if (index >= 0) {
+        final item = rows[index].item as DiscussionItem;
+        key = item.key;
+        // Once the list has come to rest on the row.
+        Future.delayed(LnMotion.slow, () {
+          if (mounted) _openDiscussion(item, focus: id);
+        });
+      }
+    }
     if (index < 0) {
       LnToast.show(context, context.t('messageGone'), kind: LnToastKind.notice);
       return;
@@ -768,6 +812,15 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (key != _memoKey) {
       _memoKey = key;
       _memoItems = buildTimeline(thread: t, outbox: outbox);
+      if (_discussionFeeds.isNotEmpty) {
+        final items = _memoItems;
+        // An open discussion's page follows the new fold (not during build).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          for (final i in items.whereType<DiscussionItem>()) {
+            _discussionFeeds[i.key]?.value = i;
+          }
+        });
+      }
     }
     return _memoItems;
   }
@@ -1323,6 +1376,12 @@ class _ConversationScreenState extends State<ConversationScreen>
             gap: selfSpaced ? row.gap : 0,
           ),
         ),
+        DiscussionItem() => AgentDiscussionRow(
+          item: item,
+          agents: view.agents,
+          originKey: _discussionKey(item.key),
+          onOpen: () => _openDiscussion(item),
+        ),
         RunStatusItem(:final run) => RunEndRow(
           run: run,
           retryable: retry?.run.id == run.id,
@@ -1525,6 +1584,10 @@ class _ConversationScreenState extends State<ConversationScreen>
         threadId: _threadId,
         artifacts: artifacts,
         newestPages: newestPages,
+        // One-agent chats keep the brand colour on the mark; a group tells its agents apart.
+        ink: (view.model?.groupId ?? view.entry?.groupId) == null
+            ? null
+            : agentInk(view.agents[message.agentId]),
         textBubble: (textOnly) => MessageTile(
           message: textOnly,
           threadId: _threadId,

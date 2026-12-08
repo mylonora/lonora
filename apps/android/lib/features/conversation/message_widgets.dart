@@ -368,6 +368,11 @@ class RowTextButton extends StatelessWidget {
   }
 }
 
+/// The colour of [agent]'s face, for the mark on its own words (AgentWords); null when the agent
+/// is not known, so the mark falls back to the brand colour.
+Color? agentInk(Agent? agent) =>
+    agent == null ? null : resolveAvatarColor(agent.id, agent.color).color;
+
 /// Group conversations name each agent above its first bubble: 16 dp avatar + grey name.
 class SenderRow extends StatelessWidget {
   const SenderRow({super.key, required this.agent, this.fallbackName = ''});

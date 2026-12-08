@@ -2,6 +2,33 @@
   "updatedAt": "2026-12-08T12:00:00Z",
   "tasks": [
     {
+      "title": "Agents' discussion page and the agent's mark",
+      "request": "Tasks UI package sections 7 and 8: fold the agents' discussion into one row that opens its own read-only page, and give the agent's own words its mark wherever they sit in the app's chrome.",
+      "summary": "A run of agent-to-agent messages with one other agent folds into one row. It opens a live read-only page with the task page's motion, and chat search lands on it. A helper's name, a handoff's brief and a question's detail wear the agent's mark, in its colour in group chats.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/agent_discussion.dart",
+          "change": "added",
+          "note": "The folded row, openAgentDiscussion and AgentDiscussionPage."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_timeline.dart",
+          "change": "changed",
+          "note": "DiscussionItem and the fold of agent messages."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "Draws the row, keeps open pages live, and jumps into a discussion."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks",
+          "change": "changed",
+          "note": "Helper name, handoff brief and question detail as AgentWords with the agent's ink."
+        }
+      ]
+    },
+    {
       "title": "Built-in skills on v2 tools",
       "request": "Bring every built-in skill to the v2 skill set: only v2 tool names, no deleted systems, the per-skill edits of the skills spec, and a build check that refuses a skill naming a retired tool.",
       "summary": "The built-in SKILL.md bodies now name schedule_create watches, remember, update_agent, ask_user, account_history performance and the v2 file and browser tools; trading modes, mandates, second models, weekly reports and Telegram ingestion are gone. The build and a contract test validate built-in skills against v2 tool names; skill.json files stay for the v1 registry.",
