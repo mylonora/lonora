@@ -32,7 +32,7 @@ Never merge red. 9.3 stays skipped; 9.6 and 9.7 wait for cutover.
 
 ## Design gaps (Ahmed, Dec 7 20:54 UTC: "the three, without 4"): all merged
 
-Plans, wallet and credit packs are dropped for good. Main after the last one: `3eaec69c`.
+Plans, wallet and credit packs are dropped for good. Main after the last one: `1aa44d32`.
 
 1. TaskStrip: PR #67. Tickets carry `origin_thread_id` and `origin_run_id` (migration 0221);
    the strip sits under the reply of the run that added it.
@@ -46,6 +46,8 @@ Plans, wallet and credit packs are dropped for good. Main after the last one: `3
    `face_flight.dart`, the tapped row's face flies into the header (`FaceFlightSlot`). Not
    applicable in v2: §7 (no agent discussions), §10 and the companion parts of §16 (no
    GlassCompanion), §15 beyond task details (none of its sheets exist).
+5. PR #71: the Pages list goldens read a fixed `chatClock`, so their dates no longer drift
+   with the calendar (main's `check` went red on Dec 8).
 
 ## Not started
 
