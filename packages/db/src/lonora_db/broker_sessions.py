@@ -33,6 +33,14 @@ def current_broker_identity(row: ResourceRow) -> dict[str, Any] | None:
     return identity if identity.get("connection_version") == row.version else None
 
 
+async def account_label(session: AsyncSession, account_id: str) -> str:
+    """How the owner knows an account: ``login (server)``, else its login, else its id."""
+    row = await session.get(BrokerSessionRow, account_id)
+    identity: dict[str, Any] = (row.state.get("broker_identity") if row else None) or {}
+    login, server = identity.get("login"), identity.get("server")
+    return f"{login} ({server})" if login and server else str(login or account_id)
+
+
 # What reads of an account learned about its symbols: kept with the connection, shown to
 # the agent before its first call, never consulted by an order.
 SYMBOL_MAP_ENTRIES = 50

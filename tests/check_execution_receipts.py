@@ -334,7 +334,7 @@ async def checks() -> None:
     async def broken(*_: Any) -> None:
         raise RuntimeError("placement failed")
 
-    with patch.object(receipts_module, "_posting_thread", broken):
+    with patch.object(receipts_module, "posting_thread", broken):
         unplaced = buy()
         assert (await service.execute(owner_id, unplaced, gold_lease)).status == "confirmed"
     async with db.sessions() as session:

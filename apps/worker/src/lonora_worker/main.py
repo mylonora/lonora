@@ -24,6 +24,7 @@ from lonora_agent.models.billing.hold import evaluate_hold
 from lonora_agent.models.credits.ledger import lock_account
 from lonora_agent.models.credits.reconciler import reconcile_tick
 from lonora_agent.notifications.push import PUSH_JOB, FcmPushProvider
+from lonora_agent.notifications.system_asks import install_system_messages
 from lonora_agent.pages.apps import PAGE_APP_UNUSED_JOB, remove_unused_page_app
 from lonora_agent.pages.checker import PageChecker
 from lonora_agent.pages.revisions import PAGE_REVISE_JOB, PageReviser
@@ -38,7 +39,7 @@ from lonora_agent.voice.calls import CALL_MISSED_JOB, call_missed_job
 from lonora_api.env import Settings, get_settings, refuse_unsafe_billing
 from lonora_bus.signals import PostgresSignals
 from lonora_db.client import Database
-from lonora_gateway.service import V1_ONLY_STEPS, Gateway
+from lonora_gateway.service import V2_STEPS, Gateway
 from lonora_logging.logger import configure_logging
 from lonora_market.watchers import install_watch_checker
 from lonora_security.envelope import RecordCipher
@@ -147,9 +148,11 @@ def billing_hold_check(db: Database) -> PeriodicJob:
 
 async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
     """Serve the v2 run lanes and keyed jobs beside the v1 Gateway's maintenance steps."""
-    # Market watches and broker events start v2 runs (08 §4.3, 10 §10.4).
+    # Market watches and broker events start v2 runs (08 §4.3, 10 §10.4); a confirmed or
+    # uncertain operation posts its receipt or Settle ask (11 §3.5.1, §6.5).
     install_watch_checker(check_market_watches)
     install_broker_event_sink(start_broker_event_run)
+    install_system_messages()
     signals = PostgresSignals(db.engine.url)
     cipher = RecordCipher(settings.encryption_key.get_secret_value())
 
@@ -239,7 +242,7 @@ async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
     )
     try:
         await asyncio.gather(
-            gateway.serve(V1_ONLY_STEPS),
+            gateway.serve(V2_STEPS),
             host.serve(signals, gateway.stop),
             jobs.serve(gateway.stop),
             RoutineTimers(db).serve(gateway.stop),

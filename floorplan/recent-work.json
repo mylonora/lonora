@@ -1,6 +1,23 @@
 {
-  "updatedAt": "2026-12-07T22:00:00Z",
+  "updatedAt": "2026-12-08T12:00:00Z",
   "tasks": [
+    {
+      "title": "V2 system asks and trade receipts",
+      "request": "Settle ask, trade_order on approval asks, receipt message, v2 Gateway step set.",
+      "summary": "Under v2 an uncertain agent operation raises one Settle ask, the owner's answer attests it, a confirmed operation posts its receipt message, and only the kept steps run.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/system_asks.py",
+          "change": "added",
+          "note": "Receipt message, Settle ask, answer."
+        },
+        {
+          "ref": "packages/gateway/src/lonora_gateway/service.py",
+          "change": "changed",
+          "note": "V2_STEPS."
+        }
+      ]
+    },
     {
       "title": "Tasks UI package: the remaining pieces",
       "request": "Finish the design gaps: the missing pieces of the tasks UI package.",

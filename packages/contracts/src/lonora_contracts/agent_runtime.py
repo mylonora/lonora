@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, field_validator
 
 from .agent_messages import Message, ModelMessageContract, ToolDecl
+from .blocks import TradeOrderFacts
 
 ExecutionMode = Literal["parallel", "sequential"]
 UsageOperationKind = Literal[
@@ -146,6 +147,7 @@ class AskEvent(ModelMessageContract):
     actions: list[AskChoice] = Field(default_factory=list[AskChoice])
     approval_effect_id: str | None = None
     secret: SecretAsk | None = None
+    trade_order: TradeOrderFacts | None = None
 
 
 class TakeoverEvent(ModelMessageContract):

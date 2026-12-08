@@ -67,6 +67,8 @@ async def pause_run(
         block["detail"] = event.detail
         if event.approval_effect_id:
             block["approval_effect_id"] = event.approval_effect_id
+        if event.trade_order is not None:
+            block["trade_order"] = event.trade_order.model_dump(mode="json", exclude_none=True)
         if event.secret is not None:
             block["input"] = "secret"
             block["credential"] = event.secret.model_dump(exclude_none=True)

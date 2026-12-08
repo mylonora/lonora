@@ -1,4 +1,5 @@
 import asyncio
+from decimal import Decimal
 from typing import Any
 
 from lonora_agent.approvals.cards import (
@@ -12,8 +13,10 @@ from lonora_agent.approvals.rules import Rule, RunTaint
 from lonora_agent.approvals.sites import SiteTrust, named_sites
 from lonora_agent.autonomy.tools import schedule_create
 from lonora_agent.engine.tools import AgentToolResult
+from lonora_agent.runtime.port import CardSummary
 from lonora_agent.tools.web_tools import WEB_FETCH
 from lonora_contracts.agent_runtime import ConnectorTool
+from lonora_contracts.blocks import TradeOrderFacts, validate_blocks
 
 SEND = ConnectorTool(
     name="send_note",
@@ -52,6 +55,45 @@ def test_once_only_cards_offer_no_standing_approval() -> None:
     card = approval_ask("call", "effect", SEND, {"to": "dana", "token": "x"}, AskApproval(True))
     assert [action.id for action in card.actions] == ["allow", "deny"]
     assert card.approval_effect_id == "effect" and '"x"' not in (card.detail or "")
+
+
+def test_a_trade_card_carries_the_order_and_only_the_agents_words_as_detail() -> None:
+    order = TradeOrderFacts(
+        account_label="1234 (Server)",
+        symbol="XAUUSD",
+        side="buy",
+        volume=Decimal("0.10"),
+        order_type="limit",
+        entry=Decimal("2300"),
+        stop_loss=Decimal("2290"),
+        simulation=True,
+    )
+    title = 'Allow trade: buy limit 0.1 XAUUSD on account "1234 (Server)"?'
+    ask = approval_ask(
+        "call",
+        "effect",
+        SEND,
+        {},
+        AskApproval(False),
+        CardSummary(title, ("Breakout",), None, order),
+    )
+    assert (ask.text, ask.detail, ask.trade_order) == (title, "Breakout", order)
+    shown = order.model_dump(mode="json", exclude_none=True)
+    assert shown == {
+        "account_label": "1234 (Server)",
+        "symbol": "XAUUSD",
+        "side": "buy",
+        "volume": "0.10",
+        "order_type": "limit",
+        "entry": "2300",
+        "stop_loss": "2290",
+        "simulation": True,
+    }
+    # The ask block the run pause writes from it is a valid message block.
+    block = {"kind": "ask", "status": "pending", "text": ask.text, "detail": ask.detail}
+    validate_blocks([block | {"approval_effect_id": "effect", "trade_order": shown}], system=False)
+    unexplained = CardSummary(title, (), None, order)
+    assert approval_ask("call", "effect", SEND, {}, AskApproval(False), unexplained).detail is None
 
 
 def test_gate_decisions() -> None:

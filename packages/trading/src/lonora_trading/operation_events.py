@@ -7,6 +7,8 @@ broker outcome, reconciliation, verification, owner attestation) emits one
 row; they never grant authority or trigger execution.
 """
 
+import logging
+from collections.abc import Awaitable, Callable
 from typing import Any, Literal, cast
 
 from lonora_contracts.trading import UNRESOLVED_STATUSES
@@ -16,6 +18,18 @@ from lonora_db.schema import RunRow, TradingJournalRow
 from sqlalchemy.ext.asyncio import AsyncSession
 
 SendState = Literal["not_sent", "sent", "unknown"]
+
+log = logging.getLogger("lonora.trading")
+
+# Under the v2 engine the API and the Worker install what follows a transition in the
+# conversation: the Settle ask of an uncertain operation (10 §5.3). The agent runtime that
+# writes it sits above this package; without one (v1) the Gateway's owner cards stand.
+OperationFollower = Callable[[AsyncSession, TradingJournalRow], Awaitable[None]]
+_followers: list[OperationFollower | None] = [None]
+
+
+def install_operation_follower(follower: OperationFollower | None) -> None:
+    _followers[0] = follower
 
 
 def _details(row: TradingJournalRow) -> dict[str, Any]:
@@ -112,6 +126,13 @@ async def operation_event(session: AsyncSession, row: TradingJournalRow) -> None
             ),
         },
     )
+    if _followers[0] is not None:
+        # A message that cannot be written never stands between a broker fact and the journal.
+        try:
+            async with session.begin_nested():
+                await _followers[0](session, row)
+        except Exception as error:
+            log.warning("operation_follow_failed type=%s", type(error).__name__)
 
 
 async def resolution_event(session: AsyncSession, row: TradingJournalRow) -> None:
