@@ -72,8 +72,8 @@ wide spread, decide what you hold through.
 
 Give each management order (modify_position, close_position with part of the volume, an
 add) a judgment label in your own words and reuse it for that choice, so
-market_performance_read counts how each kind of management works for you. Wake
-yourself with watch_create: kind price at the level where you would add, tighten or exit
+account_history with include_performance counts how each kind of management works for
+you. Wake yourself with a market watch (schedule_create): kind price at the level where you would add, tighten or exit
 (evaluation mode candle_close for close-decided ones), kind position for the position,
 kind calendar before an event.
 
@@ -83,7 +83,7 @@ kind calendar before an event.
    for what changed and who changed it.
 2. Fresh closed bars on the leading and timing frames since entry (market_snapshot,
    market_structure).
-3. The original plan and its invalidation (market_decision_read).
+3. The original plan and its invalidation (the order's reason, trade_record_read).
 4. Events before your next wake (economic_calendar_read).
 5. Spread (market_quote) and the stops level before a stop moves close to price.
 

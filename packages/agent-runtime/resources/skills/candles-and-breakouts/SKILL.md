@@ -36,8 +36,8 @@ sure, at a worse price, and is the most exposed to a false break.
 A retest that holds on closes, with smaller bodies and rejection wicks, is constructive;
 one that closes back deep inside the old range is turning into a false break.
 A close-decided condition never pairs with a stop order at that level, which fills on a
-touch (trade-planning); a watch on the close (watch_create, evaluation_mode
-candle_close) wakes you to decide.
+touch (trade-planning); a watch on the close (schedule_create, evaluation_mode
+candle_close) wakes you.
 
 ## Candles at levels
 
@@ -82,7 +82,7 @@ An unnamed structure described honestly beats a named one described wrongly.
 3. The hour and the calendar: thin hours and pending releases breed false breaks
    (sessions-and-time, news-and-macro).
 4. How breaks of this level resolved before, on the chart and in your reviews
-   (search_internal).
+   (search_history).
 
 ## Weak when
 

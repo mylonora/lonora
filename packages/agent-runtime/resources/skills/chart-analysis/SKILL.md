@@ -1,38 +1,39 @@
 ---
 name: chart-analysis
-description: Inspect broker-backed charts, candles and supported indicators; draw attributed analysis and deliver verified snapshots.
+description: Use when inspecting or drawing on broker charts and indicators, or sending a chart snapshot, with verified results (تحليل الرسم البياني)
 ---
 
 # Chart Analysis
 
+These steps are a way to work, not a required sequence; use the ones the request needs.
+
 ## Steps
 
-1. Establish the exact owned account/symbol. A fixed-market agent preserves its binding;
-   general and flexible agents may inspect owned markets. A configured default
-   applies only when the request omits the market. Never rewrite broker suffixes.
-2. Discover chart_list and chart_inspect; reuse actual IDs and versions. Check
-   scene/source revisions, observation time and candle/indicator alignment.
-3. Read the necessary candle tail and supported server indicators. Narrow large
-   results or page artifact_read when result_ref is returned. Pixels do not
-   replace numerical indicator evidence. Identify unavailable evidence precisely.
-   You may analyze forming structures; distinguish hypotheses from closed-bar
-   facts. No fixed pattern detector is required to form your own interpretation.
+1. Establish the exact account and symbol. A default applies only when the request
+   omits the market. Never rewrite broker suffixes.
+2. You may discover charts with chart_list and chart_inspect; reuse actual IDs and
+   versions. Check scene and source revisions, observation time and candle/indicator
+   alignment.
+3. Read the candle tail and the supported server indicators you need. A large result
+   can be paged with read_tool_result. Pixels do not replace numerical indicator
+   evidence. Identify unavailable evidence precisely. You may analyze forming
+   structures; distinguish hypotheses from closed-bar facts.
 4. Draw when requested or when it clarifies the analysis. Use chart_annotate with
    the inspected version and real time/price anchors. Supported types include
    levels, trend lines, notes, zones, rays, channels, Fibonacci, arrows and scenarios.
-   Edit only your attributed layer; preserve owner and peer work.
+   Edit only your attributed layer; preserve the user's and teammates' work.
 5. Inspect after a change. Saved geometry, refreshed scene and acknowledged
-   client display are distinct outcomes. On version conflict inspect and reconcile
-   actual drawing IDs. Never repeat a mutation just to obtain another response.
-6. For an image use chart_snapshot. renderer=visual with actual chart_id and
-   en/ar locale captures browser-rendered PNG after applied-revision acknowledgment
-   when configured. The semantic fallback is distinct: persisted chart evidence,
-   or explicit account/symbol/timeframe for candles only. Report the real source.
-7. Inspect raster pixels with artifact_read(view_image=true) before claiming
-   visual verification. A filename, metadata or saved JSON does not constitute it.
-8. Deliver actual authenticated attachments; never invent sandbox paths or
-   Markdown image destinations. Generated, inspected, attached and owner-viewed
-   are distinct. A snapshot freezes evidence; a cloud chart continues on the server.
+   client display are distinct outcomes. On a version conflict inspect and reconcile
+   actual drawing IDs. Never repeat a change just to obtain another response.
+6. For an image use chart_snapshot. renderer visual with the actual chart_id and
+   an en or ar locale captures a browser-rendered PNG when configured. The semantic
+   fallback is distinct: persisted chart evidence, or an explicit account, symbol and
+   timeframe for candles only. Report the real source.
+7. Look at the returned image itself before claiming visual verification. A file name,
+   metadata or saved JSON does not constitute it.
+8. Deliver actual attachments; never invent paths or Markdown image destinations.
+   Generated, inspected, attached and viewed by the user are distinct. A snapshot
+   freezes evidence; a chart continues on the server.
 
 ## Output
 

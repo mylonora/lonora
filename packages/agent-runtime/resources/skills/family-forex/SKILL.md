@@ -58,7 +58,7 @@ from another pair.
 ## Exposure per currency
 
 Split each position into its two legs and add them across your own, the team's and the
-owner's positions (account_read, the wake picture): a euro long and a pound long against
+owner's positions (account_read, list_accounts): a euro long and a pound long against
 the dollar are mostly one short-dollar bet (risk-and-sizing).
 
 ## What to check

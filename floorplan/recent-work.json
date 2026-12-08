@@ -2,6 +2,33 @@
   "updatedAt": "2026-12-08T12:00:00Z",
   "tasks": [
     {
+      "title": "Built-in skills on v2 tools",
+      "request": "Bring every built-in skill to the v2 skill set: only v2 tool names, no deleted systems, the per-skill edits of the skills spec, and a build check that refuses a skill naming a retired tool.",
+      "summary": "The built-in SKILL.md bodies now name schedule_create watches, remember, update_agent, ask_user, account_history performance and the v2 file and browser tools; trading modes, mandates, second models, weekly reports and Telegram ingestion are gone. The build and a contract test validate built-in skills against v2 tool names; skill.json files stay for the v1 registry.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/resources/skills",
+          "change": "changed",
+          "note": "Bodies and descriptions rewritten per 06 §7.5."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/skills/builtin.py",
+          "change": "changed",
+          "note": "validate_builtin_skills refuses v1 tool names that v2 does not have."
+        },
+        {
+          "ref": "scripts/build.sh",
+          "change": "changed",
+          "note": "Runs the v2 built-in skill check beside the v1 one."
+        },
+        {
+          "ref": "tests/test_trading_skills.py",
+          "change": "changed",
+          "note": "Snake-case names checked against v2 tools; S7 contract test."
+        }
+      ]
+    },
+    {
       "title": "Trading tools as specified",
       "request": "Make the trading connector's tools match the trading spec: unresolved operations, performance in account history, saving candles to the computer, economics calculations, and deploy counted as moving money.",
       "summary": "account_read and every run now carry orders whose outcome is unknown; account_history can add results; market_candles can save a CSV on the agent's computer; market_position_size also calculates P&L, margin and tick values; broker_manage is treated like an order.",

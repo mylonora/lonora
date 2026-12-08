@@ -25,15 +25,15 @@ pays, whether it is worth the cost, and what wakes you.
 Say it: at market, on a touch (a limit or stop order), at a confirming close, or on a
 return into a band. A close-decided condition never pairs with a touch fill at the same
 level: a stop order there fills on the wick before the close confirms, and a limit there
-needs a return the condition never asked for. For a close trigger, a price watch with
-evaluation mode candle_close wakes you to enter. A limit also fills on moves that keep
+needs a return the condition never asked for. For a close trigger, a price watch (schedule_create)
+with evaluation_mode candle_close wakes you to enter. A limit also fills on moves that keep
 going through it; a stop order joins momentum and pays spread and slippage. Buys trigger
 on the ask, sells on the bid; a pending price inside the broker's stops level is refused.
 
 ## Reach, stop and targets
 
 - Reach: when price cannot plausibly get to the entry within the idea's life (its ATR,
-  the session left), even a strong view is a watch: CONDITIONAL_ENTRY plus watch_create.
+  the session left), even a strong view is a watch: a conditional plan plus schedule_create.
 - Stop: at the structural invalidation plus room for this symbol's normal noise (recent
   wicks through similar levels, timing-frame ATR, spread at your hours), not on the
   obvious level where stops cluster. A stop squeezed to fit a size or a ratio is no
@@ -64,16 +64,16 @@ Know beforehand:
   decision;
 - the sell_stop also fills on a plain fall; to trade only the failed break, place it once
   a price watch shows the probe;
-- both are touch fills, each sized as its own trade, and neither expires: set a timer
-  for the end of the idea's life (routine_create with run_at, or task_wait in a task)
-  that wakes you to cancel both.
-Record each with market_decision_record as CONDITIONAL_ENTRY: direction, trigger,
-invalidation, and which order it cancels.
+- both are touch fills, each sized as its own trade, and neither expires: set a routine
+  for the end of the idea's life (schedule_create with runAt) that wakes you to cancel
+  both.
+Give each order a reason with its direction, trigger, invalidation, and which order it
+cancels.
 
 ## No trade
 
 Not trading is a decision. Say what would change your mind: the level, the close, the
-time. Record it when it matters (market_decision_record, WAIT).
+time. Keep it with remember when it matters later.
 
 ## What to check
 
@@ -81,8 +81,8 @@ time. Record it when it matters (market_decision_record, WAIT).
 2. Closed bars for the trigger; name a forming bar as forming.
 3. Events and session ends inside the idea's life (news-and-macro, sessions-and-time).
 4. Positions and orders already on this symbol and correlated ones (account_read).
-5. Your results and past decisions for this setup (market_performance_read,
-   market_decision_history), losers as well as winners.
+5. Your results and past decisions for this setup (account_history with
+   include_performance, trade_record_history), losers as well as winners.
 6. Size from the stop (risk-and-sizing), not the stop from the size.
 Give every order its reason and a judgment label you reuse for this setup. Set the watch
 or timer before you promise to monitor.

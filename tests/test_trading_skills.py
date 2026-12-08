@@ -13,7 +13,9 @@ from html import escape
 from typing import Any, cast
 
 import pytest
+from lonora_agent.autonomy.tools import schedule_create
 from lonora_agent.context.skills import CATALOG_CHARS, catalog_lines
+from lonora_agent.skills.builtin import builtin_skills, validate_builtin_skills
 from lonora_agent.skills.registry import SkillDefinition, SkillRegistry, built_in_skills
 from lonora_agent.skills.resolver import (
     ACTIVE_BUDGET,
@@ -22,6 +24,10 @@ from lonora_agent.skills.resolver import (
     eligibility_reason,
     resolve_skills,
 )
+from lonora_agent.skills.tool_definitions import SKILL_TOOLS
+from lonora_agent.tools.builtin.trading import CATALOG, trading_tools
+from lonora_agent.tools.registry import CORE_BUILTIN_TOOLS, META_TOOLS
+from lonora_contracts.market_watch import Watch
 from lonora_tools.loader import load_tools
 
 TRADING_SKILLS = (
@@ -116,10 +122,14 @@ def skills() -> dict[str, SkillDefinition]:
     return built_in_skills()
 
 
+def v2_tool_names() -> frozenset[str]:
+    return CORE_BUILTIN_TOOLS | META_TOOLS | CATALOG.keys() | {tool.name for tool in SKILL_TOOLS}
+
+
 @cache
 def registry_names() -> frozenset[str]:
-    """Tool names plus the argument names and values their schemas define."""
-    names: set[str] = set()
+    """v2 tool names plus the argument names and values of the schemas skills cite."""
+    names: set[str] = set(v2_tool_names())
 
     def walk(node: Any) -> None:
         if isinstance(node, dict):
@@ -133,9 +143,9 @@ def registry_names() -> frozenset[str]:
             for item in cast(list[Any], node):
                 walk(item)
 
-    for definition in load_tools().definitions():
-        names.add(definition.name)
+    for definition in (*trading_tools(), schedule_create(True)):
         walk(definition.parameters)
+    walk(Watch.model_json_schema())  # the market object of a schedule_create watch
     return frozenset(names)
 
 
@@ -306,3 +316,29 @@ def test_every_built_in_skill_fits_the_catalog_and_overflow_is_counted() -> None
     )
     assert catalog_lines(["- a — one"], 3) == "1 more: use skills_list"
     assert catalog_lines([]) == ""
+
+
+# 06 §14 S7, without "no skill.json exists", which waits for the v1 registry's removal (9.6).
+RETIRED_WORDS = ("mandate", "Full mode", "trading_mode", "consult_model")
+
+
+def test_builtin_skills_contract() -> None:
+    validate_builtin_skills(v2_tool_names(), {tool.name for tool in load_tools().definitions()})
+    for skill in builtin_skills().values():
+        body = skill.body()
+        assert len(body) <= BODY_CHARS, (skill.name, len(body))
+        assert not rule_language(body), (skill.name, rule_language(body))
+        assert not unmarked_numbers(body), (skill.name, unmarked_numbers(body))
+        assert not [word for word in RETIRED_WORDS if word in skill.content], skill.name
+        if skill.name == "lonora":
+            continue  # 06 §7.2 sets its description
+        description = skill.description
+        assert description.startswith("Use when "), skill.name
+        assert LATIN.search(description) and ARABIC.search(description), skill.name
+        assert len(description) <= DESCRIPTION_CHARS, (skill.name, len(description))
+        assert not rule_language(description), skill.name
+
+
+def test_a_builtin_skill_naming_a_retired_tool_fails_the_build() -> None:
+    with pytest.raises(ValueError, match="names retired tools: trade_execute"):
+        validate_builtin_skills(v2_tool_names() - {"trade_execute"}, {"trade_execute"})

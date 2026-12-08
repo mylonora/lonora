@@ -79,8 +79,8 @@ move (accumulation or distribution), are read from primitives (candles-and-break
 2. The higher frame and the location in the dealing range (market-structure).
 3. Room from entry to the next structure against the stop, after spread, and events
    that can run through the boundary (news-and-macro).
-4. A conditional plan: market_decision_record, and a watch that wakes you on the close
-   (watch_create, evaluation_mode candle_close).
+4. A conditional plan in words, and a market watch that wakes you on the close
+   (schedule_create, evaluation_mode candle_close).
 
 ## Weak when
 
