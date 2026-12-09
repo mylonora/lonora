@@ -37,7 +37,7 @@ class _MeInShell extends StatelessWidget {
         left: 0,
         right: 0,
         bottom: 0,
-        child: const AppTabBar(index: -1, ownerName: 'Owner'),
+        child: const AppTabBar(index: -1, ownerName: 'أبو خالد'),
       ),
     ],
   );
