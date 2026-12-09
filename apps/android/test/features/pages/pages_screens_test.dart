@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/models/models.dart';
+import 'package:lonora/features/chats/chat_text.dart' show chatClock;
 import 'package:lonora/features/pages/page_card.dart';
 import 'package:lonora/features/pages/page_share_screen.dart';
 import 'package:lonora/features/pages/pages_screen.dart';
@@ -150,7 +151,10 @@ void main() {
   setUp(() async {
     _fake = _Api();
     await setUpServices(scripted: _fake);
+    // The list's times are relative to now: a fixed day keeps the goldens stable.
+    chatClock = () => DateTime.utc(2026, 12, 4, 12);
   });
+  tearDown(() => chatClock = DateTime.now);
 
   test(
     'the newest card of each page is its highest version, the later on a tie',
