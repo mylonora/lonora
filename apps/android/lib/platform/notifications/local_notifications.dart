@@ -252,13 +252,6 @@ abstract final class LnNotifications {
     } catch (_) {}
   }
 
-  static Future<void> cancelAttention(String attentionId) async {
-    if (!_ready) return;
-    try {
-      await plugin.cancel(id: attentionNotificationId(attentionId));
-    } catch (_) {}
-  }
-
   /// A quiet notice that an update is available or downloaded; its tap opens the sheet.
   static Future<void> showUpdate({
     required String title,

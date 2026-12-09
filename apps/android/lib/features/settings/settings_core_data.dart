@@ -6,58 +6,6 @@ import '../../app/services.dart';
 import '../../core/json.dart';
 import '../../state/actions/prefs_actions.dart' show platformChannel;
 
-/// `GET/PUT /attention/policy`: what raises an alert. `locale` also picks the push language.
-@immutable
-class AttentionPolicy {
-  const AttentionPolicy({
-    required this.opportunities,
-    required this.informational,
-    required this.locale,
-  });
-
-  factory AttentionPolicy.fromJson(Json j) => AttentionPolicy(
-    opportunities: asBool(j['opportunities'], true),
-    informational: asBool(j['informational']),
-    locale: asStr(j['locale'], 'ar'),
-  );
-
-  final bool opportunities;
-  final bool informational;
-  final String locale;
-
-  Json toJson() => {
-    'opportunities': opportunities,
-    'informational': informational,
-    'locale': locale,
-  };
-}
-
-Future<AttentionPolicy> fetchAttentionPolicy() async =>
-    AttentionPolicy.fromJson(asJson(await api.get('/attention/policy')));
-
-/// Keeps the push language (the policy's `locale`) the app's language once it changes: best
-/// effort, the next change or the notifications page tries again.
-Future<void> syncPushLanguage(String lang) async {
-  try {
-    final policy = await fetchAttentionPolicy();
-    if (policy.locale == lang) return;
-    await saveAttentionPolicy(
-      AttentionPolicy(
-        opportunities: policy.opportunities,
-        informational: policy.informational,
-        locale: lang,
-      ),
-    );
-  } catch (_) {
-    // Offline or signed out: nothing to keep in step now.
-  }
-}
-
-Future<AttentionPolicy> saveAttentionPolicy(AttentionPolicy policy) async =>
-    AttentionPolicy.fromJson(
-      asJson(await api.put('/attention/policy', policy.toJson())),
-    );
-
 /// `GET /agents/notifications`: each agent's delivery rules by agent id (`in_app`, `calls`,
 /// `daily_limit`); an agent without saved rules is absent and alerts.
 Future<Json> fetchAgentAlertRules() async =>

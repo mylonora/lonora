@@ -23,8 +23,6 @@ class TaskView {
     this.dueAt,
     this.completionCriteria = '',
     this.controlRequested,
-    this.canPause = false,
-    this.canResume = false,
     this.canCancel = false,
     this.raw = const {},
   });
@@ -69,8 +67,6 @@ class TaskView {
   final DateTime? dueAt;
   final String completionCriteria;
   final String? controlRequested;
-  final bool canPause;
-  final bool canResume;
   final bool canCancel;
   final Json raw;
 
@@ -125,7 +121,7 @@ Future<TaskView> _changeTicket(String id, Json change) async =>
     );
 
 /// Cancelling a task closes its ticket; the board has no pause or resume.
-Future<TaskView> controlTask(TaskView task, String action) =>
+Future<TaskView> cancelTask(TaskView task) =>
     _changeTicket(task.id, {'status': 'closed'});
 
 /// A new title for the task's ticket.

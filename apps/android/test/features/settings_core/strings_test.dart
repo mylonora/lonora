@@ -47,14 +47,6 @@ void main() {
         final api = await setUpServices();
         api.on('GET /owner/profile', (_) => profileJson(name: 'Ahmed'));
         api.on('GET /version', (_) => {'version': '0.2.0', 'build': null});
-        api.on(
-          'GET /attention/policy',
-          (_) => {
-            'opportunities': true,
-            'informational': false,
-            'locale': locale,
-          },
-        );
         final store = testStore(signedIn: signedIn, locale: locale);
         setFeatureViewport(tester);
         await tester.pumpWidget(featureApp(store, testRouter(screen)));

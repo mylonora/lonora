@@ -100,14 +100,18 @@ class _DetailsSheetState extends State<_DetailsSheet>
     }
   }
 
-  Future<void> _control(String action, String toastKey) async {
+  Future<void> _cancel() async {
     setState(() => (_busy = true, _menu = false, _confirmStop = false));
     try {
-      final next = await controlTask(_task, action);
+      final next = await cancelTask(_task);
       TasksCache.instance.put(next);
       if (!mounted) return;
       setState(() => (_task = next, _changed = true));
-      LnToast.show(context, context.t(toastKey), kind: LnToastKind.positive);
+      LnToast.show(
+        context,
+        context.t('tk_cancelledToast'),
+        kind: LnToastKind.positive,
+      );
     } on Object catch (e) {
       if (mounted) showErrorToast(context, e);
     } finally {
@@ -319,11 +323,9 @@ class _DetailsSheetState extends State<_DetailsSheet>
                     confirmStop: _confirmStop,
                     hasOutputs: outputs.isNotEmpty,
                     onRename: t.terminal ? null : _startRename,
-                    onPause: () => _control('pause', 'tk_paused_toast'),
-                    onResume: () => _control('resume', 'tk_resumed'),
                     onMade: _showMade,
                     onStop: () => setState(() => _confirmStop = true),
-                    onStopYes: () => _control('cancel', 'tk_cancelledToast'),
+                    onStopYes: _cancel,
                     onStopNo: () => setState(() => _confirmStop = false),
                   ),
                 ),
@@ -495,8 +497,6 @@ class _Menu extends StatelessWidget {
     required this.confirmStop,
     required this.hasOutputs,
     required this.onRename,
-    required this.onPause,
-    required this.onResume,
     required this.onMade,
     required this.onStop,
     required this.onStopYes,
@@ -507,8 +507,6 @@ class _Menu extends StatelessWidget {
   final bool confirmStop;
   final bool hasOutputs;
   final VoidCallback? onRename;
-  final VoidCallback onPause;
-  final VoidCallback onResume;
   final VoidCallback onMade;
   final VoidCallback onStop;
   final VoidCallback onStopYes;
@@ -593,8 +591,6 @@ class _Menu extends StatelessWidget {
                 children: [
                   if (onRename != null)
                     item(FIcons.pencil, 'tku_rename', onRename),
-                  if (task.canPause) item(FIcons.pause, 'tku_pause', onPause),
-                  if (task.canResume) item(FIcons.play, 'tku_resume', onResume),
                   if (hasOutputs) item(FIcons.squareCheck, 'tku_made', onMade),
                   if (task.canCancel)
                     item(FIcons.circleX, 'tku_stop', onStop, danger: true),

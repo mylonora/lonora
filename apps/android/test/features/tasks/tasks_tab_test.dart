@@ -118,10 +118,7 @@ void main() {
     final open = ticket('doing');
     expect(open.id, 'LON-3');
     expect(open.version, 4);
-    expect(
-      [open.canCancel, open.canPause, open.canResume],
-      [true, false, false],
-    );
+    expect(open.canCancel, isTrue);
     expect(ticket('done').canCancel, isFalse);
   });
 

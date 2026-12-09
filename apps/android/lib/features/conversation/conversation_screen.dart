@@ -391,10 +391,6 @@ class _ConversationScreenState extends State<ConversationScreen>
         context,
         controller: safety,
         agent: agent,
-        onMandate: () {
-          if (!mounted) return;
-          unawaited(context.push(Routes.agentSettings(safety.agentId)));
-        },
         onRecovery: (account) {
           if (!mounted) return;
           unawaited(context.push(recoveryLocation(account: account)));

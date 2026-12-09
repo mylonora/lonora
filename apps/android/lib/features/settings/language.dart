@@ -11,7 +11,6 @@ import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/actions/prefs_actions.dart';
 import 'settings_common.dart';
-import 'settings_core_data.dart' show syncPushLanguage;
 
 /// The choice that follows the phone (its language when it is one of the fifteen, else English,
 /// the rule of `LoadPrefsAction`).
@@ -36,15 +35,11 @@ String languageChoiceLabel(BuildContext context, String choice) =>
     ? context.t('set_followSystem')
     : languageNames[choice] ?? choice;
 
-/// Applies [choice]: a fixed language through [SetLocaleAction], or the phone's language; a
-/// signed-in owner's pushes follow it.
+/// Applies [choice]: a fixed language through [SetLocaleAction], or the phone's language.
 Future<void> applyLanguageChoice(BuildContext context, String choice) async {
   await (choice == followPhone
       ? context.dispatchAndWait(FollowSystemLocaleAction())
       : context.dispatchAndWait(SetLocaleAction(choice)));
-  if (!context.mounted) return;
-  final state = context.read();
-  if (state.session.signedIn) unawaited(syncPushLanguage(state.prefs.locale));
 }
 
 /// The language picker: a sheet with every choice and, under them, what «Follow system» means

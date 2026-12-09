@@ -273,31 +273,6 @@ String? _settledLine(
   };
 }
 
-/// «التفويض: يستأذن» / "Trading mode: Ask"; null when the agent has no mode
-/// (owner-actions.ts:574-580).
-String? mandateLine(String? mode, String locale) {
-  final text = ownerActionText(locale);
-  if (mode == 'full') return '${text.mandateTitle}: ${text.modeFull}';
-  if (mode == 'ask') return '${text.mandateTitle}: ${text.modeAsk}';
-  return null;
-}
-
-/// The line under the mode: an unconfirmed operation, otherwise the mode's first clause
-/// (owner-actions.ts:582-598).
-String? tradingSubLine(int? unresolved, String? mode, String locale) {
-  final text = ownerActionText(locale);
-  final count = unresolved ?? 0;
-  if (count == 1) return text.unresolvedOne;
-  if (count > 1) {
-    return fill(text.unresolvedMany, null, {
-      'n': language(locale) == 'ar' ? isolate('$count') : '$count',
-    });
-  }
-  if (mode == 'ask') return text.modeAskClause;
-  if (mode == 'full') return text.modeFullClause;
-  return null;
-}
-
 /// The one line after a Mandate tap; the withdrawn count is the server's, and only for Full
 /// (owner-actions.ts:600-619).
 String modeChangeLine(String name, String mode, num withdrawn, String locale) {

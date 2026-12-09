@@ -1,8 +1,7 @@
-// Real-backend check of the market, charts, attention and files reads against a REAL disposable
-// Lonora server (no API mocks). Writes are reversible and undone in the same test: a simulation
+// Real-backend check of the market, charts and files reads against a REAL disposable Lonora
+// server (no API mocks). Writes are reversible and undone in the same test: a simulation
 // connection (no credentials) and a chart are created then deleted; a text file is uploaded,
-// edited with its version, then deleted. Nothing places, changes or closes an order. Attention
-// items are only read (a seen mark cannot be undone).
+// edited with its version, then deleted. Nothing places, changes or closes an order.
 //
 // Runs only when LONORA_TEST_CREDS points at a JSON file {server_url, owner_email,
 // owner_password} of a disposable test server. Never point it at production.

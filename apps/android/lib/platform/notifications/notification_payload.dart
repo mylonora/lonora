@@ -181,9 +181,6 @@ int notificationIdFor(String key) {
 int threadNotificationId(String threadId) =>
     notificationIdFor('thread:$threadId');
 
-int attentionNotificationId(String attentionId) =>
-    notificationIdFor('attention:$attentionId');
-
 int pageNotificationId(String pageId) => notificationIdFor('page:$pageId');
 
 enum PlannedKind { message, attention }

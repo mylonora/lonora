@@ -47,8 +47,6 @@ const Map<String, List<String>> _tasksUiStrings = {
 
   // ⋮ menu
   'tku_rename': ['إعادة تسمية', 'Rename'],
-  'tku_pause': ['إيقاف مؤقت', 'Pause'],
-  'tku_resume': ['استئناف', 'Resume'],
   'tku_stop': ['إلغاء المهمة', 'Cancel task'],
   'tku_stopYes': ['تأكيد الإلغاء', 'Cancel it'],
 

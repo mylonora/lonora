@@ -56,7 +56,6 @@ Agent _trader() => Agent.fromJson({
   'name': 'Atlas',
   'avatar': 'orb',
   'color': 'blue',
-  'trading_mode': 'ask',
   'trading_account_id': 'acc-a',
   'trading_symbol': 'XAUUSD',
 });
@@ -111,7 +110,6 @@ Json _uncertain() => _live(
     'observed_at': '2026-11-27T09:00:00+00:00',
     'state': 'uncertain',
     'params': {'count': 1, 'symbol': 'XAUUSD'},
-    'trading_mode': 'ask',
     'has_trading_account': true,
     'level': 'supervised',
     'grants': <Json>[],

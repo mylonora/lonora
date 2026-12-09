@@ -15,7 +15,6 @@ import '../features/settings_core/feature_harness.dart';
 const banner = HeadsUpBanner(
   threadId: 't-desk',
   text: 'Gold broke above the weekly range',
-  kind: HeadsUpKind.message,
   key: 'm1',
 );
 

@@ -46,7 +46,6 @@ void scriptSettings() {
         'trading_readiness': {
           'has_trading_account': true,
           'unresolved_count': 0,
-          'trading_mode': 'ask',
         },
       },
     )

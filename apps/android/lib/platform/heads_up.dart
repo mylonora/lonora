@@ -32,8 +32,8 @@ import 'updates/update_service.dart';
 import 'updates/update_sheet.dart';
 import 'updates/update_strings.dart';
 
-/// App-wide overlay host for in-app heads-up banners (answers in other conversations, urgent
-/// attention), the minimized voice-call pill and «the server is updating».
+/// App-wide overlay host for in-app heads-up banners (answers in other conversations), the
+/// minimized voice-call pill and «the server is updating».
 class PlatformOverlayHost extends StatelessWidget {
   const PlatformOverlayHost({super.key, required this.child});
   final Widget child;

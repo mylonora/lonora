@@ -82,7 +82,6 @@ const Map<String, List<String>> _agentStrings = {
     'أدخل عددًا بين 1 و100، أو اتركه فارغًا بلا حد.',
     'Enter a number from 1 to 100, or leave it empty for no limit.',
   ],
-  'ag_modeUnknown': ['التفويض غير معروف', 'Trading mode unknown'],
   'ag_marketSaved': ['حُفظ نطاق الوكيل', 'Market scope saved'],
   // Create an agent, the avatar studio and the group sheet.
   'ag_agentName': ['اسم الوكيل', 'Agent name'],

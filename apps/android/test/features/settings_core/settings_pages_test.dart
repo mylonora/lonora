@@ -466,11 +466,6 @@ void main() {
         reach['enabled'] = reach['channel'] == 'call';
         return {...profileJson(devices: devices), 'reach_me': reach};
       });
-      api.on(
-        'GET /attention/policy',
-        (_) => {'opportunities': true, 'informational': false, 'locale': 'ar'},
-      );
-      api.on('PUT /attention/policy', (body) => body);
     }
 
     testWidgets('reach-me choice saves without the derived flag', (
@@ -628,36 +623,6 @@ void main() {
       expect(sent['timezone'], 'Asia/Riyadh');
       await scrollTo(tester, find.text('From'));
       expect(find.textContaining('23:00'), findsWidgets);
-    });
-
-    testWidgets('confirmed opportunities: one save at a time', (tester) async {
-      final answer = Completer<Object?>();
-      final api = await pumpPage(
-        tester,
-        const NotificationsScreen(),
-        routes: (api) {
-          routes(api);
-          api.on('PUT /attention/policy', (_) => answer.future);
-        },
-      );
-      final row = find.text('Notify me about confirmed opportunities');
-      await scrollTo(tester, row);
-      await tester.tap(row);
-      await tester.pump();
-      await tester.tap(row, warnIfMissed: false);
-      await tester.pump();
-      expect(api.callsTo('PUT', '/attention/policy'), hasLength(1));
-      expect(asJson(api.callsTo('PUT', '/attention/policy').single.body), {
-        'opportunities': false,
-        'informational': false,
-        'locale': 'en',
-      });
-      answer.complete({
-        'opportunities': false,
-        'informational': false,
-        'locale': 'en',
-      });
-      await tester.pumpAndSettle();
     });
 
     testWidgets('per agent: whether each agent alerts; opens its settings', (

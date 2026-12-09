@@ -112,10 +112,6 @@ const Map<String, List<String>> _integrationsStrings = {
   ],
   'ix_cloudOp_renew': ['تجديد رمز الاتصال', 'Connection token renewed'],
   'ix_cloudOk': ['تم', 'Done'],
-  'attention.broker_token_expiring': [
-    'لم يتجدد رمز الاتصال وبقي له أقل من سبعة أيام',
-    'The connection token was not renewed and expires within 7 days',
-  ],
   'broker_token_hosted': [
     'في Lonora Cloud يُربط الحساب من المحادثة برقم الحساب والخادم وكلمة المرور، دون رمز MetaApi.',
     'On Lonora Cloud you connect an account in chat with its number, server and password; no MetaApi token is needed.',

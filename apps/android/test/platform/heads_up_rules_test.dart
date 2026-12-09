@@ -84,13 +84,6 @@ void main() {
     });
   });
 
-  test('attentionAlwaysShows: critical and action_required only', () {
-    expect(attentionAlwaysShows('critical'), isTrue);
-    expect(attentionAlwaysShows('action_required'), isTrue);
-    expect(attentionAlwaysShows('opportunity'), isFalse);
-    expect(attentionAlwaysShows(null), isFalse);
-  });
-
   test('DeliveryRules.offFrom reads in_app == false', () {
     expect(
       DeliveryRules.offFrom({
@@ -132,7 +125,6 @@ void main() {
       )!;
       expect(b.threadId, 't-sara');
       expect(b.agentId, 'a-sara');
-      expect(b.kind, HeadsUpKind.message);
       expect(b.who, isNull);
       expect(b.text, startsWith('Done: EURUSD \u2066+0.4%\u2069 today.'));
       expect(b.text, endsWith('…'));
@@ -225,105 +217,6 @@ void main() {
       )!;
       expect(empty.text, 'New message');
       expect(empty.who, isNull);
-    });
-  });
-
-  group('attentionBanner', () {
-    final opened = t0.subtract(const Duration(minutes: 1));
-    HeadsUpBanner? banner(Map<String, dynamic> item) => attentionBanner(
-      item,
-      shell: demoShell(),
-      openedAt: opened,
-      title: 'Approval needed',
-    );
-
-    test(
-      'urgent items show on their agent chat, with the summary or title',
-      () {
-        final b = banner(attentionJson('at1', agentId: 'a-sara'))!;
-        expect(b.threadId, 't-sara');
-        expect(b.kind, HeadsUpKind.attention);
-        expect(b.text, 'Approval needed');
-        expect(
-          banner(
-            attentionJson(
-              'at2',
-              agentId: 'a-sara',
-              parameters: {'summary': 'Buy 0.1 lot?'},
-            ),
-          )!.text,
-          'Buy 0.1 lot?',
-        );
-      },
-    );
-
-    test('not urgent, or older than the app, shows nothing', () {
-      expect(
-        banner(
-          attentionJson('a', agentId: 'a-sara', importance: 'opportunity'),
-        ),
-        isNull,
-      );
-      expect(
-        banner(
-          attentionJson(
-            'a',
-            agentId: 'a-sara',
-            at: opened.subtract(const Duration(minutes: 1)),
-          ),
-        ),
-        isNull,
-      );
-    });
-
-    test(
-      'a group item goes to the group; broker health to the personal agent',
-      () {
-        expect(
-          banner(
-            attentionJson(
-              'a',
-              agentId: 'a-sara',
-              parameters: {'group_id': 'g-desk'},
-            ),
-          )!.threadId,
-          't-desk',
-        );
-        expect(
-          banner(
-            attentionJson(
-              'a',
-              code: 'broker_connection_lost',
-              importance: 'critical',
-            ),
-          )!.threadId,
-          't-omar',
-        );
-      },
-    );
-
-    test('broker health opens «التعطل والاستعادة» on its account; others their chat', () {
-      final health = banner(
-        attentionJson(
-          'h1',
-          code: 'broker_connection_lost',
-          importance: 'critical',
-          parameters: {'account_id': 'acct-1'},
-        ),
-      )!;
-      expect(health.location, '/settings/recovery?account=acct-1');
-      expect(health.withText('x').location, health.location);
-      expect(
-        banner(
-          attentionJson(
-            'h2',
-            code: 'broker_token_rejected',
-            importance: 'critical',
-          ),
-        )!.location,
-        '/settings/recovery',
-      );
-      expect(banner(attentionJson('h3', agentId: 'a-sara'))!.location, isNull);
     });
   });
 }

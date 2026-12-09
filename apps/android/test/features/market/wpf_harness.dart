@@ -1,4 +1,4 @@
-// Shared harness of the market, charts, attention and files tests (work package F): real fonts
+// Shared harness of the market, charts and files tests (work package F): real fonts
 // and catalogs, a fake API that records every call (bytes and downloads included), a signed-in
 // store with fixture agents, and a router whose other destinations are placeholders printing
 // their location. Animations are off.
@@ -237,7 +237,6 @@ final fixtureAgents = <Json>[
     'avatar': 'orb',
     'color': '#8B5CF6',
     'role': 'personal',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-gold',
@@ -248,7 +247,6 @@ final fixtureAgents = <Json>[
     'scope_mode': 'fixed_market',
     'trading_account_id': 'acct-1',
     'trading_symbol': 'XAUUSD',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-research',
@@ -264,8 +262,6 @@ Store<AppState> wpfStore({
   String locale = 'ar',
   List<Json>? agents,
   List<Json> inbox = const [],
-  List<Json> attention = const [],
-  List<Json> attentionView = const [],
 }) {
   final list = (agents ?? fixtureAgents).map(Agent.fromJson).toList();
   return Store<AppState>(
@@ -280,9 +276,6 @@ Store<AppState> wpfStore({
         agents: {for (final a in list) a.id: a},
         agentOrder: [for (final a in list) a.id],
         inbox: inbox.map(InboxEntry.fromJson).toList(),
-        attention: attention,
-        attentionView: attentionView,
-        attentionUnseen: attentionView.where((r) => r['seen'] != true).length,
         loaded: true,
       ),
     ),

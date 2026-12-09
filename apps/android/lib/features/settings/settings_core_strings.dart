@@ -38,14 +38,6 @@ const Map<String, List<String>> _settingsStrings = {
     'إظهار بداية الرسالة في الإشعار',
     'Show the start of the message in the notification',
   ],
-  'set_opportunities': [
-    'أبلغني بالفرص المؤكدة',
-    'Notify me about confirmed opportunities',
-  ],
-  'set_opportunitiesSub': [
-    'تنبيه عندما يؤكد وكيل فرصة',
-    'An alert when an agent confirms an opportunity',
-  ],
   'set_muteAtNight': ['كتم الإشعارات ليلًا', 'Mute notifications at night'],
   'set_fromTo': ['من {0} إلى {1}', 'From {0} to {1}'],
   'set_from': ['من', 'From'],

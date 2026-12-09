@@ -16,7 +16,6 @@ class Agent {
     this.color,
     this.instructions = '',
     this.paused = false,
-    this.tradingMode = 'ask',
     this.tradesOnItsOwn = false,
     this.role = 'general',
     this.scopeMode,
@@ -36,7 +35,6 @@ class Agent {
   final String? color;
   final String instructions;
   final bool paused;
-  final String tradingMode;
   final bool tradesOnItsOwn;
   final String role;
   final String? scopeMode;
@@ -58,7 +56,6 @@ class Agent {
     color: asString(j['color']),
     instructions: asStr(j['instructions']),
     paused: asBool(j['paused']),
-    tradingMode: asString(j['trading_mode']) ?? 'ask',
     tradesOnItsOwn: asBool(j['trades_on_its_own']),
     role: asString(j['role']) ?? 'general',
     scopeMode: asString(j['scope_mode']),

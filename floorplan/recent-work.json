@@ -2,6 +2,48 @@
   "updatedAt": "2026-12-09T12:00:00Z",
   "tasks": [
     {
+      "title": "Attention and trading mode leave the Android app",
+      "request": "Stream K: remove the Android leftovers of attention and the Full/Ask trading mode (removal map, phase 8).",
+      "summary": "The app no longer reads /attention, /attention/view or /attention/policy: the heads-up shows only agents' answers, the notifications page loses the opportunities switch and the push-language sync, and the attention labels leave the catalogs. The agent profile and the safety sheet lose the trading-mode row and the Agent model its tradingMode. The task sheets lose pause and resume (the board only cancels).",
+      "items": [
+        {
+          "ref": "apps/android/lib/l10n/attention.dart",
+          "change": "deleted",
+          "note": "Attention item titles."
+        },
+        {
+          "ref": "apps/android/lib/platform/heads_up/heads_up_rules.dart",
+          "change": "changed",
+          "note": "Only message banners; no attention kind, location or position."
+        },
+        {
+          "ref": "apps/android/lib/state/app_state.dart",
+          "change": "changed",
+          "note": "ShellState without attention, attentionView, attentionUnseen."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/settings_core_data.dart",
+          "change": "changed",
+          "note": "AttentionPolicy and syncPushLanguage removed."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/agent_profile_screen.dart",
+          "change": "changed",
+          "note": "No trading-mode tile."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/tasks_data.dart",
+          "change": "changed",
+          "note": "cancelTask replaces controlTask; no canPause or canResume."
+        },
+        {
+          "ref": "apps/android/assets/l10n",
+          "change": "changed",
+          "note": "Attention, opportunities, trading-mode and pause/resume keys removed from all 15 languages."
+        }
+      ]
+    },
+    {
       "title": "Task list thumbnails and pins on the server",
       "request": "Stream J: the app matches the interactive preview; task outputs show in the list and pins follow the owner.",
       "summary": "The board list carries each ticket's newest output in one query, and pins on a ticket's outputs are stored on the ticket (PUT /board/tickets/{ref}/pins) without moving its version or time. The app reads pins from the tickets and moves its old device pins up once.",

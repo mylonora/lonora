@@ -149,7 +149,6 @@ Json agentJson(
   'color': color,
   'paused': paused,
   'role': role,
-  'trading_mode': 'ask',
 };
 
 Json inboxJson(

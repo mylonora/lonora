@@ -314,7 +314,6 @@ final tradeAgents = <Json>[
     'scope_mode': 'fixed_market',
     'trading_account_id': 'acct-2',
     'trading_symbol': 'EURUSD',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-none',

@@ -36,8 +36,8 @@ Widget _tabBar() => FloatingTabBar(
   items: _tabs,
   selectedIndex: 0,
   onSelect: (_) {},
-  actionIcon: const LnGlyph(LnGlyphs.attention),
-  actionLabel: 'Needs your attention',
+  actionIcon: const LnGlyph(LnGlyphs.me),
+  actionLabel: 'Profile',
   onAction: () {},
 );
 

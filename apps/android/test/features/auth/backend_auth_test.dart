@@ -108,8 +108,6 @@ void main() {
       final profile = await fetchOwnerProfile();
       expect(['notify', 'message', 'call'], contains(profile.channel));
       expect(profile.reachMe.containsKey('timezone'), isTrue);
-      final attention = await fetchAttentionPolicy();
-      expect(['ar', 'en'], contains(attention.locale));
       final version = await fetchServerVersion();
       expect(version.version, isNotEmpty);
 
@@ -168,18 +166,6 @@ void main() {
       for (final rule in rules.values) {
         expect(asJson(rule).containsKey('in_app'), isTrue);
       }
-
-      // Confirmed-opportunity alerts; restored.
-      final flipped = await saveAttentionPolicy(
-        AttentionPolicy(
-          opportunities: !attention.opportunities,
-          informational: attention.informational,
-          locale: attention.locale,
-        ),
-      );
-      expect(flipped.opportunities, !attention.opportunities);
-      final policyBack = await saveAttentionPolicy(attention);
-      expect(policyBack.opportunities, attention.opportunities);
 
       // Sign-out revokes the session on the server.
       final token = api.token;

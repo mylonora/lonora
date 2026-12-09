@@ -29,7 +29,6 @@ const goldState = {
   'pending_approval_count': 0,
   'trading_readiness': {
     'state': 'ask_me',
-    'trading_mode': 'ask',
     'has_trading_account': true,
     'unresolved_count': 0,
   },
@@ -132,7 +131,6 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Trading mode: Ask'), findsOneWidget);
   });
 
   testWidgets('ma:C7 the «view all» list icon mirrors in Arabic', (
@@ -330,7 +328,6 @@ void main() {
           'trading_readiness': {
             'has_trading_account': true,
             'unresolved_count': 0,
-            'trading_mode': 'ask',
           },
         },
       )

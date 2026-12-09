@@ -1,10 +1,9 @@
 // The safety pill of an agent's conversation and its sheet (apps/mobile components/safety-pill.tsx,
 // apps/web conversation/sheets/AgentSheet.tsx): under the header of a trading agent's
-// conversation (web ChatHeader.tsx `trading`: the trading template or an agent that shows a
-// trading mode; Expo showed it on every agent, so a research agent read "No trading" there),
+// conversation (web ChatHeader.tsx `trading`: the trading template or an agent with a trading
+// account; Expo showed it on every agent, so a research agent read "No trading" there),
 // one pill per agent thread while an operation's broker result is still unconfirmed; it says
-// whether the agent can trade now or what stops it. Its sheet shows the agent's mandate (a tap
-// opens its settings), the signed grants (the earlier Expo sheet's rows), then «بانتظار تأكيد
+// whether the agent can trade now or what stops it. Its sheet shows the signed grants (the earlier Expo sheet's rows), then «بانتظار تأكيد
 // الوسيط»: the operations awaiting the broker («حسم» opens the operation's own resolve card)
 // and «التعطل والاستعادة» for their accounts; with several accounts every item names its
 // account. The sheet closes with its conversation. Everything here renders the server's
@@ -124,7 +123,6 @@ class AgentReadiness extends ChangeNotifier {
         k == 'account_authority.updated' ||
         k == 'agent.updated' ||
         k == 'agent.model.updated' ||
-        k == 'attention.updated' ||
         k.startsWith('task.') ||
         k.startsWith('watch.') ||
         k.startsWith('market_watches.'))) {
@@ -347,7 +345,6 @@ Future<void> showSafetySheet(
   BuildContext context, {
   required AgentReadiness controller,
   Agent? agent,
-  required VoidCallback onMandate,
   required void Function(String accountId) onRecovery,
   required void Function(ResolveCard card) onResolve,
 }) {
@@ -361,7 +358,6 @@ Future<void> showSafetySheet(
     builder: (_) => _SafetySheet(
       controller: controller,
       agent: agent,
-      onMandate: onMandate,
       onRecovery: onRecovery,
       onResolve: onResolve,
     ),
@@ -373,14 +369,12 @@ class _SafetySheet extends StatefulWidget {
   const _SafetySheet({
     required this.controller,
     required this.agent,
-    required this.onMandate,
     required this.onRecovery,
     required this.onResolve,
   });
 
   final AgentReadiness controller;
   final Agent? agent;
-  final VoidCallback onMandate;
   final void Function(String accountId) onRecovery;
   final void Function(ResolveCard card) onResolve;
 
@@ -426,7 +420,6 @@ class _SafetySheetState extends State<_SafetySheet> {
         Navigator.of(context).pop();
         run();
       },
-      onMandate: widget.onMandate,
       onRecovery: widget.onRecovery,
       onResolve: widget.onResolve,
     ),
@@ -438,7 +431,6 @@ class _SafetySheetBody extends StatelessWidget {
     required this.controller,
     required this.agent,
     required this.then,
-    required this.onMandate,
     required this.onRecovery,
     required this.onResolve,
   });
@@ -448,7 +440,6 @@ class _SafetySheetBody extends StatelessWidget {
 
   /// Closes the sheet, then runs the row's action.
   final void Function(VoidCallback run) then;
-  final VoidCallback onMandate;
   final void Function(String accountId) onRecovery;
   final void Function(ResolveCard card) onResolve;
 
@@ -463,16 +454,6 @@ class _SafetySheetBody extends StatelessWidget {
     final readiness = controller.readiness ?? const <String, Object?>{};
     final grants = asJsonList(readiness['grants']);
     final operations = asJsonList(readiness['unresolved_operations']);
-    final a = agent;
-    final hasMode =
-        a != null &&
-        showsTradingControl(
-          a,
-          hasTradingAccount: readiness['has_trading_account'] is bool
-              ? readiness['has_trading_account'] as bool
-              : null,
-        );
-    final mandate = hasMode ? mandateLine(a.tradingMode, lang) : null;
     // The accounts with an operation waiting, in the operations' order.
     final waiting = {
       for (final o in operations)
@@ -492,20 +473,6 @@ class _SafetySheetBody extends StatelessWidget {
               style: ln.text.body.copyWith(color: c.fg),
             ),
           ),
-          if (mandate != null) ...[
-            const SizedBox(height: LnSpace.md),
-            LnSection(
-              children: [
-                LnListTile(
-                  icon: a!.tradingMode == 'full'
-                      ? FIcons.triangleAlert
-                      : FIcons.shieldCheck,
-                  title: mandate,
-                  onTap: () => then(onMandate),
-                ),
-              ],
-            ),
-          ],
           if (grants.isNotEmpty) ...[
             const SizedBox(height: LnSpace.md),
             LnSection(

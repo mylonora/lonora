@@ -25,8 +25,6 @@ void main() {
     'networkWaitingText': (a) =>
         networkWaitingText(a[0] as String, a[1] as int),
     'uncertainLine': (a) => uncertainLine(a[0] as num, a[1] as String),
-    'tradingSubLine': (a) =>
-        tradingSubLine(a[0] as int?, a[1] as String?, a[2] as String),
     'modeChangeLine': (a) => modeChangeLine(
       a[0] as String,
       a[1] as String,

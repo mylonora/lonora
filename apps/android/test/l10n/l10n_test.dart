@@ -1,5 +1,5 @@
 // The L10n runtime: loading, lookup and fallbacks, filling, registration, locale changes,
-// the delegate, error text precedence, attention titles and RTL detection.
+// the delegate, error text precedence and RTL detection.
 import 'dart:convert';
 import 'dart:io';
 
@@ -28,7 +28,7 @@ void main() {
 
   group('load', () {
     test('reads both catalogs from the assets, Arabic first', () {
-      expect(l10n.keys.length, 873);
+      expect(l10n.keys.length, 810);
       expect(L10n.instance, same(l10n));
       expect(l10n.locale, const Locale('ar'));
       expect(l10n.isRtl, isTrue);
@@ -237,40 +237,6 @@ void main() {
           reason: code,
         );
       }
-    });
-  });
-
-  group('attentionTitle', () {
-    test('names each code with its label', () {
-      expect(
-        attentionTitle(l10n, 'approval_required'),
-        l10n.t('attentionApproval'),
-      );
-      expect(
-        attentionTitle(l10n, 'brand_new_code'),
-        l10n.t('attentionUpdated'),
-      );
-    });
-
-    test('a refused model names its provider and the failure family', () {
-      l10n.setLocale(const Locale('en'));
-      expect(
-        attentionTitle(
-          l10n,
-          'model_access_failed',
-          reason: 'auth',
-          providerName: 'OpenAI',
-        ),
-        'Model key rejected by OpenAI',
-      );
-      expect(
-        attentionTitle(l10n, 'model_access_failed', reason: 'auth'),
-        'Model key rejected by your OpenAI-compatible endpoint',
-      );
-      expect(
-        attentionTitle(l10n, 'model_access_failed', reason: 'weird'),
-        l10n.t('attentionModelAccessFailed'),
-      );
     });
   });
 

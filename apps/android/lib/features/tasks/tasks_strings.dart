@@ -28,6 +28,7 @@ const Map<String, List<String>> _tasksStrings = {
   'tk_criterionDefault': ['إنجاز العمل المطلوب', 'The requested work is done'],
   'tk_viewConversation': ['عرض المحادثة', 'View conversation'],
   'tk_markDone': ['تحديد كمكتملة', 'Mark as completed'],
+  'tk_markedDone': ['اكتملت المهمة', 'Task completed'],
   'tk_markDoneHint': [
     'يتوقف العمل عليها؛ لا يُعتمد أو يُنفَّذ أي شيء.',
     'The work stops; nothing is approved or executed.',
@@ -41,8 +42,6 @@ const Map<String, List<String>> _tasksStrings = {
   ],
   'tk_deleteQ': ['حذف هذه المهمة؟', 'Delete this task?'],
   'tk_deleted': ['حُذفت المهمة', 'Task deleted'],
-  'tk_paused_toast': ['أُوقفت المهمة مؤقتًا', 'Task paused'],
-  'tk_resumed': ['استُؤنفت المهمة', 'Task resumed'],
   'tk_cancelledToast': ['أُلغيت المهمة', 'Task cancelled'],
   'tk_responsible': ['الوكيل المسؤول', 'Responsible agent'],
   'tk_needed': ['المطلوب', 'What is needed'],

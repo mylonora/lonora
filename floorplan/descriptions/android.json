@@ -848,10 +848,6 @@
       "name": "Voice strings",
       "description": "Android-only labels of voice calls and voice notes."
     },
-    "apps/android/lib/l10n/attention.dart": {
-      "name": "Attention",
-      "description": "What one attention item says."
-    },
     "apps/android/lib/l10n/bidi.dart": {
       "name": "Bidi",
       "description": "Reading direction and bidi isolation, as the Expo app and Web do it."

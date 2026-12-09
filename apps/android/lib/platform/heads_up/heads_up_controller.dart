@@ -1,9 +1,9 @@
 // The in-app heads-up (apps/mobile/components/heads-up.tsx): while the app is open, an agent's
-// answer in another conversation and an urgent attention item slide in at the top for 5.2 s,
-// held while pressed and 2.4 s more after release; a tap opens the conversation, a swipe up
-// or the time hides it. Mute, archive, quiet hours, an agent's in-app rule and this phone's
-// «إشعارات داخل التطبيق» suppress answers (Q4, Q47); urgent attention always shows. With
-// «معاينة النص» off a banner says «رسالة جديدة» (apps/web HeadsUp.tsx).
+// answer in another conversation slides in at the top for 5.2 s, held while pressed and 2.4 s
+// more after release; a tap opens the conversation, a swipe up or the time hides it. Mute,
+// archive, quiet hours, an agent's in-app rule and this phone's «إشعارات داخل التطبيق»
+// suppress answers (Q4, Q47). With «معاينة النص» off a banner says «رسالة جديدة» (apps/web
+// HeadsUp.tsx).
 import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
@@ -50,21 +50,14 @@ class HeadsUpController {
   bool _held = false;
   DateTime _openedAt = DateTime.now();
   DateTime? _rulesReadAt;
-  final Set<String> _announced = {};
-  List<Json> _lastAttention = const [];
+  DateTime? _shellRefreshedAt;
 
   /// Starts listening for [store]'s owner. [events] is the realtime feed.
   void start(Store<AppState> store, Stream<LonoraEvent> events) {
     stop();
     _store = store;
     _openedAt = _clock();
-    _announced
-      ..clear()
-      ..addAll([
-        for (final item in store.state.shell.attention)
-          if (asString(item['id']) case final String id) id,
-      ]);
-    _lastAttention = store.state.shell.attention;
+    _shellRefreshedAt = store.state.shell.refreshedAt;
     _events = events.listen(_onEvent);
     _changes = store.onChange.listen(_onState);
     unawaited(refreshRules());
@@ -155,31 +148,10 @@ class HeadsUpController {
     // A banner made while its conversation was hidden (behind the keypad) goes once it opens.
     final shown = current.value;
     if (shown != null && shown.banner.threadId == state.openThreadId) dismiss();
-    final attention = state.shell.attention;
-    if (identical(attention, _lastAttention)) return;
-    _lastAttention = attention;
+    final refreshed = state.shell.refreshedAt;
+    if (refreshed == _shellRefreshedAt) return;
+    _shellRefreshedAt = refreshed;
     unawaited(refreshRules());
-    for (final item in attention) {
-      final id = asString(item['id']);
-      if (id == null || !_announced.add(id)) continue;
-      // A refused model names its failure family and provider in `parameters`.
-      final params = asJson(item['parameters']);
-      final title = attentionTitle(
-        L10n.instance,
-        asStr(item['code']),
-        reason: asString(params['reason']),
-        providerName: asString(params['provider_name']),
-      );
-      final next = attentionBanner(
-        item,
-        shell: state.shell,
-        openedAt: _openedAt,
-        title: title,
-      );
-      if (next != null && next.threadId != state.openThreadId) {
-        show(_withPreview(next, state.prefs.notify));
-      }
-    }
   }
 
   /// «معاينة النص» off: «رسالة جديدة» instead of the words, without a speaker.

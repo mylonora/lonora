@@ -71,7 +71,6 @@ void main() {
     'runStatusText': (a) => runStatusText(a[0], a[1]),
     // owner-actions
     'ownerActionError': (a) => ownerActionError(a[0], a[1]),
-    'mandateLine': (a) => mandateLine(a[0], a[1]),
     'modeChangeLine': (a) => modeChangeLine(a[0], a[1], a[2], a[3]),
     'ownerActionStatus': (a) => ownerActionStatus(m(a[0]), a[1]),
     'ownerActionCard': (a) => ownerActionCard(m(a[0]), a[1], at(a[2])).toJson(),

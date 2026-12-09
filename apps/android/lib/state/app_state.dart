@@ -72,9 +72,6 @@ class ShellState {
     this.chatLists = const [],
     this.keepArchived = false,
     this.runs = const [],
-    this.attention = const [],
-    this.attentionView = const [],
-    this.attentionUnseen = 0,
     this.loaded = false,
     this.loading = false,
     this.offline = false,
@@ -92,9 +89,6 @@ class ShellState {
 
   /// Latest 100 runs owner-wide (`GET /runs`), for activity and the tasks view.
   final List<Run> runs;
-  final List<Json> attention;
-  final List<Json> attentionView;
-  final int attentionUnseen;
   final bool loaded;
   final bool loading;
   final bool offline;
@@ -131,9 +125,6 @@ class ShellState {
     List<ChatList>? chatLists,
     bool? keepArchived,
     List<Run>? runs,
-    List<Json>? attention,
-    List<Json>? attentionView,
-    int? attentionUnseen,
     bool? loaded,
     bool? loading,
     bool? offline,
@@ -148,9 +139,6 @@ class ShellState {
     chatLists: chatLists ?? this.chatLists,
     keepArchived: keepArchived ?? this.keepArchived,
     runs: runs ?? this.runs,
-    attention: attention ?? this.attention,
-    attentionView: attentionView ?? this.attentionView,
-    attentionUnseen: attentionUnseen ?? this.attentionUnseen,
     loaded: loaded ?? this.loaded,
     loading: loading ?? this.loading,
     offline: offline ?? this.offline,

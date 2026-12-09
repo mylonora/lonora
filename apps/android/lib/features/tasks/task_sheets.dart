@@ -63,7 +63,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
       destructive: true,
     );
     if (ok && mounted) {
-      await _act(() => controlTask(_task, 'cancel'), 'tk_cancelledToast');
+      await _act(() => cancelTask(_task), 'tk_cancelledToast');
     }
   }
 
@@ -178,37 +178,14 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
             LnSection(
               padding: EdgeInsets.zero,
               children: [
-                // Each button sends its own action: a task held for the owner can offer both.
-                if (task.canPause)
-                  LnListTile(
-                    icon: FIcons.pause,
-                    title: l10n.t('pause'),
-                    showChevron: false,
-                    enabled: !_busy,
-                    onTap: () => _act(
-                      () => controlTask(task, 'pause'),
-                      'tk_paused_toast',
-                    ),
-                  ),
-                if (task.canResume)
-                  LnListTile(
-                    icon: FIcons.play,
-                    title: l10n.t('resume'),
-                    showChevron: false,
-                    enabled: !_busy,
-                    onTap: () =>
-                        _act(() => controlTask(task, 'resume'), 'tk_resumed'),
-                  ),
                 if (!task.done && task.controlRequested != 'complete')
                   WrapTile(
                     icon: FIcons.circleCheck,
                     title: l10n.t('tk_markDone'),
                     subtitle: l10n.t('tk_markDoneHint'),
                     enabled: !_busy,
-                    onTap: () => _act(
-                      () => completeTask(task),
-                      'attentionTaskCompleted',
-                    ),
+                    onTap: () =>
+                        _act(() => completeTask(task), 'tk_markedDone'),
                   ),
                 if (task.canCancel && !task.terminal)
                   LnListTile(

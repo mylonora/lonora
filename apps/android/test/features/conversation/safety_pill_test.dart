@@ -53,7 +53,6 @@ Agent _trader() => Agent.fromJson({
   'name': 'Atlas',
   'avatar': 'orb',
   'color': 'blue',
-  'trading_mode': 'ask',
   'trading_account_id': _accountA,
   'trading_symbol': 'XAUUSD',
 });
@@ -103,7 +102,6 @@ Json _readiness({
         'count': operations.length,
         'symbol': operations.isEmpty ? null : operations.first['symbol'],
       },
-  'trading_mode': 'ask',
   'has_trading_account': true,
   'level': 'supervised',
   'grants': grants,
@@ -641,7 +639,7 @@ void main() {
 
   group('sheet', () {
     for (final locale in ['en', 'ar']) {
-      testWidgets('mandate, grants, then the operations awaiting the broker with «حسم» and '
+      testWidgets('grants, then the operations awaiting the broker with «حسم» and '
           'recovery, each named by its account; the hint ($locale)', (tester) async {
         final handle = tester.ensureSemantics();
         _serve(
@@ -656,9 +654,8 @@ void main() {
         expect(find.text(text.title), findsOneWidget);
         const a = 'Demo Broker · 1001';
         const b = 'Demo Broker · 2002';
-        // The mandate, account B's grant, then «بانتظار تأكيد الوسيط» and account A's
-        // operation (safety-pill.tsx).
-        final mandate = find.text(mandateLine('ask', locale)!);
+        // Account B's grant, then «بانتظار تأكيد الوسيط» and account A's operation
+        // (safety-pill.tsx).
         final grant = find.text(
           '${isolate(b)}$dotSeparator${readinessGrantLine(_grant(_accountB, symbols: ['EURUSD']), locale, DateTime.now())}',
         );
@@ -666,12 +663,11 @@ void main() {
         final status = find.text(
           '${isolate(a)}$dotSeparator${operationStatusText('ambiguous', const {}, locale)}',
         );
-        for (final f in [mandate, grant, heading, status]) {
+        for (final f in [grant, heading, status]) {
           expect(f, findsOneWidget);
         }
         expect(find.text(text.grants), findsOneWidget);
         double top(Finder f) => tester.getTopLeft(f).dy;
-        expect(top(mandate), lessThan(top(grant)));
         expect(top(grant), lessThan(top(heading)));
         expect(top(heading), lessThan(top(status)));
         final buy = locale == 'en' ? 'Buy' : 'شراء';
@@ -777,17 +773,6 @@ void main() {
       _expectReadsOnly();
     });
 
-    testWidgets('the mandate row opens the agent\'s settings', (tester) async {
-      _serve();
-      final router = await _pumpRouted(tester);
-      await _openSheet(tester);
-      await tester.tap(find.text(mandateLine('ask', 'en')!));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(router.state.uri.toString(), '/agent/$agentId/settings');
-      _expectReadsOnly();
-    });
-
     testWidgets('«حسم» opens the card\'s own conversation around it', (
       tester,
     ) async {
@@ -877,7 +862,6 @@ void main() {
         showSafetySheet(
           tester.element(find.byType(ConversationScreen)),
           controller: controller,
-          onMandate: () {},
           onRecovery: (_) {},
           onResolve: (_) {},
         ),

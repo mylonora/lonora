@@ -121,9 +121,8 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
       ),
       if (trader) _loadWatches(),
     ]);
-    // Lonora shows its Trading section once /state says an account is connected
-    // (apps/web AgentPage.tsx: `trader = isTrader(agent) || hasMode`).
-    if (!trader && _hasMode(agent, _live)) await _loadWatches();
+    // Lonora shows its Trading section once /state says an account is connected.
+    if (!trader && _connected(agent, _live)) await _loadWatches();
     if (mounted) setState(() {});
   }
 
@@ -137,8 +136,8 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
     },
   );
 
-  /// Whether the agent shows a trading mode, from its live state.
-  static bool _hasMode(Agent agent, Json? live) {
+  /// Whether the agent's live state says it has a trading account.
+  static bool _connected(Agent agent, Json? live) {
     final readiness = asJson(live?['trading_readiness']);
     return showsTradingControl(
       agent,
@@ -368,8 +367,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
 
     final live = _live;
     final readiness = asJson(live?['trading_readiness']);
-    final hasMode = _hasMode(agent, live);
-    final trader = isTrader(agent) || hasMode;
+    final trader = isTrader(agent) || _connected(agent, live);
     final status = hubStatusOf(agent, live, running: running);
     final words = agentStatusText(l10n.lang);
     final line = live == null || agent.paused
@@ -531,22 +529,6 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
           flat: true,
           title: l10n.t('ag_trading'),
           children: [
-            if (hasMode)
-              WrapTile(
-                icon: agent.tradingMode == 'full'
-                    ? FIcons.triangleAlert
-                    : FIcons.shieldCheck,
-                title:
-                    mandateLine(agent.tradingMode, l10n.lang) ??
-                    l10n.t('ag_modeUnknown'),
-                subtitle: tradingSubLine(
-                  asInt(readiness['unresolved_count']),
-                  agent.tradingMode,
-                  l10n.lang,
-                ),
-                trailing: const TileChevron(),
-                onTap: () => context.push(Routes.agentSettings(agent.id)),
-              ),
             WrapTile(
               icon: FIcons.chartLine,
               title: l10n.t('ag_tradingAccount'),
