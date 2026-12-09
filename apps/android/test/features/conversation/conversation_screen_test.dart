@@ -331,6 +331,30 @@ void main() {
       expect(find.text('👍'), findsOneWidget);
     });
 
+    testWidgets('pulling up past the last message opens the agent info at '
+        '120 dp; a shorter pull does not', (tester) async {
+      await pumpScreen(tester, Store<AppState>(initialState: mixedState('en')));
+      Future<void> pullUp(double dy) async {
+        final g = await tester.startGesture(
+          tester.getCenter(find.byType(ListView)),
+        );
+        for (var moved = 0.0; moved < dy; moved += 20) {
+          await g.moveBy(const Offset(0, -20));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await g.up();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await pullUp(100);
+      expect(find.text('Charts'), findsNothing);
+      await pullUp(200);
+      expect(find.text('Charts'), findsOneWidget);
+      expect(find.text('Message'), findsOneWidget);
+      expect(find.text('Chat experience'), findsOneWidget);
+    });
+
     testWidgets('sends the typed text with a client nonce', (tester) async {
       fake.answers['POST /threads/$threadId/messages'] = (body) => {
         'message': {

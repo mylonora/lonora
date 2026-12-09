@@ -858,6 +858,9 @@ class CallPresenter extends StatefulWidget {
 
   final VoiceCallController controller;
 
+  /// Where the next call page opens from (the companion's rect on the screen); read once.
+  static Rect? origin;
+
   @override
   State<CallPresenter> createState() => _CallPresenterState();
 }
@@ -886,6 +889,8 @@ class _CallPresenterState extends State<CallPresenter> {
     if (wantPage && route == null) {
       final navigator = rootNavigatorKey.currentState;
       if (navigator == null) return;
+      final origin = CallPresenter.origin;
+      CallPresenter.origin = null;
       late final PageRouteBuilder<void> page;
       void gone() {
         if (_route != page) return;
@@ -899,12 +904,23 @@ class _CallPresenterState extends State<CallPresenter> {
         reverseTransitionDuration: LnMotion.medium,
         pageBuilder: (_, _, _) =>
             _CallPage(controller: widget.controller, onGone: gone),
-        transitionsBuilder: (_, animation, _, child) => SlideTransition(
-          position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
-            CurvedAnimation(parent: animation, curve: LnMotion.emphasized),
-          ),
-          child: child,
-        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: LnMotion.emphasized,
+          );
+          // Out of the avatar: the page opens as a circle growing from it.
+          if (origin != null) {
+            return ClipPath(clipper: _Reveal(origin, curved), child: child);
+          }
+          return SlideTransition(
+            position: Tween(
+              begin: const Offset(0, 1),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          );
+        },
       );
       _route = page;
       unawaited(navigator.push(page).whenComplete(gone));
@@ -939,4 +955,26 @@ class _CallPresenterState extends State<CallPresenter> {
       ),
     );
   }
+}
+
+class _Reveal extends CustomClipper<Path> {
+  _Reveal(this.origin, this.t) : super(reclip: t);
+
+  final Rect origin;
+  final Animation<double> t;
+
+  @override
+  Path getClip(Size size) {
+    final far = [
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ].map((c) => (c - origin.center).distance).reduce(math.max);
+    final r = origin.width / 2 + (far - origin.width / 2) * t.value;
+    return Path()..addOval(Rect.fromCircle(center: origin.center, radius: r));
+  }
+
+  @override
+  bool shouldReclip(_Reveal old) => old.origin != origin;
 }

@@ -254,7 +254,11 @@ class _ChatRowTileState extends State<ChatRowTile>
       selected: widget.selected,
       onTap: () {
         if (widget.flyFace && !widget.selecting) {
-          FaceFlight.flyFrom(_face.currentContext, face);
+          FaceFlight.flyFrom(
+            _face.currentContext,
+            face,
+            onLand: GlassCompanionLayer.maybeOf(context)?.back,
+          );
         }
         widget.onTap?.call();
       },

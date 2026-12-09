@@ -2,6 +2,48 @@
   "updatedAt": "2026-12-08T12:00:00Z",
   "tasks": [
     {
+      "title": "The living companion avatar, pull up for agent info, a colour-only avatar studio",
+      "request": "Tasks UI package sections 10, 13.1, 14 and 16.5-16.6: one glass avatar that travels between its places, the name pill rising into its place, the pull-up agent info, the call opening out of the avatar, and a studio that chooses the colour only.",
+      "summary": "A direct chat's avatar sits in the header, drops onto the composer while the owner types or the agent works and into the pull-up ring while pulled, and hides on the chat lists; the name pill rises while it is away. Market and Profile hold it too. Pulling up past the last message opens the agent's info. The avatar studio no longer shows a face grid; the stored face is kept.",
+      "items": [
+        {
+          "ref": "apps/android/lib/design/components/glass_companion.dart",
+          "change": "added",
+          "note": "Controller, layer and anchors."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/agent_info_sheet.dart",
+          "change": "added",
+          "note": "The info sheet and the pull-up ring."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/companion_face.dart",
+          "change": "added",
+          "note": "The companion's place on Market and Profile."
+        },
+        {
+          "ref": "apps/android/lib/design/components/title_capsule.dart",
+          "change": "modified",
+          "note": "lifted and liftBy."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "modified",
+          "note": "The companion's places and the pull-up."
+        },
+        {
+          "ref": "apps/android/lib/features/voice/call_overlay.dart",
+          "change": "modified",
+          "note": "The call page opens as a circle from the avatar."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/settings/avatar_editor.dart",
+          "change": "modified",
+          "note": "Colour only."
+        }
+      ]
+    },
+    {
       "title": "Agents' discussion page and the agent's mark",
       "request": "Tasks UI package sections 7 and 8: fold the agents' discussion into one row that opens its own read-only page, and give the agent's own words its mark wherever they sit in the app's chrome.",
       "summary": "A run of agent-to-agent messages with one other agent folds into one row. It opens a live read-only page with the task page's motion, and chat search lands on it. A helper's name, a handoff's brief and a question's detail wear the agent's mark, in its colour in group chats.",

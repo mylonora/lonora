@@ -41,6 +41,7 @@ import '../tasks/ui/tasks_cache.dart';
 import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
 import 'agent_discussion.dart';
+import 'agent_info_sheet.dart';
 import 'agent_status_line.dart';
 import 'conversation_actions.dart';
 import 'conversation_composer.dart';
@@ -130,6 +131,11 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   /// This conversation's recent run and tool events, for the activity line and the avatar.
   final _events = ValueNotifier<List<Map<String, Object?>>>(const []);
+
+  // The companion (glass_companion.dart): its place in this chat, and the pull-up's distance.
+  GlassCompanionController? _companion;
+  final _pull = ValueNotifier<double>(0);
+  bool _companionBusy = false;
   Timer? _sideTimer;
   Timer? _filesTimer;
   Timer? _flashTimer;
@@ -247,6 +253,7 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   @override
   void dispose() {
+    _pull.dispose();
     OpenChat.instance.hide(this);
     pendingShare.removeListener(_consumeShare);
     TasksCache.instance.removeListener(_tasksChanged);
@@ -885,6 +892,13 @@ class _ConversationScreenState extends State<ConversationScreen>
         .where((r) => r.threadId.isEmpty || r.threadId == _threadId)
         .toList();
     final running = threadRuns.any((r) => r.isActive);
+    // A direct chat's agent is the companion: on the composer while the owner types or the agent
+    // works, in the pull-up ring while pulled, else in the header.
+    _companion = agent == null ? null : GlassCompanionLayer.maybeOf(context);
+    _companionBusy = running || MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_companion != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
+    }
     final unavailable = view.error == 'thread_not_found';
     final agentGone =
         agentId != null &&
@@ -1002,7 +1016,66 @@ class _ConversationScreenState extends State<ConversationScreen>
                   child: Builder(
                     builder: (context) => Stack(
                       children: [
-                        Positioned.fill(child: body),
+                        Positioned.fill(
+                          child: agent == null || rows.isEmpty
+                              ? body
+                              : NotificationListener<ScrollNotification>(
+                                  onNotification: (n) => _pulled(
+                                    n,
+                                    agent,
+                                    threadRuns,
+                                    t,
+                                    view.connection,
+                                    callable: !agent.paused && !unavailable,
+                                  ),
+                                  child: ValueListenableBuilder<double>(
+                                    valueListenable: _pull,
+                                    builder: (context, v, child) =>
+                                        Transform.translate(
+                                          offset: Offset(
+                                            0,
+                                            -math.min(v, 180) * 0.45,
+                                          ),
+                                          child: child,
+                                        ),
+                                    child: body,
+                                  ),
+                                ),
+                        ),
+                        if (_companion != null && rows.isNotEmpty)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 24,
+                            child: Center(
+                              child: AgentInfoPull(
+                                pull: _pull,
+                                face: _companionFace(
+                                  agent!,
+                                  36,
+                                  threadRuns,
+                                  t,
+                                  view.connection,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (_companion != null)
+                          PositionedDirectional(
+                            start: LnSpace.chromeGutter + 16,
+                            bottom: 6,
+                            child: GlassAnchor(
+                              id: 'composer',
+                              size: 36,
+                              child: _companionFace(
+                                agent!,
+                                36,
+                                threadRuns,
+                                t,
+                                view.connection,
+                              ),
+                            ),
+                          ),
                         Positioned(
                           left: 0,
                           right: 0,
@@ -1027,6 +1100,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                                   !agent.paused &&
                                   !unavailable,
                               home: widget.home,
+                              companion: _companion,
                               onFind: unavailable ? null : _openFind,
                               find: _find == null
                                   ? null
@@ -1186,6 +1260,84 @@ class _ConversationScreenState extends State<ConversationScreen>
     final mine = t.messages.lastWhere((m) => m.fromOwner, orElse: () => last);
     if (mine.fromOwner && mine.content.trim() == suggested) return null;
     return suggested;
+  }
+
+  /// The companion's place in this chat (only the chat on top sets it).
+  void _placeCompanion() {
+    final c = _companion;
+    if (!mounted || c == null || !(ModalRoute.isCurrentOf(context) ?? true)) {
+      return;
+    }
+    c.rest(
+      _pull.value > 12
+          ? 'pull'
+          : _companionBusy
+          ? 'composer'
+          : 'top',
+    );
+  }
+
+  /// The companion's face at [size], in the agent's live state.
+  Widget _companionFace(
+    Agent agent,
+    double size,
+    List<Run> runs,
+    ThreadState t,
+    StreamStatus connection,
+  ) => ValueListenableBuilder(
+    valueListenable: _events,
+    builder: (context, events, _) => LonoraAvatar(
+      agentId: agent.id,
+      face: agent.avatar,
+      color: agent.color,
+      tradesOnItsOwn: agent.tradesOnItsOwn,
+      state: _avatarState(agent, runs, t, connection, events),
+      size: size,
+    ),
+  );
+
+  /// Pulling up past the last message (the list's bottom) opens the agent's info at
+  /// [agentInfoPullFull]; a light tick marks the moment it would.
+  bool _pulled(
+    ScrollNotification n,
+    Agent agent,
+    List<Run> runs,
+    ThreadState t,
+    StreamStatus connection, {
+    required bool callable,
+  }) {
+    if (n.depth != 0 || _find != null) return false;
+    final before = _pull.value;
+    if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0 &&
+        n.metrics.pixels <= n.metrics.minScrollExtent) {
+      _pull.value = before - n.overscroll * 0.85;
+    } else if (n is ScrollUpdateNotification &&
+        n.dragDetails != null &&
+        before > 0 &&
+        (n.scrollDelta ?? 0) > 0) {
+      _pull.value = 0;
+    } else if (n is ScrollEndNotification && before > 0) {
+      _pull.value = 0;
+      if (before >= agentInfoPullFull) {
+        unawaited(
+          showAgentInfoSheet(
+            context,
+            agent: agent,
+            threadId: _threadId,
+            callable: callable,
+            state: _avatarState(agent, runs, t, connection, _events.value),
+            onMessage: () => _composer.currentState?.focusNode.requestFocus(),
+          ),
+        );
+      }
+    }
+    if (before < agentInfoPullFull && _pull.value >= agentInfoPullFull) {
+      HapticFeedback.selectionClick();
+    }
+    if ((before > 12) != (_pull.value > 12)) _placeCompanion();
+    return false;
   }
 
   LonoraAvatarState _avatarState(
@@ -1509,6 +1661,8 @@ class _ConversationScreenState extends State<ConversationScreen>
           child: ListView.builder(
             controller: _scroll,
             reverse: true,
+            // A short chat can still be pulled up for the agent's info.
+            physics: const AlwaysScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.only(
               top: conversationHeaderExtent(

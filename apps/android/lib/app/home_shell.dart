@@ -8,6 +8,7 @@ import '../design/design.dart';
 import '../features/chats/chat_drawer.dart';
 import '../features/chats/chats_home.dart';
 import '../features/chats/chats_strings.dart';
+import '../features/chats/face_flight.dart' show FaceFlight;
 import '../features/me/me_data.dart';
 import '../features/me/me_screen.dart' show OwnerInitialAvatar;
 import '../features/tasks/ui/tasks_cache.dart';
@@ -46,6 +47,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _profileBranch = 3;
 
   final _drawer = LnDrawerController();
+  final _companion = GlassCompanionController();
 
   StatefulNavigationShell get shell => widget.shell;
 
@@ -53,6 +55,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     registerTasksUiStrings();
+    _drawer.progress.addListener(_drawerMoved);
     TasksCache.instance.follow();
     unawaited(TasksCache.instance.refresh());
   }
@@ -69,8 +72,21 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  /// The companion is away while the drawer shows; closed without a pick, it comes back (a
+  /// picked chat's face lands first, then docks it: face_flight.dart).
+  void _drawerMoved() {
+    final open = _drawer.progress.value > 0;
+    if (open && _companion.dock != 'none') {
+      _companion.dockTo('none');
+    } else if (!open && _companion.dock == 'none' && !FaceFlight.inFlight) {
+      _companion.back();
+    }
+  }
+
   @override
   void dispose() {
+    _drawer.progress.removeListener(_drawerMoved);
+    _companion.dispose();
     _drawer.dispose();
     super.dispose();
   }
@@ -171,9 +187,11 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
-    if (!drawerMode) return page;
+    if (!drawerMode) {
+      return GlassCompanionLayer(controller: _companion, child: page);
+    }
     registerChatsStrings();
-    return ChatDrawerScope(
+    final drawer = ChatDrawerScope(
       controller: _drawer,
       // The drawer's surface also shows beyond the card's rounded corners.
       child: ColoredBox(
@@ -193,6 +211,7 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
+    return GlassCompanionLayer(controller: _companion, child: drawer);
   }
 
   /// The Tasks tab's scope: an open chat with an agent other than the main one (the first in

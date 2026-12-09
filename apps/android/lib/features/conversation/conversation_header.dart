@@ -24,6 +24,7 @@ import '../chats/chat_drawer.dart' show ChatDrawerScope;
 import '../chats/chats_home.dart' show unreadElsewhere;
 import '../chats/chats_strings.dart';
 import '../chats/face_flight.dart' show FaceFlightSlot;
+import '../voice/call_overlay.dart' show CallPresenter;
 import '../voice/voice_api.dart';
 import 'agent_status_line.dart' show AgentStatusLine;
 import 'conversation_strings.dart';
@@ -76,6 +77,7 @@ class ConversationHeader extends StatelessWidget {
     this.providerUsage,
     this.onFind,
     this.find,
+    this.companion,
   });
 
   final String threadId;
@@ -107,6 +109,10 @@ class ConversationHeader extends StatelessWidget {
 
   /// The find bar, drawn over the circles' row while the owner searches (the row stays, unseen).
   final Widget? find;
+
+  /// The companion (a direct chat inside a [GlassCompanionLayer]): the avatar is its 'top'
+  /// place, and the name pill rises while it is elsewhere.
+  final GlassCompanionController? companion;
 
   @override
   Widget build(BuildContext context) {
@@ -206,12 +212,24 @@ class ConversationHeader extends StatelessWidget {
               child: ScreenHeader(
                 leading: leading,
                 center: Builder(
-                  builder: (capsule) => TitleCapsule(
-                    // Where a face tapped in a chat list lands (face_flight.dart).
-                    avatar: FaceFlightSlot(child: avatar),
-                    title: title,
-                    semanticHint: _actionsLabel(l10n),
-                    onTap: () => _actions(capsule),
+                  builder: (capsule) => ListenableBuilder(
+                    listenable: companion ?? const AlwaysStoppedAnimation(0),
+                    builder: (_, _) => TitleCapsule(
+                      // Where a face tapped in a chat list lands (face_flight.dart).
+                      avatar: FaceFlightSlot(
+                        child: companion == null || a == null
+                            ? avatar
+                            : GlassAnchor(
+                                id: 'top',
+                                size: LnSize.avatarHeader,
+                                child: avatar,
+                              ),
+                      ),
+                      title: title,
+                      lifted: _lifted,
+                      semanticHint: _actionsLabel(l10n),
+                      onTap: () => _actions(capsule),
+                    ),
                   ),
                 ),
                 trailing: Row(
@@ -222,11 +240,15 @@ class ConversationHeader extends StatelessWidget {
                       CircleIconButton(
                         icon: const Icon(FIcons.phone),
                         semanticLabel: l10n.t('callAgent'),
-                        onTap: () => VoiceCalls.start(
-                          context,
-                          agentId: a.id,
-                          threadId: threadId,
-                        ),
+                        onTap: () {
+                          CallPresenter.origin =
+                              GlassCompanionLayer.companionRect(context);
+                          VoiceCalls.start(
+                            context,
+                            agentId: a.id,
+                            threadId: threadId,
+                          );
+                        },
                       ),
                   ],
                 ),
@@ -246,6 +268,9 @@ class ConversationHeader extends StatelessWidget {
       ],
     );
   }
+
+  bool get _lifted =>
+      companion != null && agent != null && companion!.dock != 'top';
 
   /// The capsule's hint and its menu's name: the agent's actions, or the group's.
   String _actionsLabel(L10n l10n) {
@@ -272,8 +297,9 @@ class ConversationHeader extends StatelessWidget {
     final box = capsule.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     // The name pill, not the avatar above it: the menu hangs from the pill's bottom.
+    final top = TitleCapsule.pillOffset - (_lifted ? TitleCapsule.liftBy : 0);
     final pill =
-        box.localToGlobal(const Offset(0, TitleCapsule.pillOffset)) &
+        box.localToGlobal(Offset(0, top)) &
         Size(box.size.width, LnSize.namePill);
     await showLnPopoverMenu<void>(
       capsule,

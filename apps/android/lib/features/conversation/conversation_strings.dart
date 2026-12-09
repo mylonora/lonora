@@ -79,6 +79,10 @@ void registerConversationStrings([L10n? l10n]) {
     'conv_agentProfile': ['ملف الوكيل', 'Agent profile'],
     // The header capsule's hint and menu name in a group conversation (`actions` names an
     // agent's).
+    // Pulled up from the bottom of a chat: the agent's info sheet and its actions.
+    'conv_agentInfo': ['معلومات الوكيل', 'Agent info'],
+    'conv_infoMessage': ['مراسلة', 'Message'],
+    'conv_infoCall': ['اتصال', 'Call'],
     'conv_groupActions': ['إجراءات المجموعة', 'Group actions'],
     // The composer's @ list (Lonora Web's wording, apps/web/src/i18n/locales/ar/messages.po).
     'conv_mentionList': ['الإشارة إلى وكيل', 'Mention an agent'],

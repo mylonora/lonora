@@ -1334,7 +1334,7 @@
     },
     "apps/android/lib/features/chats/face_flight.dart": {
       "name": "Face flight",
-      "description": "A chat row's face flies on a short arc into the conversation header's avatar (FaceFlightSlot) when the row is tapped in the drawer or the full list, then fades."
+      "description": "A chat row's face flies on a short arc into the conversation header's avatar (FaceFlightSlot) when the row is tapped in the drawer or the full list; as it lands the companion docks back in the header."
     },
     "apps/android/lib/platform/updates/server_gate.dart": {
       "name": "Server gate",
@@ -1343,6 +1343,18 @@
     "apps/android/lib/avatar/src/bloub_engine.dart": {
       "name": "Bloub engine",
       "description": "Pure-Dart Glass Bloub maths: sphere projection, 21 states, blends, blinks, colour themes."
+    },
+    "apps/android/lib/design/components/glass_companion.dart": {
+      "name": "Glass companion",
+      "description": "The one living avatar: GlassCompanionController holds its dock ('top', 'composer', 'pull', 'none' or a surface's own place), GlassAnchor marks each place and draws the avatar while it sits there, and GlassCompanionLayer (in the home shell) flies it between places on the design's short arc and fades it off the lists."
+    },
+    "apps/android/lib/features/conversation/agent_info_sheet.dart": {
+      "name": "Agent info sheet",
+      "description": "Pulled up past a direct chat's last message (120 dp, with a filling ring that holds the companion): the agent's face and name, message, call and settings, and rows to charts, scheduled tasks, files and the chat experience."
+    },
+    "apps/android/lib/features/conversation/companion_face.dart": {
+      "name": "Companion face",
+      "description": "The companion's place on Market's header and Profile's Agents row: the open chat's agent, else the personal agent, in a GlassAnchor."
     }
   }
 }

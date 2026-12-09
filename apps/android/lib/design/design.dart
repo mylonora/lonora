@@ -14,6 +14,7 @@ export 'components/explore.dart';
 export 'components/agent_words.dart';
 export 'components/floating_tab_bar.dart';
 export 'components/snap_sheet.dart';
+export 'components/glass_companion.dart';
 export 'components/glyphs.dart';
 export 'components/icons.dart';
 export 'components/inline_event_row.dart';

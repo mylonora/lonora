@@ -31,6 +31,7 @@ import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
 import '../charts/charts_data.dart' show createChart;
+import '../conversation/companion_face.dart';
 import '../settings/settings_common.dart'
     show LnRefresh, LoadFailure, errorMessage, showErrorToast;
 import '../trading/recovery_link.dart';
@@ -916,6 +917,7 @@ class _MarketScreenState extends State<MarketScreen>
         0,
       ),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           if (connection != null)
             Flexible(
@@ -923,7 +925,16 @@ class _MarketScreenState extends State<MarketScreen>
                 label: _accountLabel(connection),
                 onTap: _pickAccount,
               ),
-            ),
+            )
+          else
+            const Spacer(),
+          const SizedBox(width: LnSpace.sm),
+          // The companion's place on Market (glass_companion.dart).
+          const CompanionFace(
+            anchor: 'market',
+            size: 44,
+            fallback: SizedBox.shrink(),
+          ),
         ],
       ),
     );
