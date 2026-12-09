@@ -1,6 +1,6 @@
 // The glass avatar's renderer: the design's GlassRenderer (Lonora_Chat_Today_12.html) on a
 // Flutter canvas. It paints in ball units (the ball's radius is 100) into a square box 1.68
-// times the ball's width, centred on it, so glow, trails and the floor shadow have room.
+// times the ball's width, centred on it, so glow and trails have room.
 //
 // Glass Bloub is derived from bloub (MIT, Copyright (c) 2026 Jérémy Perret,
 // https://github.com/jeremy-prt/bloub); see THIRD_PARTY_NOTICES.md.
@@ -16,7 +16,6 @@ import 'bloub_engine.dart';
 /// The painted box over the ball's width.
 const double avatarBoxScale = viewBox / ballRadius;
 
-const double _ground = 118;
 final Rect _unit = Rect.fromLTRB(-1.02, -1.02, 1.02, 1.02);
 final MaskFilter _haloBlur = MaskFilter.blur(BlurStyle.normal, 3.5);
 final MaskFilter _softBlur = MaskFilter.blur(BlurStyle.normal, 1.4);
@@ -117,14 +116,13 @@ class AvatarBrushes {
   }
 }
 
-/// Draws what [motion] last sampled. [floor] adds the shadow on the ground by day.
+/// Draws what [motion] last sampled.
 class AvatarPainter extends CustomPainter {
-  AvatarPainter(this.motion, this.brushes, {this.floor = false})
+  AvatarPainter(this.motion, this.brushes)
     : super(repaint: motion);
 
   final AvatarMotion motion;
   final AvatarBrushes brushes;
-  final bool floor;
 
   static final Path _visor = Path(), _eye = Path(), _arc = Path();
   static final Paint _fill = Paint(),
@@ -161,7 +159,6 @@ class AvatarPainter extends CustomPainter {
     _arcs(canvas, f, front: false);
     if (f.dotsBehind) _dots(canvas, f);
     canvas.restore();
-    if (floor && _theme.light) _shadow(canvas, f, head);
     canvas.save();
     canvas.transform(_matrix);
     _shell(canvas, f);
@@ -285,32 +282,6 @@ class AvatarPainter extends CustomPainter {
     );
   }
 
-  void _shadow(Canvas canvas, BloubFrame f, HeadSpring head) {
-    final gap = math.max(0.0, _ground - (f.bodyY + f.bodyR + head.dy));
-    final fade = clamp(1 - gap / 130);
-    if (fade <= 0.01) return;
-    final rx = f.bodyR * (0.86 - math.min(gap, 120) * 0.0022);
-    canvas.save();
-    canvas.translate(head.dx, _ground);
-    canvas.scale(rx, math.max(3, rx * 0.15));
-    canvas.drawCircle(
-      Offset.zero,
-      1,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset.zero,
-          1,
-          [
-            Color.fromRGBO(15, 26, 23, 0.24 * fade),
-            Color.fromRGBO(15, 26, 23, 0.14 * fade),
-            const Color.fromRGBO(15, 26, 23, 0),
-          ],
-          const [0, 0.45, 1],
-        ),
-    );
-    canvas.restore();
-  }
-
   void _dots(Canvas canvas, BloubFrame f) {
     final light = _theme.light;
     final blend = light ? BlendMode.srcOver : BlendMode.plus;
@@ -387,7 +358,7 @@ class AvatarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(AvatarPainter old) =>
-      old.motion != motion || old.brushes != brushes || old.floor != floor;
+      old.motion != motion || old.brushes != brushes;
 }
 
 /// Gold "trades on its own" ring: 2 px stroke whose outer edge sits 3 px outside the

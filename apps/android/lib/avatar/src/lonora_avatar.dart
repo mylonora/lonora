@@ -207,7 +207,7 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
           height: box,
           child: RepaintBoundary(
             child: CustomPaint(
-              painter: AvatarPainter(_motion, _brushes, floor: widget.animate),
+              painter: AvatarPainter(_motion, _brushes),
             ),
           ),
         ),
