@@ -14,6 +14,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lonora/app/home_shell.dart' show AppTabBar;
 import 'package:lonora/app/app_strings.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
@@ -24,7 +25,6 @@ import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
 import 'package:lonora/design/design.dart';
-import 'package:lonora/features/me/me_screen.dart' show OwnerInitialAvatar;
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';
@@ -475,32 +475,7 @@ class TabFrame extends StatelessWidget {
         left: 0,
         right: 0,
         bottom: 0,
-        child: FloatingTabBar(
-          selectedIndex: index,
-          onSelect: (_) {},
-          track: TabTrack.main,
-          items: const [
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.chats),
-              selectedIcon: LnGlyph(LnGlyphs.chatsFilled),
-              label: 'chats',
-            ),
-            LnTabItem(
-              icon: Icon(FIcons.listTodo),
-              selectedIcon: Icon(FIcons.listTodo),
-              label: 'tasks',
-            ),
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.market),
-              selectedIcon: LnGlyph(LnGlyphs.marketFilled),
-              label: 'market',
-            ),
-          ],
-          actionIcon: const OwnerInitialAvatar(name: 'Owner', size: 40),
-          actionLabel: 'profile',
-          actionSelected: index == -1,
-          onAction: () {},
-        ),
+        child: AppTabBar(index: index, ownerName: 'Owner'),
       ),
     ],
   );

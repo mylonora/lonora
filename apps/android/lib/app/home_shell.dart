@@ -146,38 +146,15 @@ class _HomeShellState extends State<HomeShell> {
                     final tasks = TasksCache.instance.badgeCountFor(
                       _taskScope(context),
                     );
-                    return FloatingTabBar(
-                      selectedIndex: index == _profileBranch ? -1 : index,
-                      onSelect: (i) => _go(i),
-                      track: TabTrack.main,
-                      items: [
-                        LnTabItem(
-                          icon: const LnGlyph(LnGlyphs.chats),
-                          selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
-                          label: context.t('sh_chats'),
-                          badgeCount: unread > 0 ? unread : null,
-                        ),
-                        LnTabItem(
-                          icon: const Icon(FIcons.listTodo),
-                          selectedIcon: const Icon(FIcons.listTodo),
-                          label: context.t('tku_tab'),
-                          badgeCount: tasks > 0 ? tasks : null,
-                        ),
-                        LnTabItem(
-                          icon: const LnGlyph(LnGlyphs.market),
-                          selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
-                          label: context.t('android_market'),
-                        ),
-                      ],
-                      actionIcon: OwnerInitialAvatar(
-                        name: owner == null
-                            ? ''
-                            : ownerDisplayName(null, owner),
-                        size: 40,
-                      ),
-                      actionLabel: context.t('android_profile'),
-                      actionSelected: index == _profileBranch,
-                      onAction: () => _go(_profileBranch),
+                    return AppTabBar(
+                      index: index == _profileBranch ? -1 : index,
+                      onSelect: _go,
+                      chatsBadge: unread,
+                      tasksBadge: tasks,
+                      ownerName: owner == null
+                          ? ''
+                          : ownerDisplayName(null, owner),
+                      onProfile: () => _go(_profileBranch),
                     );
                   },
                 ),
@@ -227,4 +204,55 @@ class _HomeShellState extends State<HomeShell> {
 
   void _go(int branch) =>
       shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+}
+
+/// The app's bar: Chats · Tasks · Market, and the owner's profile circle beside it ([index] -1).
+/// Tests draw this same bar, so every screenshot shows the app's own.
+class AppTabBar extends StatelessWidget {
+  const AppTabBar({
+    super.key,
+    required this.index,
+    required this.ownerName,
+    this.onSelect,
+    this.onProfile,
+    this.chatsBadge = 0,
+    this.tasksBadge = 0,
+  });
+
+  final int index;
+  final String ownerName;
+  final ValueChanged<int>? onSelect;
+  final VoidCallback? onProfile;
+  final int chatsBadge;
+  final int tasksBadge;
+
+  @override
+  Widget build(BuildContext context) => FloatingTabBar(
+    selectedIndex: index,
+    onSelect: onSelect ?? (_) {},
+    track: TabTrack.main,
+    items: [
+      LnTabItem(
+        icon: const LnGlyph(LnGlyphs.chats),
+        selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
+        label: context.t('sh_chats'),
+        badgeCount: chatsBadge > 0 ? chatsBadge : null,
+      ),
+      LnTabItem(
+        icon: const Icon(FIcons.listTodo),
+        selectedIcon: const Icon(FIcons.listTodo),
+        label: context.t('tku_tab'),
+        badgeCount: tasksBadge > 0 ? tasksBadge : null,
+      ),
+      LnTabItem(
+        icon: const LnGlyph(LnGlyphs.market),
+        selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
+        label: context.t('android_market'),
+      ),
+    ],
+    actionIcon: OwnerInitialAvatar(name: ownerName, size: 40),
+    actionLabel: context.t('android_profile'),
+    actionSelected: index == -1,
+    onAction: onProfile ?? () {},
+  );
 }

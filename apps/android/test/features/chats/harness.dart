@@ -281,7 +281,7 @@ List<Json> fixtureInbox() {
     inboxJson(
       't-news',
       agentId: 'a-news',
-      content: 'Your morning brief is ready.',
+      content: 'Rates decision at 14:00 today.',
       at: today.subtract(const Duration(days: 1, hours: -8)),
       markedUnread: true,
     ),

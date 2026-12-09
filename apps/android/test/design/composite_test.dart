@@ -7,6 +7,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
+import 'package:lonora/l10n/l10n.dart' show L10n;
+import 'package:lonora/app/app_strings.dart' show registerAllStrings;
+import 'package:lonora/app/home_shell.dart' show AppTabBar;
 import 'package:lonora/design/design.dart';
 
 import 'fonts.dart';
@@ -14,32 +17,7 @@ import 'harness.dart';
 
 const _insets = EdgeInsets.only(top: 48);
 
-const _tabs = [
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.chats),
-    selectedIcon: LnGlyph(LnGlyphs.chatsFilled),
-    label: 'Chats',
-  ),
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.market),
-    selectedIcon: LnGlyph(LnGlyphs.marketFilled),
-    label: 'Market',
-  ),
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.me),
-    selectedIcon: LnGlyph(LnGlyphs.meFilled),
-    label: 'Me',
-  ),
-];
-
-Widget _tabBar() => FloatingTabBar(
-  items: _tabs,
-  selectedIndex: 0,
-  onSelect: (_) {},
-  actionIcon: const LnGlyph(LnGlyphs.me),
-  actionLabel: 'Profile',
-  onAction: () {},
-);
+Widget _tabBar() => const AppTabBar(index: 0, ownerName: 'Owner');
 
 /// First list row's top edge (dp from the screen top) on the chat-list screen.
 const double chatListFirstRowTop = 111;
@@ -255,7 +233,11 @@ class _ChatCompositeState extends State<ChatComposite> {
 }
 
 void main() {
-  setUpAll(loadAppFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    await L10n.load();
+    registerAllStrings();
+  });
 
   final screens = <String, Widget>{
     'chat_list': const ChatListComposite(),

@@ -8,6 +8,7 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:forui/forui.dart';
+import 'package:lonora/app/home_shell.dart' show AppTabBar;
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/json.dart';
@@ -87,24 +88,6 @@ FakeApi registerFakeApi() {
   return fake;
 }
 
-const _tabs = [
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.chats),
-    selectedIcon: LnGlyph(LnGlyphs.chatsFilled),
-    label: 'Chats',
-  ),
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.market),
-    selectedIcon: LnGlyph(LnGlyphs.marketFilled),
-    label: 'Market',
-  ),
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.me),
-    selectedIcon: LnGlyph(LnGlyphs.meFilled),
-    label: 'Me',
-  ),
-];
-
 /// The app around [child]: store, `ar`/`en` localization (RTL for Arabic), Lonora theme,
 /// toaster, simulated status bar, reduced motion (static avatar and typing frames), and the
 /// floating tab bar over the screen as in the home shell.
@@ -168,14 +151,7 @@ Widget conversationApp({
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: FloatingTabBar(
-                  items: _tabs,
-                  selectedIndex: 0,
-                  onSelect: (_) {},
-                  actionIcon: const LnGlyph(LnGlyphs.me),
-                  actionLabel: 'Profile',
-                  onAction: () {},
-                ),
+                child: const AppTabBar(index: 0, ownerName: 'Owner'),
               ),
             ],
           ),
