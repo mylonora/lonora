@@ -58,6 +58,9 @@ class RealtimeController {
 
   Stream<LonoraEvent> get events => _events.stream;
 
+  @visibleForTesting
+  void debugEmit(LonoraEvent event) => _events.add(event);
+
   /// Protocol 2 `change` kinds (`pages`, `routines`, `memory`, `preferences`, `artifacts`,
   /// `billing`): the screen showing that kind re-reads its API.
   Stream<String> get changes => _changes.stream;

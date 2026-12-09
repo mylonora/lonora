@@ -21,9 +21,8 @@ import '../../state/realtime.dart';
 import '../settings/integrations/provider_usage_view.dart';
 
 /// One read of an agent's live state for its conversation's status line: `GET /agents/{id}/state`
-/// now and every [every] while the conversation is on screen with the app in the front
-/// (apps/mobile lib/agent-live-state.ts), and again shortly after a trading, broker, agent, task
-/// or watch event. A failed read keeps the last state and marks it [stale].
+/// when the conversation comes on screen with the app in the front, and again shortly after a
+/// run, message or agent signal (clients never poll). A failed read keeps the last state and marks it [stale].
 class AgentLiveState extends ChangeNotifier {
   AgentLiveState(this.agentId, {@visibleForTesting this.events});
 
@@ -32,14 +31,11 @@ class AgentLiveState extends ChangeNotifier {
   /// The owner's event feed (the app's realtime feed by default).
   final Stream<LonoraEvent>? events;
 
-  static const every = Duration(seconds: 15);
-
   Json? _state;
   bool _stale = false;
   bool _active = false;
   bool _disposed = false;
   int _reads = 0;
-  Timer? _timer;
   Timer? _soon;
   StreamSubscription<LonoraEvent>? _feed;
 
@@ -58,11 +54,10 @@ class AgentLiveState extends ChangeNotifier {
       try {
         _feed = (events ?? realtime.events).listen(_onEvent);
       } catch (_) {
-        // No live feed (previews, tests): the 15 s read keeps the line fresh.
+        // No live feed (previews, tests): the read on activation stands.
       }
       unawaited(refresh());
     } else {
-      _timer?.cancel();
       _soon?.cancel();
       unawaited(_feed?.cancel());
       _feed = null;
@@ -71,7 +66,10 @@ class AgentLiveState extends ChangeNotifier {
 
   void _onEvent(LonoraEvent e) {
     final k = e.kind;
-    if (!(k.startsWith('trading.') ||
+    if (!(k.startsWith('run.') ||
+        k == 'thread.message.created' ||
+        k == 'thread.meta' ||
+        k.startsWith('trading.') ||
         k.startsWith('broker.') ||
         k == 'agent.updated' ||
         k == 'agent.model.updated' ||
@@ -87,10 +85,9 @@ class AgentLiveState extends ChangeNotifier {
     );
   }
 
-  /// Reads the state now; the next read follows [every] later while [active].
+  /// Reads the state now. It is read again on the server's signals, never on a timer.
   Future<void> refresh() async {
     if (_disposed || !_active) return;
-    _timer?.cancel();
     final read = ++_reads;
     try {
       final next = asJson(
@@ -109,14 +106,11 @@ class AgentLiveState extends ChangeNotifier {
         notifyListeners();
       }
     }
-    if (_disposed || !_active || read != _reads) return;
-    _timer = Timer(every, () => unawaited(refresh()));
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _timer?.cancel();
     _soon?.cancel();
     unawaited(_feed?.cancel());
     super.dispose();

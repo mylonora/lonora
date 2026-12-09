@@ -13,6 +13,8 @@ import 'package:async_redux/async_redux.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lonora/core/realtime/lonora_event.dart';
+import 'package:lonora/state/realtime.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/api/api_error.dart';
@@ -161,6 +163,7 @@ Future<Store<AppState>> _pump(
   }
   fake.answers['GET $_statePath'] = (_) => live();
   final store = Store<AppState>(initialState: s);
+  realtime = RealtimeController(store);
   await tester.pumpWidget(
     conversationApp(
       store: store,
@@ -367,7 +370,7 @@ void main() {
           isSemantics(label: label, isLiveRegion: true),
         );
         expect(find.bySemanticsLabel(line), findsNothing);
-        await tester.pump(AgentLiveState.every);
+        await _signal(tester);
         expect(_stateReads(), 2);
         _expectReadsOnly();
         handle.dispose();
@@ -405,14 +408,14 @@ void main() {
       expect(_line, findsOneWidget);
 
       fail = true;
-      await tester.pump(AgentLiveState.every);
+      await _signal(tester);
       await tester.pump();
       expect(_stateReads(), 2);
       expect(_line, findsNothing);
       expect(_listTop(tester), conversationHeaderExtent(context));
 
       fail = false;
-      await tester.pump(AgentLiveState.every);
+      await _signal(tester);
       await tester.pump();
       expect(_stateReads(), 3);
       expect(_line, findsOneWidget);
@@ -430,14 +433,14 @@ void main() {
       expect(_listTop(tester), conversationHeaderExtent(context));
 
       live = _live(state: 'paused');
-      await tester.pump(AgentLiveState.every);
+      await _signal(tester);
       await tester.pump();
       expect(_line, findsOneWidget);
       expect(_text(tester).data, agentStatusText('en').paused);
       expect(_listTop(tester), conversationHeaderExtent(context, status: true));
 
       live = _live();
-      await tester.pump(AgentLiveState.every);
+      await _signal(tester);
       await tester.pump();
       expect(_line, findsNothing);
       expect(_listTop(tester), conversationHeaderExtent(context));
@@ -566,7 +569,7 @@ void main() {
             ),
       );
       await _pump(tester, state: inbox, live: _monitoring);
-      await tester.pump(AgentLiveState.every);
+      await _signal(tester);
       expect(_line, findsNothing);
       expect(fake.calls.where((c) => c.path.endsWith('/state')), isEmpty);
     });
@@ -596,4 +599,10 @@ void main() {
       });
     }
   });
+}
+
+/// A run signal from the server: the status line reads its state again shortly after.
+Future<void> _signal(WidgetTester tester) async {
+  realtime.debugEmit(const LonoraEvent(cursor: 1, kind: 'run.completed'));
+  await tester.pump(const Duration(milliseconds: 800));
 }
