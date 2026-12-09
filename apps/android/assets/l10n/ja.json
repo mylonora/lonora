@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "取引口座",
   "ag_noAccountChosen": "取引口座が選ばれていません・口座を選択してください",
   "ag_noAccountLinked": "リンクされた取引口座がありません・口座をリンクしてください",
-  "ag_mandateInSettings": "取引モードは、エージェントの設定で、委任カードからのみ変更できます。",
   "ag_pauseAgent": "エージェントを停止",
   "ag_resumeAgent": "エージェントをオンにする",
   "ag_agentPaused": "エージェントを一時停止しました",

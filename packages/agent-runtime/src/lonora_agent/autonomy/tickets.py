@@ -32,7 +32,8 @@ PAGE_SIZE = 50
 _REF = re.compile(rf"^{BOARD_PREFIX}-(\d+)$", re.IGNORECASE)
 _FIELDS = """t.id, t.number, t.title, t.description, t.status, t.priority,
     t.assignee_agent_id, t.created_by_agent_id, t.created_by_user_id, t.completed_at,
-    t.archived_at, t.created_at, t.updated_at, t.version, t.origin_thread_id, t.origin_run_id"""
+    t.archived_at, t.created_at, t.updated_at, t.version, t.origin_thread_id, t.origin_run_id,
+    t.pinned_outputs"""
 
 
 class Actor(Protocol):
@@ -112,6 +113,7 @@ def ticket_view(row: Any) -> dict[str, Any]:
         "version": row.version,
         "origin_thread_id": row.origin_thread_id,
         "origin_run_id": row.origin_run_id,
+        "pinned_outputs": row.pinned_outputs or [],
     }
 
 
@@ -249,6 +251,53 @@ async def get_ticket(actor: Actor, ref: Any) -> tuple[Any, list[dict[str, Any]]]
         ]
 
 
+def _output(message_id: str, created_at: datetime, block: Any, n: int) -> dict[str, Any]:
+    """One thing a ticket's run made: a page, file or chart block of its reply."""
+    key = block.get("page_id") or block.get("artifact_id") or f"{message_id}:{n}"
+    return {
+        "id": key,
+        "title": block.get("title") or block.get("name") or "",
+        "kind": block["kind"],
+        "preview": "",
+        "updated_at": created_at.isoformat(),
+        "message_id": message_id,
+    }
+
+
+async def newest_outputs(actor: Actor, rows: list[Any]) -> dict[str, dict[str, Any]]:
+    """Each listed ticket's newest output (the list's thumbnail), in one query."""
+    if not rows:
+        return {}
+    # shortcut: the origin run and the wakes, without the wakes' retries (ticket_story follows
+    # those); index a ticket id on runs if the list grows slow.
+    async with actor.db.sessions() as session:
+        found = await session.execute(
+            text("""WITH runs AS (
+                    SELECT t.id AS ticket_id, r.id, r.thread_id, r.input_seq
+                    FROM ln_tickets t JOIN ln_runs r ON r.id = t.origin_run_id
+                    WHERE t.id = ANY(CAST(:ids AS varchar[]))
+                    UNION
+                    SELECT split_part(r.client_nonce, ':', 2), r.id, r.thread_id, r.input_seq
+                    FROM ln_runs r
+                    WHERE r.client_nonce LIKE 'ticket:%'
+                      AND split_part(r.client_nonce, ':', 2) = ANY(CAST(:ids AS varchar[]))
+                      AND r.thread_id IN (
+                          SELECT id FROM ln_threads WHERE space_id = :space AND kind = 'chat')
+                )
+                SELECT DISTINCT ON (r.ticket_id) r.ticket_id, m.id, m.created_at, b.block, b.n
+                FROM runs r
+                JOIN ln_messages m
+                  ON m.thread_id = r.thread_id AND m.seq > r.input_seq AND m.run_id = r.id
+                CROSS JOIN LATERAL jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(m.blocks) = 'array' THEN m.blocks ELSE '[]' END
+                ) WITH ORDINALITY AS b(block, n)
+                WHERE b.block ->> 'kind' IN ('page', 'file', 'chart')
+                ORDER BY r.ticket_id, m.created_at DESC, b.n DESC"""),
+            {"ids": [row.id for row in rows], "space": actor.space_id},
+        )
+    return {ticket: _output(message, at, block, n) for ticket, message, at, block, n in found}
+
+
 STORY_SIZE = 30
 # The ticket's runs: the one that added it, each wake (`_wake`'s nonce) and their retries.
 # shortcut: the wakes are found by nonce among the space's chat threads' runs; index a ticket
@@ -311,19 +360,8 @@ async def ticket_story(
         )
     outputs: dict[str, dict[str, Any]] = {}
     for message_id, created_at, block, n in made:
-        kind = block["kind"]
-        key = block.get("page_id") or block.get("artifact_id") or f"{message_id}:{n}"
-        outputs.setdefault(
-            key,
-            {
-                "id": key,
-                "title": block.get("title") or block.get("name") or "",
-                "kind": kind,
-                "preview": "",
-                "updated_at": created_at.isoformat(),
-                "message_id": message_id,
-            },
-        )
+        output = _output(message_id, created_at, block, n)
+        outputs.setdefault(output["id"], output)
     timeline = [
         {"at": at.isoformat(), "kind": kind, "detail": detail} for at, kind, detail in happened
     ]
@@ -431,6 +469,24 @@ async def update_ticket(actor: Actor, ref: Any, changes: dict[str, Any]) -> Any:
         moved = owner != before.assignee_agent_id or restored
         if moved and owner is not None and owner != actor.agent_id:
             await _wake(session, actor, row)
+        await _changed(session, actor)
+    return row
+
+
+async def pin_outputs(actor: Actor, ref: Any, outputs: list[str]) -> Any:
+    """The person's pins on the ticket's outputs: his view of it, so neither its version nor its
+    update time moves."""
+    async with actor.db.sessions.begin() as session:
+        before = await _find(session, actor, ref, lock=True)
+        if before is None:
+            raise _not_found()
+        row = (
+            await session.execute(
+                text(f"""UPDATE ln_tickets t SET pinned_outputs = CAST(:pins AS jsonb)
+                    WHERE t.id = :id RETURNING {_FIELDS}"""),
+                {"id": before.id, "pins": json.dumps(list(dict.fromkeys(outputs)))},
+            )
+        ).one()
         await _changed(session, actor)
     return row
 

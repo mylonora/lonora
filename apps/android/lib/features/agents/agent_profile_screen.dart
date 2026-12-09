@@ -530,7 +530,6 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
         LnSection(
           flat: true,
           title: l10n.t('ag_trading'),
-          footer: hasMode ? l10n.t('ag_mandateInSettings') : null,
           children: [
             if (hasMode)
               WrapTile(

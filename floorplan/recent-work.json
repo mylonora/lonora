@@ -2,6 +2,33 @@
   "updatedAt": "2026-12-09T12:00:00Z",
   "tasks": [
     {
+      "title": "Task list thumbnails and pins on the server",
+      "request": "Stream J: the app matches the interactive preview; task outputs show in the list and pins follow the owner.",
+      "summary": "The board list carries each ticket's newest output in one query, and pins on a ticket's outputs are stored on the ticket (PUT /board/tickets/{ref}/pins) without moving its version or time. The app reads pins from the tickets and moves its old device pins up once.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0222_ticket_pins.py",
+          "change": "added",
+          "note": "Nullable pinned_outputs on tickets."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "changed",
+          "note": "newest_outputs, pin_outputs, pinned_outputs in ticket_view."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/board.py",
+          "change": "changed",
+          "note": "List outputs; PUT pins."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_results.dart",
+          "change": "changed",
+          "note": "TaskPins read from tickets; device pins move up."
+        }
+      ]
+    },
+    {
       "title": "A Settle ask pushes once",
       "request": "Stream I item 3: the owner gets a push when an agent's order needs settling (11 §6.5).",
       "summary": "When a new Settle ask is posted, the owner gets one help push keyed help.settle, addressed by its conversation since no run waits on it. A replay finds the ask already posted and pushes nothing; the job key per operation also holds.",

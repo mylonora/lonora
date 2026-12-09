@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "Handelskonto",
   "ag_noAccountChosen": "Kein Handelskonto gewählt · Konto wählen",
   "ag_noAccountLinked": "Kein Handelskonto verknüpft · Konto verknüpfen",
-  "ag_mandateInSettings": "Der Handelsmodus ändert sich in den Agent-Einstellungen, nur über die Mandatskarte.",
   "ag_pauseAgent": "Agent anhalten",
   "ag_resumeAgent": "Agent einschalten",
   "ag_agentPaused": "Agent pausiert",

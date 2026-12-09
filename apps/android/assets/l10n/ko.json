@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "거래 계좌",
   "ag_noAccountChosen": "선택한 거래 계좌 없음 · 계좌를 고르세요",
   "ag_noAccountLinked": "연결된 거래 계좌 없음 · 계좌를 연결하세요",
-  "ag_mandateInSettings": "거래 모드는 에이전트 설정에서 위임 카드로만 바꿀 수 있어요.",
   "ag_pauseAgent": "에이전트 중지",
   "ag_resumeAgent": "에이전트 켜기",
   "ag_agentPaused": "에이전트를 일시 정지했어요",

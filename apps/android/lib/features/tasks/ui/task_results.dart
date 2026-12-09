@@ -1,40 +1,95 @@
 // Lonora · Tasks UI — what a task made: result cards (preview · updated time · pin · ›) and a
 // file card.
 //
-// The cards read [TaskExtras.outputs] (the ticket snapshot's `outputs`). SERVER GAP: no pin
-// on an artifact, so pins live on the device (shared_preferences key `task_pins`).
+// The cards read [TaskExtras.outputs] (the ticket snapshot's `outputs`). Pins live on the
+// ticket (`pinned_outputs`, PUT /board/tickets/{ref}/pins).
+
+import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/json.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../chats/chat_text.dart' show listTime;
+import '../tasks_data.dart';
 import 'task_extras.dart';
 import 'task_motion.dart';
+import 'tasks_cache.dart';
 
-/// Device-local pins: `taskId/outputId`.
+/// The owner's pins, `taskId/outputId`, read from the cached tickets.
 class TaskPins extends ValueNotifier<Set<String>> {
-  TaskPins._() : super(const {});
-  static final TaskPins instance = TaskPins._()..load();
-  static const _key = 'task_pins';
+  TaskPins._() : super(const {}) {
+    TasksCache.instance.addListener(_read);
+    _read();
+  }
+  static final TaskPins instance = TaskPins._();
 
-  Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    value = (prefs.getStringList(_key) ?? const []).toSet();
+  /// Where this app kept pins on the device before the server had them.
+  static const _deviceKey = 'task_pins';
+  bool _moving = false;
+
+  static List<String> _of(TaskView task) => [
+    ...asStringList(task.raw['pinned_outputs']),
+  ];
+
+  void _read() {
+    value = {
+      for (final task in TasksCache.instance.value)
+        for (final id in _of(task)) '${task.id}/$id',
+    };
+    if (TasksCache.instance.loaded) unawaited(_moveDevicePins());
   }
 
   bool has(String taskId, String outputId) =>
       value.contains('$taskId/$outputId');
 
   Future<void> toggle(String taskId, String outputId) async {
-    final id = '$taskId/$outputId';
-    final next = {...value};
-    if (!next.remove(id)) next.add(id);
-    value = next;
+    final task = TasksCache.instance.byId(taskId);
+    if (task == null) return;
+    final pins = _of(task);
+    if (!pins.remove(outputId)) pins.add(outputId);
+    value = {
+      ...value.where((p) => !p.startsWith('$taskId/')),
+      for (final id in pins) '$taskId/$id',
+    };
+    try {
+      TasksCache.instance.put(await pinTaskOutputs(taskId, pins));
+    } on Object {
+      _read();
+    }
+  }
+
+  /// Moves the device's old pins onto their tickets once; a failure retries at the next start.
+  Future<void> _moveDevicePins() async {
+    if (_moving) return;
+    _moving = true;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_key, next.toList());
+    final old = prefs.getStringList(_deviceKey);
+    if (old == null) return;
+    final byTask = <String, Set<String>>{};
+    for (final pin in old) {
+      final i = pin.indexOf('/');
+      if (i > 0) {
+        byTask
+            .putIfAbsent(pin.substring(0, i), () => {})
+            .add(pin.substring(i + 1));
+      }
+    }
+    try {
+      for (final MapEntry(key: id, value: ids) in byTask.entries) {
+        final task = TasksCache.instance.byId(id);
+        if (task == null) continue;
+        TasksCache.instance.put(
+          await pinTaskOutputs(id, {..._of(task), ...ids}.toList()),
+        );
+      }
+      await prefs.remove(_deviceKey);
+    } on Object {
+      return;
+    }
   }
 }
 

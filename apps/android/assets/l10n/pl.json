@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "Konto handlowe",
   "ag_noAccountChosen": "Nie wybrano konta handlowego · wybierz konto",
   "ag_noAccountLinked": "Nie połączono konta handlowego · połącz konto",
-  "ag_mandateInSettings": "Tryb handlu zmienia się w ustawieniach agenta, tylko przez kartę upoważnienia.",
   "ag_pauseAgent": "Wstrzymaj agenta",
   "ag_resumeAgent": "Włącz agenta",
   "ag_agentPaused": "Agent wstrzymany",

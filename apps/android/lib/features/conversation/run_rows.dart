@@ -37,9 +37,13 @@ class WorkingRow extends StatelessWidget {
     required this.state,
     this.label,
     this.semanticLabel,
+    this.anchor,
   });
 
   final Agent? agent;
+
+  /// The companion's place id when this row's avatar is the companion (glass_companion.dart).
+  final String? anchor;
   final String agentId;
   final LonoraAvatarState state;
   final String? label;
@@ -61,6 +65,14 @@ class WorkingRow extends StatelessWidget {
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final a = agent;
     final text = label;
+    final face = LonoraAvatar(
+      agentId: a?.id ?? agentId,
+      face: a?.avatar,
+      color: a?.color,
+      tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
+      state: state,
+      size: avatar,
+    );
     Widget? words;
     if (text != null) {
       final plain = Text(
@@ -88,17 +100,10 @@ class WorkingRow extends StatelessWidget {
             height: LnSize.minTouch,
             child: Row(
               children: [
-                SizedBox.square(
-                  dimension: avatar,
-                  child: LonoraAvatar(
-                    agentId: a?.id ?? agentId,
-                    face: a?.avatar,
-                    color: a?.color,
-                    tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
-                    state: state,
-                    size: avatar,
-                  ),
-                ),
+                if (anchor case final id?)
+                  GlassAnchor(id: id, size: avatar, child: face)
+                else
+                  SizedBox.square(dimension: avatar, child: face),
                 if (words != null) ...[
                   const SizedBox(width: gap),
                   Flexible(child: words),

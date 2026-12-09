@@ -20,6 +20,7 @@ import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
+import '../../../avatar/avatar.dart';
 import '../../../core/models/models.dart' show Message;
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
@@ -56,6 +57,10 @@ class _TaskPageState extends State<TaskPage> {
   TaskView? _task;
   bool _fresh = false;
 
+  // The companion flies into the page's header once it is open, and back as it closes.
+  GlassCompanionController? _companion;
+  Animation<double>? _route;
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +68,27 @@ class _TaskPageState extends State<TaskPage> {
     registerTasksUiStrings();
     _task = widget.initial ?? TasksCache.instance.byId(widget.taskId);
     unawaited(_reload());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_route != null) return;
+    _companion = GlassCompanionLayer.maybeOf(context);
+    _route = ModalRoute.of(context)?.animation?..addStatusListener(_moved);
+    if (_route == null || _route!.isCompleted) {
+      _moved(AnimationStatus.completed);
+    }
+  }
+
+  void _moved(AnimationStatus status) =>
+      _companion?.visit(status == AnimationStatus.completed ? 'task' : null);
+
+  @override
+  void dispose() {
+    _route?.removeStatusListener(_moved);
+    _companion?.visit(null);
+    super.dispose();
   }
 
   Future<void> _reload() async {
@@ -117,7 +143,15 @@ class _TaskPageState extends State<TaskPage> {
                   semanticLabel: context.t('back'),
                   onTap: () => Navigator.of(context).maybePop(),
                 ),
-                center: t == null ? null : _Title(task: t, onTap: _details),
+                center: t == null
+                    ? null
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _Face(task: t),
+                          _Title(task: t, onTap: _details),
+                        ],
+                      ),
                 trailing: CircleIconButton(
                   icon: const Icon(FIcons.ellipsisVertical),
                   semanticLabel: context.t('tku_details'),
@@ -147,6 +181,31 @@ class _TaskPageState extends State<TaskPage> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The companion's place on the page: the task's agent, at work while the task runs.
+class _Face extends StatelessWidget {
+  const _Face({required this.task});
+  final TaskView task;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.select((AppState s) => s.shell.agents[task.agentId]);
+    return GlassAnchor(
+      id: 'task',
+      size: 44,
+      child: LonoraAvatar(
+        agentId: task.agentId,
+        face: a?.avatar,
+        color: a?.color,
+        tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
+        state: task.status == 'running'
+            ? LonoraAvatarState.working
+            : LonoraAvatarState.idle,
+        size: 44,
       ),
     );
   }

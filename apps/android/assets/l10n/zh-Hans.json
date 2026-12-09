@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "交易账户",
   "ag_noAccountChosen": "未选择交易账户 · 请选择账户",
   "ag_noAccountLinked": "未关联交易账户 · 请关联账户",
-  "ag_mandateInSettings": "交易模式在智能体设置中更改，且只能通过授权卡片更改。",
   "ag_pauseAgent": "停止智能体",
   "ag_resumeAgent": "开启智能体",
   "ag_agentPaused": "智能体已暂停",

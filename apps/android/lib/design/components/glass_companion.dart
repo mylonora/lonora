@@ -5,9 +5,12 @@
 // short arc (the design's hop: 0.34–0.7 s by distance, easeInOutCubic, lifted up to 70 dp), the
 // anchors staying empty until it lands. Dock 'none' fades it out (the chat lists).
 //
-// The conversation's places are 'top' (the header), 'composer' and 'pull' (the pull-up ring); any
-// other anchor id (market, me) is a place on a surface of its own and holds the companion whenever
-// that surface is on screen.
+// The conversation's places are 'top' (the header), 'composer', 'pull' (the pull-up ring),
+// 'working' (the working line), 'reply' (the reply being written) and 'empty' (an empty chat); a
+// page over the chat borrows it at 'task' while open ([GlassCompanionController.visit]). Any other
+// anchor id (market, me) is a place on a surface of its own and holds the companion whenever that
+// surface is on screen. The hop is drawn on the root overlay, so it also flies over pages pushed
+// above the shell.
 
 import 'dart:math' as math;
 
@@ -17,11 +20,12 @@ import '../tokens.dart';
 
 class GlassCompanionController extends ChangeNotifier {
   String _place = 'top';
+  String? _visit;
   bool _away = false;
   bool _disposed = false;
 
   /// Where the companion is: 'top', 'composer', 'none' or a named anchor.
-  String get dock => _away ? 'none' : _place;
+  String get dock => _away ? 'none' : _visit ?? _place;
 
   /// The conversation's own place, kept while the companion is away on the lists.
   String get place => _place;
@@ -49,15 +53,31 @@ class GlassCompanionController extends ChangeNotifier {
   /// Back from the lists to the conversation's place.
   void back() => dockTo(_place);
 
-  /// The conversation sets its place; while away the companion stays hidden.
+  /// The conversation sets its place; while away or visiting the companion stays where it is.
   void rest(String id) {
-    if (_place == id) return;
+    final before = dock;
     _place = id;
-    if (!_away) notifyListeners();
+    if (dock != before) notifyListeners();
+  }
+
+  /// A page over the chat borrows the companion at [id] while it is open; null gives it back.
+  void visit(String? id) {
+    if (_disposed) return;
+    final before = dock;
+    _visit = id;
+    if (dock != before) notifyListeners();
   }
 
   /// The conversation's places; the companion sits at one of them at a time.
-  static const conversationPlaces = {'top', 'composer', 'pull'};
+  static const conversationPlaces = {
+    'top',
+    'composer',
+    'pull',
+    'working',
+    'reply',
+    'empty',
+    'task',
+  };
 
   /// Whether the anchor [id] holds the companion now.
   bool holds(String id) =>
@@ -87,6 +107,20 @@ class GlassCompanionLayer extends StatefulWidget {
       .widget
       .controller;
 
+  /// Wraps a page pushed above the shell so it sees the companion of [from] and its places.
+  static Widget Function(Widget page) share(BuildContext from) {
+    final layer = from.getInheritedWidgetOfExactType<_GlassScope>()?.layer;
+    return (page) => layer == null || !layer.mounted
+        ? page
+        : _GlassScope(layer: layer, child: page);
+  }
+
+  /// Whether a place [id] is laid out under the companion of [context] now.
+  static bool placed(BuildContext context, String id) {
+    final layer = context.getInheritedWidgetOfExactType<_GlassScope>()?.layer;
+    return layer?._anchor(id)?.rect != null;
+  }
+
   /// Where the companion sits on the screen now, if it is laid out there.
   static Rect? companionRect(BuildContext context) {
     final layer = context.getInheritedWidgetOfExactType<_GlassScope>()?.layer;
@@ -110,11 +144,16 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) {
         flying.value = false;
+        _entry?.remove();
+        _entry = null;
         setState(() => _flight = null);
       }
     });
   late String _dock;
   ({Rect from, Rect to, Widget face})? _flight;
+
+  /// The hop on the root overlay (above pushed pages), when there is one.
+  OverlayEntry? _entry;
 
   @override
   void initState() {
@@ -136,6 +175,7 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
   @override
   void dispose() {
     widget.controller.removeListener(_moved);
+    _entry?.remove();
     _hop.dispose();
     flying.dispose();
     super.dispose();
@@ -152,9 +192,10 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
     final a = from?.rect, b = to?.rect;
     if (from == null || a == null || b == null || !mounted) return;
     if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
-    final origin = (context.findRenderObject() as RenderBox?)?.localToGlobal(
-      Offset.zero,
-    );
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    final origin =
+        ((overlay?.context ?? context).findRenderObject() as RenderBox?)
+            ?.localToGlobal(Offset.zero);
     if (origin == null) return;
     _hop
       ..duration = GlassCompanionLayer.hopDuration(
@@ -162,13 +203,17 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
       )
       ..forward(from: 0);
     flying.value = true;
-    setState(
-      () => _flight = (
-        from: a.shift(-origin),
-        to: b.shift(-origin),
-        face: from.widget.child,
-      ),
+    final flight = (
+      from: a.shift(-origin),
+      to: b.shift(-origin),
+      face: from.widget.child,
     );
+    if (overlay == null) {
+      setState(() => _flight = flight);
+      return;
+    }
+    _entry?.remove();
+    overlay.insert(_entry = OverlayEntry(builder: (_) => _flown(flight)));
   }
 
   @override
@@ -178,49 +223,45 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
       layer: this,
       child: Stack(
         fit: StackFit.passthrough,
-        children: [
-          widget.child,
-          if (flight != null)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _hop,
-                  builder: (context, _) {
-                    final p = _hop.value;
-                    final e = Curves.easeInOutCubic.transform(p);
-                    final dist =
-                        (flight.to.center - flight.from.center).distance;
-                    final lift = math.min(70.0, 18 + dist * 0.18);
-                    final size =
-                        flight.from.width +
-                        (flight.to.width - flight.from.width) * e;
-                    final c =
-                        Offset.lerp(flight.from.center, flight.to.center, e)! -
-                        Offset(0, lift * math.sin(math.pi * p));
-                    return Stack(
-                      children: [
-                        Positioned(
-                          left: c.dx - size / 2,
-                          top: c.dy - size / 2,
-                          width: size,
-                          height: size,
-                          child: FittedBox(
-                            child: SizedBox.fromSize(
-                              size: flight.from.size,
-                              child: flight.face,
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-        ],
+        children: [widget.child, if (flight != null) _flown(flight)],
       ),
     );
   }
+
+  Widget _flown(({Rect from, Rect to, Widget face}) flight) => Positioned.fill(
+    child: IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _hop,
+        builder: (context, _) {
+          final p = _hop.value;
+          final e = Curves.easeInOutCubic.transform(p);
+          final dist = (flight.to.center - flight.from.center).distance;
+          final lift = math.min(70.0, 18 + dist * 0.18);
+          final size =
+              flight.from.width + (flight.to.width - flight.from.width) * e;
+          final c =
+              Offset.lerp(flight.from.center, flight.to.center, e)! -
+              Offset(0, lift * math.sin(math.pi * p));
+          return Stack(
+            children: [
+              Positioned(
+                left: c.dx - size / 2,
+                top: c.dy - size / 2,
+                width: size,
+                height: size,
+                child: FittedBox(
+                  child: SizedBox.fromSize(
+                    size: flight.from.size,
+                    child: flight.face,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 }
 
 class _GlassScope extends InheritedWidget {

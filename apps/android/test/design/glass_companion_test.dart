@@ -43,6 +43,18 @@ void main() {
     });
   });
 
+  test('a page borrows it while open; the chat moves it quietly meanwhile', () {
+    final c = GlassCompanionController();
+    var notified = 0;
+    c.addListener(() => notified++);
+    c.visit('task');
+    expect((c.dock, c.holds('task'), c.holds('top')), ('task', true, false));
+    c.rest('working');
+    expect((c.dock, notified), ('task', 1));
+    c.visit(null);
+    expect((c.dock, notified), ('working', 2));
+  });
+
   group('GlassAnchor', () {
     Widget app(GlassCompanionController c) => Directionality(
       textDirection: TextDirection.ltr,

@@ -40,10 +40,6 @@ const Map<String, List<String>> _agentStrings = {
     'لا يوجد حساب تداول مرتبط · اربط حسابًا',
     'No trading account linked · link an account',
   ],
-  'ag_mandateInSettings': [
-    'يتغيّر التفويض من إعدادات الوكيل، ببطاقة التفويض فقط.',
-    'The trading mode changes in the agent settings, through the Mandate card only.',
-  ],
   'ag_pauseAgent': ['إيقاف الوكيل', 'Stop the agent'],
   'ag_resumeAgent': ['تشغيل الوكيل', 'Turn the agent on'],
   'ag_agentPaused': ['أُوقف الوكيل مؤقتًا', 'Agent paused'],

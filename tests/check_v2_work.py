@@ -340,6 +340,20 @@ async def main() -> None:
             ("page", "Hedge report", "story-message"),
         ], story["outputs"]
         assert story["outputs"][1]["id"] == "page-1", story["outputs"]
+        # The list carries each ticket's newest output, for its thumbnail.
+        listed = (await board.get("/api/board/tickets")).json()["tickets"]
+        by_ref = {ticket["ref"]: ticket["outputs"] for ticket in listed}
+        assert by_ref["LON-3"] == story["outputs"][:1], by_ref
+        assert all(outputs == [] for ref, outputs in by_ref.items() if ref != "LON-3"), by_ref
+        # Pins live on the ticket, without moving its version or update time.
+        pinned = await board.put("/api/board/tickets/LON-3/pins", json={"outputs": ["page-1"]})
+        assert pinned.json()["pinned_outputs"] == ["page-1"], pinned.text
+        assert pinned.json()["version"] == story["version"], pinned.text
+        assert pinned.json()["updated_at"] == story["updated_at"], pinned.text
+        assert (await board.get("/api/board/tickets/LON-3")).json()["pinned_outputs"] == ["page-1"]
+        assert (
+            await board.put("/api/board/tickets/LON-99/pins", json={"outputs": []})
+        ).status_code == 404
         kinds = [event["kind"] for event in story["timeline"]]
         assert set(kinds) == {
             "comment",

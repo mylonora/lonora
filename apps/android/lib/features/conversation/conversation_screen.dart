@@ -135,7 +135,8 @@ class _ConversationScreenState extends State<ConversationScreen>
   // The companion (glass_companion.dart): its place in this chat, and the pull-up's distance.
   GlassCompanionController? _companion;
   final _pull = ValueNotifier<double>(0);
-  bool _companionBusy = false;
+  bool _companionRunning = false;
+  bool _companionTyping = false;
   Timer? _sideTimer;
   Timer? _filesTimer;
   Timer? _flashTimer;
@@ -892,10 +893,12 @@ class _ConversationScreenState extends State<ConversationScreen>
         .where((r) => r.threadId.isEmpty || r.threadId == _threadId)
         .toList();
     final running = threadRuns.any((r) => r.isActive);
-    // A direct chat's agent is the companion: on the composer while the owner types or the agent
-    // works, in the pull-up ring while pulled, else in the header.
+    // A direct chat's agent is the companion: on the working line or the reply while it works,
+    // on the composer while the owner types, in the pull-up ring while pulled, in an empty
+    // chat's slot, else in the header.
     _companion = agent == null ? null : GlassCompanionLayer.maybeOf(context);
-    _companionBusy = running || MediaQuery.viewInsetsOf(context).bottom > 0;
+    _companionRunning = running;
+    _companionTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
     if (_companion != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
     }
@@ -1268,11 +1271,18 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (!mounted || c == null || !(ModalRoute.isCurrentOf(context) ?? true)) {
       return;
     }
+    bool laid(String id) => GlassCompanionLayer.placed(context, id);
     c.rest(
       _pull.value > 12
           ? 'pull'
-          : _companionBusy
+          : _companionRunning && laid('reply')
+          ? 'reply'
+          : _companionRunning && laid('working')
+          ? 'working'
+          : _companionTyping || _companionRunning
           ? 'composer'
+          : laid('empty')
+          ? 'empty'
           : 'top',
     );
   }
@@ -1841,6 +1851,11 @@ class _ConversationScreenState extends State<ConversationScreen>
           onTap: () => _runControl(run, 'cancel'),
         ),
     ];
+    // The row changes without the screen: the companion follows it to the reply.
+    final anchored = _companion != null;
+    if (anchored) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
+    }
     Widget? reply;
     if (p.visible && live != null) {
       reply = MessageBubble(
@@ -1851,6 +1866,32 @@ class _ConversationScreenState extends State<ConversationScreen>
           streaming: true,
         ),
       );
+      if (anchored) {
+        final a = view.agents[run.agentId];
+        reply = Stack(
+          clipBehavior: Clip.none,
+          children: [
+            reply,
+            // The design's place: 8 dp in from the bubble's start, 4 dp above it.
+            PositionedDirectional(
+              start: -6,
+              top: -18,
+              child: GlassAnchor(
+                id: 'reply',
+                size: 28,
+                child: LonoraAvatar(
+                  agentId: run.agentId,
+                  face: a?.avatar,
+                  color: a?.color,
+                  tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
+                  state: LonoraAvatarState.writing,
+                  size: 28,
+                ),
+              ),
+            ),
+          ],
+        );
+      }
     }
     return ValueListenableBuilder(
       valueListenable: _events,
@@ -1874,6 +1915,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                     LonoraAvatarState.working,
                 label: showLine ? null : phaseLabel,
                 semanticLabel: phaseLabel,
+                anchor: anchored ? 'working' : null,
               )
             : null;
         // A line with steps to open stands 48 dp around its 38 dp content, like the
@@ -1999,12 +2041,16 @@ class _ConversationScreenState extends State<ConversationScreen>
       ),
       child: EmptyState(
         illustration: a != null
-            ? LonoraAvatar(
-                agentId: a.id,
-                face: a.avatar,
-                color: a.color,
-                tradesOnItsOwn: a.tradesOnItsOwn,
+            ? GlassAnchor(
+                id: 'empty',
                 size: 72,
+                child: LonoraAvatar(
+                  agentId: a.id,
+                  face: a.avatar,
+                  color: a.color,
+                  tradesOnItsOwn: a.tradesOnItsOwn,
+                  size: 72,
+                ),
               )
             : null,
         icon: FIcons.messageCircle,

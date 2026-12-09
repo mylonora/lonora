@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "Conta de negociação",
   "ag_noAccountChosen": "Nenhuma conta de negociação escolhida · escolha uma conta",
   "ag_noAccountLinked": "Nenhuma conta de negociação vinculada · vincule uma conta",
-  "ag_mandateInSettings": "O modo de negociação muda nas configurações do agente, somente pelo cartão de mandato.",
   "ag_pauseAgent": "Parar o agente",
   "ag_resumeAgent": "Ligar o agente",
   "ag_agentPaused": "Agente pausado",

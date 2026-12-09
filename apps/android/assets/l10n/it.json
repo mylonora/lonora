@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "Conto di trading",
   "ag_noAccountChosen": "Nessun conto di trading scelto · scegli un conto",
   "ag_noAccountLinked": "Nessun conto di trading collegato · collega un conto",
-  "ag_mandateInSettings": "La modalità di trading si cambia nelle impostazioni dell'agente, solo tramite la scheda di mandato.",
   "ag_pauseAgent": "Metti in pausa l'agente",
   "ag_resumeAgent": "Attiva l'agente",
   "ag_agentPaused": "Agente in pausa",

@@ -136,6 +136,14 @@ Future<TaskView> renameTask(TaskView task, String title) =>
 Future<TaskView> completeTask(TaskView task) =>
     _changeTicket(task.id, {'status': 'done'});
 
+/// The owner's pins on the task's outputs (they change neither its version nor its time).
+Future<TaskView> pinTaskOutputs(String id, List<String> outputs) async =>
+    TaskView.fromTicket(
+      asJson(
+        await api.put('/board/tickets/${_enc(id)}/pins', {'outputs': outputs}),
+      ),
+    );
+
 /// A finished task's record: the board archives its ticket.
 Future<void> deleteTask(String id) async {
   await _changeTicket(id, {'archived': true});

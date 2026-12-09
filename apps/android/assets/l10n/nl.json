@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "Handelsrekening",
   "ag_noAccountChosen": "Geen handelsrekening gekozen · kies een rekening",
   "ag_noAccountLinked": "Geen handelsrekening gekoppeld · koppel een rekening",
-  "ag_mandateInSettings": "De handelsmodus wijzig je in de instellingen van de agent, alleen via de mandaatkaart.",
   "ag_pauseAgent": "De agent stoppen",
   "ag_resumeAgent": "De agent aanzetten",
   "ag_agentPaused": "Agent gepauzeerd",

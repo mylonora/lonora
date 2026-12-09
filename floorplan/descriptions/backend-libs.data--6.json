@@ -111,6 +111,10 @@
     "packages/db/migrations/versions/0221_ticket_origin.py": {
       "name": "Ticket origin",
       "description": "Adds ln_tickets.origin_thread_id and origin_run_id: the conversation and run an agent added a ticket from."
+    },
+    "packages/db/migrations/versions/0222_ticket_pins.py": {
+      "name": "Ticket pins",
+      "description": "Adds ln_tickets.pinned_outputs: the outputs the owner pinned on a ticket, shared across his devices."
     }
   }
 }

@@ -270,7 +270,9 @@ class ConversationHeader extends StatelessWidget {
   }
 
   bool get _lifted =>
-      companion != null && agent != null && companion!.dock == 'composer';
+      companion != null &&
+      agent != null &&
+      const {'composer', 'working', 'reply', 'empty'}.contains(companion!.dock);
 
   /// The capsule's hint and its menu's name: the agent's actions, or the group's.
   String _actionsLabel(L10n l10n) {

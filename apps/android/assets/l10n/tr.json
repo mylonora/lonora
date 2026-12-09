@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "İşlem hesabı",
   "ag_noAccountChosen": "İşlem hesabı seçilmedi · bir hesap seçin",
   "ag_noAccountLinked": "Bağlı işlem hesabı yok · bir hesap bağlayın",
-  "ag_mandateInSettings": "İşlem modu, ajan ayarlarında yalnızca Yetki kartıyla değişir.",
   "ag_pauseAgent": "Ajanı durdur",
   "ag_resumeAgent": "Ajanı aç",
   "ag_agentPaused": "Ajan duraklatıldı",

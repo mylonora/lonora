@@ -24,7 +24,7 @@ const Map<String, List<String>> _settingsStrings = {
   'set_allow': ['السماح', 'Allow'],
   'set_openPhoneSettings': ['فتح إعدادات الهاتف', 'Open phone settings'],
   'set_delivery': [
-    'عندما يكون Lonora مفتوحًا تظهر الردود وما يحتاج انتباهك فورًا. وعندما يكون مغلقًا يتحقق الهاتف في الخلفية من حين لآخر بحسب ما يسمح به Android، لذا قد يتأخر التنبيه. الإشعارات الفورية غير متاحة في هذا التطبيق بعد: يرسلها خادمك إلى تطبيق Lonora المبني بـ Expo فقط.',
+    'عندما يكون Lonora مفتوحًا تظهر الردود وما ينتظرك فورًا. وعندما يكون مغلقًا يتحقق الهاتف في الخلفية من حين لآخر بحسب ما يسمح به Android، لذا قد يتأخر التنبيه. الإشعارات الفورية غير متاحة في هذا التطبيق بعد: يرسلها خادمك إلى تطبيق Lonora المبني بـ Expo فقط.',
     'While Lonora is open, replies and what needs you show up at once. When it is closed, the phone checks in the background from time to time, as Android allows, so an alert can arrive late. Instant push is not available in this app yet: your server sends push only to the Lonora app built with Expo.',
   ],
   'set_notifications': ['الإشعارات', 'Notifications'],

@@ -1190,7 +1190,6 @@
   "ag_tradingAccount": "חשבון מסחר",
   "ag_noAccountChosen": "לא נבחר חשבון מסחר · בחר חשבון",
   "ag_noAccountLinked": "לא מקושר חשבון מסחר · קשר חשבון",
-  "ag_mandateInSettings": "מצב המסחר משתנה בהגדרות הסוכן, דרך כרטיס הרשאה בלבד.",
   "ag_pauseAgent": "עצירת הסוכן",
   "ag_resumeAgent": "הפעלת הסוכן",
   "ag_agentPaused": "הסוכן הושהה",
