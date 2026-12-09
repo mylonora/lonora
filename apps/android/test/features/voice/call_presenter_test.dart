@@ -23,9 +23,7 @@ void main() {
       setPlatformViewport(tester);
       final store = voiceStore();
       late FakeTransport transport;
-      final api = FakeApi()
-        ..on('GET /voice/status', (_) => {'transport_configured': true})
-        ..on('GET /trading/approvals', (_) => const []);
+      final api = FakeApi()..on('GET /trading/approvals', (_) => const []);
       final controller = VoiceCallController(
         api: () => api,
         store: () => store,

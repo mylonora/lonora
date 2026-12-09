@@ -32,12 +32,21 @@ void main() {
 
     const nativeLabels = 58;
     const nativeAttentionLabels = 1;
+    // Ported keys deleted since: voice_transport_unconfigured (v2 has no voice provider setting).
+    const retired = 1;
     for (final lang in [ar, en]) {
       final keys = lang.keys;
       expect(keys.length, manifest['total']);
       expect(
         keys.length,
-        590 + 176 + 2 + 16 + 31 + nativeLabels + nativeAttentionLabels,
+        590 +
+            176 +
+            2 +
+            16 +
+            31 +
+            nativeLabels +
+            nativeAttentionLabels -
+            retired,
       );
       expect(keys.where((k) => k.startsWith('sh_')).length, 176 + 2);
       expect(keys.where((k) => k.startsWith('incoming.')).length, 16);
@@ -47,7 +56,7 @@ void main() {
       );
       expect(
         keys.where((k) => !k.contains('.') && !k.startsWith('sh_')).length,
-        590 + nativeLabels,
+        590 + nativeLabels - retired,
       );
     }
   });

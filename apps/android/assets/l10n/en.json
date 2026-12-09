@@ -257,7 +257,6 @@
   "voice_connection_failed": "Voice connection failed. Try again.",
   "voice_response_invalid": "The call could not be initialized.",
   "voice_browser_unsupported": "This browser does not support voice calls.",
-  "voice_transport_unconfigured": "Calls are not set up. No voice provider is configured yet. Add an OpenAI key in the model providers to make calls.",
   "callBack": "{0}. Tap to call back",
   "tapToCallBack": "Tap to call back",
   "tradeApproval": "Approval request",

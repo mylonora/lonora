@@ -113,6 +113,24 @@ void main() {
       expect(callTurn(_thread(messages: [approval])), CallTurn.approveOnScreen);
       expect(callTurn(_thread(messages: [secret])), CallTurn.enterCode);
     });
+
+    test('a settle ask, which has no run, is left to the screen', () {
+      final settle = Message.fromJson({
+        'id': 'm-settle',
+        'thread_id': 't1',
+        'role': 'system',
+        'blocks': [
+          {
+            'kind': 'ask',
+            'text': 'Did this order go through?',
+            'status': 'pending',
+            'settle_operation': {'operation_id': 'op-1'},
+          },
+        ],
+      });
+      expect(pendingAsk(_thread(messages: [settle]))?.message.id, 'm-settle');
+      expect(callTurn(_thread(messages: [settle])), CallTurn.approveOnScreen);
+    });
   });
 
   group('a turn', () {

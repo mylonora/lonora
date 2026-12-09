@@ -44,12 +44,6 @@ const Map<String, List<String>> _agentStrings = {
     'يتغيّر التفويض من إعدادات الوكيل، ببطاقة التفويض فقط.',
     'The trading mode changes in the agent settings, through the Mandate card only.',
   ],
-  'ag_callsNotSetUp': ['المكالمات غير مهيأة', 'Calls are not set up'],
-  'ag_callsNeedProvider': [
-    'الاتصال بوكيل يحتاج مزوّد صوت. أضفه من إعدادات الصوت.',
-    'Calling an agent needs a voice provider. Add one in the voice settings.',
-  ],
-  'ag_openVoiceSettings': ['فتح إعدادات الصوت', 'Open voice settings'],
   'ag_pauseAgent': ['إيقاف الوكيل', 'Stop the agent'],
   'ag_resumeAgent': ['تشغيل الوكيل', 'Turn the agent on'],
   'ag_agentPaused': ['أُوقف الوكيل مؤقتًا', 'Agent paused'],

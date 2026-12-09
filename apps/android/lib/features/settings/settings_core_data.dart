@@ -63,25 +63,6 @@ Future<AttentionPolicy> saveAttentionPolicy(AttentionPolicy policy) async =>
 Future<Json> fetchAgentAlertRules() async =>
     asJson(await api.get('/agents/notifications'));
 
-/// `GET /voice/status`: whether GPT-Live has a server-side OpenAI credential, and its model.
-@immutable
-class VoiceStatus {
-  const VoiceStatus({required this.configured, this.model, this.transport});
-
-  factory VoiceStatus.fromJson(Json j) => VoiceStatus(
-    configured: asBool(j['transport_configured']),
-    model: asString(j['model']),
-    transport: asString(j['transport']),
-  );
-
-  final bool configured;
-  final String? model;
-  final String? transport;
-}
-
-Future<VoiceStatus> fetchVoiceStatus() async =>
-    VoiceStatus.fromJson(asJson(await api.get('/voice/status')));
-
 /// `GET /version`: the server's version and web build id, the oldest app it accepts and the
 /// event protocol it speaks (11 §10.4; a server that does not say is on protocol 1).
 @immutable

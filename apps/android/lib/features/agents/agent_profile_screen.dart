@@ -42,7 +42,6 @@ import '../settings/settings_common.dart'
         WrapTile,
         errorMessage,
         showErrorToast;
-import '../settings/settings_core_data.dart' show fetchVoiceStatus;
 import '../voice/voice_api.dart';
 import 'profile/agent_data.dart';
 import 'profile/agent_hub.dart';
@@ -60,7 +59,6 @@ class AgentProfileScreen extends StatefulWidget {
 
 class _AgentProfileScreenState extends State<AgentProfileScreen> {
   Json? _live;
-  bool? _voiceReady;
   List<Routine>? _routines;
   Object? _routinesError;
   List<Watch>? _watches;
@@ -112,7 +110,6 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
     final trader = isTrader(agent);
     await Future.wait([
       _quiet(() async => _live = await fetchAgentState(_id)),
-      _quiet(() async => _voiceReady = (await fetchVoiceStatus()).configured),
       fetchRoutines(agentId: _id).then(
         (rows) {
           _routines = rows;
@@ -172,33 +169,6 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
 
   Future<void> _call(Agent agent) async {
     final l10n = context.l10n;
-    if (_voiceReady == false) {
-      await showLnSheet<void>(
-        context,
-        title: l10n.t('ag_callsNotSetUp'),
-        builder: (sheet) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.t('ag_callsNeedProvider'),
-              style: sheet.ln.text.body.copyWith(
-                color: sheet.ln.colors.fgMuted,
-              ),
-            ),
-            const SizedBox(height: LnSpace.lg),
-            BlockButton(
-              label: l10n.t('ag_openVoiceSettings'),
-              onPressed: () {
-                Navigator.of(sheet).pop();
-                context.push(Routes.voice);
-              },
-            ),
-          ],
-        ),
-      );
-      return;
-    }
     if (agent.paused) {
       LnToast.show(context, l10n.t('agent_paused'), kind: LnToastKind.notice);
       return;
@@ -439,7 +409,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
         HubAction(
           icon: FIcons.phone,
           label: l10n.t('ag_call'),
-          enabled: _voiceReady != false && !agent.paused,
+          enabled: !agent.paused,
           onTap: () => _call(agent),
         ),
         HubAction(

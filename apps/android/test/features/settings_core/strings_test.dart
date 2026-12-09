@@ -46,10 +46,6 @@ void main() {
         testL10n = fresh;
         final api = await setUpServices();
         api.on('GET /owner/profile', (_) => profileJson(name: 'Ahmed'));
-        api.on(
-          'GET /voice/status',
-          (_) => {'transport': 'gpt_live', 'transport_configured': true},
-        );
         api.on('GET /version', (_) => {'version': '0.2.0', 'build': null});
         api.on(
           'GET /attention/policy',

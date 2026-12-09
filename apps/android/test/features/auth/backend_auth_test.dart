@@ -110,8 +110,6 @@ void main() {
       expect(profile.reachMe.containsKey('timezone'), isTrue);
       final attention = await fetchAttentionPolicy();
       expect(['ar', 'en'], contains(attention.locale));
-      final voice = await fetchVoiceStatus();
-      expect(voice.transport, 'gpt_live');
       final version = await fetchServerVersion();
       expect(version.version, isNotEmpty);
 

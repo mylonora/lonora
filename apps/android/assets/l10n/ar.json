@@ -257,7 +257,6 @@
   "voice_connection_failed": "تعذر الاتصال الصوتي. حاول مجددًا.",
   "voice_response_invalid": "تعذر إكمال إعداد المكالمة.",
   "voice_browser_unsupported": "هذا المتصفح لا يدعم المكالمات الصوتية.",
-  "voice_transport_unconfigured": "المكالمات غير مُعدّة. لم يُضبط مزود الصوت بعد. أضف مفتاح OpenAI في مزودي الذكاء الاصطناعي لإجراء المكالمات.",
   "callBack": "{0}. اضغط لمعاودة الاتصال",
   "tapToCallBack": "اضغط لمعاودة الاتصال",
   "tradeApproval": "طلب موافقة",

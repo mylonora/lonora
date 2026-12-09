@@ -85,17 +85,6 @@ const Map<String, List<String>> _settingsStrings = {
     'لا توجد أجهزة مسجلة بمفتاح المرور.',
     'No devices are registered with a passkey.',
   ],
-  // Voice.
-  'set_voiceTitle': ['محادثة مباشرة', 'Realtime conversation'],
-  'set_voiceBody': [
-    'تُحفظ المهام الصوتية في المحادثة الحالية. يستطيع GPT-Live مواصلة الاستماع والتحدث أثناء تنفيذ الوكيل نفسه للمهام المفوضة.',
-    'Spoken tasks are saved in the current conversation. GPT-Live can keep listening and speaking while the same agent performs delegated work.',
-  ],
-  'set_voiceRouting': [
-    'يتصل GPT-Live مباشرة عبر WebRTC باستخدام مفتاح OpenAI المحفوظ على الخادم. اختر نموذج الصوت في التوجيه العام؛ وينفذ وكيل Lonora نفسه المهام المفوضة بأدواته.',
-    'GPT-Live connects directly over WebRTC using your server-stored OpenAI credential. Choose the voice model in global routing; delegated work uses the same Lonora agent and tools.',
-  ],
-  'set_voiceModel': ['النموذج', 'Model'],
   // Expo's `nativeCallHint` without «calls end when the app enters the background»: here a
   // call keeps running behind a foreground notification (lib/features/voice/voice_api.dart).
   'set_callHint': [

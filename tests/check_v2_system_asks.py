@@ -2,7 +2,8 @@
 
 A confirmed operation posts its receipt message once; an agent's uncertain operation raises one
 Settle ask in its conversation; the owner's answer (on the ask or on the account screen) attests
-it and settles the ask; the broker settling it first marks the ask answered. Without the v2
+it and settles the ask; the broker settling it first marks the ask answered. A new Settle ask
+pushes once to the owner's phone, never on a replay. Without the v2
 install (v1) no message is written. Scripted broker only; run on a fresh disposable *_test
 database.
 """
@@ -55,13 +56,25 @@ async def checks() -> None:
     service = ExecutionService(db, manager)
     agent = await fixture.agent("Asks")
     thread_id = (await fixture.conversation(agent))["id"]
-    tenancy = ScriptDirectory.from_config(Config("packages/db/alembic.ini")).get_revision(
-        "0203_users_spaces"
-    )
-    assert tenancy is not None
+    migrations = ScriptDirectory.from_config(Config("packages/db/alembic.ini"))
     async with db.engine.begin() as connection:
-        # The cut-over backfill gives the v1-created agent and thread their space.
-        await connection.run_sync(tenancy.module.backfill)
+        # The cut-over backfills give the v1-created agent and thread their space, and the
+        # owner notification preferences.
+        for revision in ("0203_users_spaces", "0212_push"):
+            script = migrations.get_revision(revision)
+            assert script is not None
+            await connection.run_sync(script.module.backfill)
+    registered = await fixture.client.put(
+        "/api/push/devices/phone-0123456789abcdef",
+        json={
+            "provider": "fcm",
+            "token": "f" * 40 + ":" + "A" * 120,
+            "platform": "android",
+            "presentation": "android_sender",
+            "app_version": "2.0.0",
+        },
+    )
+    assert registered.status_code == 200, registered.text
     async with db.sessions() as session, session.begin():
         account = await BrokerSessionRepository().create(
             session,
@@ -102,6 +115,14 @@ async def checks() -> None:
                     )
                 ).all()
             )
+
+    async def pushes(operation_id: str) -> list[dict[str, str]]:
+        async with db.sessions() as session:
+            rows = await session.scalars(
+                text("SELECT result FROM ln_effect_receipts WHERE key LIKE :key"),
+                dict(key=f"job:push:settle:{operation_id}:%"),
+            )
+            return [row["payload"]["message"]["data"] for row in rows]
 
     async def updates(message_id: str) -> int:
         async with db.sessions() as session:
@@ -179,17 +200,26 @@ async def checks() -> None:
             "not_executed",
             "unknown",
         ]
+        (push,) = await pushes(operation_id)
+        assert (push["kind"], push["key"], push["thread_id"]) == ("help", "help.settle", thread_id)
+        assert "run_id" not in push and push["body"].startswith("Did this order go through?")
+        async with db.sessions() as session, session.begin():
+            await session.execute(
+                text("DELETE FROM ln_effect_receipts WHERE key LIKE :key"),
+                dict(key=f"job:push:settle:{operation_id}:%"),
+            )
         async with db.sessions() as session, session.begin():
             row = await session.get(TradingJournalRow, operation_id)
             assert row is not None
             await operation_event(session, row)
         assert len(await posted("settle:" + operation_id)) == 1
+        assert not await pushes(operation_id)
         async with db.sessions() as session:
             run_status = await session.scalar(
                 select(RunRow.status).where(RunRow.id == lease.run_id)
             )
         assert run_status == "running"
-        print("PASS an uncertain operation raises one Settle ask, no run waits for it")
+        print("PASS an uncertain operation raises one Settle ask and one push, no run waits")
 
         # 3. Answering it attests: Unknown keeps both open; Executed settles both; it is
         # answerable once. Nothing is resent.

@@ -2,6 +2,72 @@
   "updatedAt": "2026-12-09T12:00:00Z",
   "tasks": [
     {
+      "title": "A Settle ask pushes once",
+      "request": "Stream I item 3: the owner gets a push when an agent's order needs settling (11 §6.5).",
+      "summary": "When a new Settle ask is posted, the owner gets one help push keyed help.settle, addressed by its conversation since no run waits on it. A replay finds the ask already posted and pushes nothing; the job key per operation also holds.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/push.py",
+          "change": "modified",
+          "note": "notify_settle and the help.settle title."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/system_asks.py",
+          "change": "modified",
+          "note": "raise_settle_operation_ask pushes only when the ask is new."
+        },
+        {
+          "ref": "tests/check_v2_system_asks.py",
+          "change": "modified",
+          "note": "One push, none on a replay."
+        }
+      ]
+    },
+    {
+      "title": "A settle ask reaches a voice call",
+      "request": "Stream I item 2: settle asks (no run) were never offered during a call.",
+      "summary": "A pending settle ask now counts as the call's pending ask. Its three choices are a financial attestation, so the call sends the owner to the screen, where the ask card answers it without a run.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/voice/call_session.dart",
+          "change": "modified",
+          "note": "pendingAsk lets a settle ask through without a run."
+        },
+        {
+          "ref": "apps/android/test/features/voice/call_session_test.dart",
+          "change": "modified",
+          "note": "A settle ask is left to the screen."
+        }
+      ]
+    },
+    {
+      "title": "The app stops reading /voice/status",
+      "request": "Stream I item 1: the retired voice status route leaves the Android app.",
+      "summary": "v2 has no realtime voice bridge or voice provider setting. The voice settings page keeps the call hint and the microphone; the agent profile always offers a call, and a failed call says so. Unused strings left the catalogs.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/settings/voice_settings_screen.dart",
+          "change": "modified",
+          "note": "No GPT-Live status section."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/settings_core_data.dart",
+          "change": "modified",
+          "note": "VoiceStatus and fetchVoiceStatus removed."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/agent_profile_screen.dart",
+          "change": "modified",
+          "note": "No voice readiness read; the call sheet for unconfigured voice is gone."
+        },
+        {
+          "ref": "apps/android/assets/l10n",
+          "change": "modified",
+          "note": "Unused voice strings deleted in all 15 languages."
+        }
+      ]
+    },
+    {
       "title": "A task's outputs, timeline and rename",
       "request": "Tasks UI package server gaps: rename a task, list what it made, a real timeline; and the name pill rises only at the composer.",
       "summary": "A board ticket's snapshot now carries outputs (page, file and chart blocks its runs posted) and a timeline (comments, runs, retries, approvals), both derived from existing records. The app renames a task in place in its details sheet and reads the server timeline, keeping its fallback. Pins stay on the device.",

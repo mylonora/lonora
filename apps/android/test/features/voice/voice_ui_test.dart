@@ -273,7 +273,7 @@ void main() {
           phase: CallPhase.failed,
           agentId: 'a-sara',
           threadId: 't-sara',
-          error: 'voice_transport_unconfigured',
+          error: 'voice_native_unavailable',
         ),
       ]) {
         await tester.pumpWidget(

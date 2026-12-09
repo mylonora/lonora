@@ -742,7 +742,7 @@
     },
     "apps/android/lib/features/settings/voice_settings_screen.dart": {
       "name": "Voice settings screen",
-      "description": "Voice, built from forui tile groups."
+      "description": "Voice: where calls start, and the microphone permission calls need."
     },
     "apps/android/lib/features/share/share_picker.dart": {
       "name": "Share picker",

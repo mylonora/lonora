@@ -47,6 +47,7 @@ TITLES = {
     "help": "{agent} needs an answer",
     "help.approval": "{agent} needs approval",
     "help.secret": "{agent} needs a key",
+    "help.settle": "{agent} needs to know if an order went through",
     "takeover": "{agent} needs you to take over",
 }
 FAILURE_BODY = "It stopped before it finished."
@@ -191,6 +192,36 @@ async def notify_call(
         delivery_id=f"call:{call_id}",
     )
     await deliver(session, [user_id], message)
+
+
+async def notify_settle(
+    session: AsyncSession, owner_id: str, *, thread_id: str, operation_id: str, body: str
+) -> None:
+    """The ``help`` push of a Settle ask (11 §6.5): no run waits on it, so it is addressed by
+    its conversation and keyed by its operation."""
+    thread = (
+        await session.execute(
+            text("""SELECT t.space_id, t.agent_id, t.group_id, a.name FROM ln_threads t
+                JOIN ln_agents a ON a.id = t.agent_id WHERE t.id = :id"""),
+            {"id": thread_id},
+        )
+    ).one_or_none()
+    if thread is None:
+        return
+    recipients = await _allowed(session, thread.space_id, thread_id, "help", [owner_id])
+    message = NotificationMessage(
+        kind="help",
+        key="help.settle",
+        title=TITLES["help.settle"].format(agent=thread.name)[:TITLE_MAX],
+        body=preview(body, COMPLETION_NOTIFICATION_MAX_CHARS),
+        space_id=thread.space_id,
+        agent_id=thread.agent_id,
+        agent_name=thread.name,
+        thread_id=thread_id,
+        group_id=thread.group_id,
+        delivery_id=f"settle:{operation_id}",
+    )
+    await deliver(session, recipients, message)
 
 
 async def deliver(

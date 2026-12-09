@@ -786,19 +786,11 @@ void main() {
   });
 
   group('voice', () {
-    void routes(ScriptedApi api) => api.on(
-      'GET /voice/status',
-      (_) => {
-        'transport': 'gpt_live',
-        'transport_configured': false,
-        'model': 'gpt-live-1',
-      },
-    );
-
-    testWidgets('shows the server status', (tester) async {
-      await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
-      expect(find.text('Not configured'), findsOneWidget);
-      expect(find.textContaining('gpt-live-1'), findsOneWidget);
+    testWidgets('shows the call hint, and no voice provider status', (
+      tester,
+    ) async {
+      await pumpPage(tester, const VoiceSettingsScreen());
+      expect(find.textContaining('GPT-Live'), findsNothing);
       expect(
         find.textContaining('Start a call from the call button'),
         findsOneWidget,
@@ -806,7 +798,7 @@ void main() {
     });
 
     testWidgets('no row opens the web settings', (tester) async {
-      await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
+      await pumpPage(tester, const VoiceSettingsScreen());
       await scrollTo(tester, find.text('Microphone'));
       expect(find.text('Open Web settings'), findsNothing);
       expect(find.byIcon(FIcons.globe), findsNothing);
@@ -815,7 +807,7 @@ void main() {
     testWidgets('ms:C12 the call hint is in the section footers\' style', (
       tester,
     ) async {
-      await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
+      await pumpPage(tester, const VoiceSettingsScreen());
       final note = find.descendant(
         of: find.byType(SettingsNote),
         matching: find.byType(Text),
@@ -840,7 +832,6 @@ void main() {
           const VoiceSettingsScreen(),
           locale: 'ar',
           theme: AppThemeMode.dark,
-          routes: routes,
         );
         await expectLater(
           find.byType(WidgetsApp),

@@ -27,6 +27,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..runs.messages import create_message
+from . import push
 
 SETTLE_TEXT = "Did this order go through?"
 SETTLE_ACTIONS = (
@@ -84,11 +85,18 @@ async def post_trade_receipt(
 
 async def raise_settle_operation_ask(session: AsyncSession, row: TradingJournalRow) -> None:
     """The Settle ask of an agent's operation whose outcome is unknown, once, in the
-    conversation that sent it. The owner's own orders are settled from the account screen."""
+    conversation that sent it, with one push to the owner. The owner's own orders are settled
+    from the account screen."""
     if execution_record(row).get("origin") != "agent":
         return
     thread = await posting_thread(session, row)
     if thread is None or thread.agent_id is None:
+        return
+    nonce = _settle_nonce(row.operation_id)
+    if await session.scalar(
+        text("SELECT 1 FROM ln_messages WHERE thread_id = :thread AND client_nonce = :nonce"),
+        dict(thread=thread.id, nonce=nonce),
+    ):
         return
     request = TradeRequest.model_validate(row.request)
     summary = " ".join(
@@ -119,8 +127,15 @@ async def raise_settle_operation_ask(session: AsyncSession, row: TradingJournalR
         agent_id=thread.agent_id,
         role="system",
         blocks=[block],
-        client_nonce=_settle_nonce(row.operation_id),
+        client_nonce=nonce,
         automated=True,
+    )
+    await push.notify_settle(
+        session,
+        row.owner_id,
+        thread_id=thread.id,
+        operation_id=row.operation_id,
+        body=f"{SETTLE_TEXT} {summary}",
     )
 
 

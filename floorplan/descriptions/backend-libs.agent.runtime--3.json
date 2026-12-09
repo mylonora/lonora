@@ -362,7 +362,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/notifications/system_asks.py": {
       "name": "Trading system messages",
-      "description": "Under v2: a confirmed operation's receipt message and an uncertain operation's Settle ask, and the owner's answer that attests it."
+      "description": "Under v2: a confirmed operation's receipt message and an uncertain operation's Settle ask with its one push, and the owner's answer that attests it."
     },
     "packages/agent-runtime/src/lonora_agent/runs/assembly.py": {
       "name": "Run assembly",
@@ -602,7 +602,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/notifications/push.py": {
       "name": "Push over FCM",
-      "description": "Who a run's completion, failure, help or takeover notice reaches (trigger table, space members or the run user, preferences, mute and snooze), the billing push to the owners once per hold transition, one keyed job per phone, and the FCM HTTP v1 sender that removes unregistered phones."
+      "description": "Who a run's completion, failure, help or takeover notice reaches (trigger table, space members or the run user, preferences, mute and snooze), the help push of a Settle ask, the billing push to the owners once per hold transition, one keyed job per phone, and the FCM HTTP v1 sender that removes unregistered phones."
     },
     "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py": {
       "name": "Thread reads and marks (protocol 2)",

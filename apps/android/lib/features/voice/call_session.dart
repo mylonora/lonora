@@ -82,11 +82,14 @@ enum CallTurn { enterCode, approveOnScreen, answer, followUp, send }
 /// The pending ask a turn answers, if any.
 typedef PendingAsk = ({Message message, AskBlock ask});
 
-/// The newest pending ask of [thread] (an approval, a secret or a question).
+/// The newest pending ask of [thread] (an approval, a secret, a question or a settle ask).
+/// A settle ask belongs to no run: it is answered on the screen, by its card.
 PendingAsk? pendingAsk(ThreadState? thread) {
   for (final message in (thread?.messages ?? const <Message>[]).reversed) {
     for (final block in message.blocks.reversed) {
-      if (block is AskBlock && block.pending && message.runId != null) {
+      if (block is AskBlock &&
+          block.pending &&
+          (message.runId != null || block.type == AskType.settle)) {
         return (message: message, ask: block);
       }
     }
