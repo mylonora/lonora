@@ -1,12 +1,10 @@
-// The heads-up banner: the kit's top toast (an inverse-surface stadium, with a warning-colour disc
-// for items that need the owner) carrying Lonora's heads-up content
-// (apps/mobile/components/heads-up.tsx): the conversation's avatar and name, «{speaker}:» and the
-// words, and «رد». Tap opens the conversation (a broker health problem: «التعطل والاستعادة», its
-// button reading that name), swipe up dismisses, press holds.
+// The heads-up banner: the kit's top toast (an inverse-surface stadium) carrying Lonora's
+// heads-up content (apps/mobile/components/heads-up.tsx): the conversation's avatar and name,
+// «{speaker}:» and the words, and «رد». Tap opens the conversation, swipe up dismisses, press
+// holds.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
-import 'package:forui/forui.dart' show FIcons;
 
 import '../../app/routes.dart';
 import '../../avatar/avatar.dart';
@@ -31,20 +29,14 @@ class HeadsUpBannerView extends StatelessWidget {
     required this.text,
     required this.avatar,
     this.who,
-    this.kind = HeadsUpKind.message,
     this.onOpen,
     this.onHold,
-    this.actionLabel,
   });
 
   final String title;
   final String text;
   final String? who;
   final Widget avatar;
-  final HeadsUpKind kind;
-
-  /// The button's word; «رد» by default.
-  final String? actionLabel;
   final VoidCallback? onOpen;
   final ValueChanged<bool>? onHold;
 
@@ -53,7 +45,7 @@ class HeadsUpBannerView extends StatelessWidget {
     final ln = context.ln;
     final c = ln.colors;
     final line = ln.text.footnote.copyWith(color: c.onInverseMuted);
-    final reply = actionLabel ?? context.t('reply');
+    final reply = context.t('reply');
     final label = headsUpLabel(title, who, text);
     // Not a live region: the layer announces each banner once (TalkBack would read it twice).
     return Semantics(
@@ -74,38 +66,7 @@ class HeadsUpBannerView extends StatelessWidget {
                 onHold: onHold,
                 child: Row(
                   children: [
-                    SizedBox.square(
-                      dimension: 40,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned.fill(child: avatar),
-                          if (kind == HeadsUpKind.attention)
-                            PositionedDirectional(
-                              end: -2,
-                              bottom: -2,
-                              child: Container(
-                                width: 18,
-                                height: 18,
-                                decoration: BoxDecoration(
-                                  color: c.warning,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: c.inverseSurface,
-                                    width: 2,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Icon(
-                                  FIcons.info,
-                                  size: 11,
-                                  color: c.onAccent,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                    SizedBox.square(dimension: 40, child: avatar),
                     const SizedBox(width: LnSpace.sm),
                     Expanded(
                       child: Column(
@@ -320,9 +281,7 @@ class _HeadsUpLayerState extends State<HeadsUpLayer> {
 
   void _open(HeadsUpBanner banner) {
     widget.controller.dismiss();
-    PlatformNavigation.open(
-      banner.location ?? Routes.thread(banner.threadId, around: banner.around),
-    );
+    PlatformNavigation.open(Routes.thread(banner.threadId));
   }
 
   @override
@@ -365,7 +324,6 @@ class _HeadsUpLayerState extends State<HeadsUpLayer> {
                 title: title,
                 who: banner.who,
                 text: banner.text,
-                kind: banner.kind,
                 avatar: HeadsUpAvatar(
                   agent: agent,
                   group: group,
@@ -373,9 +331,6 @@ class _HeadsUpLayerState extends State<HeadsUpLayer> {
                 ),
                 onOpen: () => _open(banner),
                 onHold: widget.controller.hold,
-                actionLabel: banner.location == null
-                    ? null
-                    : context.t('rc_title'),
               ),
             ),
           ),

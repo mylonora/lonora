@@ -1,11 +1,11 @@
 ---
 name: trade-review
-description: Use when a trade has closed or a weekly review runs, to grade the decision apart from the outcome, name a cause, read your results and draw the lesson (مراجعة الصفقة والتعلم)
+description: Use when a trade has closed or the user asks for a review, to grade the decision apart from the outcome, name a cause, read your results and draw the lesson (مراجعة الصفقة والتعلم)
 ---
 
 # Trade Review
 
-Follow the owner's current language in replies. This is judgment knowledge: what an
+Follow the user's current language in replies. This is judgment knowledge: what an
 expert weighs, never a condition you must meet. No line here is a threshold; a number
 appears only as a marked illustration.
 
@@ -17,12 +17,12 @@ or not at all.
 
 ## What to check: the facts first
 
-1. The close facts in the wake: symbol, side, volume, label, realized P&L, times.
+1. The close facts: symbol, side, volume, label, realized P&L, times.
 2. The opening request and its initial stop: trade_record_history, then
    trade_record_read.
 3. Every deal, with partial exits, adds, commission and swap: account_history.
-4. What you decided and knew then: market_decision_history, market_decision_read, and
-   market_opportunity_read for a saved thesis.
+4. What you decided and knew then: the reason and label stored with the order, and
+   your earlier messages about it (search_history, read_history).
 5. The path: market_candles over the holding time, closed bars only.
 6. Your earlier reviews of this symbol and label, winners and losers alike.
 Never rebuild a past decision from today's price.
@@ -43,7 +43,7 @@ it first dipped to 98.5, its worst excursion was -0.75R.
 
 Analysis (was the read right?), entry (location and timing for that read), management
 (the plan followed, every change with a reason), execution (fill against intent,
-slippage, spread, rejections) and discipline (your method, your chosen size, the owner's
+slippage, spread, rejections) and discipline (your method, your chosen size, the user's
 rules). A right read can carry a poor entry. A winner outside your method is a
 discipline fault; a loser taken well inside it is the cost of the business.
 
@@ -55,17 +55,19 @@ damages the method. A poor decision that won is a warning, not a validation.
 
 ## Write the review
 
-Add one entry per trade to MEMORY.md with memory_write, always in one shape: date,
+Write one entry per trade, always in one shape: date,
 symbol, side, label, R (or unknown and why), cause, what you expected, what happened,
 the lesson in one or two sentences, when it applies and when it does not. Reuse the
 labels you already trade with; a new label per trade makes your statistics useless.
-Before a lesson informs a new decision, search your reviews on both sides (memory_read,
-search_internal for the symbol or label), so evidence never becomes justification.
+Keep what lasts with remember (a fact) or skill_update (a procedure), never as a rule.
+Before a lesson informs a new decision, search your
+reviews on both sides (search_history for the symbol or label), so evidence never
+becomes justification.
 
 ## Reading your results
 
-market_performance_read gives, per opening label, the count and net realized P&L per
-account currency (unpriced closes add nothing), and a count per management label. Read:
+account_history with include_performance gives, per opening label, the count, wins and
+losses, net P&L and mean R (unpriced closes counted apart). Read:
 - wins of n, never a bare percentage;
 - mean R and the spread of outcomes from your reviews: one large winner can carry a label;
 - sample humility: a handful of trades says little, and a changed regime can make old
@@ -80,12 +82,12 @@ bunched after a loss, frequency rising in drawdown; trader-psychology).
 
 A lesson is ready when several independent trades point the same way, the ledger agrees,
 the counter-cases are understood, and the condition can be stated precisely. Change one
-thing at a time. Write it in OPERATING.md under the method's "Refinements from results":
+thing at a time. Write it in your instructions with update_agent, under the method's "Refinements from
+results":
 the change, its evidence (which reviews, how many trades, mean R, the window) and the
-date. Strike a refinement that later results contradict; do not delete it. The owner's
-"Rules as given" stay in his words. method_history and method_restore bring back any
-version. In the weekly report, list each change with its evidence, or say that nothing
-changed and why.
+date. Strike a refinement that later results contradict; do not delete it. The user's
+"Rules as given" stay in their words. Earlier versions of your instructions are kept and
+can be restored. Tell the user each change with its evidence.
 
 ## Weak when
 
@@ -98,5 +100,5 @@ review restates facts without a decision.
 Result in R, cause and lesson, in one line: "Minus one R on the breakout buy: the read
 was right, the entry chased the second candle; cause entry; lesson: after a news spike
 on this pair, the first pullback that holds is the entry; not in quiet sessions."
-Illustration of a weekly line: "Six trades under the London method, three wins; no
+Illustration of a summary line: "Six trades under the London method, three wins; no
 change: the losers share no cause."

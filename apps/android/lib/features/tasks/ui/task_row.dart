@@ -12,10 +12,17 @@ import 'package:flutter/widgets.dart';
 
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
+import '../../../state/actions/base.dart';
+import '../../../state/app_state.dart';
 import '../../chats/chat_text.dart' show listTime;
+import '../../conversation/message_widgets.dart' show agentInk;
 import '../tasks_data.dart';
 import 'task_extras.dart';
 import 'task_motion.dart';
+
+/// The colour of the mark on the task's agent's words (PATCHES §8b): its face's colour.
+Color? taskInk(BuildContext context, TaskView t) =>
+    agentInk(context.select((AppState s) => s.shell.agents[t.agentId]));
 
 /// The coloured state word: «شغّال», «ناطرك», «خلصت»…
 String taskStateWord(BuildContext context, TaskView t) =>
@@ -23,7 +30,6 @@ String taskStateWord(BuildContext context, TaskView t) =>
       'running' => 'tku_running',
       'queued' => 'tku_queued',
       'waiting' => 'tku_waiting',
-      'paused' => 'tku_paused',
       'completed' => 'tku_done',
       'failed' => 'tku_failed',
       'cancelled' => 'tku_stopped',
@@ -128,7 +134,11 @@ class TaskRow extends StatelessWidget {
                           // The agent's own words: its voice, its mark (agent_words.dart).
                           if (next != null && !task.terminal) ...[
                             const TextSpan(text: '  '),
-                            agentWordsSpan(context, next),
+                            agentWordsSpan(
+                              context,
+                              next,
+                              ink: taskInk(context, task),
+                            ),
                           ],
                           if (agentName != null && task.terminal)
                             TextSpan(text: ' · $agentName'),

@@ -1,8 +1,7 @@
 // Notifications and contact, built from forui tile groups; option sets from Lonora:
 // apps/mobile/components/incoming-call-settings.tsx and apps/web NotifyPages.tsx (reach-me
 // channel, the device a call rings, call switches, this phone's in-app banner and text
-// preview, quiet hours to the minute, "urgent always arrives", confirmed-opportunity alerts)
-// and the Web's «Per agent» list, which opens each agent's own delivery rules
+// preview, quiet hours to the minute, "urgent always arrives") and the Web's «Per agent» list, which opens each agent's own delivery rules
 // (`GET /agents/notifications`). Each choice saves at once, as the Web does. The Web's «Sounds»
 // has no switch here: Android sets a notification's sound per channel, in the phone's settings.
 //
@@ -50,14 +49,12 @@ String clockOfMinutes(int minutes) {
 class _NotificationsScreenState extends State<NotificationsScreen>
     with WidgetsBindingObserver {
   OwnerProfileData? _profile;
-  AttentionPolicy? _attention;
 
   /// Agent id → its delivery rules (`in_app` false: its messages raise no alert).
   Json? _agentRules;
   Object? _error;
   PermissionStatus? _permission;
   bool _saving = false;
-  bool _savingAttention = false;
 
   @override
   void initState() {
@@ -80,20 +77,15 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   }
 
   Future<void> _load() async {
-    final attention = fetchAttentionPolicy()
-        .then<AttentionPolicy?>((v) => v)
-        .catchError((Object _) => null);
     final agentRules = fetchAgentAlertRules()
         .then<Json?>((v) => v)
         .catchError((Object _) => null);
     try {
       final profile = await fetchOwnerProfile();
-      final policy = await attention;
       final rules = await agentRules;
       if (mounted) {
         setState(() {
           _profile = profile;
-          _attention = policy ?? _attention;
           _agentRules = rules ?? _agentRules;
           _error = null;
         });
@@ -208,27 +200,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     );
   }
 
-  Future<void> _setOpportunities(bool on) async {
-    final current = _attention;
-    if (current == null || _savingAttention) return;
-    final locale = context.l10n.lang;
-    setState(() => _savingAttention = true);
-    try {
-      final next = await saveAttentionPolicy(
-        AttentionPolicy(
-          opportunities: on,
-          informational: current.informational,
-          locale: locale,
-        ),
-      );
-      if (mounted) setState(() => _attention = next);
-    } catch (e) {
-      if (mounted) showErrorToast(context, e);
-    } finally {
-      if (mounted) setState(() => _savingAttention = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     ensureCoreSettingsStrings(context);
@@ -266,7 +237,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         (permission.isGranted || permission.isProvisional);
     final hasDevices = profile.devices.isNotEmpty;
     final call = profile.channel == 'call';
-    final attention = _attention;
     final agentRules = _agentRules;
     final (order, byId) = context.select(
       (AppState s) => (s.shell.agentOrder, s.shell.agents),
@@ -377,14 +347,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
               SetNotifyPrefsAction(notify.copyWith(preview: on)),
             ),
           ),
-          if (attention != null)
-            SwitchTile(
-              icon: FIcons.sparkles,
-              title: context.t('set_opportunities'),
-              subtitle: context.t('set_opportunitiesSub'),
-              value: attention.opportunities,
-              onChanged: _savingAttention ? null : _setOpportunities,
-            ),
         ],
       ),
       const SectionGap(),

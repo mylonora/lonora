@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart' show FIcons, FTile, FTileGroup;
 import 'package:go_router/go_router.dart';
+import 'package:lonora/app/home_shell.dart' show AppTabBar;
 import 'package:lonora/avatar/avatar.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/billing/billing_api.dart';
@@ -36,30 +37,7 @@ class _MeInShell extends StatelessWidget {
         left: 0,
         right: 0,
         bottom: 0,
-        child: FloatingTabBar(
-          items: const [
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.chats),
-              selectedIcon: LnGlyph(LnGlyphs.chatsFilled),
-              label: 'Chats',
-            ),
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.market),
-              selectedIcon: LnGlyph(LnGlyphs.marketFilled),
-              label: 'Market',
-            ),
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.me),
-              selectedIcon: LnGlyph(LnGlyphs.meFilled),
-              label: 'Me',
-            ),
-          ],
-          selectedIndex: 2,
-          onSelect: (_) {},
-          actionIcon: const LnGlyph(LnGlyphs.attention),
-          actionLabel: 'Attention',
-          onAction: () {},
-        ),
+        child: const AppTabBar(index: -1, ownerName: 'أبو خالد'),
       ),
     ],
   );
@@ -151,8 +129,13 @@ void main() {
       'Settings',
     ];
     for (final title in titles) {
-      await scrollTo(tester, find.text(title));
-      expect(find.text(title), findsOneWidget, reason: title);
+      // The bar's Tasks tab shares a word with a row: look in the page.
+      final row = find.descendant(
+        of: find.byType(Scrollable).first,
+        matching: find.text(title),
+      );
+      await scrollTo(tester, row);
+      expect(row, findsOneWidget, reason: title);
     }
     // The phone's preferences and sign-out are no longer rows of Me.
     for (final gone in [
@@ -229,7 +212,7 @@ void main() {
       );
       final initial = tester.widget<Text>(
         find.descendant(
-          of: find.byType(OwnerInitialAvatar),
+          of: find.byType(OwnerInitialAvatar).first,
           matching: find.byType(Text),
         ),
       );
@@ -283,7 +266,7 @@ void main() {
         find.ancestor(of: find.text('أبو خالد'), matching: find.byType(FTile)),
       );
       expect(tile.height, 80);
-      final avatar = tester.getRect(find.byType(OwnerInitialAvatar));
+      final avatar = tester.getRect(find.byType(OwnerInitialAvatar).first);
       expect(avatar.size, const Size.square(48));
       final rtl = locale == 'ar';
       expect(rtl ? tile.right - avatar.right : avatar.left - tile.left, 16);

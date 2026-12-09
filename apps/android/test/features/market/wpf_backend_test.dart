@@ -1,8 +1,7 @@
-// Real-backend check of the market, charts, attention and files reads against a REAL disposable
-// Lonora server (no API mocks). Writes are reversible and undone in the same test: a simulation
+// Real-backend check of the market, charts and files reads against a REAL disposable Lonora
+// server (no API mocks). Writes are reversible and undone in the same test: a simulation
 // connection (no credentials) and a chart are created then deleted; a text file is uploaded,
-// edited with its version, then deleted. Nothing places, changes or closes an order. Attention
-// items are only read (a seen mark cannot be undone).
+// edited with its version, then deleted. Nothing places, changes or closes an order.
 //
 // Runs only when LONORA_TEST_CREDS points at a JSON file {server_url, owner_email,
 // owner_password} of a disposable test server. Never point it at production.
@@ -19,7 +18,6 @@ import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
-import 'package:lonora/features/attention/attention_actions.dart';
 import 'package:lonora/features/charts/charts_data.dart';
 import 'package:lonora/features/files/files_data.dart';
 import 'package:lonora/features/market/market_data.dart';
@@ -328,23 +326,6 @@ void main() {
     skip: creds == null ? 'LONORA_TEST_CREDS not set' : false,
     timeout: const Timeout(Duration(minutes: 2)),
   );
-
-  test('attention view rows and items are read into the shell', () async {
-    final load = LoadAttentionAction();
-    await store.dispatchAndWait(load);
-    expect(load.error, isNull);
-    final rows = store.state.shell.attentionView;
-    for (final r in rows) {
-      expect(r['id'], isA<String>());
-      expect(r['kind'], isA<String>());
-      expect(r['thread_id'], isA<String>());
-      expect(r['seen'], isA<bool>());
-    }
-    expect(
-      store.state.shell.attentionUnseen,
-      rows.where((r) => r['seen'] != true).length,
-    );
-  }, skip: creds == null ? 'LONORA_TEST_CREDS not set' : false);
 
   test(
     'files: list, read, upload, edit with its version, delete',

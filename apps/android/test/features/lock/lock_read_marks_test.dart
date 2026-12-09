@@ -1,5 +1,5 @@
 // A conversation behind the closed lock is not on screen (AppLockGate turns its tickers off): it
-// marks nothing read, reads no agent state and is not the open conversation, whose notification
+// marks nothing read and is not the open conversation, whose notification
 // goes (PlatformServices, on openThreadId). Once the code opens Lonora it is read once, up to date.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/widgets.dart';
@@ -102,9 +102,6 @@ void main() {
       asInt(asJson(c.body)['seq'])!,
   ];
 
-  /// The agent's live state, read while the conversation is on screen.
-  int stateReads() => api.callsTo('GET', '/agents/$agentId/state').length;
-
   void arrives(int seq, String text) => store.dispatch(
     _Arrived(
       Message.fromJson(
@@ -194,7 +191,6 @@ void main() {
 
     // The shade, then 10 s in another app: covered meanwhile, but still the open conversation.
     final before = opened.length;
-    final shown = stateReads();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await settle(tester);
     expect(find.byType(LockCover), findsOneWidget);
@@ -205,19 +201,14 @@ void main() {
     expect(find.byType(LockCover), findsNothing);
     expect(find.byType(LockView), findsNothing);
     expect(opened.skip(before), everyElement(threadId));
-    // Each return to the open conversation reads the agent's state again.
-    expect(stateReads(), shown + 2);
 
     // Left for an hour: back on the keypad, off screen.
-    final away = stateReads();
     await leave(const Duration(hours: 1));
     expect(find.byType(LockView), findsOneWidget);
     expect(store.state.openThreadId, isNull);
     arrives(3, 'It broke out while you were away');
     await settle(tester);
     expect(reads(), [2]);
-    await tester.pump(const Duration(seconds: 30));
-    expect(stateReads(), away);
 
     for (final d in '2580'.split('')) {
       lock.press(d);
@@ -225,7 +216,6 @@ void main() {
     await settle(tester);
     expect(store.state.openThreadId, threadId);
     expect(reads(), [2, 3]);
-    expect(stateReads(), away + 1);
   });
 }
 

@@ -36,9 +36,9 @@ bigger than intended: take it knowingly or pass.
 Your judgment, weighed from:
 - conviction and setup quality: an aligned setup at a clean level earns more than a
   probe against the trend;
-- your results with this setup (market_performance_read for its label);
+- your results with this setup (account_history, include_performance);
 - the account: equity, current drawdown, free margin;
-- the owner: his mode, and his words in USER.md or your method, applied as given;
+- the owner: his words in your instructions or method, applied as given;
 - the hold: gap and event risk, the weekend, liquidity.
 Vary it on purpose and say why. Size that jumps after a loss to win it back is tilt, not
 judgment (trader-psychology).
@@ -50,7 +50,7 @@ and his full amount on a setup aligned with the leading frame; the scale is his.
 Risk adds up by currency leg and by theme: a euro long against the dollar, a gold long
 and a short on the dollar against the yen are largely one bet on a weaker dollar. Count
 such positions as one, with their combined R. Read yours, the team's and the owner's
-(account_read, the wake picture), and measure a link
+(account_read, list_accounts), and measure a link
 with market_relationship_record before treating two symbols as independent or as a
 hedge. A hedge lowers net exposure but keeps both costs and both gap risks.
 
@@ -90,7 +90,7 @@ hope, not a plan.
 2. market_instrument: volume minimum, maximum and step, contract size, tick size.
 3. The volume (market_position_size or your pending count) against the minimum.
 4. Events and the weekend inside the hold (news-and-macro, sessions-and-time).
-5. Your results by label (market_performance_read) and the open R across your book.
+5. Your results by label (account_history, include_performance) and the open R across your book.
 
 ## Weak when
 

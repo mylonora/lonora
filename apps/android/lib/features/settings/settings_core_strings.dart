@@ -24,7 +24,7 @@ const Map<String, List<String>> _settingsStrings = {
   'set_allow': ['السماح', 'Allow'],
   'set_openPhoneSettings': ['فتح إعدادات الهاتف', 'Open phone settings'],
   'set_delivery': [
-    'عندما يكون Lonora مفتوحًا تظهر الردود وما يحتاج انتباهك فورًا. وعندما يكون مغلقًا يتحقق الهاتف في الخلفية من حين لآخر بحسب ما يسمح به Android، لذا قد يتأخر التنبيه. الإشعارات الفورية غير متاحة في هذا التطبيق بعد: يرسلها خادمك إلى تطبيق Lonora المبني بـ Expo فقط.',
+    'عندما يكون Lonora مفتوحًا تظهر الردود وما ينتظرك فورًا. وعندما يكون مغلقًا يتحقق الهاتف في الخلفية من حين لآخر بحسب ما يسمح به Android، لذا قد يتأخر التنبيه. الإشعارات الفورية غير متاحة في هذا التطبيق بعد: يرسلها خادمك إلى تطبيق Lonora المبني بـ Expo فقط.',
     'While Lonora is open, replies and what needs you show up at once. When it is closed, the phone checks in the background from time to time, as Android allows, so an alert can arrive late. Instant push is not available in this app yet: your server sends push only to the Lonora app built with Expo.',
   ],
   'set_notifications': ['الإشعارات', 'Notifications'],
@@ -37,14 +37,6 @@ const Map<String, List<String>> _settingsStrings = {
   'set_previewSub': [
     'إظهار بداية الرسالة في الإشعار',
     'Show the start of the message in the notification',
-  ],
-  'set_opportunities': [
-    'أبلغني بالفرص المؤكدة',
-    'Notify me about confirmed opportunities',
-  ],
-  'set_opportunitiesSub': [
-    'تنبيه عندما يؤكد وكيل فرصة',
-    'An alert when an agent confirms an opportunity',
   ],
   'set_muteAtNight': ['كتم الإشعارات ليلًا', 'Mute notifications at night'],
   'set_fromTo': ['من {0} إلى {1}', 'From {0} to {1}'],
@@ -85,17 +77,6 @@ const Map<String, List<String>> _settingsStrings = {
     'لا توجد أجهزة مسجلة بمفتاح المرور.',
     'No devices are registered with a passkey.',
   ],
-  // Voice.
-  'set_voiceTitle': ['محادثة مباشرة', 'Realtime conversation'],
-  'set_voiceBody': [
-    'تُحفظ المهام الصوتية في المحادثة الحالية. يستطيع GPT-Live مواصلة الاستماع والتحدث أثناء تنفيذ الوكيل نفسه للمهام المفوضة.',
-    'Spoken tasks are saved in the current conversation. GPT-Live can keep listening and speaking while the same agent performs delegated work.',
-  ],
-  'set_voiceRouting': [
-    'يتصل GPT-Live مباشرة عبر WebRTC باستخدام مفتاح OpenAI المحفوظ على الخادم. اختر نموذج الصوت في التوجيه العام؛ وينفذ وكيل Lonora نفسه المهام المفوضة بأدواته.',
-    'GPT-Live connects directly over WebRTC using your server-stored OpenAI credential. Choose the voice model in global routing; delegated work uses the same Lonora agent and tools.',
-  ],
-  'set_voiceModel': ['النموذج', 'Model'],
   // Expo's `nativeCallHint` without «calls end when the app enters the background»: here a
   // call keeps running behind a foreground notification (lib/features/voice/voice_api.dart).
   'set_callHint': [

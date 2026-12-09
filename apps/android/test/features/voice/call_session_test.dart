@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/features/voice/call_session.dart';
-import 'package:lonora/features/voice/voice_transport.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 
@@ -114,6 +113,24 @@ void main() {
       expect(callTurn(_thread(messages: [approval])), CallTurn.approveOnScreen);
       expect(callTurn(_thread(messages: [secret])), CallTurn.enterCode);
     });
+
+    test('a settle ask, which has no run, is left to the screen', () {
+      final settle = Message.fromJson({
+        'id': 'm-settle',
+        'thread_id': 't1',
+        'role': 'system',
+        'blocks': [
+          {
+            'kind': 'ask',
+            'text': 'Did this order go through?',
+            'status': 'pending',
+            'settle_operation': {'operation_id': 'op-1'},
+          },
+        ],
+      });
+      expect(pendingAsk(_thread(messages: [settle]))?.message.id, 'm-settle');
+      expect(callTurn(_thread(messages: [settle])), CallTurn.approveOnScreen);
+    });
   });
 
   group('a turn', () {
@@ -159,7 +176,6 @@ void main() {
     LonoraEvent event(String kind, Map<String, Object?> payload) => LonoraEvent(
       cursor: 1,
       kind: kind,
-      protocol: 2,
       threadId: 't1',
       runId: 'r1',
       payload: payload,
@@ -237,7 +253,6 @@ void main() {
           LonoraEvent(
             cursor: 2,
             kind: 'thread.call.ended',
-            protocol: 2,
             threadId: 't1',
             payload: const {'call_id': 'c9', 'farewell': 'Talk soon.'},
           ),

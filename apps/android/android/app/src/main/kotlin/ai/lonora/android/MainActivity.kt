@@ -4,6 +4,8 @@ import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -87,6 +89,11 @@ class MainActivity : FlutterFragmentActivity() {
                     setProximityScreenOff(call.argument<Boolean>("on") ?: false)
                     result.success(null)
                 }
+                // A call's sound: loudspeaker or earpiece.
+                "speakerphone" -> {
+                    setSpeakerphone(call.argument<Boolean>("on") ?: true)
+                    result.success(null)
+                }
                 // The app lock's time away: counts deep sleep, and no clock setting moves it.
                 "elapsedRealtime" -> result.success(SystemClock.elapsedRealtime())
                 // The app lock's fingerprint key (LockKey.kt).
@@ -166,6 +173,22 @@ class MainActivity : FlutterFragmentActivity() {
         } catch (_: Exception) {
             null
         }
+
+    private fun setSpeakerphone(on: Boolean) {
+        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (on) {
+                audio.clearCommunicationDevice()
+            } else {
+                audio.availableCommunicationDevices
+                    .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+                    ?.let { audio.setCommunicationDevice(it) }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            audio.isSpeakerphoneOn = on
+        }
+    }
 
     private fun setProximityScreenOff(on: Boolean) {
         val held = proximityLock

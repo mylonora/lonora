@@ -9,7 +9,7 @@ import 'base.dart';
 
 /// Fetches the owner snapshot the shell needs, in parallel, each endpoint tolerated on its
 /// own (apps/mobile/lib/shell-data.tsx): agents, groups, inbox, chat lists, thread settings,
-/// recent runs, attention. Called after every realtime `ready`, on foreground, on pull-to-refresh.
+/// recent runs. Called after every realtime `ready`, on foreground, on pull-to-refresh.
 class RefreshShellAction extends AppAction {
   RefreshShellAction({this.silent = true});
   final bool silent;
@@ -35,8 +35,6 @@ class RefreshShellAction extends AppAction {
         _get('/chat-lists'),
         _get('/threads/settings'),
         _get('/runs'),
-        _get('/attention'),
-        _get('/attention/view'),
       ]);
       if (!signedIn) return null;
       final failures = results.whereType<ApiError>().toList();
@@ -79,18 +77,6 @@ class RefreshShellAction extends AppAction {
       if (runs is List) {
         shell = shell.copyWith(
           runs: asJsonList(runs).map(Run.fromJson).toList(),
-        );
-      }
-      final attention = ok(6);
-      if (attention is List) {
-        shell = shell.copyWith(attention: asJsonList(attention));
-      }
-      final view = ok(7);
-      if (view is List) {
-        final rows = asJsonList(view);
-        shell = shell.copyWith(
-          attentionView: rows,
-          attentionUnseen: rows.where((r) => r['seen'] != true).length,
         );
       }
       shell = shell.copyWith(

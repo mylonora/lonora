@@ -27,42 +27,7 @@
       "sha256": "657b57a05e77acce44755b9f34e5d4842b200e1a67f5854fc6cce4be2266c2ec"
     }
   },
-  "total": 874,
-  "attention": {
-    "approval_required": "attentionApproval",
-    "approval_resolved": "attentionRequestUpdated",
-    "broker_token_rejected": "attentionBrokerTokenRejected",
-    "broker_account_undeployed": "attentionBrokerUndeployed",
-    "broker_connection_lost": "attentionBrokerConnectionLost",
-    "broker_rate_limited": "attentionBrokerRateLimited",
-    "external_broker_activity": "attentionAccountChanged",
-    "setup_confirmed": "attentionSetupConfirmed",
-    "thesis_invalidated": "attentionThesisChanged",
-    "watch_condition_met": "attentionWatchChanged",
-    "collaboration_completed": "attentionCollaborationCompleted",
-    "task_review": "taskNeedsReview",
-    "task_degraded": "attentionTaskDegraded",
-    "super_bot_authorization": "attentionRequestUpdated",
-    "super_bot_changed": "attentionRequestUpdated",
-    "task_completed": "attentionTaskCompleted",
-    "internal_update": "attentionUpdated",
-    "maintenance_item_quarantined": "attentionItemQuarantined",
-    "run_quarantined": "attentionRunQuarantined",
-    "operation_unresolved": "attentionOperationUnresolved",
-    "operation_uncertain": "attentionOperationUncertain",
-    "gateway_degraded": "attentionGatewayDegraded",
-    "agent_notification": "attentionAgentAlert",
-    "secret_requested": "attentionSecretRequested",
-    "mandate_proposed": "attentionMandateProposed",
-    "gateway_stopped": "attentionGatewayStopped",
-    "model_access_failed": "attentionModelAccessFailed"
-  },
-  "attentionModel": {
-    "auth": "attentionModelKeyRejected",
-    "billing": "attentionModelCreditSpent",
-    "permission": "attentionModelNotAllowed",
-    "model_not_found": "attentionModelGone"
-  },
+  "total": 807,
   "core": {
     "packages/core/src/agent-permission-errors.ts": "2eb4af3d4d0c18e41cdabfa0b8fdd016f7fd2bc5f4780eb9da88aaf7f2c773ac",
     "packages/core/src/financial-boundary.ts": "353e4fbaae6f9c325948ec0546df06a860b4d1583e269d1c6b21f19dc19b1c8f",

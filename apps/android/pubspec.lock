@@ -209,14 +209,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.14"
-  dart_webrtc:
-    dependency: transitive
-    description:
-      name: dart_webrtc
-      sha256: bf1e7e199af4668f874b4e49fa3cecc5ef6cbc374966ea41668d1bab62c924a2
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.9.0"
   dbus:
     dependency: transitive
     description:
@@ -589,14 +581,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_webrtc:
-    dependency: "direct main"
-    description:
-      name: flutter_webrtc
-      sha256: b98ef03376401e54ff87fc78907b38e562b15ca8424aba589c263eddc3c1ecf9
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.6.3"
   forui:
     dependency: "direct main"
     description:
@@ -885,14 +869,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.2"
-  logger:
-    dependency: transitive
-    description:
-      name: logger
-      sha256: "2a0dc097e7b01d942475bdd552356db2d0f768b05540bd4b2b53f1840f2239a7"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.8.0"
   logging:
     dependency: transitive
     description:
@@ -1626,14 +1602,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.3"
-  webrtc_interface:
-    dependency: transitive
-    description:
-      name: webrtc_interface
-      sha256: f2ccdcb0a6f6cce9f202836dd5ddef3fc22b5e8506b25f92bb13c0a72bd16cc7
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.6.0"
   webview_flutter:
     dependency: "direct main"
     description:
@@ -1690,54 +1658,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.2"
-  workmanager:
-    dependency: "direct main"
-    description:
-      name: workmanager
-      sha256: "96b09a4a852ec487d29371f27031dab80ce2e260911e2dbe0f904951e22a3956"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.10.10"
-  workmanager_android:
-    dependency: transitive
-    description:
-      name: workmanager_android
-      sha256: ffe8aa061885370c9363f7ae2d2196d31855217c58e7b15899d915d36c768c4a
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.10.9"
-  workmanager_apple:
-    dependency: transitive
-    description:
-      name: workmanager_apple
-      sha256: "9e0ca0b857df986b37ca964ffa3b21990e1bc0f7935356a9706b47e5b71a7524"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.9.11"
-  workmanager_linux:
-    dependency: transitive
-    description:
-      name: workmanager_linux
-      sha256: "7d8520e1103b910a43d8bafe37ec2415f4c7c148afcb1eee0ec73ae67b4cdd22"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.1+1"
-  workmanager_platform_interface:
-    dependency: transitive
-    description:
-      name: workmanager_platform_interface
-      sha256: a1022dca1284d64ba8bbe046edc9089cc5158b3d0e2cf9f68c7cde2fbf89746c
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.10.5"
-  workmanager_web:
-    dependency: transitive
-    description:
-      name: workmanager_web
-      sha256: "2ac481ade599bdd957ee2891be09a0c34be87923a2c3ca4dfe36add6fc735ffd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.0"
   xdg_directories:
     dependency: transitive
     description:

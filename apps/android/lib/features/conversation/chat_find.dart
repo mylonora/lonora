@@ -125,14 +125,18 @@ class FindMarker {
   }
 }
 
-/// The messages that hold [query], oldest first, as timeline keys: a message's text and the
-/// text of its blocks.
+/// The messages that hold [query], oldest first, as message keys (`m:<id>`): a message's text
+/// and the text of its blocks, the messages of an agents' discussion included.
 List<String> findHits(List<TimelineItem> items, String query) {
   final q = foldForFind(query).trim();
   if (q.isEmpty) return const [];
   return [
     for (final item in items)
-      if (item is MessageItem && _matches(item.message, q)) item.key,
+      if (item is MessageItem && _matches(item.message, q))
+        item.key
+      else if (item is DiscussionItem)
+        for (final l in item.lines)
+          if (_matches(l.message, q)) 'm:${l.message.id}',
   ];
 }
 

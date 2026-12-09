@@ -1,11 +1,11 @@
 // Shell palette and colour resolution.
 //
 // Port of packages/core/src/avatar-geometry.ts:227-414 (AVATAR_COLOR_LIST, AVATAR_COLORS,
-// DEFAULT_AVATAR_COLOR, identityHash, seededRandom, resolveAvatarColor and helpers). The
+// DEFAULT_AVATAR_COLOR, identityHash, resolveAvatarColor and helpers). The
 // legacy shape paths of that file (js:16-225) are not used by the avatar and are not ported.
 import 'dart:ui' show Color;
 
-import 'motion.dart' show imul32;
+import 'bloub_engine.dart' show imul32, seededRandom;
 
 /// One palette entry (`AvatarColorDef`). Colours are hex strings, as stored on agents.
 class AvatarColor {
@@ -144,17 +144,6 @@ int identityHash(String value) {
     hash = imul32(hash ^ value.codeUnitAt(index), 16777619);
   }
   return hash;
-}
-
-/// mulberry32 generator (avatar-geometry.ts:361-369).
-double Function() seededRandom(int seed) {
-  var value = seed & 0xFFFFFFFF;
-  return () {
-    value = (value + 1831565813) & 0xFFFFFFFF;
-    var next = imul32(value ^ (value >> 15), 1 | value);
-    next = ((next + imul32(next ^ (next >> 7), 61 | next)) & 0xFFFFFFFF) ^ next;
-    return (next ^ (next >> 14)) / 4294967296;
-  };
 }
 
 /// The shell colour for an agent (avatar-geometry.ts:371-395): a palette id, name or hex;

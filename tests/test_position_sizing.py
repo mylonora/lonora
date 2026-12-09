@@ -11,9 +11,11 @@ from lonora_adapters.brokers import normalize
 from lonora_contracts.account import AccountState
 from lonora_contracts.domain import utcnow
 from lonora_contracts.market import Instrument, Quote
-from lonora_contracts.position_sizing import PositionSizingRequest
+from lonora_contracts.position_sizing import PositionCalc, PositionSizingRequest
 from lonora_core.user_error import LonoraError
+from lonora_trading.economics import TickValues, broker_required_margin, modeled_pnl, tick_values
 from lonora_trading.position_sizing import calculate_position_size, position_size
+from pydantic import ValidationError
 
 
 def state(symbol: str = "EURUSDm", currency: str = "USD"):
@@ -291,3 +293,61 @@ def test_unvalidated_point_size_is_rejected(value: Decimal):
     instrument.point_size = value
     with pytest.raises(LonoraError, match="position_sizing_values_invalid"):
         calculate_position_size(request, account, instrument, quote)
+
+
+def test_economics_vectors() -> None:
+    """Ported Codex economics (10 §6.4, T-P5): broker values first, contract math as fallback."""
+    _, _, instrument, quote = state()
+    values = tick_values(instrument, quote, "USD")
+    assert values == TickValues(Decimal("1"), Decimal("0.9"))
+    pnl = {
+        exit_price: modeled_pnl(
+            side="buy",
+            entry=Decimal("100.00"),
+            exit_price=Decimal(exit_price),
+            volume=Decimal("2"),
+            tick_size=Decimal("0.01"),
+            values=values,
+        )
+        for exit_price in ("99.995", "100.015", "100.00")
+    }
+    # Rounded against the position: a part tick lost is a whole tick, a part tick won is none.
+    assert pnl == {"99.995": Decimal("-2"), "100.015": Decimal("1.8"), "100.00": Decimal(0)}
+    linear = instrument.model_copy(
+        update={
+            "price_calculation_mode": "SYMBOL_CALC_MODE_CFD",
+            "contract_size": Decimal("100"),
+            "profit_currency": "USD",
+        }
+    )
+    bare = quote.model_copy(update={"loss_tick_value": None, "profit_tick_value": None})
+    assert tick_values(linear, bare, "USD") == TickValues(Decimal("1.00"), Decimal("1.00"))
+    assert tick_values(linear, bare, "EUR") == TickValues(None, None)
+    conversion = bare.model_copy(update={"bid": Decimal("2"), "ask": Decimal("4")})
+    assert tick_values(linear, bare, "EUR", conversion=conversion) == TickValues(
+        Decimal("4.00"), Decimal("2.00")
+    )
+    inverse = tick_values(linear, bare, "EUR", conversion=conversion, inverse=True)
+    assert inverse == TickValues(Decimal("0.5"), Decimal("0.25"))
+
+
+def test_margin_is_the_brokers_answer_or_none() -> None:
+    broker = Mock()
+    broker.required_margin = AsyncMock(return_value=Decimal("12.5"))
+    margin = broker_required_margin(broker, "XAUUSD", "buy", Decimal("0.1"), Decimal("2000"))
+    assert asyncio.run(margin) == Decimal("12.5")
+    broker.required_margin = AsyncMock(side_effect=LonoraError("broker_unavailable"))
+    margin = broker_required_margin(broker, "XAUUSD", "buy", Decimal("1"), Decimal("1"))
+    assert asyncio.run(margin) is None
+
+
+def test_each_calculation_asks_for_its_own_fields() -> None:
+    base = {"account_id": "a", "symbol": "XAUUSD"}
+    PositionCalc.model_validate(base | {"calculate": "tick_values"})
+    PositionCalc.model_validate(base | {"calculate": "margin", "side": "buy", "volume": "1"})
+    with pytest.raises(ValidationError, match="exit_price"):
+        PositionCalc.model_validate(
+            base | {"calculate": "pnl", "side": "buy", "entry": "1", "volume": "1"}
+        )
+    with pytest.raises(ValidationError, match="risk_budget"):
+        PositionCalc.model_validate(base | {"side": "buy", "currency": "USD", "stop_loss": "1"})

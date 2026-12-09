@@ -38,6 +38,7 @@ import '../../../l10n/l10n.dart';
 import '../../../state/actions/base.dart';
 import '../../../state/app_state.dart';
 import '../../agents/profile/agent_page.dart' show pageBottomPadding;
+import '../../conversation/companion_face.dart';
 import '../../settings/settings_common.dart' show showErrorToast, LoadFailure;
 import '../../voice/voice_note_button.dart';
 import '../tasks_data.dart';
@@ -193,8 +194,7 @@ class _TasksTabScreenState extends State<TasksTabScreen> {
       int rank(TaskView t) => switch (t.status) {
         'waiting' => 0,
         'running' || 'queued' => 1,
-        'paused' => 2,
-        _ => 3,
+        _ => 2,
       };
       final r = rank(a).compareTo(rank(b));
       if (r != 0) return r;
@@ -294,16 +294,11 @@ class _TasksTabScreenState extends State<TasksTabScreen> {
                       semanticLabel: context.t('tk_scheduled'),
                       onTap: () => context.push(Routes.tasks),
                     ),
-                    trailing: CircleIconButton(
-                      icon: Icon(_searching ? FIcons.x : FIcons.search),
-                      semanticLabel: context.t('tk_searchPh'),
-                      onTap: () => setState(() {
-                        _searching = !_searching;
-                        if (!_searching) {
-                          _search.clear();
-                          _query = '';
-                        }
-                      }),
+                    // The companion's place on Tasks (glass_companion.dart).
+                    trailing: const CompanionFace(
+                      anchor: 'tasks',
+                      size: 44,
+                      fallback: SizedBox.shrink(),
                     ),
                   ),
                   AnimatedSize(
@@ -322,14 +317,45 @@ class _TasksTabScreenState extends State<TasksTabScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 2, 20, 4),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TaskTabs(
-                        labels: [context.t('tku_today'), context.t('tku_all')],
-                        counts: [today.where((t) => !t.terminal).length, null],
-                        index: _tab,
-                        onSelect: _select,
-                      ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TaskTabs(
+                              labels: [
+                                context.t('tku_today'),
+                                context.t('tku_all'),
+                              ],
+                              counts: [
+                                today.where((t) => !t.terminal).length,
+                                null,
+                              ],
+                              index: _tab,
+                              onSelect: _select,
+                            ),
+                          ),
+                        ),
+                        // A plain icon beside the tabs, as in the design.
+                        LnTappable(
+                          semanticLabel: context.t('tk_searchPh'),
+                          onTap: () => setState(() {
+                            _searching = !_searching;
+                            if (!_searching) {
+                              _search.clear();
+                              _query = '';
+                            }
+                          }),
+                          child: SizedBox.square(
+                            dimension: LnSize.minTouch,
+                            child: Icon(
+                              _searching ? FIcons.x : FIcons.search,
+                              size: 22,
+                              color: c.fg,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Expanded(

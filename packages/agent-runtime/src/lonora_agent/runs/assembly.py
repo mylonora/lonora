@@ -69,6 +69,7 @@ from ..tools import secrets as secret_tools
 from ..tools.browser_tools import BROWSER_TOOLS, RunBrowser, browser_handlers
 from ..tools.builtin.trading import CONNECTOR as TRADING
 from ..tools.builtin.trading import HandlerContext, TradingDispatch, trading_tools
+from ..tools.builtin.trading.turn_data import unresolved_operations_note
 from ..tools.computer_tools import (
     ATTACH_FILE,
     FILE_TOOLS,
@@ -430,6 +431,9 @@ class RunAssembly:
             accounts = trading is not None and bool(
                 await BrokerSessionRepository().list(session, agent.owner_id)
             )
+            unresolved = (
+                await unresolved_operations_note(session, agent.owner_id) if accounts else None
+            )
         secret_values = (
             {}
             if self.secrets is None
@@ -502,6 +506,8 @@ class RunAssembly:
         )
         if run_computer is not None:
             handlers = computer_handlers(run_computer)
+            if trading is not None:
+                trading.save = run_computer.write
             attach = (ATTACH_FILE,) if self.artifact_root is not None else ()
             for tool in FILE_TOOLS + attach + (SCREEN_TOOLS if sees_images else ()):
                 tools[tool.name] = (tool, handlers[tool.name])
@@ -586,6 +592,7 @@ class RunAssembly:
                 user_time_zone=time_zone,
                 routine_note=routine.note if routine else None,
                 late_routine_note=routine.late_note if routine else None,
+                unresolved_operations_note=unresolved,
                 voice_call=on_call,
                 end_call_offered=on_call,
             )

@@ -172,6 +172,16 @@ async def checks() -> None:
     card = await dispatch.summarize(definition, args, "effect-5")
     assert card is not None and card.title.startswith("Allow trade: buy 0.1 FIXTURE"), card
     assert card.facts == {"reference_quote": {"bid": "100", "ask": "100.01"}}, card
+    # A new order's facts head the card; its lines are then only the agent's own words.
+    assert card.order is not None and card.lines == (), card
+    assert (card.order.symbol, card.order.side, card.order.order_type) == (
+        "FIXTURE",
+        "buy",
+        "market",
+    )
+    assert (card.order.volume, card.order.simulation) == (Decimal("0.1"), True), card
+    explained = await dispatch.summarize(definition, {**args, "reason": "Breakout"}, "effect-5")
+    assert explained is not None and explained.lines == ("Breakout",), explained
     route = ToolRoute(CONNECTOR, effect=ClaimedEffect("effect-5", "person", card.facts))
 
     async def no_update(_: Any) -> None:

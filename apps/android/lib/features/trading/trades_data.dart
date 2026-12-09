@@ -16,7 +16,6 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../app/services.dart';
-import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/storage/held_operations.dart';
@@ -84,13 +83,12 @@ class TradeAnswerUnknown implements Exception {
   const TradeAnswerUnknown();
 }
 
-/// The owner's close under protocol 2 goes to its own route (10 §3.8): the held operation id
-/// is the `client_nonce`, and the server derives the operation it journals from it.
-bool ownerCloseRoute(Json body) =>
-    eventsProtocol == 2 && body['action'] == 'close_position';
+/// The owner's close goes to its own route (10 §3.8): the held operation id is the
+/// `client_nonce`, and the server derives the operation it journals from it.
+bool ownerCloseRoute(Json body) => body['action'] == 'close_position';
 
-/// The one `POST /trading/execute`: the held body, as stored. A protocol 2 close sends the
-/// held identity to the owner close route instead.
+/// The one `POST /trading/execute`: the held body, as stored. A close sends the held identity
+/// to the owner close route instead.
 Future<Object?> _execute(Json body) {
   if (ownerCloseRoute(body)) {
     final account = Uri.encodeComponent(asStr(body['account_id']));

@@ -1,111 +1,49 @@
-// The Execution Receipt (mandate 10.3, 11.2; apps/mobile/components/execution-receipt.tsx), laid
-// out like the kit's ScheduleCard: a bordered icon tile, the kicker «إيصال التنفيذ · SYMBOL», the
-// action as the title, a hairline divider, the broker's own facts as label / value rows, the
-// broker-confirmed status line, and the agent's reason labelled as its words. It never reads as
-// verified before the account state was read back. A receipt has no buttons.
+// The Execution Receipt (apps/mobile/components/execution-receipt.tsx) as the `trade_receipt`
+// block of a system message carries it (11 §3.5.1), laid out like the kit's ScheduleCard: a
+// bordered icon tile, the kicker «إيصال التنفيذ · SYMBOL», the action as the title, a hairline
+// divider, the broker's own facts as label / value rows and the broker-confirmed line. The server
+// posts it only for an operation the broker confirmed and the block says nothing of a read-back,
+// so the card never claims the account was verified. A receipt has no buttons.
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 
 import '../../core/json.dart';
+import '../../core/models/blocks.dart';
 import '../../design/design.dart';
-import '../../l10n/core/values.dart' show jsString;
 import '../../l10n/l10n.dart';
-import '../../state/actions/base.dart';
-import '../../state/app_state.dart';
+import '../conversation/blocks/blocks_strings.dart';
 import 'card_parts.dart';
-import 'cards_actions.dart';
-import 'cards_strings.dart';
 
-class ExecutionReceiptCardView extends StatelessWidget {
-  const ExecutionReceiptCardView({
-    super.key,
-    required this.threadId,
-    required this.operationId,
-    this.width,
-  });
-
-  final String threadId;
-  final String operationId;
-  final double? width;
-
-  @override
-  Widget build(BuildContext context) {
-    final row = context.select(
-      (AppState s) => sideList(
-        s.thread(threadId),
-        SideKeys.receipts,
-      ).where((r) => asStr(r['operation_id']) == operationId).firstOrNull,
-    );
-    if (row == null) return const SizedBox.shrink();
-    return ExecutionReceiptCard(row: row, width: width);
-  }
-}
-
-/// A receipt names no account (packages/contracts `ExecutionReceipt`), so it carries no
-/// account badge: the agent's current account may not be the one the operation ran on.
 class ExecutionReceiptCard extends StatelessWidget {
-  const ExecutionReceiptCard({super.key, required this.row, this.width});
+  const ExecutionReceiptCard({super.key, required this.block, this.width});
 
-  /// The server's `ExecutionReceipt` JSON.
-  final Json row;
+  final TradeReceiptBlock block;
   final double? width;
 
   @override
   Widget build(BuildContext context) {
-    registerCardsStrings(context.l10n);
+    registerBlockStrings(context.l10n);
     final ln = context.ln;
     final c = ln.colors;
     final l10n = context.l10n;
-    final locale = l10n.lang;
-    final kind = asStr(row['kind']);
-    final facts = <(String, Object?)>[('receiptTicket', row['ticket'])];
-    if (kind == 'fill') {
-      facts.addAll([
-        ('receiptVolume', row['volume']),
-        ('fillPrice', row['price']),
-      ]);
-    } else if (kind == 'order') {
-      facts.addAll([
-        ('receiptVolume', row['volume']),
-        ('orderPrice', row['price']),
-        ('stopLoss', row['stop_loss']),
-        ('takeProfit', row['take_profit']),
-      ]);
-    } else if (kind == 'modify') {
-      facts.addAll([
-        ('newPrice', row['price']),
-        ('newStopLoss', row['stop_loss']),
-        ('newTakeProfit', row['take_profit']),
-      ]);
-    }
+    final raw = block.raw;
+    final account = [
+      asStr(raw['account_label']),
+      if (raw['simulation'] == true) l10n.t('blk_simulation'),
+    ].where((part) => part.isNotEmpty).join(dotSeparator);
     final rows = <FactRow>[
-      for (final (label, value) in facts)
-        if (value != null && value != '')
-          FactRow(l10n.t(label), jsString(value), ltr: true),
-      if (row['stop_loss_removed'] == true)
-        FactRow(l10n.t('stopLoss'), l10n.t('removedValue')),
-      if (row['take_profit_removed'] == true)
-        FactRow(l10n.t('takeProfit'), l10n.t('removedValue')),
+      if (account.isNotEmpty) FactRow(l10n.t('blk_account'), account),
+      for (final (key, label) in const [
+        ('volume', 'blk_volume'),
+        ('price', 'blk_price'),
+        ('stop_loss', 'blk_stopLoss'),
+        ('take_profit', 'blk_takeProfit'),
+        ('broker_ticket', 'blk_ticket'),
+      ])
+        if (raw[key] != null) FactRow(l10n.t(label), '${raw[key]}', ltr: true),
     ];
-    final verification = asString(row['verification']);
-    final status = switch (verification) {
-      'verified' => l10n.t('accountVerified'),
-      'unverified' => l10n.t('accountUnverified'),
-      'pending' => l10n.t('accountChecking'),
-      _ => null,
-    };
-    final tone = switch (verification) {
-      'unverified' => 'warn',
-      'pending' => 'wait',
-      _ => 'ok',
-    };
-    final action = orderLineAction({'action': row['action']}, locale).label;
-    final title = [
-      action,
-      if (row['partial'] == true) l10n.t('partiallyFilled'),
-      if (row['agent_id'] == null) ownerActionText(locale).byYou,
-    ].join(dotSeparator);
-    final symbol = asStr(row['symbol']);
+    final title = orderLineAction({'action': raw['action']}, l10n.lang).label;
+    final symbol = asStr(raw['symbol']);
     return SizedBox(
       width: width ?? ActionCard.widthFor(MediaQuery.sizeOf(context).width),
       child: Semantics(
@@ -142,9 +80,8 @@ class ExecutionReceiptCard extends StatelessWidget {
                       child: Text(
                         symbol.isEmpty
                             ? l10n.t('executionReceipt')
-                            // As the approval kicker (cc:C11): the dot never ends or
-                            // starts a wrapped line.
-                            : '${l10n.t('executionReceipt')}\u00a0·\u00a0${ltr(symbol)}',
+                            // The dot never ends or starts a wrapped line.
+                            : '${l10n.t('executionReceipt')} · ${ltr(symbol)}',
                         style: ln.text.footnoteStrong.copyWith(
                           color: c.fgMuted,
                         ),
@@ -164,34 +101,11 @@ class ExecutionReceiptCard extends StatelessWidget {
                 Semantics(
                   liveRegion: true,
                   child: EvidenceLine(
-                    tone: tone,
-                    icon: toneIcon(tone),
-                    child: Text(
-                      status == null
-                          ? l10n.t('confirmedByBroker')
-                          : '${l10n.t('confirmedByBroker')} · $status',
-                    ),
+                    tone: 'ok',
+                    icon: toneIcon('ok'),
+                    child: Text(l10n.t('confirmedByBroker')),
                   ),
                 ),
-                if (asString(row['reason']) case final reason?
-                    when reason.isNotEmpty) ...[
-                  const SizedBox(height: LnSpace.xs),
-                  EvidenceLine(
-                    tone: 'plain',
-                    icon: FIcons.messageCircle,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '${l10n.t('agentWords')}: ',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          TextSpan(text: isolate(reason)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

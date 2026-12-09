@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from lonora_adapters.brokers.base import BrokerManager
 from lonora_adapters.brokers.hosted_provisioning import hosted, hosted_for
 from lonora_adapters.storage.broker_secrets import BrokerSecrets
+from lonora_agent.notifications.system_asks import settle_ask
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.broker import BrokerConnection
 from lonora_contracts.domain import Contract, utcnow
@@ -220,6 +221,9 @@ async def attest(
             body,
             {"kind": "user", "user_id": owner.id, "via": "trading_screen"},
         )
+        if body.outcome != "unknown" and runtime(request).settings.engine == "v2":
+            # The same answer settles the ask in the conversation, in this transaction (11 §6.5).
+            await settle_ask(session, row, body.outcome)
         return {"operation_id": row.operation_id, "status": row.status}
 
 

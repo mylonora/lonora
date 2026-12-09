@@ -7,6 +7,7 @@ does: model text, a generated card and the owner's settlement never reach it. Th
 receipt row only says where it was posted; what it shows is read from the journal row.
 """
 
+from collections.abc import Awaitable, Callable
 from typing import Any, cast
 
 from lonora_contracts.trading import TradeRequest
@@ -22,13 +23,24 @@ NEW_ORDERS = frozenset({"buy", "sell"})
 PENDING_ORDERS = frozenset({"buy_limit", "sell_limit", "buy_stop", "sell_stop"})
 MODIFICATIONS = frozenset({"modify_position", "modify_order"})
 
+# Under the v2 engine the API and the Worker install the writer of a receipt's message in its
+# conversation (11 §3.5.1): the agent runtime that writes v2 messages sits above this package.
+# Without one (v1) the receipt stays a row and an event.
+ReceiptWriter = Callable[[AsyncSession, TradingJournalRow, ThreadRow], Awaitable[None]]
+_writers: list[ReceiptWriter | None] = [None]
+
+
+def install_receipt_writer(writer: ReceiptWriter | None) -> None:
+    _writers[0] = writer
+
 
 def _details(row: TradingJournalRow) -> dict[str, Any]:
     details = (row.result or {}).get("details", {})
     return cast(dict[str, Any], details) if isinstance(details, dict) else {}
 
 
-def _execution(row: TradingJournalRow) -> dict[str, Any]:
+def execution_record(row: TradingJournalRow) -> dict[str, Any]:
+    """What the server recorded of who sent it: run, agent, provider and origin."""
     execution = _details(row).get("execution")
     return cast(dict[str, Any], execution) if isinstance(execution, dict) else {}
 
@@ -92,14 +104,15 @@ def receipt_facts(row: TradingJournalRow) -> dict[str, Any]:
     return facts
 
 
-async def _posting_thread(session: AsyncSession, row: TradingJournalRow) -> ThreadRow | None:
+async def posting_thread(session: AsyncSession, row: TradingJournalRow) -> ThreadRow | None:
     """The conversation of the run that requested it; else the requesting agent's own
-    conversation; for the owner's own order, Lonora's conversation."""
+    conversation; for the owner's own order, Lonora's conversation. Where its receipt and
+    its Settle ask are posted."""
     if row.thread_id is not None:
         thread = await session.get(ThreadRow, row.thread_id)
         if thread is not None:
             return thread
-    execution = _execution(row)
+    execution = execution_record(row)
     run_id = execution.get("run_id")
     if isinstance(run_id, str) and run_id:
         run = await session.get(RunRow, run_id)
@@ -132,11 +145,11 @@ async def post_receipt(session: AsyncSession, row: TradingJournalRow) -> bool:
     """
     if row.status != "confirmed":
         return False
-    agent_id = _execution(row).get("agent_id")
+    agent_id = execution_record(row).get("agent_id")
     agent_id = agent_id if isinstance(agent_id, str) and agent_id else None
 
     async def insert_receipt(thread: ThreadRow | None) -> str | None:
-        return await session.scalar(
+        inserted = await session.scalar(
             insert(ExecutionReceiptRow)
             .values(
                 operation_id=row.operation_id,
@@ -148,10 +161,13 @@ async def post_receipt(session: AsyncSession, row: TradingJournalRow) -> bool:
             .on_conflict_do_nothing(index_elements=[ExecutionReceiptRow.operation_id])
             .returning(ExecutionReceiptRow.operation_id)
         )
+        if inserted is not None and thread is not None and _writers[0] is not None:
+            await _writers[0](session, row, thread)
+        return inserted
 
     try:
         async with session.begin_nested():
-            thread = await _posting_thread(session, row)
+            thread = await posting_thread(session, row)
             posted = await insert_receipt(thread)
     except Exception:
         # Where it is posted never stands between the broker's confirmation and the

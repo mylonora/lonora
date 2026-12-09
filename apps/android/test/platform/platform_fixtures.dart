@@ -62,25 +62,6 @@ Json inboxJson(
   'hidden_before_seq': 0,
 };
 
-Json attentionJson(
-  String id, {
-  String code = 'approval_required',
-  String importance = 'action_required',
-  String? agentId,
-  String? threadId,
-  DateTime? at,
-  Json parameters = const {},
-}) => {
-  'id': id,
-  'agent_id': agentId,
-  'thread_id': threadId,
-  'importance': importance,
-  'code': code,
-  'status': 'ready',
-  'parameters': parameters,
-  'created_at': iso(at ?? t0),
-};
-
 LonoraEvent messageCreated({
   required String thread,
   required String id,
@@ -108,11 +89,7 @@ LonoraEvent messageCreated({
 
 /// A shell with Sara (agent, thread t-sara), Omar (personal agent, thread t-omar) and the
 /// group «Desk» (Sara + Omar, thread t-desk).
-ShellState demoShell({
-  bool saraMuted = false,
-  bool deskArchived = false,
-  List<Json> attention = const [],
-}) {
+ShellState demoShell({bool saraMuted = false, bool deskArchived = false}) {
   final agents = [
     Agent.fromJson(agentJson('a-sara', 'Sara', color: 'blue')),
     Agent.fromJson(agentJson('a-omar', 'Omar', role: 'personal')),
@@ -134,7 +111,6 @@ ShellState demoShell({
         inboxJson('t-desk', groupId: 'g-desk', archived: deskArchived),
       ),
     ],
-    attention: attention,
     loaded: true,
   );
 }

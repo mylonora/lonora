@@ -1,5 +1,5 @@
-// Agent settings: identity and instructions saves, the model choice, the Mandate (only through
-// its card, by an explicit tap), market scope, delivery rules, pause and delete; goldens.
+// Agent settings: identity and instructions saves, the model choice, market scope, delivery
+// rules, pause and delete; goldens.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/agent_settings
 import 'package:flutter/material.dart';
@@ -8,7 +8,6 @@ import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/features/agents/agent_settings_screen.dart';
 import 'package:lonora/features/agents/settings/market_section.dart';
 import 'package:lonora/core/models/models.dart';
-import 'package:lonora/l10n/l10n.dart' show L10n, mandateLine;
 
 import '../agent_profile/wpe_harness.dart';
 
@@ -38,15 +37,7 @@ const modelSummary = {
   },
 };
 
-const mandateCard = {
-  'id': 'card-1',
-  'kind': 'trading_mode',
-  'status': 'pending',
-  'agent_id': 'a-gold',
-  'facts': {'trading_mode': 'ask'},
-};
-
-void scriptSettings({Object? mandate = mandateCard}) {
+void scriptSettings() {
   fakeApi
     ..on(
       'GET /agents/a-gold/state',
@@ -55,7 +46,6 @@ void scriptSettings({Object? mandate = mandateCard}) {
         'trading_readiness': {
           'has_trading_account': true,
           'unresolved_count': 0,
-          'trading_mode': 'ask',
         },
       },
     )
@@ -69,7 +59,6 @@ void scriptSettings({Object? mandate = mandateCard}) {
       'GET /agents/a-research/notifications',
       (_, _) => {'in_app': true, 'calls': true, 'daily_limit': null},
     )
-    ..on('GET /owner-actions/mandate', (_, _) => mandate)
     ..on(
       'GET /trading/connections',
       (_, _) => [
@@ -165,108 +154,6 @@ void main() {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
   }
-
-  /// Scrolls to the Mandate row and opens its sheet.
-  Future<void> openMandate(WidgetTester tester) async {
-    final row = find.text('Trading mode: Ask');
-    await reveal(tester, row);
-    await tapAndSettle(tester, row);
-  }
-
-  testWidgets('the Mandate row only opens its sheet; a tap inside applies', (
-    tester,
-  ) async {
-    scriptSettings();
-    fakeApi.on(
-      'POST /owner-actions/card-1/decision',
-      (body, _) => {
-        ...mandateCard,
-        'status': 'confirmed',
-        'result': {'trading_mode': 'full', 'withdrawn': 0},
-      },
-    );
-    final store = await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    // The page itself offers no mode button and reads no card.
-    expect(find.text('Full'), findsNothing);
-    expect(fakeApi.callsTo('GET', '/owner-actions/mandate'), isEmpty);
-    await openMandate(tester);
-    // Opening the sheet reads the live card but never decides it.
-    expect(find.textContaining('Gold desk'), findsWidgets);
-    expect(find.text('Now: Ask'), findsOneWidget);
-    expect(fakeApi.callsTo('GET', '/owner-actions/mandate'), hasLength(1));
-    expect(fakeApi.callsTo('POST', '/owner-actions/card-1/decision'), isEmpty);
-    await tapAndSettle(tester, find.text('Full'));
-    expect(
-      fakeApi.callsTo('POST', '/owner-actions/card-1/decision').single.body,
-      {'decision': 'confirm', 'trading_mode': 'full'},
-    );
-    expect(store.state.shell.agents['a-gold']!.tradingMode, 'full');
-    expect(find.text('Now: Ask'), findsNothing);
-    await settleToasts(tester);
-  });
-
-  testWidgets('closing the Mandate sheet changes nothing', (tester) async {
-    scriptSettings();
-    final store = await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    await openMandate(tester);
-    await tapAndSettle(tester, find.text('Close'));
-    expect(fakeApi.callsTo('POST', '/owner-actions/card-1/decision'), isEmpty);
-    expect(store.state.shell.agents['a-gold']!.tradingMode, 'ask');
-  });
-
-  testWidgets('without a Mandate card the owner can ask for one', (
-    tester,
-  ) async {
-    scriptSettings(mandate: null);
-    fakeApi.on('POST /owner-actions/mandate?agent_id=a-gold', (_, _) {
-      return mandateCard;
-    });
-    await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    await openMandate(tester);
-    expect(find.text('Full'), findsNothing);
-    await tapAndSettle(tester, find.text('Show Mandate card'));
-    expect(
-      fakeApi.callsTo('POST', '/owner-actions/mandate?agent_id=a-gold'),
-      hasLength(1),
-    );
-    // The card is shown; the mode itself changes only by the next, explicit tap.
-    expect(find.text('Full'), findsOneWidget);
-    expect(fakeApi.callsTo('POST', '/owner-actions/card-1/decision'), isEmpty);
-  });
-
-  testWidgets('a refused Mandate decision re-reads the live card', (
-    tester,
-  ) async {
-    scriptSettings();
-    fakeApi.on(
-      'POST /owner-actions/card-1/decision',
-      (_, _) =>
-          throw ApiError(status: 409, code: 'owner_action_already_decided'),
-    );
-    final store = await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    await openMandate(tester);
-    await tapAndSettle(tester, find.text('Full'));
-    expect(find.text('This card was already answered.'), findsOneWidget);
-    expect(fakeApi.callsTo('GET', '/owner-actions/mandate'), hasLength(2));
-    expect(store.state.shell.agents['a-gold']!.tradingMode, 'ask');
-    await settleToasts(tester);
-  });
 
   testWidgets('delivery rules save the typed limit', (tester) async {
     scriptSettings();
@@ -375,7 +262,7 @@ void main() {
   });
 
   testWidgets(
-    'the avatar studio resets, asks before dropping, saves two fields',
+    'the avatar studio resets, asks before dropping, saves the colour only',
     (tester) async {
       scriptSettings();
       fakeApi.on(
@@ -397,7 +284,6 @@ void main() {
       // The sheet's ✓ (the page's own Save buttons lie under it).
       await tapAndSettle(tester, find.bySemanticsLabel('Save').last);
       expect(fakeApi.callsTo('PATCH', '/agents/a-gold').single.body, {
-        'avatar': 'orb',
         'color': '#8B5CF6',
       });
       await settleToasts(tester);
@@ -551,29 +437,6 @@ void main() {
   }
 
   for (final v in [goldenVariants[0], goldenVariants[3]]) {
-    testWidgets('golden mandate sheet ${v.name}', (tester) async {
-      await withRealShadows(() async {
-        scriptSettings();
-        await pumpScreen(
-          tester,
-          const AgentSettingsScreen(agentId: 'a-gold'),
-          brightness: v.brightness,
-          locale: v.locale,
-        );
-        final row = find.text(
-          v.locale == 'ar' ? 'التفويض: يستأذن' : 'Trading mode: Ask',
-        );
-        await reveal(tester, row);
-        await tapAndSettle(tester, row);
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/mandate_sheet_${v.name}.png'),
-        );
-      });
-    });
-  }
-
-  for (final v in [goldenVariants[0], goldenVariants[3]]) {
     testWidgets('golden trading ${v.name}', (tester) async {
       await withRealShadows(() async {
         scriptSettings();
@@ -591,28 +454,6 @@ void main() {
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/settings_trading_${v.name}.png'),
-        );
-      });
-    });
-  }
-  // The added languages (plan Phase 4): Hebrew, Japanese and German, proving nothing overflows.
-  for (final lang in ['he', 'ja', 'de']) {
-    testWidgets('golden mandate sheet light_$lang', (tester) async {
-      await tester.runAsync(() => L10n.instance.useLanguage(lang));
-      await withRealShadows(() async {
-        scriptSettings();
-        await pumpScreen(
-          tester,
-          const AgentSettingsScreen(agentId: 'a-gold'),
-          brightness: Brightness.light,
-          locale: lang,
-        );
-        final row = find.text(mandateLine('ask', lang)!);
-        await reveal(tester, row);
-        await tapAndSettle(tester, row);
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/mandate_sheet_light_$lang.png'),
         );
       });
     });

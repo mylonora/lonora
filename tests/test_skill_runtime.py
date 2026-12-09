@@ -375,7 +375,7 @@ async def test_actual_context_builder_resolver_and_fenced_diagnostics(
     await skills.refresh_skill_context(context, load_tools(), messages)
     assert '<skill id="memory"' not in messages[0].content
     assert '<skill id="market-analysis"' not in messages[0].content
-    assert "market-analysis — Analyze a broker market" in messages[0].content
+    assert "market-analysis — Use when analyzing a market" in messages[0].content
     assert messages[-1].content == before
     assert "immutable server boundaries" in messages[0].content
     assert run.model_metadata["skill_selection"]["skill_versions"] == {}

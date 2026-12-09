@@ -2,7 +2,7 @@
 with the same functions as an agent's ticket tools. Model-free, so it works during a hold;
 assigning a ticket to an agent wakes it, and that run follows the hold like any other."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from lonora_agent.autonomy.tickets import (
@@ -15,6 +15,9 @@ from lonora_agent.autonomy.tickets import (
     create_ticket,
     get_ticket,
     list_tickets,
+    newest_outputs,
+    pin_outputs,
+    ticket_story,
     ticket_view,
     update_ticket,
 )
@@ -49,6 +52,11 @@ class TicketChange(BaseModel):
     agent_id: str | None = Field(default=None, max_length=36)
 
 
+class Pins(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    outputs: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(max_length=100)
+
+
 class NewComment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     body: str = Field(min_length=1, max_length=COMMENT_MAX)
@@ -80,14 +88,18 @@ async def board(
     cursor: str | None = None,
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
+    person = await _person(request, owner)
     rows, next_cursor = await list_tickets(
-        await _person(request, owner),
-        status=status,
-        archived=archived,
-        owner_agent_id=agent_id,
-        cursor=cursor,
+        person, status=status, archived=archived, owner_agent_id=agent_id, cursor=cursor
     )
-    return {"tickets": [ticket_view(row) for row in rows], "cursor": next_cursor}
+    newest = await newest_outputs(person, rows)
+    return {
+        "tickets": [
+            {**ticket_view(row), "outputs": [newest[row.id]] if row.id in newest else []}
+            for row in rows
+        ],
+        "cursor": next_cursor,
+    }
 
 
 @router.post("/board/tickets", status_code=201)
@@ -111,11 +123,13 @@ async def add(
 async def read(
     request: Request, ref: str, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, Any]:
+    person = await _person(request, owner)
     try:
-        row, comments = await get_ticket(await _person(request, owner), ref)
+        row, comments = await get_ticket(person, ref)
     except TicketError as error:
         raise _refused(error) from None
-    return {**ticket_view(row), "comments": comments}
+    outputs, timeline = await ticket_story(person, row, comments)
+    return {**ticket_view(row), "comments": comments, "outputs": outputs, "timeline": timeline}
 
 
 @router.patch("/board/tickets/{ref}")
@@ -127,6 +141,17 @@ async def change(
         changes["owner_agent_id"] = changes.pop("agent_id")
     try:
         row = await update_ticket(await _person(request, owner), ref, changes)
+    except TicketError as error:
+        raise _refused(error) from None
+    return ticket_view(row)
+
+
+@router.put("/board/tickets/{ref}/pins")
+async def pins(
+    request: Request, ref: str, body: Pins, owner: OwnerIdentity = Depends(require_owner)
+) -> dict[str, Any]:
+    try:
+        row = await pin_outputs(await _person(request, owner), ref, body.outputs)
     except TicketError as error:
         raise _refused(error) from None
     return ticket_view(row)

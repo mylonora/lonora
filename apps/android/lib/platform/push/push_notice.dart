@@ -1,8 +1,6 @@
 // One FCM data message as this phone shows it (11 §8.4 `fcm_message`, §11.7). Pure: the data
 // carries only strings, the title and body come already worded from the server, and a tap opens
 // the conversation (or the Billing screen for `billing`), never an action.
-import '../background/poll_logic.dart'
-    show NoteLine, PlannedKind, PlannedNotification;
 import '../notifications/notification_payload.dart';
 
 class PushNotice {

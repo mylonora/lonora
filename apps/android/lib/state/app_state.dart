@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/json.dart';
 import '../core/models/models.dart';
 import '../core/realtime/lonora_event.dart';
-import 'reply_stream.dart';
 export 'live_rows.dart';
 import 'live_rows.dart';
 
@@ -73,9 +72,6 @@ class ShellState {
     this.chatLists = const [],
     this.keepArchived = false,
     this.runs = const [],
-    this.attention = const [],
-    this.attentionView = const [],
-    this.attentionUnseen = 0,
     this.loaded = false,
     this.loading = false,
     this.offline = false,
@@ -93,9 +89,6 @@ class ShellState {
 
   /// Latest 100 runs owner-wide (`GET /runs`), for activity and the tasks view.
   final List<Run> runs;
-  final List<Json> attention;
-  final List<Json> attentionView;
-  final int attentionUnseen;
   final bool loaded;
   final bool loading;
   final bool offline;
@@ -132,9 +125,6 @@ class ShellState {
     List<ChatList>? chatLists,
     bool? keepArchived,
     List<Run>? runs,
-    List<Json>? attention,
-    List<Json>? attentionView,
-    int? attentionUnseen,
     bool? loaded,
     bool? loading,
     bool? offline,
@@ -149,9 +139,6 @@ class ShellState {
     chatLists: chatLists ?? this.chatLists,
     keepArchived: keepArchived ?? this.keepArchived,
     runs: runs ?? this.runs,
-    attention: attention ?? this.attention,
-    attentionView: attentionView ?? this.attentionView,
-    attentionUnseen: attentionUnseen ?? this.attentionUnseen,
     loaded: loaded ?? this.loaded,
     loading: loading ?? this.loading,
     offline: offline ?? this.offline,
@@ -239,7 +226,7 @@ class OutgoingMessage {
 }
 
 /// One conversation as the client knows it: canonical server messages (ascending seq), the
-/// thread's runs, live reply previews, tool activity, and side reads used by cards.
+/// thread's runs, live reply previews, and side reads used by cards.
 @immutable
 class ThreadState {
   const ThreadState({
@@ -247,9 +234,7 @@ class ThreadState {
     this.thread,
     this.messages = const [],
     this.runs = const {},
-    this.streams = const {},
     this.liveRows = const {},
-    this.toolActivity = const {},
     this.hasOlder = false,
     this.loadingOlder = false,
     this.loaded = false,
@@ -264,13 +249,9 @@ class ThreadState {
   final Thread? thread;
   final List<Message> messages;
   final Map<String, Run> runs;
-  final Map<String, LiveReplyStream> streams;
 
-  /// Protocol 2: the live row of each working run, by run id.
+  /// The live row of each working run, by run id.
   final Map<String, LiveRow> liveRows;
-
-  /// Latest tool event per run: `{name, call_id, effect, state}`.
-  final Map<String, Json> toolActivity;
   final bool hasOlder;
   final bool loadingOlder;
   final bool loaded;
@@ -279,8 +260,8 @@ class ThreadState {
   /// When opened `around` a seq (search/push landing), the seq to centre and flash.
   final int? focusSeq;
 
-  /// Side reads keyed by name (`owner_actions`, `approvals`, `receipts`, `peer_messages`,
-  /// `artifacts`, `collaboration`): raw server lists owned by the conversation feature.
+  /// Side reads keyed by name (`artifacts`, `collaboration`): raw server lists owned by the
+  /// conversation feature.
   final Map<String, Object?> side;
   final String? error;
 
@@ -293,9 +274,7 @@ class ThreadState {
     Object? thread = _k,
     List<Message>? messages,
     Map<String, Run>? runs,
-    Map<String, LiveReplyStream>? streams,
     Map<String, LiveRow>? liveRows,
-    Map<String, Json>? toolActivity,
     bool? hasOlder,
     bool? loadingOlder,
     bool? loaded,
@@ -308,9 +287,7 @@ class ThreadState {
     thread: identical(thread, _k) ? this.thread : thread as Thread?,
     messages: messages ?? this.messages,
     runs: runs ?? this.runs,
-    streams: streams ?? this.streams,
     liveRows: liveRows ?? this.liveRows,
-    toolActivity: toolActivity ?? this.toolActivity,
     hasOlder: hasOlder ?? this.hasOlder,
     loadingOlder: loadingOlder ?? this.loadingOlder,
     loaded: loaded ?? this.loaded,
@@ -397,38 +374,24 @@ class ChatPrefs {
   const ChatPrefs({
     this.steps = true,
     this.stepsOpen = false,
-    this.detailedStatus = false,
     this.assist = true,
   });
 
   final bool steps;
   final bool stepsOpen;
-  final bool detailedStatus;
   final bool assist;
 
-  ChatPrefs copyWith({
-    bool? steps,
-    bool? stepsOpen,
-    bool? detailedStatus,
-    bool? assist,
-  }) => ChatPrefs(
+  ChatPrefs copyWith({bool? steps, bool? stepsOpen, bool? assist}) => ChatPrefs(
     steps: steps ?? this.steps,
     stepsOpen: stepsOpen ?? this.stepsOpen,
-    detailedStatus: detailedStatus ?? this.detailedStatus,
     assist: assist ?? this.assist,
   );
 
-  Json toJson() => {
-    'steps': steps,
-    'steps_open': stepsOpen,
-    'detailed_status': detailedStatus,
-    'assist': assist,
-  };
+  Json toJson() => {'steps': steps, 'steps_open': stepsOpen, 'assist': assist};
 
   static ChatPrefs fromJson(Json j) => ChatPrefs(
     steps: asBool(j['steps'], true),
     stepsOpen: asBool(j['steps_open']),
-    detailedStatus: asBool(j['detailed_status']),
     assist: asBool(j['assist'], true),
   );
 }

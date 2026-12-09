@@ -59,20 +59,17 @@ class _CreateAgentFormState extends State<CreateAgentForm> {
   static const _draftId = 'new-agent';
 
   final _name = TextEditingController();
-  String _face = avatarFaces.first.id;
   String _color = defaultAvatarColor;
 
   /// The studio's own draft while it is open (null: the form shows).
-  ({String face, String color})? _studio;
+  /// The studio's draft colour while it shows.
+  String? _studio;
   bool _busy = false;
   String? _error;
 
   bool get _valid => _name.text.trim().isNotEmpty;
 
-  bool get _dirty =>
-      _name.text.isNotEmpty ||
-      _face != avatarFaces.first.id ||
-      _color != defaultAvatarColor;
+  bool get _dirty => _name.text.isNotEmpty || _color != defaultAvatarColor;
 
   @override
   void initState() {
@@ -96,17 +93,14 @@ class _CreateAgentFormState extends State<CreateAgentForm> {
 
   void _openStudio() {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _studio = (face: _face, color: _color));
+    setState(() => _studio = _color);
     _syncDirty();
   }
 
   void _closeStudio({bool keep = false}) {
     final studio = _studio;
     setState(() {
-      if (keep && studio != null) {
-        _face = studio.face;
-        _color = studio.color;
-      }
+      if (keep && studio != null) _color = studio;
       _studio = null;
     });
     _syncDirty();
@@ -127,7 +121,8 @@ class _CreateAgentFormState extends State<CreateAgentForm> {
     try {
       final agent = await createAgent(
         name: _name.text,
-        face: _face,
+        // Every agent is the same glass ball: the default face is stored as is.
+        face: avatarFaces.first.id,
         color: _color,
       );
       if (!mounted) return;
@@ -162,19 +157,10 @@ class _CreateAgentFormState extends State<CreateAgentForm> {
         : AvatarStudio(
             key: const ValueKey('studio'),
             agentId: _draftId,
-            face: studio.face,
-            color: studio.color,
+            color: studio,
             leading: AvatarStudioLeading.back,
-            onFaceChanged: (face) =>
-                setState(() => _studio = (face: face, color: studio.color)),
-            onColorChanged: (color) =>
-                setState(() => _studio = (face: studio.face, color: color)),
-            onReset: () => setState(
-              () => _studio = (
-                face: avatarFaces.first.id,
-                color: defaultAvatarColor,
-              ),
-            ),
+            onColorChanged: (color) => setState(() => _studio = color),
+            onReset: () => setState(() => _studio = defaultAvatarColor),
             onConfirm: () => _closeStudio(keep: true),
             onLeave: _closeStudio,
           );
@@ -209,7 +195,6 @@ class _CreateAgentFormState extends State<CreateAgentForm> {
           ExcludeSemantics(
             child: LonoraAvatar(
               agentId: _draftId,
-              face: _face,
               color: _color,
               size: CreateAgentLayout.avatar,
               animate: animate,

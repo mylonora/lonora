@@ -3,7 +3,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/avatar/avatar.dart';
+import 'package:lonora/avatar/src/avatar_motion.dart';
 import 'package:lonora/avatar/src/avatar_painter.dart';
+import 'package:lonora/avatar/src/bloub_engine.dart';
 
 const _frame60 = Duration(microseconds: 16667);
 
@@ -17,13 +19,13 @@ Future<void> _app(WidgetTester tester, Widget child, {Locale? locale}) =>
       ),
     );
 
-/// The scene of the [index]-th avatar on screen; every repaint request notifies it.
-AvatarScene _scene(WidgetTester tester, [int index = 0]) {
+/// The motion of the [index]-th avatar on screen; every repaint request notifies it.
+AvatarMotion _scene(WidgetTester tester, [int index = 0]) {
   final paint = tester
       .widgetList<CustomPaint>(find.byType(CustomPaint))
       .where((p) => p.painter is AvatarPainter)
       .elementAt(index);
-  return (paint.painter! as AvatarPainter).scene;
+  return (paint.painter! as AvatarPainter).motion;
 }
 
 /// Counts repaints of the first avatar over [frames] 60 Hz frames.
@@ -176,22 +178,20 @@ void main() {
     expect(avatarTaps, 1);
   });
 
-  testWidgets('a tap pokes the visor and spins the resting signals', (
-    tester,
-  ) async {
+  testWidgets('a tap plays the next reaction, then it rests', (tester) async {
     await _app(
       tester,
       const Center(child: LonoraAvatar(agentId: 'agent-1', size: 96)),
     );
     await tester.pump(_frame60);
-    final scene = _scene(tester);
+    final motion = _scene(tester);
+    expect(motion.engine.state, BloubState.idle);
     await tester.tap(find.byType(LonoraAvatar));
-    expect(scene.poke, 0.8);
-    for (var i = 0; i < 40; i++) {
+    expect(motion.engine.state, BloubState.wink);
+    for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 33));
     }
-    expect(scene.yaw.abs(), greaterThan(0.5));
-    expect(scene.poke, lessThan(0.01));
+    expect(motion.engine.state, BloubState.idle);
   });
 
   testWidgets('state and face changes rebuild without errors', (tester) async {
@@ -205,31 +205,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('studio grid reports face and colour picks, in Arabic', (
-    tester,
-  ) async {
-    String? face, color;
+  testWidgets('studio grid reports colour picks, in Arabic', (tester) async {
+    String? color;
     await _app(
       tester,
       SingleChildScrollView(
         child: AvatarStudioGrid(
           agentId: 'agent-1',
-          face: 'orb',
           color: '#8B5CF6',
-          onFaceChanged: (v) => face = v,
           onColorChanged: (v) => color = v,
           previewSize: 0,
         ),
       ),
       locale: const Locale('ar'),
     );
-    expect(find.text('الوجه'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('غمزة'));
-    expect(face, 'face-wink');
+    expect(find.text('اللون'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('اللون #EF4444'));
     expect(color, '#EF4444');
     expect(
-      tester.getSemantics(find.bySemanticsLabel('الإشارات')),
+      tester.getSemantics(find.bySemanticsLabel('اللون #8B5CF6')),
       isSemantics(
         isChecked: true,
         isButton: true,

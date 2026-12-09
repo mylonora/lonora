@@ -1,6 +1,6 @@
 // Dart side of MainActivity's `ai.lonora.android/platform` channel for this package: the
 // phone's IANA time zone and another zone's offset (quiet hours), the installer (update
-// channel), the call's proximity screen-off, and the app lock's boot clock and fingerprint key.
+// channel), the call's proximity screen-off and speaker route, and the app lock's boot clock and fingerprint key.
 // All answer null / do nothing where the channel is missing (tests, background isolates: the
 // channel is registered only on the activity's engine).
 import 'package:flutter/services.dart';
@@ -20,6 +20,10 @@ abstract final class PlatformBridge {
   /// earpiece); off releases it once nothing is near.
   static Future<void> proximityScreenOff(bool on) =>
       _call<void>('proximityScreenOff', {'on': on});
+
+  /// A call's sound plays on the loudspeaker ([on]) or the earpiece.
+  static Future<void> speakerphone(bool on) =>
+      _call<void>('speakerphone', {'on': on});
 
   /// The package that installed this app (`com.android.vending` for Google Play), or null
   /// for a sideloaded/adb install.

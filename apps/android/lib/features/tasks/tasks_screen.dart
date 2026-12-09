@@ -180,8 +180,6 @@ class _TasksScreenState extends State<TasksScreen> {
       WrapTile(
         icon: t.status == 'completed'
             ? FIcons.circleCheck
-            : t.status == 'paused'
-            ? FIcons.pause
             : t.status == 'cancelled'
             ? FIcons.circleX
             : LnIcons.listTodo,

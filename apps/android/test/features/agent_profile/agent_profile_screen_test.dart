@@ -29,16 +29,14 @@ const goldState = {
   'pending_approval_count': 0,
   'trading_readiness': {
     'state': 'ask_me',
-    'trading_mode': 'ask',
     'has_trading_account': true,
     'unresolved_count': 0,
   },
 };
 
-void scriptGold({bool voice = true}) {
+void scriptGold() {
   fakeApi
     ..on('GET /agents/a-gold/state', (_, _) => goldState)
-    ..on('GET /voice/status', (_, _) => {'transport_configured': voice})
     ..on(
       'GET /routines',
       (_, _) => [
@@ -133,7 +131,6 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Trading mode: Ask'), findsOneWidget);
   });
 
   testWidgets('ma:C7 the «view all» list icon mirrors in Arabic', (
@@ -164,19 +161,6 @@ void main() {
     );
     await tapAndSettle(tester, find.text('Message'));
     expect(shownRoute(tester), '/chats/thread/t-gold');
-  });
-
-  testWidgets('Call explains when voice is not set up', (tester) async {
-    scriptGold(voice: false);
-    await pumpScreen(
-      tester,
-      const AgentProfileScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    await tapAndSettle(tester, find.text('Call'));
-    expect(find.text('Calls are not set up'), findsOneWidget);
-    await tapAndSettle(tester, find.text('Open voice settings'));
-    expect(shownRoute(tester), '/settings/voice');
   });
 
   testWidgets('stopping the agent patches paused', (tester) async {
@@ -244,7 +228,6 @@ void main() {
   testWidgets('the personal agent offers neither stop nor delete', (
     tester,
   ) async {
-    fakeApi.on('GET /voice/status', (_, _) => {'transport_configured': true});
     await pumpScreen(
       tester,
       const AgentProfileScreen(agentId: 'a-lonora'),
@@ -338,7 +321,6 @@ void main() {
     tester,
   ) async {
     fakeApi
-      ..on('GET /voice/status', (_, _) => {'transport_configured': true})
       ..on(
         'GET /agents/a-lonora/state',
         (_, _) => {
@@ -346,7 +328,6 @@ void main() {
           'trading_readiness': {
             'has_trading_account': true,
             'unresolved_count': 0,
-            'trading_mode': 'ask',
           },
         },
       )
@@ -598,9 +579,7 @@ void main() {
   for (final v in goldenVariants.take(2)) {
     testWidgets('golden neutral hub ${v.name}', (tester) async {
       await withRealShadows(() async {
-        fakeApi
-          ..on('GET /voice/status', (_, _) => {'transport_configured': false})
-          ..on('GET /routines', (_, _) => []);
+        fakeApi.on('GET /routines', (_, _) => []);
         await pumpScreen(
           tester,
           const AgentProfileScreen(agentId: 'a-research'),

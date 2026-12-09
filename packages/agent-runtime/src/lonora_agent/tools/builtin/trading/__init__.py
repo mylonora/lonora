@@ -5,7 +5,7 @@ flags and the model-facing descriptions (10 §2).
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -27,11 +27,13 @@ from lonora_tools import (
     relationships,
     trade,
 )
+from lonora_tools.market import candles_file
 from pydantic import BaseModel, ValidationError
 
 from ....engine.tools import AgentToolResult, ToolArgs, ToolUpdate
 from ....runtime.port import CardSummary, Reconciled, ToolRoute
 from . import orders
+from .turn_data import unresolved_operations_note
 
 CONNECTOR = "trading"
 
@@ -42,7 +44,8 @@ CATALOG: dict[str, tuple[str, bool, bool]] = {
     "account_activity": ("trading_data", False, False),
     "account_history": ("trading_data", False, False),
     "broker_connect": ("trading_accounts", True, False),
-    "broker_manage": ("trading_accounts", True, False),
+    # deploy starts a MetaApi account and may enable code on the user's terminal (10#6).
+    "broker_manage": ("trading_accounts", True, True),
     "market_symbols": ("trading_data", False, False),
     "market_instrument": ("trading_data", False, False),
     "market_instruments": ("trading_data", False, False),
@@ -79,11 +82,23 @@ DESCRIPTIONS: dict[str, str] = {
         "Read real balance, equity, margin, positions and orders of one account (account_id "
         "from list_accounts). limits are the user's own limits on orders for this account "
         "and today's loss counted against them, null when the user set none; only the user "
-        "can change them."
+        "can change them. unresolved_operations are orders whose outcome is unknown and is "
+        "being reconciled with the broker: never send them again."
     ),
     "account_activity": (
         "Inspect bounded durable broker changes on any connected account, including manual "
         "positions and orders and which agent opened or manages each ticket."
+    ),
+    "account_history": (
+        "Read bounded broker deal history of one account over an explicit time-zone-aware range "
+        "of at most 90 days. include_performance adds results from broker-confirmed closes on "
+        "this account, per group_by (default the label of the opening order) and account "
+        "currency: the count; wins, losses and flat by the sign of the net P&L of the priced "
+        "trades; the net realized P&L; and r in units of each trade's initial risk (n trades "
+        "with an R, mean (the expectancy), sum, mean_win, mean_loss; unknown counts the others "
+        "by reason). unpriced counts closes whose P&L the broker deals do not give; a null net "
+        "means none is known. since sets the window of those results; scope team combines every "
+        "agent's closes. Measured facts to weigh, not rules."
     ),
     "broker_connect": (
         "Connect a MetaTrader account through MetaApi. Get from the user in chat the account number "
@@ -107,6 +122,11 @@ DESCRIPTIONS: dict[str, str] = {
         "List the account's exact symbol names without loading specifications for every "
         "instrument. Market reads resolve a name or code themselves; use this to browse the "
         "catalogue."
+    ),
+    "market_candles": (
+        "Read historical broker candles of one symbol and timeframe on an account. With save_to "
+        "the bars are written as CSV (time, close_time, open, high, low, close, volume, closed) "
+        "to that path on your computer and only the path and a summary are returned."
     ),
     "market_relationship_record": (
         "Measure and persist cross-market evidence from time-aligned closed broker bars. "
@@ -189,6 +209,12 @@ Handler = Any  # an async (context, arguments) -> dict domain handler
 # The domain handlers read the v1 tool context's fields (db, owner_id, brokers, trading,
 # lease, call_id); the run binds a factory that gives one for a call id.
 HandlerContext = Callable[[str], Any]
+# Writes bytes to a path on the agent's computer (09 write_file).
+SaveFile = Callable[[str, bytes], Awaitable[dict[str, Any]]]
+NO_COMPUTER = {
+    "error": "computer_unavailable",
+    "message": "This run has no computer to save the file on. Nothing was saved.",
+}
 
 
 @dataclass(frozen=True)
@@ -278,6 +304,8 @@ class TradingDispatch:
     """
 
     context: HandlerContext
+    # The run's computer, for market_candles(save_to=...); set once the computer is known.
+    save: SaveFile | None = None
 
     def __post_init__(self) -> None:
         self._tools = _domain_tools()
@@ -302,12 +330,28 @@ class TradingDispatch:
             return _result({"error": "tool_arguments_invalid"}, is_error=True)
         try:
             if change is not None and route.effect is not None:
-                return _result(await change(context, arguments, route.effect))
-            return _result(await tool.handler(context, arguments))
+                result = _result(await change(context, arguments, route.effect))
+            elif name == "market_candles" and arguments.get("save_to"):
+                result = await self._save_candles(context, arguments)
+            else:
+                result = _result(await tool.handler(context, arguments))
         except ToolRefusal as refusal:
-            return _result({"error": refusal.code, **refusal.details}, is_error=True)
+            result = _result({"error": refusal.code, **refusal.details}, is_error=True)
         except LonoraError as error:
-            return _result({"error": error.code}, is_error=True)
+            result = _result({"error": error.code}, is_error=True)
+        async with context.db.sessions() as session:
+            note = await unresolved_operations_note(session, context.owner_id)
+        if note is not None:
+            result.content.append(TextContent(text=note))
+        return result
+
+    async def _save_candles(self, context: Any, arguments: dict[str, Any]) -> AgentToolResult:
+        if self.save is None:
+            return _result(NO_COMPUTER, is_error=True)
+        body = await self._tools["market_candles"].handler(context, arguments)
+        data, summary = candles_file(body)
+        written = await self.save(arguments["save_to"], data)
+        return _result({**summary, **written})
 
     async def summarize(
         self, definition: ConnectorTool, args: ToolArgs, effect_key: str

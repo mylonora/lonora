@@ -1,4 +1,4 @@
-// Shared harness of the market, charts, attention and files tests (work package F): real fonts
+// Shared harness of the market, charts and files tests (work package F): real fonts
 // and catalogs, a fake API that records every call (bytes and downloads included), a signed-in
 // store with fixture agents, and a router whose other destinations are placeholders printing
 // their location. Animations are off.
@@ -14,6 +14,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lonora/app/home_shell.dart' show AppTabBar;
 import 'package:lonora/app/app_strings.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
@@ -24,7 +25,6 @@ import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
 import 'package:lonora/design/design.dart';
-import 'package:lonora/features/me/me_screen.dart' show OwnerInitialAvatar;
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart';
@@ -237,7 +237,6 @@ final fixtureAgents = <Json>[
     'avatar': 'orb',
     'color': '#8B5CF6',
     'role': 'personal',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-gold',
@@ -248,7 +247,6 @@ final fixtureAgents = <Json>[
     'scope_mode': 'fixed_market',
     'trading_account_id': 'acct-1',
     'trading_symbol': 'XAUUSD',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-research',
@@ -264,8 +262,6 @@ Store<AppState> wpfStore({
   String locale = 'ar',
   List<Json>? agents,
   List<Json> inbox = const [],
-  List<Json> attention = const [],
-  List<Json> attentionView = const [],
 }) {
   final list = (agents ?? fixtureAgents).map(Agent.fromJson).toList();
   return Store<AppState>(
@@ -280,9 +276,6 @@ Store<AppState> wpfStore({
         agents: {for (final a in list) a.id: a},
         agentOrder: [for (final a in list) a.id],
         inbox: inbox.map(InboxEntry.fromJson).toList(),
-        attention: attention,
-        attentionView: attentionView,
-        attentionUnseen: attentionView.where((r) => r['seen'] != true).length,
         loaded: true,
       ),
     ),
@@ -482,32 +475,7 @@ class TabFrame extends StatelessWidget {
         left: 0,
         right: 0,
         bottom: 0,
-        child: FloatingTabBar(
-          selectedIndex: index,
-          onSelect: (_) {},
-          track: TabTrack.main,
-          items: const [
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.chats),
-              selectedIcon: LnGlyph(LnGlyphs.chatsFilled),
-              label: 'chats',
-            ),
-            LnTabItem(
-              icon: Icon(FIcons.listTodo),
-              selectedIcon: Icon(FIcons.listTodo),
-              label: 'tasks',
-            ),
-            LnTabItem(
-              icon: LnGlyph(LnGlyphs.market),
-              selectedIcon: LnGlyph(LnGlyphs.marketFilled),
-              label: 'market',
-            ),
-          ],
-          actionIcon: const OwnerInitialAvatar(name: 'Owner', size: 40),
-          actionLabel: 'profile',
-          actionSelected: index == -1,
-          onAction: () {},
-        ),
+        child: AppTabBar(index: index, ownerName: 'Owner'),
       ),
     ],
   );

@@ -28,7 +28,6 @@ const Map<String, List<String>> _tasksUiStrings = {
   'tku_running': ['قيد التنفيذ', 'Working'],
   'tku_queued': ['في الانتظار', 'Queued'],
   'tku_waiting': ['بانتظار ردّك', 'Needs you'],
-  'tku_paused': ['متوقفة مؤقتًا', 'Paused'],
   'tku_done': ['مكتملة', 'Done'],
   'tku_failed': ['فشلت', 'Failed'],
   'tku_stopped': ['ملغاة', 'Stopped'],
@@ -47,8 +46,6 @@ const Map<String, List<String>> _tasksUiStrings = {
 
   // ⋮ menu
   'tku_rename': ['إعادة تسمية', 'Rename'],
-  'tku_pause': ['إيقاف مؤقت', 'Pause'],
-  'tku_resume': ['استئناف', 'Resume'],
   'tku_stop': ['إلغاء المهمة', 'Cancel task'],
   'tku_stopYes': ['تأكيد الإلغاء', 'Cancel it'],
 
@@ -59,4 +56,9 @@ const Map<String, List<String>> _tasksUiStrings = {
   'tku_evRunStopped': ['أُوقفت جولة عمل', 'A run was stopped'],
   'tku_evWaiting': ['بانتظار ردّك', 'Waiting for you'],
   'tku_evFailed': ['توقفت المهمة بسبب خطأ', 'Stopped on an error'],
+  'tku_evComment': ['تعليق', 'Comment'],
+  'tku_evRetry': ['أُعيدت المحاولة', 'Tried again'],
+  'tku_evApprovalAsked': ['طُلبت موافقتك', 'Asked for your approval'],
+  'tku_evApproved': ['وافقتَ على الطلب', 'You approved'],
+  'tku_evDenied': ['رُفض الطلب', 'Declined'],
 };

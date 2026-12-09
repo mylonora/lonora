@@ -40,16 +40,6 @@ const Map<String, List<String>> _agentStrings = {
     'لا يوجد حساب تداول مرتبط · اربط حسابًا',
     'No trading account linked · link an account',
   ],
-  'ag_mandateInSettings': [
-    'يتغيّر التفويض من إعدادات الوكيل، ببطاقة التفويض فقط.',
-    'The trading mode changes in the agent settings, through the Mandate card only.',
-  ],
-  'ag_callsNotSetUp': ['المكالمات غير مهيأة', 'Calls are not set up'],
-  'ag_callsNeedProvider': [
-    'الاتصال بوكيل يحتاج مزوّد صوت. أضفه من إعدادات الصوت.',
-    'Calling an agent needs a voice provider. Add one in the voice settings.',
-  ],
-  'ag_openVoiceSettings': ['فتح إعدادات الصوت', 'Open voice settings'],
   'ag_pauseAgent': ['إيقاف الوكيل', 'Stop the agent'],
   'ag_resumeAgent': ['تشغيل الوكيل', 'Turn the agent on'],
   'ag_agentPaused': ['أُوقف الوكيل مؤقتًا', 'Agent paused'],
@@ -92,7 +82,6 @@ const Map<String, List<String>> _agentStrings = {
     'أدخل عددًا بين 1 و100، أو اتركه فارغًا بلا حد.',
     'Enter a number from 1 to 100, or leave it empty for no limit.',
   ],
-  'ag_modeUnknown': ['التفويض غير معروف', 'Trading mode unknown'],
   'ag_marketSaved': ['حُفظ نطاق الوكيل', 'Market scope saved'],
   // Create an agent, the avatar studio and the group sheet.
   'ag_agentName': ['اسم الوكيل', 'Agent name'],
@@ -188,8 +177,8 @@ const Map<String, List<String>> _agentStrings = {
   'ag_factCorrected': ['صُحّحت المعلومة', 'The fact is corrected'],
   'ag_forgetHabitQ': ['نسيان هذه العادة؟', 'Forget this habit?'],
   'ag_forgetHabitBody': [
-    'يعود موجز الصباح إلى الساعة 07:00 حتى تُتعلَّم العادة من جديد.',
-    'Your morning brief goes back to 07:00 until the habit is learned again.',
+    'يتوقف وكيلك عن اتباع هذه العادة حتى تُتعلَّم من جديد.',
+    'Your agent stops following this habit until it is learned again.',
   ],
   'ag_habitForgotten': ['نُسيت العادة', 'Forgotten'],
   'ag_forget': ['انسَ', 'Forget'],

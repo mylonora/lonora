@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/voice/call_overlay.dart';
-import 'package:lonora/features/voice/incoming_call.dart';
 import 'package:lonora/features/voice/voice_api.dart';
 import 'package:lonora/features/voice/voice_note_button.dart';
 import 'package:lonora/features/voice/voice_note_machine.dart';
@@ -105,31 +104,6 @@ void main() {
     );
   });
 
-  test('incoming calls: the first ringing, unexpired one; accepts that authorize nothing', () {
-    final rows = [
-      {'id': 'a', 'status': 'missed', 'expires_at': '2026-11-27T10:05:00Z'},
-      {'id': 'b', 'status': 'ringing', 'expires_at': '2026-11-27T09:59:00Z'},
-      {'id': 'c', 'status': 'ringing', 'expires_at': '2026-11-27T10:00:30Z'},
-    ];
-    expect(visibleIncoming(rows, now)?['id'], 'c');
-    expect(
-      acceptedIncoming({
-        'status': 'accepted',
-        'expires_at': '2026-11-27T10:00:30Z',
-        'execution_authorized': false,
-      }, now),
-      isTrue,
-    );
-    expect(
-      acceptedIncoming({
-        'status': 'accepted',
-        'expires_at': '2026-11-27T10:00:30Z',
-        'execution_authorized': true,
-      }, now),
-      isFalse,
-    );
-  });
-
   for (final v in platformVariants) {
     testWidgets('call page golden ${v.name}', (tester) async {
       setPlatformViewport(tester);
@@ -156,9 +130,7 @@ void main() {
       });
     });
 
-    testWidgets('pill, incoming call and voice-note bars ${v.name}', (
-      tester,
-    ) async {
+    testWidgets('pill and voice-note bars ${v.name}', (tester) async {
       setPlatformViewport(tester);
       final store = voiceStore();
       final sara = store.state.shell.agents['a-sara'];
@@ -189,17 +161,6 @@ void main() {
                   right: 0,
                   child: Center(
                     child: CallPill(state: connected(), agent: sara, now: now),
-                  ),
-                ),
-                Positioned(
-                  top: 140,
-                  left: 16,
-                  right: 16,
-                  child: IncomingCallView(
-                    reason: v.locale == 'ar'
-                        ? 'الذهب كسر مستوى 2,400 وأحتاج قرارك بشأن الأمر المعلّق.'
-                        : 'Gold broke 2,400 and I need your call on the pending order.',
-                    agent: sara,
                   ),
                 ),
                 // Held: the hint stands above the 48 dp bar.
@@ -297,87 +258,74 @@ void main() {
   });
 
   for (final locale in ['ar', 'en']) {
-    testWidgets(
-      'text at 1.3×: call page, pill, incoming call, bars ($locale)',
-      (tester) async {
-        setPlatformViewport(tester);
-        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final store = voiceStore();
-        final sara = store.state.shell.agents['a-sara'];
-        for (final state in [
-          connected(),
-          connected(muted: true),
-          const VoiceCallState(
-            phase: CallPhase.failed,
-            agentId: 'a-sara',
-            threadId: 't-sara',
-            error: 'voice_transport_unconfigured',
-          ),
-        ]) {
-          await tester.pumpWidget(
-            platformApp(
-              store: store,
-              locale: locale,
-              home: VoiceCallView(
-                state: state,
-                agent: sara,
-                now: now,
-                animate: false,
-                onRetry: () {},
-                onClose: () {},
-              ),
-            ),
-          );
-          await tester.pump(const Duration(milliseconds: 400));
-          expect(tester.takeException(), isNull);
-        }
-        final locked = VoiceNoteMachine()
-          ..down()
-          ..holdElapsed()
-          ..move(0, -80, rtl: false)
-          ..tick(83.2);
+    testWidgets('text at 1.3×: call page, pill, bars ($locale)', (
+      tester,
+    ) async {
+      setPlatformViewport(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final store = voiceStore();
+      final sara = store.state.shell.agents['a-sara'];
+      for (final state in [
+        connected(),
+        connected(muted: true),
+        const VoiceCallState(
+          phase: CallPhase.failed,
+          agentId: 'a-sara',
+          threadId: 't-sara',
+          error: 'voice_native_unavailable',
+        ),
+      ]) {
         await tester.pumpWidget(
           platformApp(
             store: store,
             locale: locale,
-            home: BackdropPage(
-              children: [
-                Positioned(
-                  top: 26,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: CallPill(state: connected(), agent: sara, now: now),
-                  ),
-                ),
-                Positioned(
-                  top: 140,
-                  left: 16,
-                  right: 16,
-                  child: IncomingCallView(
-                    reason: locale == 'ar'
-                        ? 'الذهب كسر مستوى 2,400 وأحتاج قرارك بشأن الأمر المعلّق قبل الإغلاق.'
-                        : 'Gold broke 2,400 and I need your call on the pending order before the close.',
-                    agent: sara,
-                    error: 'voice_connection_failed',
-                  ),
-                ),
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 40,
-                  height: 48,
-                  child: VoiceNoteBar(machine: locked),
-                ),
-              ],
+            home: VoiceCallView(
+              state: state,
+              agent: sara,
+              now: now,
+              animate: false,
+              onRetry: () {},
+              onClose: () {},
             ),
           ),
         );
         await tester.pump(const Duration(milliseconds: 400));
         expect(tester.takeException(), isNull);
-      },
-    );
+      }
+      final locked = VoiceNoteMachine()
+        ..down()
+        ..holdElapsed()
+        ..move(0, -80, rtl: false)
+        ..tick(83.2);
+      await tester.pumpWidget(
+        platformApp(
+          store: store,
+          locale: locale,
+          home: BackdropPage(
+            children: [
+              Positioned(
+                top: 26,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: CallPill(state: connected(), agent: sara, now: now),
+                ),
+              ),
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 40,
+                height: 48,
+                child: VoiceNoteBar(machine: locked),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final dark in [false, true]) {

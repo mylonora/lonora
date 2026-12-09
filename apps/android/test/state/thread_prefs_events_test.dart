@@ -1,19 +1,15 @@
-// What the owner's other devices learn: a `thread.read` event clears the marked dot (its payload
-// carries only the read cursor), and a cleared conversation's hidden history never comes back
-// from the cached window or the phone's cache. The open chat's collaboration read keeps its
-// last answer when it fails.
+// A cleared conversation's hidden history never comes back from the cached window or the
+// phone's cache.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/models/models.dart';
-import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/features/conversation/conversation_actions.dart';
 import 'package:lonora/state/actions/thread_actions.dart';
 import 'package:lonora/state/app_state.dart';
-import 'package:lonora/state/realtime.dart';
 
 import '../features/conversation/conversation_harness.dart';
 
@@ -62,77 +58,6 @@ void main() {
 
   tearDown(() async {
     if (sl.isRegistered<ApiClient>()) await sl.unregister<ApiClient>();
-  });
-
-  group('thread.read', () {
-    testWidgets('read elsewhere clears the marked dot and the count', (
-      tester,
-    ) async {
-      final store = Store<AppState>(
-        initialState: AppState(
-          shell: ShellState(inbox: [entry(marked: true, unread: 2, read: 3)]),
-        ),
-      );
-      expect(store.state.shell.unreadTotal, 2);
-      store.dispatch(
-        ApplyEventAction(
-          const LonoraEvent(
-            cursor: 1,
-            kind: 'thread.read',
-            threadId: threadId,
-            payload: {'thread_id': threadId, 'last_read_seq': 5},
-          ),
-        ),
-      );
-      await tester.pump();
-      final e = store.state.shell.entryFor(threadId)!;
-      expect(e.markedUnread, isFalse);
-      expect(e.unreadCount, 0);
-      expect(store.state.shell.unreadTotal, 0);
-    });
-
-    testWidgets('a marked dot with nothing new to read goes too', (
-      tester,
-    ) async {
-      final store = Store<AppState>(
-        initialState: AppState(
-          shell: ShellState(inbox: [entry(marked: true, read: 5)]),
-        ),
-      );
-      expect(store.state.shell.unreadTotal, 1);
-      store.dispatch(
-        ApplyEventAction(
-          const LonoraEvent(
-            cursor: 1,
-            kind: 'thread.read',
-            threadId: threadId,
-            payload: {'thread_id': threadId, 'last_read_seq': 5},
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(store.state.shell.unreadTotal, 0);
-    });
-
-    testWidgets('thread.prefs_updated still carries its own marked_unread', (
-      tester,
-    ) async {
-      final store = Store<AppState>(
-        initialState: AppState(shell: ShellState(inbox: [entry(read: 5)])),
-      );
-      store.dispatch(
-        ApplyEventAction(
-          const LonoraEvent(
-            cursor: 1,
-            kind: 'thread.prefs_updated',
-            threadId: threadId,
-            payload: {'thread_id': threadId, 'marked_unread': true},
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(store.state.shell.entryFor(threadId)!.markedUnread, isTrue);
-    });
   });
 
   group('cleared history', () {
@@ -191,71 +116,6 @@ void main() {
       );
       await fresh.dispatchAndWait(RestoreThreadCacheAction(threadId));
       expect(fresh.state.thread(threadId).messages, isEmpty);
-    });
-
-    LonoraEvent messageEvent(String kind, Message m) =>
-        LonoraEvent(cursor: 1, kind: kind, threadId: threadId, payload: m.raw);
-
-    testWidgets('a late update of a cleared message (a voice note transcript) '
-        'never brings it back; a new message shows', (tester) async {
-      final state = cleared();
-      final store = Store<AppState>(
-        initialState: state.withThread(
-          withoutCleared(state, state.thread(threadId)),
-        ),
-      );
-      expect(store.state.thread(threadId).messages, isEmpty);
-      store.dispatch(
-        ApplyEventAction(
-          messageEvent(
-            'message.updated',
-            message('m3', 3, 'user', 'the transcript', at(3)),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(store.state.thread(threadId).messages, isEmpty);
-      store.dispatch(
-        ApplyEventAction(
-          messageEvent(
-            'message.created',
-            message('m6', 6, 'assistant', 'after the clear', at(7)),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(store.state.thread(threadId).messages.map((m) => m.id), ['m6']);
-      // The debounced shell refresh.
-      await tester.pump(const Duration(milliseconds: 700));
-    });
-
-    testWidgets('a clear on another device hides the open history at once', (
-      tester,
-    ) async {
-      final base = cleared();
-      final store = Store<AppState>(
-        initialState: base.copyWith(
-          shell: base.shell.copyWith(inbox: [entry(read: 5)]),
-        ),
-      );
-      expect(store.state.thread(threadId).messages, hasLength(5));
-      store.dispatch(
-        ApplyEventAction(
-          const LonoraEvent(
-            cursor: 1,
-            kind: 'thread.prefs_updated',
-            threadId: threadId,
-            payload: {
-              'thread_id': threadId,
-              'last_read_seq': 5,
-              'hidden_before_seq': 4,
-            },
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(store.state.shell.entryFor(threadId)!.hiddenBeforeSeq, 4);
-      expect(store.state.thread(threadId).messages.map((m) => m.id), ['m5']);
     });
   });
 

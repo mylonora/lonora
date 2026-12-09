@@ -1,5 +1,6 @@
 // A helper the agent started for a side task (a `subagent` block, 11 §11.5): its name, how it
-// stands, and Stop while it works. Its result comes back as the agent's next reply.
+// stands, and Stop while it works. Its result comes back as the agent's next reply. The name is
+// the job the agent gave it, in the agent's words, so it wears the agent's mark.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
@@ -11,9 +12,10 @@ import '../../../l10n/l10n.dart';
 import '../conversation_actions.dart';
 
 class HelperCard extends StatelessWidget {
-  const HelperCard({super.key, required this.block});
+  const HelperCard({super.key, required this.block, this.ink});
 
   final RowBlock block;
+  final Color? ink;
 
   @override
   Widget build(BuildContext context) {
@@ -49,11 +51,11 @@ class HelperCard extends StatelessWidget {
                 Icon(FIcons.bot, size: 16, color: c.fgMuted),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
+                  child: AgentWords(
                     asStr(raw['name']),
+                    ink: ink,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ln.text.footnoteStrong.copyWith(color: c.fg),
+                    style: ln.text.footnoteStrong,
                   ),
                 ),
                 const SizedBox(width: 8),

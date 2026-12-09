@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from lonora_contracts.agent_errors import RunHistoryWriteError
+from lonora_contracts.blocks import TradeOrderFacts
 from lonora_contracts.domain import utcnow
 from lonora_contracts.trading import (
     TERMINAL_STATUSES,
@@ -35,6 +36,7 @@ from ....approvals import effects
 from ....runs.claim import require_active_lease
 from ....runtime.port import CardSummary, ClaimedEffect
 from .errors import limit_message
+from .turn_data import account_label
 
 ORDER_SIZE_HINT = (
     "This contract takes sizes from {minimum} to {maximum} in steps of {step}. Nothing was sent."
@@ -84,15 +86,14 @@ def _approval(effect: ClaimedEffect) -> ApprovalFacts:
     )
 
 
-async def _account_label(context: Any, account_id: str) -> str:
+async def _account(context: Any, account_id: str) -> tuple[str, bool]:
+    """How the owner knows the account, and whether it is a simulation account."""
     async with context.db.sessions() as session:
         try:
             row = await BrokerSessionRepository().get(session, context.owner_id, account_id)
         except LonoraError:
-            return account_id
-    identity: dict[str, Any] = row.state.get("broker_identity") or {}
-    login, server = identity.get("login"), identity.get("server")
-    return f"{login} ({server})" if login and server else str(login or account_id)
+            return account_id, False
+    return account_label(row), row.payload.get("provider") == "simulation"
 
 
 async def _order(context: Any, args: dict[str, Any]) -> tuple[TradeRequest, TradeAnnotation, Any]:
@@ -285,18 +286,62 @@ async def connect_broker(
 
 
 def _price(value: Any) -> str:
-    return str(Decimal(str(value)).normalize())
+    return format(Decimal(str(value)).normalize(), "f")
+
+
+def _order_facts(request: TradeRequest, label: str, simulation: bool) -> TradeOrderFacts | None:
+    """The facts of a new order, for the card's header (11 §6.2); changes and closes have none."""
+    side, _, kind = request.action.partition("_")
+    if side not in {"buy", "sell"} or request.volume is None:
+        return None
+    return TradeOrderFacts(
+        account_label=label,
+        symbol=request.symbol,
+        side="buy" if side == "buy" else "sell",
+        volume=request.volume,
+        order_type=kind or "market",
+        entry=request.price,
+        stop_loss=request.stop_loss,
+        take_profit=request.take_profit,
+        simulation=simulation,
+    )
 
 
 async def order_card(context: Any, args: dict[str, Any]) -> CardSummary:
     """Built from the resolved request, never from the model's prose (10 §2.3)."""
     request, annotation, broker = await _order(context, args)
-    label = await _account_label(context, request.account_id)
+    label, simulation = await _account(context, request.account_id)
     volume = f" {_price(request.volume)}" if request.volume is not None else ""
     title = (
         f"Allow trade: {ACTION_WORDS[request.action]}{volume} {request.symbol} "
         f'on account "{label}"?'
     )
+    facts: dict[str, Any] = {}
+    quote = None
+    try:
+        quote = await broker.quote(request.symbol) if broker is not None else None
+    except Exception:
+        quote = None
+    if quote is not None:
+        facts["reference_quote"] = {"bid": str(quote.bid), "ask": str(quote.ask)}
+    if request.position_id or request.order_id:
+        try:
+            targets = await management_snapshot(context, [request])
+        except Exception:
+            targets = {}
+        facts["approved_targets"] = {k: v for k, v in targets.items() if v is not None}
+    async with context.db.sessions() as session:
+        stored = await account_limits(session, request.account_id)
+    limits = _limits_line(stored.limits) if stored is not None else None
+    if order := _order_facts(request, label, simulation):
+        # The header shows the order and the detail is the agent's own words alone (11 §6.2), so
+        # what the server says about limits goes with the question.
+        return CardSummary(
+            f"{title} {limits}" if limits else title,
+            (annotation.reason,) if annotation.reason else (),
+            facts,
+            order,
+        )
     lines = [f"Action: {ACTION_WORDS[request.action]}", f"Symbol: {request.symbol}"]
     for name, value in (
         ("Volume", request.volume),
@@ -307,29 +352,14 @@ async def order_card(context: Any, args: dict[str, Any]) -> CardSummary:
         if value is not None:
             lines.append(f"{name}: {_price(value)}")
     lines.append(f"Account: {label}")
-    facts: dict[str, Any] = {}
-    quote = None
-    try:
-        quote = await broker.quote(request.symbol) if broker is not None else None
-    except Exception:
-        quote = None
     if quote is not None:
-        facts["reference_quote"] = {"bid": str(quote.bid), "ask": str(quote.ask)}
         lines.append(f"Quote when asked: bid {_price(quote.bid)}, ask {_price(quote.ask)}")
     else:
         lines.append("Quote when asked: unavailable")
-    if request.position_id or request.order_id:
-        try:
-            targets = await management_snapshot(context, [request])
-        except Exception:
-            targets = {}
-        facts["approved_targets"] = {k: v for k, v in targets.items() if v is not None}
     if annotation.reason:
         lines.append(f"Agent's reason: {annotation.reason}")
-    async with context.db.sessions() as session:
-        stored = await account_limits(session, request.account_id)
-    if stored is not None and (described := _limits_line(stored.limits)):
-        lines.append(described)
+    if limits:
+        lines.append(limits)
     return CardSummary(title, tuple(lines), facts)
 
 
@@ -350,7 +380,7 @@ def _limits_line(limits: TradingLimits) -> str | None:
 
 async def close_card(context: Any, args: dict[str, Any], effect_key: str) -> CardSummary:
     requests = await _close_set(context, args, effect_key)
-    label = await _account_label(context, args["account_id"])
+    label, _ = await _account(context, args["account_id"])
     broker = await context.brokers.get(context.owner_id, args["account_id"])
     held = {p.id: p for p in await broker.positions()}
     on = f" on {args['symbol']}" if args.get("symbol") else ""

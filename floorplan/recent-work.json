@@ -1,6 +1,491 @@
 {
-  "updatedAt": "2026-12-07T22:00:00Z",
+  "updatedAt": "2026-12-09",
   "tasks": [
+    {
+      "title": "Tasks complete against the owner's package",
+      "request": "Stream M: audit the tasks UI against the owner's tasks package and fix every partial or missing item; drop the status line under the agent's name.",
+      "summary": "The status line under the agent's name is gone (the owner dropped it), with its «detailed agent status» setting, its strings, tests and goldens, and the conversation's read of the agent's live state (which also fed the header's provider-usage ring). The task's details sheet drags, so its title row loses the close button and the ⋮ menu pops from under ⋮; a test checks Cancel asks inside the menu. The mark on the agent's words in a task row, strip, page title and details sheet takes the task's agent's colour (taskInk), as PATCHES §8b asks, instead of the brand fallback. An open task page re-reads its ticket when the board signal brings a newer version, so its title, state and results never go stale while it is open. A result card lands on the message that made it (the output's message_id) when that message is loaded. A board ticket is never paused: the dead paused word, colour, sort rank, icon and the tk_paused/tku_paused strings go, and stale server-gap notes in the tasks cache are corrected.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/agent_status_line.dart",
+          "change": "deleted",
+          "note": "The status line under the agent's name is gone (the owner dropped it), with its «detailed agent status» setting, its strings, tests and goldens, and the conversation's read of the agent's live state (which also fed the header's provider-usage ring)."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_details_sheet.dart",
+          "change": "changed",
+          "note": "The task's details sheet drags, so its title row loses the close button and the ⋮ menu pops from under ⋮; a test checks Cancel asks inside the menu."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_row.dart",
+          "change": "changed",
+          "note": "The mark on the agent's words in a task row, strip, page title and details sheet takes the task's agent's colour (taskInk), as PATCHES §8b asks, instead of the brand fallback."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_page.dart",
+          "change": "changed",
+          "note": "An open task page re-reads its ticket when the board signal brings a newer version, so its title, state and results never go stale while it is open. A result card lands on the message that made it (the output's message_id) when that message is loaded."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/tasks_data.dart",
+          "change": "changed",
+          "note": "A board ticket is never paused: the dead paused word, colour, sort rank, icon and the tk_paused/tku_paused strings go, and stale server-gap notes in the tasks cache are corrected."
+        }
+      ]
+    },
+    {
+      "title": "The safety pill and the owner-action texts leave the Android app",
+      "request": "Stream L: remove the last Android delegation leftovers (removal map, phase 8): the safety pill, the owner-action texts and the trading readiness table.",
+      "summary": "The conversation header no longer shows the safety pill or its sheet (signed grants, mandate, operations awaiting the broker); the agent's live-state read now serves only the status line. The owner-action card texts, the trading readiness line and their tables, fixtures and translations are gone; the integration and MCP error texts that are still live moved to the server error texts.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/safety_pill.dart",
+          "change": "deleted",
+          "note": "Safety pill and sheet."
+        },
+        {
+          "ref": "apps/android/lib/l10n/core/owner_actions.dart",
+          "change": "deleted",
+          "note": "Owner-action card texts, Mandate card, modeChangeLine."
+        },
+        {
+          "ref": "apps/android/lib/l10n/core/trading_readiness.dart",
+          "change": "deleted",
+          "note": "Trading readiness and grant lines; readinessTime moved to agent_status.dart."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/agent_status_line.dart",
+          "change": "changed",
+          "note": "Holds AgentLiveState, the conversation's live-state read."
+        },
+        {
+          "ref": "apps/android/lib/l10n/errors.dart",
+          "change": "changed",
+          "note": "Live integration and MCP refusal texts."
+        }
+      ]
+    },
+    {
+      "title": "Attention and trading mode leave the Android app",
+      "request": "Stream K: remove the Android leftovers of attention and the Full/Ask trading mode (removal map, phase 8).",
+      "summary": "The app no longer reads /attention, /attention/view or /attention/policy: the heads-up shows only agents' answers, the notifications page loses the opportunities switch and the push-language sync, and the attention labels leave the catalogs. The agent profile and the safety sheet lose the trading-mode row and the Agent model its tradingMode. The task sheets lose pause and resume (the board only cancels).",
+      "items": [
+        {
+          "ref": "apps/android/lib/l10n/attention.dart",
+          "change": "deleted",
+          "note": "Attention item titles."
+        },
+        {
+          "ref": "apps/android/lib/platform/heads_up/heads_up_rules.dart",
+          "change": "changed",
+          "note": "Only message banners; no attention kind, location or position."
+        },
+        {
+          "ref": "apps/android/lib/state/app_state.dart",
+          "change": "changed",
+          "note": "ShellState without attention, attentionView, attentionUnseen."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/settings_core_data.dart",
+          "change": "changed",
+          "note": "AttentionPolicy and syncPushLanguage removed."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/agent_profile_screen.dart",
+          "change": "changed",
+          "note": "No trading-mode tile."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/tasks_data.dart",
+          "change": "changed",
+          "note": "cancelTask replaces controlTask; no canPause or canResume."
+        },
+        {
+          "ref": "apps/android/assets/l10n",
+          "change": "changed",
+          "note": "Attention, opportunities, trading-mode and pause/resume keys removed from all 15 languages."
+        }
+      ]
+    },
+    {
+      "title": "Task list thumbnails and pins on the server",
+      "request": "Stream J: the app matches the interactive preview; task outputs show in the list and pins follow the owner.",
+      "summary": "The board list carries each ticket's newest output in one query, and pins on a ticket's outputs are stored on the ticket (PUT /board/tickets/{ref}/pins) without moving its version or time. The app reads pins from the tickets and moves its old device pins up once.",
+      "items": [
+        {
+          "ref": "packages/db/migrations/versions/0222_ticket_pins.py",
+          "change": "added",
+          "note": "Nullable pinned_outputs on tickets."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "changed",
+          "note": "newest_outputs, pin_outputs, pinned_outputs in ticket_view."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/board.py",
+          "change": "changed",
+          "note": "List outputs; PUT pins."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_results.dart",
+          "change": "changed",
+          "note": "TaskPins read from tickets; device pins move up."
+        }
+      ]
+    },
+    {
+      "title": "A Settle ask pushes once",
+      "request": "Stream I item 3: the owner gets a push when an agent's order needs settling (11 §6.5).",
+      "summary": "When a new Settle ask is posted, the owner gets one help push keyed help.settle, addressed by its conversation since no run waits on it. A replay finds the ask already posted and pushes nothing; the job key per operation also holds.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/push.py",
+          "change": "modified",
+          "note": "notify_settle and the help.settle title."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/system_asks.py",
+          "change": "modified",
+          "note": "raise_settle_operation_ask pushes only when the ask is new."
+        },
+        {
+          "ref": "tests/check_v2_system_asks.py",
+          "change": "modified",
+          "note": "One push, none on a replay."
+        }
+      ]
+    },
+    {
+      "title": "A settle ask reaches a voice call",
+      "request": "Stream I item 2: settle asks (no run) were never offered during a call.",
+      "summary": "A pending settle ask now counts as the call's pending ask. Its three choices are a financial attestation, so the call sends the owner to the screen, where the ask card answers it without a run.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/voice/call_session.dart",
+          "change": "modified",
+          "note": "pendingAsk lets a settle ask through without a run."
+        },
+        {
+          "ref": "apps/android/test/features/voice/call_session_test.dart",
+          "change": "modified",
+          "note": "A settle ask is left to the screen."
+        }
+      ]
+    },
+    {
+      "title": "The app stops reading /voice/status",
+      "request": "Stream I item 1: the retired voice status route leaves the Android app.",
+      "summary": "v2 has no realtime voice bridge or voice provider setting. The voice settings page keeps the call hint and the microphone; the agent profile always offers a call, and a failed call says so. Unused strings left the catalogs.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/settings/voice_settings_screen.dart",
+          "change": "modified",
+          "note": "No GPT-Live status section."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/settings_core_data.dart",
+          "change": "modified",
+          "note": "VoiceStatus and fetchVoiceStatus removed."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/agent_profile_screen.dart",
+          "change": "modified",
+          "note": "No voice readiness read; the call sheet for unconfigured voice is gone."
+        },
+        {
+          "ref": "apps/android/assets/l10n",
+          "change": "modified",
+          "note": "Unused voice strings deleted in all 15 languages."
+        }
+      ]
+    },
+    {
+      "title": "A task's outputs, timeline and rename",
+      "request": "Tasks UI package server gaps: rename a task, list what it made, a real timeline; and the name pill rises only at the composer.",
+      "summary": "A board ticket's snapshot now carries outputs (page, file and chart blocks its runs posted) and a timeline (comments, runs, retries, approvals), both derived from existing records. The app renames a task in place in its details sheet and reads the server timeline, keeping its fallback. Pins stay on the device.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "modified",
+          "note": "ticket_story: outputs and timeline."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/board.py",
+          "change": "modified",
+          "note": "GET one ticket returns outputs and timeline."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_details_sheet.dart",
+          "change": "modified",
+          "note": "Inline rename."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_extras.dart",
+          "change": "modified",
+          "note": "Reads the server timeline."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_header.dart",
+          "change": "modified",
+          "note": "The pill rises only at the composer."
+        }
+      ]
+    },
+    {
+      "title": "The living companion avatar, pull up for agent info, a colour-only avatar studio",
+      "request": "Tasks UI package sections 10, 13.1, 14 and 16.5-16.6: one glass avatar that travels between its places, the name pill rising into its place, the pull-up agent info, the call opening out of the avatar, and a studio that chooses the colour only.",
+      "summary": "A direct chat's avatar sits in the header, drops onto the composer while the owner types or the agent works and into the pull-up ring while pulled, and hides on the chat lists; the name pill rises while it is away. Market and Profile hold it too. Pulling up past the last message opens the agent's info. The avatar studio no longer shows a face grid; the stored face is kept.",
+      "items": [
+        {
+          "ref": "apps/android/lib/design/components/glass_companion.dart",
+          "change": "added",
+          "note": "Controller, layer and anchors."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/agent_info_sheet.dart",
+          "change": "added",
+          "note": "The info sheet and the pull-up ring."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/companion_face.dart",
+          "change": "added",
+          "note": "The companion's place on Market and Profile."
+        },
+        {
+          "ref": "apps/android/lib/design/components/title_capsule.dart",
+          "change": "modified",
+          "note": "lifted and liftBy."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "modified",
+          "note": "The companion's places and the pull-up."
+        },
+        {
+          "ref": "apps/android/lib/features/voice/call_overlay.dart",
+          "change": "modified",
+          "note": "The call page opens as a circle from the avatar."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/settings/avatar_editor.dart",
+          "change": "modified",
+          "note": "Colour only."
+        }
+      ]
+    },
+    {
+      "title": "Agents' discussion page and the agent's mark",
+      "request": "Tasks UI package sections 7 and 8: fold the agents' discussion into one row that opens its own read-only page, and give the agent's own words its mark wherever they sit in the app's chrome.",
+      "summary": "A run of agent-to-agent messages with one other agent folds into one row. It opens a live read-only page with the task page's motion, and chat search lands on it. A helper's name, a handoff's brief and a question's detail wear the agent's mark, in its colour in group chats.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/agent_discussion.dart",
+          "change": "added",
+          "note": "The folded row, openAgentDiscussion and AgentDiscussionPage."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_timeline.dart",
+          "change": "changed",
+          "note": "DiscussionItem and the fold of agent messages."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "changed",
+          "note": "Draws the row, keeps open pages live, and jumps into a discussion."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks",
+          "change": "changed",
+          "note": "Helper name, handoff brief and question detail as AgentWords with the agent's ink."
+        }
+      ]
+    },
+    {
+      "title": "Built-in skills on v2 tools",
+      "request": "Bring every built-in skill to the v2 skill set: only v2 tool names, no deleted systems, the per-skill edits of the skills spec, and a build check that refuses a skill naming a retired tool.",
+      "summary": "The built-in SKILL.md bodies now name schedule_create watches, remember, update_agent, ask_user, account_history performance and the v2 file and browser tools; trading modes, mandates, second models, weekly reports and Telegram ingestion are gone. The build and a contract test validate built-in skills against v2 tool names; skill.json files stay for the v1 registry.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/resources/skills",
+          "change": "changed",
+          "note": "Bodies and descriptions rewritten per 06 §7.5."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/skills/builtin.py",
+          "change": "changed",
+          "note": "validate_builtin_skills refuses v1 tool names that v2 does not have."
+        },
+        {
+          "ref": "scripts/build.sh",
+          "change": "changed",
+          "note": "Runs the v2 built-in skill check beside the v1 one."
+        },
+        {
+          "ref": "tests/test_trading_skills.py",
+          "change": "changed",
+          "note": "Snake-case names checked against v2 tools; S7 contract test."
+        }
+      ]
+    },
+    {
+      "title": "Trading tools as specified",
+      "request": "Make the trading connector's tools match the trading spec: unresolved operations, performance in account history, saving candles to the computer, economics calculations, and deploy counted as moving money.",
+      "summary": "account_read and every run now carry orders whose outcome is unknown; account_history can add results; market_candles can save a CSV on the agent's computer; market_position_size also calculates P&L, margin and tick values; broker_manage is treated like an order.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/turn_data.py",
+          "change": "added",
+          "note": "The unresolved operations note."
+        },
+        {
+          "ref": "packages/trading/src/lonora_trading/economics.py",
+          "change": "added",
+          "note": "Ported calculations."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/__init__.py",
+          "change": "changed",
+          "note": "Flags, descriptions, save_to and the note after each result."
+        },
+        {
+          "ref": "packages/tools/src/lonora_tools/position_sizing.py",
+          "change": "changed",
+          "note": "The calculate choices."
+        },
+        {
+          "ref": "packages/tools/src/lonora_tools/account.py",
+          "change": "changed",
+          "note": "Unresolved operations and performance."
+        },
+        {
+          "ref": "packages/adapters/src/lonora_adapters/brokers/metaapi.py",
+          "change": "changed",
+          "note": "Broker margin read."
+        }
+      ]
+    },
+    {
+      "title": "Glass Bloub avatar",
+      "request": "Replace the agent avatar with the owner's design avatar (Lonora-Avatar 3), same public API.",
+      "summary": "The avatar is now the glass ball with visor and eyes, ported to Dart with parity tests against the design; states map through one table, taps play the design's reactions, and the colour is the look.",
+      "items": [
+        {
+          "ref": "apps/android/lib/avatar/src/bloub_engine.dart",
+          "change": "added",
+          "note": "Pure maths engine, MIT header."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/avatar_motion.dart",
+          "change": "changed",
+          "note": "Director, head spring, state table."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/avatar_painter.dart",
+          "change": "changed",
+          "note": "Glass renderer."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/lonora_avatar.dart",
+          "change": "changed",
+          "note": "Same API on the new engine."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/avatar_studio.dart",
+          "change": "changed",
+          "note": "Colour only."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/motion.dart",
+          "change": "deleted",
+          "note": "Old bar-glyph maths."
+        },
+        {
+          "ref": "docs/avatar-motion.md",
+          "change": "changed",
+          "note": "Rewritten for the new engine."
+        },
+        {
+          "ref": "THIRD_PARTY_NOTICES.md",
+          "change": "changed",
+          "note": "bloub notice."
+        }
+      ]
+    },
+    {
+      "title": "Android: protocol 2 only, v1 client paths removed",
+      "request": "Make the Android app speak protocol 2 only, delete the v1 client paths, and render the settle ask.",
+      "summary": "The app checks the server version, draws receipts and settle asks as blocks, and no longer carries the v1 reply stream, question card, trade approval cards, background check, WebRTC call transport or Mandate section.",
+      "items": [
+        {
+          "ref": "apps/android/lib/platform/updates/server_gate.dart",
+          "change": "added",
+          "note": "Reads GET /version: below protocol 2 shows \"updating\"; a newer minimum client opens the update flow."
+        },
+        {
+          "ref": "apps/android/lib/core/realtime/event_stream.dart",
+          "change": "changed",
+          "note": "Protocol 2 only; the LONORA_EVENTS_PROTOCOL switch and every v1 path are gone."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/blocks/ask_card.dart",
+          "change": "changed",
+          "note": "A settle ask answers without a run, shows the operation summary and stays open on \"unknown\"."
+        },
+        {
+          "ref": "apps/android/lib/features/cards/execution_receipt_card.dart",
+          "change": "changed",
+          "note": "Draws the trade_receipt block."
+        },
+        {
+          "ref": "apps/android/lib/features/cards/thread_cards.dart",
+          "change": "deleted",
+          "note": "No side reads: approvals are ask blocks, receipts are blocks."
+        },
+        {
+          "ref": "apps/android/lib/state/reply_stream.dart",
+          "change": "deleted",
+          "note": "Live replies are live rows."
+        },
+        {
+          "ref": "apps/android/lib/platform/background",
+          "change": "deleted",
+          "note": "Push replaces the background check."
+        },
+        {
+          "ref": "apps/android/lib/features/voice/voice_transport.dart",
+          "change": "deleted",
+          "note": "Calls are turn-based; flutter_webrtc and workmanager are out of the build."
+        },
+        {
+          "ref": "apps/android/lib/features/voice/incoming_call.dart",
+          "change": "deleted",
+          "note": "A call request is a thread card and a push."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/settings/mandate_section.dart",
+          "change": "deleted",
+          "note": "No Mandate."
+        }
+      ]
+    },
+    {
+      "title": "V2 system asks and trade receipts",
+      "request": "Settle ask, trade_order on approval asks, receipt message, v2 Gateway step set.",
+      "summary": "Under v2 an uncertain agent operation raises one Settle ask, the owner's answer attests it, a confirmed operation posts its receipt message, and only the kept steps run.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/notifications/system_asks.py",
+          "change": "added",
+          "note": "Receipt message, Settle ask, answer."
+        },
+        {
+          "ref": "packages/gateway/src/lonora_gateway/service.py",
+          "change": "changed",
+          "note": "V2_STEPS."
+        }
+      ]
+    },
     {
       "title": "Tasks UI package: the remaining pieces",
       "request": "Finish the design gaps: the missing pieces of the tasks UI package.",

@@ -100,9 +100,6 @@ void main() {
     expect(live['agent_id'], agent.id);
     expect(live, contains('trading_readiness'));
     expect(await fetchWatches(agent.id), isA<List<Watch>>());
-    // Reading the Mandate never raises a card.
-    final card = await fetchMandate(agent.id);
-    expect(card == null || card['kind'] == 'trading_mode', isTrue);
     final summary = await fetchModelSummary(agent.id);
     expect(asJson(summary['record'])['revision'], isA<int>());
     expect(asJson(summary['usage'])['days'], isA<int>());

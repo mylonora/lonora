@@ -8,9 +8,10 @@
 // SERVER GAPS (not invented here, see CLAUDE_CODE_PROMPT.md):
 //   • no `updated_at` / `created_at` on a task → [TaskExtras.lastUpdate] falls back to the
 //     newest run's `updated_at`, then `last_checkpoint_at`;
-//   • no per-task outputs list → [TaskExtras.outputs] reads `outputs` / `artifacts` only if
-//     the server starts sending them, else returns [];
-//   • no per-task timeline → [TaskExtras.timeline] is built from runs + waiting + failure.
+//   • outputs → [TaskExtras.outputs] reads `outputs` (or `artifacts`); a board ticket's
+//     snapshot (`GET /board/tickets/{ref}`) sends them, the board list does not;
+//   • timeline → [TaskExtras.timeline] reads the snapshot's `timeline`, else builds one from
+//     runs + waiting + failure.
 
 import '../../../core/json.dart';
 import '../tasks_data.dart';
@@ -58,8 +59,8 @@ class TaskRun {
   final DateTime? updatedAt;
 }
 
-/// Something the task made (a report, a chart, a file). Only filled once the server sends
-/// `outputs` (or `artifacts`) on the task; Lonora has no such list yet.
+/// Something the task made (a report, a chart, a file), from the snapshot's
+/// `outputs` (or `artifacts`).
 class TaskOutput {
   const TaskOutput({
     required this.id,
@@ -103,6 +104,19 @@ class TaskEvent {
   final String? detail;
 }
 
+/// The server timeline's kinds (`ticket_story`) as tasks_ui_strings keys.
+const _eventKeys = {
+  'comment': 'tku_evComment',
+  'run_started': 'tku_evRunStarted',
+  'run_done': 'tku_evRunDone',
+  'run_failed': 'tku_evRunFailed',
+  'run_stopped': 'tku_evRunStopped',
+  'retry': 'tku_evRetry',
+  'approval_asked': 'tku_evApprovalAsked',
+  'approval_approved': 'tku_evApproved',
+  'approval_denied': 'tku_evDenied',
+};
+
 extension TaskExtras on TaskView {
   List<TaskStep> get steps =>
       asJsonList(raw['steps']).map(TaskStep.fromJson).toList();
@@ -121,7 +135,7 @@ extension TaskExtras on TaskView {
 
   DateTime? get lastCheckpointAt => asDate(raw['last_checkpoint_at']);
 
-  /// The newest thing that happened to the task (server gap: no updated_at yet).
+  /// The newest thing that happened to the task: its `updated_at`, or a newer run or checkpoint.
   DateTime? get lastUpdate {
     DateTime? best = asDate(raw['updated_at']);
     for (final r in runs) {
@@ -153,8 +167,21 @@ extension TaskExtras on TaskView {
     ...asJsonList(raw['artifacts']).map(TaskOutput.fromJson),
   ];
 
-  /// Built from what the snapshot has; replace with the server's timeline once it exists.
+  /// The server's timeline (newest first) when the snapshot carries one, else built from
+  /// what the snapshot has.
   List<TaskEvent> get timeline {
+    final sent = raw['timeline'];
+    if (sent is List) {
+      return [
+        for (final e in asJsonList(sent))
+          if (_eventKeys[asString(e['kind'])] case final key?)
+            TaskEvent(
+              at: asDate(e['at']),
+              key: key,
+              detail: asString(e['detail']),
+            ),
+      ];
+    }
     final out = <TaskEvent>[];
     for (final r in runs) {
       out.add(

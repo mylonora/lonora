@@ -1,8 +1,7 @@
 // The conversation (Lonora apps/mobile/app/thread.tsx): header with the avatar + name capsule (and
-// a trading agent's safety pill while an operation's broker result is unconfirmed, then an
-// agent's status line), the transcript (newest at the bottom, older pages on scroll up,
-// `around` landing with a flash), live reply previews from the fenced stream, run rows,
-// questions, cards of the cards feature, the outbox, the run banner and the composer above the
+// an agent's status line), the transcript (newest at the bottom, older pages on scroll up,
+// `around` landing with a flash), live reply previews from the run's live row, run rows,
+// ask and receipt blocks, the outbox, the run banner and the composer above the
 // floating tab bar (on the keyboard while it is open).
 import '../billing/hold_banner.dart';
 
@@ -31,18 +30,13 @@ import '../../state/actions/base.dart';
 import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
-import '../../state/reply_stream.dart';
-import '../cards/thread_cards.dart';
 import '../../core/models/message_parts.dart' show callPartOf;
-import '../settings/integrations/integrations_data.dart'
-    show legacyProviderAccount;
 import '../pages/page_card.dart' show newestPageCards;
-import '../settings/integrations/provider_usage_view.dart';
 import '../tasks/ui/task_strip.dart';
 import '../tasks/ui/tasks_cache.dart';
-import '../trading/recovery_link.dart';
 import '../voice/voice_api.dart';
-import 'agent_status_line.dart';
+import 'agent_discussion.dart';
+import 'agent_info_sheet.dart';
 import 'conversation_actions.dart';
 import 'conversation_composer.dart';
 import 'conversation_header.dart';
@@ -54,9 +48,7 @@ import 'conversation_timeline.dart';
 import 'finished_steps.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
-import 'question_card.dart';
 import 'run_rows.dart';
-import 'safety_pill.dart';
 
 /// The jump button's touch target reaches this far beyond its disc.
 const double _jumpTouchMargin = (LnSize.minTouch - LnSize.jumpButton) / 2;
@@ -84,14 +76,14 @@ class ConversationScreen extends StatefulWidget {
 }
 
 /// Everything the screen reads from the store, identity-compared. A streamed chunk changes
-/// only the stream's text, which the live preview row reads itself ([_LivePreview]): the
-/// screen rebuilds when the transcript's shape changes ([_streamShape]), not per chunk.
+/// only the live row's text, which the live preview row reads itself ([_LivePreview]): the
+/// screen rebuilds when the transcript's shape changes ([_liveShape]), not per chunk.
 typedef _View = ({
   Thread? model,
   List<Message> messages,
   Map<String, Run> runs,
   Map<String, Object?> side,
-  String streams,
+  String live,
   bool loaded,
   bool loading,
   bool loadingOlder,
@@ -107,24 +99,11 @@ typedef _View = ({
   bool signedIn,
 });
 
-/// What of the live streams decides the transcript's rows: phase, whether there is something
-/// to draw, the committed message and the input (never the growing text).
-String _streamShape(Map<String, LiveReplyStream> streams) {
-  if (streams.isEmpty) return '';
-  final b = StringBuffer();
-  for (final s in streams.values) {
-    b
-      ..write(s.runId)
-      ..write(':')
-      ..write(s.phase)
-      ..write(streamHasContent(s) ? '+' : '-')
-      ..write(s.messageId ?? '')
-      ..write(':')
-      ..write(s.inputSeq ?? '')
-      ..write(';');
-  }
-  return b.toString();
-}
+/// What of the live rows decides the transcript's rows: which run has something to draw
+/// (never the growing text).
+String _liveShape(Map<String, LiveRow> rows) =>
+    [for (final r in rows.values) '${r.runId}${liveRowHasText(r) ? '+' : '-'}']
+        .join(';');
 
 class _ConversationScreenState extends State<ConversationScreen>
     with WidgetsBindingObserver {
@@ -145,6 +124,12 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   /// This conversation's recent run and tool events, for the activity line and the avatar.
   final _events = ValueNotifier<List<Map<String, Object?>>>(const []);
+
+  // The companion (glass_companion.dart): its place in this chat, and the pull-up's distance.
+  GlassCompanionController? _companion;
+  final _pull = ValueNotifier<double>(0);
+  bool _companionRunning = false;
+  bool _companionTyping = false;
   Timer? _sideTimer;
   Timer? _filesTimer;
   Timer? _flashTimer;
@@ -174,6 +159,10 @@ class _ConversationScreenState extends State<ConversationScreen>
   List<TimelineRow> _rows = const [];
   Object? _memoKey;
   List<TimelineItem> _memoItems = const [];
+
+  /// Discussions whose page is open, fed from the timeline so they stay live.
+  final Map<String, ValueNotifier<DiscussionItem>> _discussionFeeds = {};
+  final Map<String, GlobalKey> _discussionKeys = {};
   StreamStatus? _lastConnection;
   bool _backOnline = false;
   bool _foreground = true;
@@ -187,13 +176,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   final Set<String> _busyRuns = {};
   final Map<String, DateTime> _retryAt = {};
   bool _stopping = false;
-
-  /// An agent conversation's live state (its status line, and a trading agent's safety pill);
-  /// none in a group or the inbox.
-  AgentReadiness? _safety;
-  bool _safetyShown = false;
-  bool _statusShown = false;
-  bool _safetySignedIn = false;
 
   String get _threadId => widget.threadId;
 
@@ -258,6 +240,7 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   @override
   void dispose() {
+    _pull.dispose();
     OpenChat.instance.hide(this);
     pendingShare.removeListener(_consumeShare);
     TasksCache.instance.removeListener(_tasksChanged);
@@ -268,7 +251,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     _flashTimer?.cancel();
     _backTimer?.cancel();
     _hide();
-    _safety?.dispose();
+    for (final feed in _discussionFeeds.values) {
+      feed.dispose();
+    }
     _events.dispose();
     _find?.dispose();
     _scroll.dispose();
@@ -278,15 +263,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) {
-      _updateSafety();
-      return;
-    }
-    // Back in front: the lock may have closed on the way (its observer runs first), and only
-    // the next frame takes this conversation off screen behind the keypad.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateSafety();
-    });
   }
 
   bool get _signedIn => _store?.state.session.signedIn ?? false;
@@ -313,15 +289,11 @@ class _ConversationScreenState extends State<ConversationScreen>
       ..add(this);
     _setOpenThread(_threadId);
     if (mounted) setState(() {});
-    _updateSafety();
   }
 
   /// Off screen (another tab, a page over it, closed): the open thread is the conversation
-  /// still on screen, if any. The safety sheet goes with it.
+  /// still on screen, if any.
   void _hide() {
-    _safety
-      ?..active = false
-      ..closeSheets();
     if (!_shown.remove(this)) return;
     _setOpenThread(_shown.isEmpty ? null : _shown.last._threadId);
   }
@@ -333,99 +305,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
   }
 
-  /// The live state of [agentId]'s conversation (null: a group or the inbox), with the pill
-  /// when [trading], read while the conversation is on screen, the app in the front and the
-  /// owner signed in. A replaced readiness closes its sheet.
-  void _syncSafety(String? agentId, bool trading, bool signedIn) {
-    if (_safety?.agentId != agentId || _safety?.trading != trading) {
-      _safety?.dispose();
-      _safety = agentId == null
-          ? null
-          : (AgentReadiness(agentId, trading: trading)..addListener(_onSafety));
-      _safetyShown = false;
-      _statusShown = false;
-    }
-    _safetySignedIn = signedIn;
-    if (_safety != null && _safety!.active != _safetyWanted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _updateSafety();
-      });
-    }
-  }
-
-  bool get _safetyWanted =>
-      _safetySignedIn && _foreground && (_visible ?? true);
-
-  void _updateSafety() => _safety?.active = _safetyWanted;
-
-  /// Whether the status line shows, with «حالة الوكيل التفصيلية» [detailed] or off: never an
-  /// older state after a failed read, and never with the safety pill, which already says it.
-  bool _statusLine(bool detailed) {
-    final state = _safety?.state;
-    return state != null &&
-        !_safety!.stale &&
-        !_safety!.showsPill &&
-        agentStatusShown(state, detailed: detailed);
-  }
-
-  void _onSafety() {
-    final shown = _safety?.showsPill ?? false;
-    final status = _statusLine(
-      _store?.state.prefs.chatPrefs.detailedStatus ?? false,
-    );
-    if (mounted && (shown != _safetyShown || status != _statusShown)) {
-      setState(() {
-        _safetyShown = shown;
-        _statusShown = status;
-      });
-    }
-  }
-
-  /// «أمان التداول»: the pill's sheet. Its rows open the agent's settings (the mandate),
-  /// the account's outage and recovery page, or an operation's resolve card.
-  void _openSafety(Agent? agent) {
-    final safety = _safety;
-    if (safety == null) return;
-    unawaited(
-      showSafetySheet(
-        context,
-        controller: safety,
-        agent: agent,
-        onMandate: () {
-          if (!mounted) return;
-          unawaited(context.push(Routes.agentSettings(safety.agentId)));
-        },
-        onRecovery: (account) {
-          if (!mounted) return;
-          unawaited(context.push(recoveryLocation(account: account)));
-        },
-        onResolve: _resolve,
-      ),
-    );
-  }
-
-  /// «حسم»: the card's conversation opens around it (AgentSheet.tsx `openCard`).
-  void _resolve(ResolveCard card) {
-    if (!mounted) return;
-    final thread = asStr(card['thread_id']);
-    final seq = asInt(card['timeline_seq']);
-    if (thread.isEmpty) return;
-    if (thread == _threadId) {
-      if (seq != null && seq == widget.around) {
-        // Already opened around it (the route would not change): land on it again.
-        _jumpedAround = null;
-        setState(() => _following = false);
-        _load();
-        return;
-      }
-    }
-    context.go(Routes.thread(thread, around: seq));
-  }
-
   void _load() {
     if (!_signedIn) return;
     _dispatch(LoadThreadAction(_threadId, around: widget.around));
-    _dispatch(LoadThreadSideAction(_threadId));
     _dispatch(LoadCollaborationAction(_threadId));
     _dispatch(LoadThreadArtifactsAction(_threadId));
   }
@@ -464,13 +346,9 @@ class _ConversationScreenState extends State<ConversationScreen>
         kind == 'thread.prefs_updated') {
       return;
     }
-    // Cards follow their records: owner actions, approvals, receipts, peer exchanges…
     _sideTimer?.cancel();
     _sideTimer = Timer(const Duration(milliseconds: 400), () {
-      if (mounted && _signedIn) {
-        _dispatch(LoadThreadSideAction(_threadId));
-        _dispatch(LoadCollaborationAction(_threadId));
-      }
+      if (mounted && _signedIn) _dispatch(LoadCollaborationAction(_threadId));
     });
     final files =
         kind == 'artifacts.updated' ||
@@ -581,9 +459,45 @@ class _ConversationScreenState extends State<ConversationScreen>
     _jumpTo(_rows, _findHits[_findAt]);
   }
 
-  /// Rests the list on a row (centred) and marks it for a moment.
+  GlobalKey _discussionKey(String key) =>
+      _discussionKeys.putIfAbsent(key, GlobalKey.new);
+
+  Future<void> _openDiscussion(DiscussionItem item, {String? focus}) async {
+    final feed = _discussionFeeds.putIfAbsent(
+      item.key,
+      () => ValueNotifier(item),
+    );
+    await openAgentDiscussion(
+      context,
+      originKey: _discussionKey(item.key),
+      feed: feed,
+      agents: _store?.state.shell.agents ?? const {},
+      focusMessageId: focus,
+    );
+    _discussionFeeds.remove(item.key)?.dispose();
+  }
+
+  /// Rests the list on a row (centred) and marks it for a moment. A message inside an agents'
+  /// discussion rests on the discussion's row, then opens its page on that message.
   void _jumpTo(List<TimelineRow> rows, String key) {
-    final index = rows.indexWhere((r) => r.item.key == key);
+    var index = rows.indexWhere((r) => r.item.key == key);
+    if (index < 0 && key.startsWith('m:')) {
+      final id = key.substring(2);
+      index = rows.indexWhere(
+        (r) => switch (r.item) {
+          DiscussionItem d => d.contains(id),
+          _ => false,
+        },
+      );
+      if (index >= 0) {
+        final item = rows[index].item as DiscussionItem;
+        key = item.key;
+        // Once the list has come to rest on the row.
+        Future.delayed(LnMotion.slow, () {
+          if (mounted) _openDiscussion(item, focus: id);
+        });
+      }
+    }
     if (index < 0) {
       LnToast.show(context, context.t('messageGone'), kind: LnToastKind.notice);
       return;
@@ -639,22 +553,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     await _store?.dispatchAndWait(action);
     _stopping = false;
     _toast(action.errorCode);
-  }
-
-  void _answer(InputRequest request, InputChoice choice) {
-    _dispatch(
-      SendMessageAction(_threadId, {
-        'content': choice.label,
-        'reply_to': request.messageId,
-        'input_answer': {
-          'run_id': request.runId,
-          'question_id': request.id,
-          'choice_id': choice.id,
-        },
-        'attachment_ids': <String>[],
-      }),
-    );
-    _toBottom();
   }
 
   Future<void> _react(Message m, String? emoji) async {
@@ -801,20 +699,19 @@ class _ConversationScreenState extends State<ConversationScreen>
     _View view,
     List<OutgoingMessage> outbox,
   ) {
-    final key = (
-      view.messages,
-      view.runs,
-      view.side,
-      view.streams,
-      view.outbox,
-    );
+    final key = (view.messages, view.runs, view.live, view.outbox);
     if (key != _memoKey) {
       _memoKey = key;
-      _memoItems = buildTimeline(
-        thread: t,
-        outbox: outbox,
-        cards: threadCards(context, t),
-      );
+      _memoItems = buildTimeline(thread: t, outbox: outbox);
+      if (_discussionFeeds.isNotEmpty) {
+        final items = _memoItems;
+        // An open discussion's page follows the new fold (not during build).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          for (final i in items.whereType<DiscussionItem>()) {
+            _discussionFeeds[i.key]?.value = i;
+          }
+        });
+      }
     }
     return _memoItems;
   }
@@ -829,7 +726,7 @@ class _ConversationScreenState extends State<ConversationScreen>
         messages: t?.messages ?? const <Message>[],
         runs: t?.runs ?? const <String, Run>{},
         side: t?.side ?? const <String, Object?>{},
-        streams: _streamShape(t?.streams ?? const {}),
+        live: _liveShape(t?.liveRows ?? const {}),
         loaded: t?.loaded ?? false,
         loading: t?.loading ?? false,
         loadingOlder: t?.loadingOlder ?? false,
@@ -861,13 +758,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     final agent = agentId == null ? null : view.agents[agentId];
     // The Tasks tab follows this conversation (null for a group).
     OpenChat.instance.show(this, agentId);
-    _syncSafety(
-      agent?.id,
-      agent != null && hasSafetyPill(agent),
-      view.signedIn,
-    );
-    _statusShown = _statusLine(view.chatPrefs.detailedStatus);
-    final safety = _safety;
     final members = [
       for (final id in group?.memberIds ?? const <String>[]) ?view.agents[id],
     ];
@@ -879,6 +769,15 @@ class _ConversationScreenState extends State<ConversationScreen>
         .where((r) => r.threadId.isEmpty || r.threadId == _threadId)
         .toList();
     final running = threadRuns.any((r) => r.isActive);
+    // A direct chat's agent is the companion: on the working line or the reply while it works,
+    // on the composer while the owner types, in the pull-up ring while pulled, in an empty
+    // chat's slot, else in the header.
+    _companion = agent == null ? null : GlassCompanionLayer.maybeOf(context);
+    _companionRunning = running;
+    _companionTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_companion != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
+    }
     final unavailable = view.error == 'thread_not_found';
     final agentGone =
         agentId != null &&
@@ -891,9 +790,8 @@ class _ConversationScreenState extends State<ConversationScreen>
         if (o.threadId == _threadId) o,
     ];
     final items = _timeline(context, t, view, outbox);
-    final questions = threadQuestions(t.runs.values, _threadId);
     bool drawsBubble(TimelineItem item) =>
-        item is MessageItem && _drawsBubble(context, item.message, questions);
+        item is MessageItem && _drawsBubble(context, item.message);
     // A reply's folded steps sit above its bubble, so it starts a new run of bubbles.
     bool startsWithBubble(TimelineItem item) =>
         drawsBubble(item) &&
@@ -963,10 +861,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                   retryLabel: l10n.t('retry'),
                   onRetry: _load,
                 )
-              : _ConversationSkeleton(
-                  safety: _safetyShown,
-                  status: _statusShown,
-                ))
+              : const _ConversationSkeleton())
         : rows.isEmpty
         ? _empty(context, agent, group, members)
         : _list(context, view, t, rows, agent, group, members);
@@ -997,7 +892,66 @@ class _ConversationScreenState extends State<ConversationScreen>
                   child: Builder(
                     builder: (context) => Stack(
                       children: [
-                        Positioned.fill(child: body),
+                        Positioned.fill(
+                          child: agent == null || rows.isEmpty
+                              ? body
+                              : NotificationListener<ScrollNotification>(
+                                  onNotification: (n) => _pulled(
+                                    n,
+                                    agent,
+                                    threadRuns,
+                                    t,
+                                    view.connection,
+                                    callable: !agent.paused && !unavailable,
+                                  ),
+                                  child: ValueListenableBuilder<double>(
+                                    valueListenable: _pull,
+                                    builder: (context, v, child) =>
+                                        Transform.translate(
+                                          offset: Offset(
+                                            0,
+                                            -math.min(v, 180) * 0.45,
+                                          ),
+                                          child: child,
+                                        ),
+                                    child: body,
+                                  ),
+                                ),
+                        ),
+                        if (_companion != null && rows.isNotEmpty)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 24,
+                            child: Center(
+                              child: AgentInfoPull(
+                                pull: _pull,
+                                face: _companionFace(
+                                  agent!,
+                                  36,
+                                  threadRuns,
+                                  t,
+                                  view.connection,
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (_companion != null)
+                          PositionedDirectional(
+                            start: LnSpace.chromeGutter + 16,
+                            bottom: 6,
+                            child: GlassAnchor(
+                              id: 'composer',
+                              size: 36,
+                              child: _companionFace(
+                                agent!,
+                                36,
+                                threadRuns,
+                                t,
+                                view.connection,
+                              ),
+                            ),
+                          ),
                         Positioned(
                           left: 0,
                           right: 0,
@@ -1022,6 +976,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                                   !agent.paused &&
                                   !unavailable,
                               home: widget.home,
+                              companion: _companion,
                               onFind: unavailable ? null : _openFind,
                               find: _find == null
                                   ? null
@@ -1033,48 +988,6 @@ class _ConversationScreenState extends State<ConversationScreen>
                                       onStep: _findStep,
                                       onClose: _closeFind,
                                     ),
-                              providerUsage: safety != null
-                                  ? ListenableBuilder(
-                                      listenable: safety,
-                                      builder: (context, _) {
-                                        final state = safety.state;
-                                        final limit = asJson(
-                                          state?['provider_limit'],
-                                        );
-                                        final model = limit.isEmpty
-                                            ? asJson(state?['current_model'])
-                                            : limit;
-                                        final provider = asStr(
-                                          model['provider'],
-                                        );
-                                        final account =
-                                            asString(model['account_id']) ??
-                                            (provider == chatgptProvider
-                                                ? legacyProviderAccount
-                                                : null);
-                                        if (account == null) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        final backup = asJson(limit['using']);
-                                        return AccountUsageView(
-                                          provider: provider,
-                                          account: account,
-                                          agentId: agent?.id,
-                                          backup: asString(backup['model']),
-                                          ring: true,
-                                        );
-                                      },
-                                    )
-                                  : null,
-                              safety: safety != null && _safetyShown
-                                  ? SafetyPill(
-                                      controller: safety,
-                                      onTap: () => _openSafety(agent),
-                                    )
-                                  : null,
-                              status: safety != null && _statusShown
-                                  ? AgentStatusLine(controller: safety)
-                                  : null,
                             ),
                           ),
                         ),
@@ -1178,12 +1091,94 @@ class _ConversationScreenState extends State<ConversationScreen>
     final last = (items.last as MessageItem).message;
     final suggested = last.suggestedReply;
     if (!last.fromAgent || suggested == null || suggested.isEmpty) return null;
-    if (threadQuestions(t.runs.values, _threadId).containsKey(last.id)) {
-      return null;
-    }
     final mine = t.messages.lastWhere((m) => m.fromOwner, orElse: () => last);
     if (mine.fromOwner && mine.content.trim() == suggested) return null;
     return suggested;
+  }
+
+  /// The companion's place in this chat (only the chat on top sets it).
+  void _placeCompanion() {
+    final c = _companion;
+    if (!mounted || c == null || !(ModalRoute.isCurrentOf(context) ?? true)) {
+      return;
+    }
+    bool laid(String id) => GlassCompanionLayer.placed(context, id);
+    c.rest(
+      _pull.value > 12
+          ? 'pull'
+          : _companionRunning && laid('reply')
+          ? 'reply'
+          : _companionRunning && laid('working')
+          ? 'working'
+          : _companionTyping || _companionRunning
+          ? 'composer'
+          : laid('empty')
+          ? 'empty'
+          : 'top',
+    );
+  }
+
+  /// The companion's face at [size], in the agent's live state.
+  Widget _companionFace(
+    Agent agent,
+    double size,
+    List<Run> runs,
+    ThreadState t,
+    StreamStatus connection,
+  ) => ValueListenableBuilder(
+    valueListenable: _events,
+    builder: (context, events, _) => LonoraAvatar(
+      agentId: agent.id,
+      face: agent.avatar,
+      color: agent.color,
+      tradesOnItsOwn: agent.tradesOnItsOwn,
+      state: _avatarState(agent, runs, t, connection, events),
+      size: size,
+    ),
+  );
+
+  /// Pulling up past the last message (the list's bottom) opens the agent's info at
+  /// [agentInfoPullFull]; a light tick marks the moment it would.
+  bool _pulled(
+    ScrollNotification n,
+    Agent agent,
+    List<Run> runs,
+    ThreadState t,
+    StreamStatus connection, {
+    required bool callable,
+  }) {
+    if (n.depth != 0 || _find != null) return false;
+    final before = _pull.value;
+    if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0 &&
+        n.metrics.pixels <= n.metrics.minScrollExtent) {
+      _pull.value = before - n.overscroll * 0.85;
+    } else if (n is ScrollUpdateNotification &&
+        n.dragDetails != null &&
+        before > 0 &&
+        (n.scrollDelta ?? 0) > 0) {
+      _pull.value = 0;
+    } else if (n is ScrollEndNotification && before > 0) {
+      _pull.value = 0;
+      if (before >= agentInfoPullFull) {
+        unawaited(
+          showAgentInfoSheet(
+            context,
+            agent: agent,
+            threadId: _threadId,
+            callable: callable,
+            state: _avatarState(agent, runs, t, connection, _events.value),
+            onMessage: () => _composer.currentState?.focusNode.requestFocus(),
+          ),
+        );
+      }
+    }
+    if (before < agentInfoPullFull && _pull.value >= agentInfoPullFull) {
+      HapticFeedback.selectionClick();
+    }
+    if ((before > 12) != (_pull.value > 12)) _placeCompanion();
+    return false;
   }
 
   LonoraAvatarState _avatarState(
@@ -1205,7 +1200,7 @@ class _ConversationScreenState extends State<ConversationScreen>
       }
       final run = active.first;
       final phase = turnActivity(
-        runJsonFor(run, t.streams[run.id]),
+        runJsonFor(run, t.liveRows[run.id]),
         events,
       ).phase;
       return activityPhaseAvatar[phase] ?? LonoraAvatarState.working;
@@ -1307,7 +1302,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       t.messages,
     );
     final newestPages = newestPageCards(t.messages);
-    final questions = threadQuestions(t.runs.values, _threadId);
     final artifacts = {
       for (final a in asJsonList(t.side[artifactsSideKey])) asStr(a['id']): a,
     };
@@ -1317,12 +1311,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     );
     final taskAgentId =
         agent?.id ?? group?.leadAgentId ?? members.firstOrNull?.id;
-    final answering = <String, String>{
-      for (final o in view.outbox)
-        if (o.threadId == _threadId && o.delivery != Delivery.failed)
-          if (asJson(o.body['input_answer']) case final a when a.isNotEmpty)
-            asStr(a['question_id']): asStr(a['choice_id']),
-    };
     final callBack = agent != null && group == null && !agent.paused
         ? () =>
               VoiceCalls.start(context, agentId: agent.id, threadId: _threadId)
@@ -1342,8 +1330,6 @@ class _ConversationScreenState extends State<ConversationScreen>
           byId: byId,
           newestPages: newestPages,
           view: view,
-          questions: questions,
-          answering: answering,
           artifacts: artifacts,
           taskAgentId: taskAgentId,
           callBack: callBack,
@@ -1374,14 +1360,20 @@ class _ConversationScreenState extends State<ConversationScreen>
         PreviewItem(:final run) => _LivePreview(
           threadId: _threadId,
           runId: run.id,
-          builder: (context, run, stream) => _preview(
+          builder: (context, run, live) => _preview(
             context,
             item,
             run,
-            stream,
+            live,
             view,
             gap: selfSpaced ? row.gap : 0,
           ),
+        ),
+        DiscussionItem() => AgentDiscussionRow(
+          item: item,
+          agents: view.agents,
+          originKey: _discussionKey(item.key),
+          onOpen: () => _openDiscussion(item),
         ),
         RunStatusItem(:final run) => RunEndRow(
           run: run,
@@ -1391,10 +1383,6 @@ class _ConversationScreenState extends State<ConversationScreen>
               : null,
           busy: _busyRuns.contains(run.id),
           onRetry: () => _runControl(run, 'retry'),
-        ),
-        CardItem(:final card) => Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Builder(builder: card.builder),
         ),
       };
       if (item case MessageItem(:final message) when message.fromAgent) {
@@ -1504,23 +1492,17 @@ class _ConversationScreenState extends State<ConversationScreen>
           fadeDuration: LnMotion.medium,
           timeToFade: const Duration(milliseconds: 900),
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(
-              context,
-              safety: _safetyShown,
-              status: _statusShown,
-            ),
+            top: conversationHeaderExtent(context),
             bottom: LnSpace.md,
           ),
           child: ListView.builder(
             controller: _scroll,
             reverse: true,
+            // A short chat can still be pulled up for the agent's info.
+            physics: const AlwaysScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.only(
-              top: conversationHeaderExtent(
-                context,
-                safety: _safetyShown,
-                status: _statusShown,
-              ),
+              top: conversationHeaderExtent(context),
               bottom: LnSpace.md,
               left: LnSpace.pageGutter,
               right: LnSpace.pageGutter,
@@ -1557,18 +1539,13 @@ class _ConversationScreenState extends State<ConversationScreen>
   static bool _isCallLog(Message m) =>
       m.role == 'system' && callPartOf(m) != null;
 
-  /// Whether [m] draws as a text bubble at its top (an owner or agent message that is not a
-  /// question with choices or files alone): a bubble run joins it.
-  static bool _drawsBubble(
-    BuildContext context,
-    Message m,
-    Map<String, InputRequest> questions,
-  ) {
+  /// Whether [m] draws as a text bubble at its top (an owner or agent message that is not
+  /// files alone): a bubble run joins it.
+  static bool _drawsBubble(BuildContext context, Message m) {
     if (!m.fromOwner && !m.fromAgent) return false;
     if (hasOwnBlockViews(m)) {
       return m.blocks.where((b) => b is! StepsBlock).firstOrNull is TextBlock;
     }
-    if ((questions[m.id]?.choices.isNotEmpty ?? false)) return false;
     if (m.fromOwner) {
       return !(m.attachmentIds.isNotEmpty &&
           m.parts.isEmpty &&
@@ -1584,8 +1561,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     required Map<String, Message> byId,
     required Map<String, String> newestPages,
     required _View view,
-    required Map<String, InputRequest> questions,
-    required Map<String, String> answering,
     required Map<String, Json> artifacts,
     required String? taskAgentId,
     VoidCallback? callBack,
@@ -1596,6 +1571,10 @@ class _ConversationScreenState extends State<ConversationScreen>
         threadId: _threadId,
         artifacts: artifacts,
         newestPages: newestPages,
+        // One-agent chats keep the brand colour on the mark; a group tells its agents apart.
+        ink: (view.model?.groupId ?? view.entry?.groupId) == null
+            ? null
+            : agentInk(view.agents[message.agentId]),
         textBubble: (textOnly) => MessageTile(
           message: textOnly,
           threadId: _threadId,
@@ -1618,17 +1597,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       return SystemRow(text: message.content);
     }
     if (message.role == 'tool') return ToolResultRow(message: message);
-    final question = questions[message.id];
-    if (question != null && question.choices.isNotEmpty) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: QuestionCard(
-          request: question,
-          answering: answering[question.id],
-          onAnswer: (choice) => _answer(question, choice),
-        ),
-      );
-    }
     final quoted = byId[message.replyTo];
     final author = quoted == null ? null : _author(quoted, view.agents);
     // The same bubble, redrawn sharp over the blurred transcript while its menu is open.
@@ -1672,15 +1640,15 @@ class _ConversationScreenState extends State<ConversationScreen>
     return tile(bubbleKey: _bubbleKey('m:${message.id}'));
   }
 
-  /// A reply being written: the live stream (replaced by the canonical message once it is
-  /// committed), the typing bubble before any text, and the run's activity line when there is
+  /// A reply being written: the live row's words (replaced by the canonical message once it
+  /// arrives), the typing bubble before any text, and the run's activity line when there is
   /// something to say beyond "writing" (tool steps, waiting, reconnecting, an end). [run] and
-  /// [stream] are the store's current ones ([_LivePreview]). [gap] is the space above it.
+  /// [live] are the store's current ones ([_LivePreview]). [gap] is the space above it.
   Widget _preview(
     BuildContext context,
     PreviewItem p,
     Run run,
-    LiveReplyStream? stream,
+    LiveRow? live,
     _View view, {
     required double gap,
   }) {
@@ -1706,21 +1674,52 @@ class _ConversationScreenState extends State<ConversationScreen>
           onTap: () => _runControl(run, 'cancel'),
         ),
     ];
+    // The row changes without the screen: the companion follows it to the reply.
+    final anchored = _companion != null;
+    if (anchored) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
+    }
     Widget? reply;
-    if (p.visible && stream != null) {
+    if (p.visible && live != null) {
       reply = MessageBubble(
         sender: BubbleSender.agent,
         child: MessageBody(
           threadId: _threadId,
-          text: stream.text,
-          streaming: stream.streaming,
+          text: live.text,
+          streaming: true,
         ),
       );
+      if (anchored) {
+        final a = view.agents[run.agentId];
+        reply = Stack(
+          clipBehavior: Clip.none,
+          children: [
+            reply,
+            // The design's place: 8 dp in from the bubble's start, 4 dp above it.
+            PositionedDirectional(
+              start: -6,
+              top: -18,
+              child: GlassAnchor(
+                id: 'reply',
+                size: 28,
+                child: LonoraAvatar(
+                  agentId: run.agentId,
+                  face: a?.avatar,
+                  color: a?.color,
+                  tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
+                  state: LonoraAvatarState.writing,
+                  size: 28,
+                ),
+              ),
+            ),
+          ],
+        );
+      }
     }
     return ValueListenableBuilder(
       valueListenable: _events,
       builder: (context, events, _) {
-        final activity = turnActivity(runJsonFor(run, stream), events);
+        final activity = turnActivity(runJsonFor(run, live), events);
         const quiet = {'queued', 'preparing', 'thinking', 'writing'};
         final showLine =
             waiting ||
@@ -1739,6 +1738,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                     LonoraAvatarState.working,
                 label: showLine ? null : phaseLabel,
                 semanticLabel: phaseLabel,
+                anchor: anchored ? 'working' : null,
               )
             : null;
         // A line with steps to open stands 48 dp around its 38 dp content, like the
@@ -1756,7 +1756,7 @@ class _ConversationScreenState extends State<ConversationScreen>
               if (showLine)
                 ActivityLine(
                   run: run,
-                  stream: stream,
+                  row: live,
                   events: events,
                   connection: view.connection,
                   steps: view.chatPrefs.steps,
@@ -1855,21 +1855,19 @@ class _ConversationScreenState extends State<ConversationScreen>
     final l10n = context.l10n;
     final a = agent;
     return Padding(
-      padding: EdgeInsets.only(
-        top: conversationHeaderExtent(
-          context,
-          safety: _safetyShown,
-          status: _statusShown,
-        ),
-      ),
+      padding: EdgeInsets.only(top: conversationHeaderExtent(context)),
       child: EmptyState(
         illustration: a != null
-            ? LonoraAvatar(
-                agentId: a.id,
-                face: a.avatar,
-                color: a.color,
-                tradesOnItsOwn: a.tradesOnItsOwn,
+            ? GlassAnchor(
+                id: 'empty',
                 size: 72,
+                child: LonoraAvatar(
+                  agentId: a.id,
+                  face: a.avatar,
+                  color: a.color,
+                  tradesOnItsOwn: a.tradesOnItsOwn,
+                  size: 72,
+                ),
               )
             : null,
         icon: FIcons.messageCircle,
@@ -1882,13 +1880,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   Widget _unavailable(BuildContext context) {
     final l10n = context.l10n;
     return Padding(
-      padding: EdgeInsets.only(
-        top: conversationHeaderExtent(
-          context,
-          safety: _safetyShown,
-          status: _statusShown,
-        ),
-      ),
+      padding: EdgeInsets.only(top: conversationHeaderExtent(context)),
       child: EmptyState(
         icon: FIcons.messageCircleOff,
         title: l10n.t('conv_unavailable'),
@@ -1899,7 +1891,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 }
 
-/// A reply being written reads its own run and stream from the store, so a streamed chunk
+/// A reply being written reads its own run and live row from the store, so a streamed chunk
 /// redraws this row only.
 class _LivePreview extends StatelessWidget {
   const _LivePreview({
@@ -1910,18 +1902,17 @@ class _LivePreview extends StatelessWidget {
 
   final String threadId;
   final String runId;
-  final Widget Function(BuildContext context, Run run, LiveReplyStream? stream)
-  builder;
+  final Widget Function(BuildContext context, Run run, LiveRow? live) builder;
 
   @override
   Widget build(BuildContext context) {
     final live = context.select((AppState s) {
       final t = s.threads[threadId];
-      return (run: t?.runs[runId], stream: t?.streams[runId]);
+      return (run: t?.runs[runId], live: t?.liveRows[runId]);
     });
     final run = live.run;
     if (run == null) return const SizedBox.shrink();
-    return builder(context, run, live.stream);
+    return builder(context, run, live.live);
   }
 }
 
@@ -2052,12 +2043,7 @@ class _Notice extends StatelessWidget {
 
 /// Bubble-shaped placeholders while the first snapshot loads (shimmer, as the list skeleton).
 class _ConversationSkeleton extends StatelessWidget {
-  const _ConversationSkeleton({required this.safety, required this.status});
-
-  /// The safety pill and the status line show under the header: the placeholders start
-  /// under them.
-  final bool safety;
-  final bool status;
+  const _ConversationSkeleton();
 
   @override
   Widget build(BuildContext context) {
@@ -2108,11 +2094,7 @@ class _ConversationSkeleton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Padding(
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(
-              context,
-              safety: safety,
-              status: status,
-            ),
+            top: conversationHeaderExtent(context),
             left: LnSpace.pageGutter,
             right: LnSpace.pageGutter,
           ),

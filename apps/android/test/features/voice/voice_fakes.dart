@@ -1,4 +1,4 @@
-// Fakes for the voice tests: a scripted API and a WebRTC transport that reports what the test
+// Fakes for the voice tests: a scripted API and a call transport that reports what the test
 // tells it to.
 import 'dart:typed_data';
 
@@ -6,7 +6,7 @@ import 'package:async_redux/async_redux.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/models/models.dart';
-import 'package:lonora/features/voice/voice_transport.dart';
+import 'package:lonora/features/voice/call_session.dart';
 import 'package:lonora/state/app_state.dart';
 
 typedef Call = ({String method, String path, Object? body});
@@ -59,11 +59,6 @@ class FakeTransport implements VoiceTransport {
   bool closed = false;
   bool? finalized;
   String? incomingCallId;
-
-  @override
-  String get nonce => 'nonce-1';
-  @override
-  String? sessionId;
 
   @override
   Future<void> connect({

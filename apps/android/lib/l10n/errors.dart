@@ -3,13 +3,12 @@ library;
 
 import 'core/agent_permission_errors.dart';
 import 'core/financial_boundary.dart';
-import 'core/owner_actions.dart';
+import 'core/chatgpt_plan.dart';
 import 'core/owner_profile.dart';
 import 'core/text.dart';
 
 /// The text for an `ApiError.code` (apps/mobile/lib/session.tsx:192-209 `errorText`):
-/// `agentPermissionError` → `financialBoundaryError` → `ownerActionError` (with the ChatGPT
-/// sign-in errors) → `ownerProfileError` → the app label with the same key → Android's own
+/// `agentPermissionError` → `financialBoundaryError` → `chatgptError` → `ownerProfileError` → the app label with the same key → Android's own
 /// [serverErrorTexts] → [fallback] → the `request_failed` label. A null [code] means no HTTP
 /// answer arrived: the `network` label. [label] and [hasLabel] read the app catalog in
 /// [locale].
@@ -25,7 +24,7 @@ String errorTextFor(
   if (code == null) return label('network');
   return agentPermissionError(code, locale) ??
       financialBoundaryError(code, locale) ??
-      ownerActionError(code, locale) ??
+      chatgptError(code, locale) ??
       ownerProfileError(code, locale) ??
       (hasLabel(code)
           ? label(code)
@@ -131,5 +130,39 @@ const Map<String, List<String>> serverErrorTexts = {
   'call_not_ringing': [
     'لم تعد هذه المكالمة ترنّ.',
     'This call is no longer ringing.',
+  ],
+  // Integration and MCP server refusals, first owner-actions.ts `errors` (trusted_sources.py,
+  // secret_cards.py, secret_store.py, integrations.py, tools/mcp.py).
+  'trusted_source_write_blocked': [
+    'يقدّم هذا الخادم أدوات يبدو أنها تتداول أو تحرّك المال، فلا تعمل إلا أدواته التي تقرأ.',
+    'This server offers tools that look like they trade or move money, so only its reading tools can run.',
+  ],
+  'secret_value_too_short': [
+    'تحتاج كل قيمة إلى 3 أحرف على الأقل. لم يُحفظ شيء.',
+    'Each value needs at least 3 characters. Nothing was saved.',
+  ],
+  'mcp_url_invalid': [
+    'أدخل عنوان الخادم الذي يبدأ بـ https://، دون اسم مستخدم أو كلمة مرور فيه.',
+    "Enter the server's https:// address, without a user name or password in it.",
+  ],
+  'integration_source_invalid': [
+    'أدخل عنوان التقويم الذي يبدأ بـ https://، دون اسم مستخدم أو كلمة مرور فيه.',
+    "Enter the calendar's https:// address, without a user name or password in it.",
+  ],
+  'mcp_owner_trust_disabled': [
+    'مشغّل هذا الخادم يسمح فقط بأدوات MCP المعلنة.',
+    "This server's operator allows only declared MCP tools.",
+  ],
+  'mcp_tools_changed': [
+    'تغيّرت أدوات الخادم منذ نظرت إليها. راجعها من جديد.',
+    "The server's tools changed since you looked. Review them again.",
+  ],
+  'mcp_nothing_to_trust': [
+    'لا يقدّم هذا الخادم أي أداة يمكن الوثوق بها.',
+    'This server offers no tool that can be trusted.',
+  ],
+  'news_feed_url_invalid': [
+    'أدخل عنوان موجز عامًا يبدأ بـ https://.',
+    'Enter a public https:// feed address.',
   ],
 };

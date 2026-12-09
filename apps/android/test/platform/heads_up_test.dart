@@ -24,7 +24,6 @@ const groupBanner = HeadsUpBanner(
   agentId: 'a-omar',
   who: 'Omar:',
   text: 'Gold broke above the weekly range; I moved the alert to 2,415.',
-  kind: HeadsUpKind.message,
   key: 'm1',
 );
 
@@ -63,12 +62,7 @@ void main() {
       final c = HeadsUpController();
       c.show(groupBanner);
       await tester.pump(const Duration(seconds: 4));
-      const next = HeadsUpBanner(
-        threadId: 't-sara',
-        text: 'x',
-        kind: HeadsUpKind.message,
-        key: 'm2',
-      );
+      const next = HeadsUpBanner(threadId: 't-sara', text: 'x', key: 'm2');
       c.show(next);
       await tester.pump(const Duration(seconds: 4));
       expect(c.current.value?.banner, same(next));
@@ -86,42 +80,6 @@ void main() {
       sl.registerSingleton<ApiClient>(api);
     });
     tearDown(() => sl.reset());
-
-    test(
-      "a refused model's banner names the failure and provider (parameters)",
-      () async {
-        final store = Store<AppState>(
-          initialState: AppState(
-            session: const SessionState(
-              status: SessionStatus.signedIn,
-              server: 'https://lonora.example.com',
-              owner: Owner(id: 'owner-1', email: 'o@example.com'),
-            ),
-            shell: demoShell(),
-          ),
-        );
-        final c = HeadsUpController();
-        c.start(store, const Stream.empty());
-        addTearDown(c.stop);
-        store.dispatch(
-          _SetAttention([
-            attentionJson(
-              'm1',
-              code: 'model_access_failed',
-              importance: 'critical',
-              agentId: 'a-sara',
-              threadId: 't-sara',
-              at: DateTime.now(),
-              parameters: const {'reason': 'auth', 'provider_name': 'Acme'},
-            ),
-          ]),
-        );
-        await Future<void>.delayed(Duration.zero);
-        final text = c.current.value?.banner.text ?? '';
-        expect(text, contains('Acme'));
-        expect(text, isNot(platformL10n.t('attention.model_access_failed')));
-      },
-    );
 
     test("quiet hours in another zone carry that zone's offset; the phone's own zone does not", () async {
       api.on(
@@ -184,13 +142,6 @@ void main() {
       agentId: 'a-omar',
       content: 'Gold broke above the weekly range.',
     );
-    final urgent = attentionJson(
-      'x1',
-      importance: 'critical',
-      agentId: 'a-sara',
-      threadId: 't-sara',
-    );
-
     test('by default a reply shows its words and speaker', () async {
       final (c, _, events) = start(const NotifyPrefs());
       events.add(reply);
@@ -202,19 +153,12 @@ void main() {
       expect(c.current.value?.banner.who, 'Omar:');
     });
 
-    test(
-      'in-app notifications off: no reply banner; urgent items still show',
-      () async {
-        final (c, store, events) = start(const NotifyPrefs(inApp: false));
-        events.add(reply);
-        await Future<void>.delayed(Duration.zero);
-        expect(c.current.value, isNull);
-        store.dispatch(_SetAttention([urgent]));
-        await Future<void>.delayed(Duration.zero);
-        expect(c.current.value?.banner.kind, HeadsUpKind.attention);
-        expect(c.current.value?.banner.threadId, 't-sara');
-      },
-    );
+    test('in-app notifications off: no reply banner', () async {
+      final (c, _, events) = start(const NotifyPrefs(inApp: false));
+      events.add(reply);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.current.value, isNull);
+    });
 
     test('a banner goes once its conversation opens (as the lock opens over '
         'it); another conversation or none keeps it', () async {
@@ -230,22 +174,15 @@ void main() {
       expect(c.current.value, isNull);
     });
 
-    test(
-      'text preview off: «New message», no speaker, on every banner',
-      () async {
-        final (c, store, events) = start(const NotifyPrefs(preview: false));
-        events.add(reply);
-        await Future<void>.delayed(Duration.zero);
-        final banner = c.current.value!.banner;
-        expect(banner.text, platformL10n.t('newMessage'));
-        expect(banner.who, isNull);
-        expect(banner.threadId, 't-desk');
-        store.dispatch(_SetAttention([urgent]));
-        await Future<void>.delayed(Duration.zero);
-        expect(c.current.value?.banner.kind, HeadsUpKind.attention);
-        expect(c.current.value?.banner.text, platformL10n.t('newMessage'));
-      },
-    );
+    test('text preview off: «New message», no speaker', () async {
+      final (c, _, events) = start(const NotifyPrefs(preview: false));
+      events.add(reply);
+      await Future<void>.delayed(Duration.zero);
+      final banner = c.current.value!.banner;
+      expect(banner.text, platformL10n.t('newMessage'));
+      expect(banner.who, isNull);
+      expect(banner.threadId, 't-desk');
+    });
   });
 
   testWidgets('tap opens the conversation; swipe up dismisses', (tester) async {
@@ -278,40 +215,6 @@ void main() {
     c.dismiss();
   });
 
-  testWidgets(
-    'a broker health banner reads «Outage and recovery» and opens it',
-    (tester) async {
-      setPlatformViewport(tester);
-      final opened = <String>[];
-      PlatformNavigation.override = opened.add;
-      addTearDown(() => PlatformNavigation.override = null);
-      final c = HeadsUpController();
-      await tester.pumpWidget(
-        platformApp(
-          store: shellStore(),
-          locale: 'en',
-          home: BackdropPage(children: [HeadsUpLayer(controller: c)]),
-        ),
-      );
-      c.show(
-        const HeadsUpBanner(
-          threadId: 't-omar',
-          agentId: 'a-omar',
-          text: 'The broker connection was lost.',
-          kind: HeadsUpKind.attention,
-          key: 'h1',
-          location: '/settings/recovery?account=acct-1',
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Reply'), findsNothing);
-      await tester.tap(find.text('Outage and recovery'));
-      await tester.pumpAndSettle();
-      expect(opened, ['/settings/recovery?account=acct-1']);
-      c.dismiss();
-    },
-  );
-
   for (final locale in ['ar', 'en']) {
     testWidgets('text at 1.3×: the banner fits ($locale)', (tester) async {
       setPlatformViewport(tester);
@@ -334,7 +237,6 @@ void main() {
                   text: locale == 'ar'
                       ? 'اخترق الذهب نطاق الأسبوع؛ نقلت التنبيه إلى 2,415 وسأتابع الإغلاق اليومي ثم أعود إليك.'
                       : 'Gold broke above the weekly range; I moved the alert to 2,415 and will follow the daily close.',
-                  kind: HeadsUpKind.attention,
                   avatar: HeadsUpAvatar(
                     agent: store.state.shell.agents['a-sara'],
                   ),
@@ -373,7 +275,6 @@ void main() {
                       text: v.locale == 'ar'
                           ? 'موافقة مطلوبة على صفقة شراء الذهب'
                           : 'Approval needed for the gold buy order',
-                      kind: HeadsUpKind.attention,
                       avatar: HeadsUpAvatar(
                         agent: store.state.shell.agents['a-sara'],
                       ),
@@ -406,7 +307,6 @@ void main() {
                   agentId: 'a-omar',
                   who: 'Omar:',
                   text: 'اخترق الذهب نطاق الأسبوع؛ نقلت التنبيه إلى 2,415 وسأتابع الإغلاق اليومي.',
-                  kind: HeadsUpKind.message,
                   key: 'm1',
                 )
               : groupBanner,
@@ -428,12 +328,4 @@ class _SetOpenThread extends ReduxAction<AppState> {
   final String? threadId;
   @override
   AppState reduce() => state.copyWith(openThreadId: threadId);
-}
-
-class _SetAttention extends ReduxAction<AppState> {
-  _SetAttention(this.items);
-  final List<Map<String, Object?>> items;
-  @override
-  AppState reduce() =>
-      state.copyWith(shell: state.shell.copyWith(attention: items));
 }

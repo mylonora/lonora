@@ -41,7 +41,6 @@ const _strings = <String, List<String>>{
     'تنبيهات توقّف لونورا لنفاد الرصيد أو انتهاء الاشتراك، وعودته',
     'When Lonora pauses for balance or subscription, and when it resumes',
   ],
-  'pf_newMessages': ['رسائل جديدة: {0}', 'New messages: {0}'],
   'pf_updateAvailable': ['تحديث متاح', 'Update available'],
   'pf_updateVersion': ['الإصدار {0}', 'Version {0}'],
   'pf_update': ['تحديث', 'Update'],
@@ -72,4 +71,14 @@ const _strings = <String, List<String>>{
   ],
   'pf_updateFailed': ['تعذر بدء التحديث.', 'The update could not start.'],
   'pf_upToDate': ['لديك أحدث إصدار.', 'You have the latest version.'],
+  // What the server's version answer says before the app talks to it (server_gate.dart).
+  'pf_serverUpdating': ['الخادم قيد التحديث', 'The server is updating'],
+  'pf_serverUpdatingBody': [
+    'سيعود لونورا إلى العمل خلال دقائق. أعد المحاولة بعد قليل.',
+    'Lonora will be back in a few minutes. Try again shortly.',
+  ],
+  'pf_appOutdated': [
+    'لم يعد الخادم يدعم هذا الإصدار من لونورا. حدّث التطبيق للمتابعة.',
+    'The server no longer supports this version of Lonora. Update the app to continue.',
+  ],
 };

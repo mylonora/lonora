@@ -1,9 +1,8 @@
 // Lonora's local notifications (flutter_local_notifications): the four channels with Lonora's
-// small icon, one notification per conversation bundled under a summary, attention items,
+// small icon, one notification per conversation, attention items,
 // the ongoing-call foreground service, and taps routed through the app router.
 //
-// Used from the app isolate and from the background (WorkManager) isolate; only the app
-// isolate handles taps. Nothing here logs a payload's words or any token.
+// Used from the app isolate and from the push isolate; only the app isolate handles taps. Nothing here logs a payload's words or any token.
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
@@ -13,7 +12,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../design/tokens.dart' show LnPalette;
 import '../../l10n/l10n.dart';
-import '../background/poll_logic.dart';
 import '../platform_strings.dart';
 import 'notification_payload.dart';
 
@@ -177,11 +175,7 @@ abstract final class LnNotifications {
   }
 
   /// Posts or updates one planned notification, then the bundle's summary.
-  static Future<void> show(
-    PlannedNotification note,
-    L10n l10n, {
-    int messagesInBundle = 0,
-  }) async {
+  static Future<void> show(PlannedNotification note, L10n l10n) async {
     if (!_ready) return;
     final message = note.kind == PlannedKind.message;
     final me = const Person(name: 'Lonora', key: 'owner');
@@ -237,32 +231,10 @@ abstract final class LnNotifications {
         notificationDetails: NotificationDetails(android: details),
         payload: note.payload.encode(),
       );
-      if (message && messagesInBundle > 1) {
-        await _summary(messagesInBundle, l10n);
-      }
     } catch (_) {
       // Posting is best effort (permission revoked, channel blocked).
     }
   }
-
-  static Future<void> _summary(int conversations, L10n l10n) => plugin.show(
-    id: LnNotificationIds.messagesSummary,
-    title: 'Lonora',
-    body: l10n.t('pf_newMessages', [conversations]),
-    notificationDetails: NotificationDetails(
-      android: AndroidNotificationDetails(
-        LnChannels.messages,
-        l10n.t('pf_channelMessages'),
-        icon: 'ic_stat_lonora',
-        color: _accent,
-        groupKey: LnNotificationGroups.messages,
-        setAsGroupSummary: true,
-        groupAlertBehavior: GroupAlertBehavior.children,
-        onlyAlertOnce: true,
-        visibility: NotificationVisibility.private,
-      ),
-    ),
-  );
 
   static String _channelName(String channel, L10n l10n) => switch (channel) {
     LnChannels.messages => l10n.t('pf_channelMessages'),
@@ -273,20 +245,10 @@ abstract final class LnNotifications {
   };
 
   /// Removes a conversation's notification (opened, or read elsewhere).
-  static Future<void> cancelThread(String threadId, {int remaining = 0}) async {
+  static Future<void> cancelThread(String threadId) async {
     if (!_ready) return;
     try {
       await plugin.cancel(id: threadNotificationId(threadId));
-      if (remaining == 0) {
-        await plugin.cancel(id: LnNotificationIds.messagesSummary);
-      }
-    } catch (_) {}
-  }
-
-  static Future<void> cancelAttention(String attentionId) async {
-    if (!_ready) return;
-    try {
-      await plugin.cancel(id: attentionNotificationId(attentionId));
     } catch (_) {}
   }
 

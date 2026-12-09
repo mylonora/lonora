@@ -1,225 +1,363 @@
-// CustomPainter that draws one avatar frame exactly as the native SVG renderer composes it
-// (apps/mobile/components/bot-avatar.tsx:229-300): shell + radial shade, visor clipped to
-// the sphere and moved by turn/gaze/poke, glyph strokes with round caps (goo filter at
-// ≥ 48 px), then the gloss highlight. All drawing happens in the SVG's 400-unit space.
+// The glass avatar's renderer: the design's GlassRenderer (Lonora_Chat_Today_12.html) on a
+// Flutter canvas. It paints in ball units (the ball's radius is 100) into a square box 1.68
+// times the ball's width, centred on it, so glow and trails have room.
+//
+// Glass Bloub is derived from bloub (MIT, Copyright (c) 2026 Jérémy Perret,
+// https://github.com/jeremy-prt/bloub); see THIRD_PARTY_NOTICES.md.
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 
-import 'motion.dart';
+import 'avatar_motion.dart';
+import 'bloub_engine.dart';
 
-const double _deg = math.pi / 180;
-const Offset _center = Offset(AvatarGeometry.shellCx, AvatarGeometry.shellCy);
-const double _cy = AvatarGeometry.centerY;
-const Color _visorColor = Color(0xFF0D0D11);
-final Rect _faceRect = Rect.fromLTWH(
-  AvatarGeometry.faceX,
-  AvatarGeometry.faceY,
-  AvatarGeometry.faceWidth,
-  AvatarGeometry.faceHeight,
-);
-final RRect _visor = RRect.fromRectXY(
-  _faceRect,
-  AvatarGeometry.faceRx,
-  AvatarGeometry.faceRx,
-);
-final Path _sphere = Path()
-  ..addOval(Rect.fromCircle(center: _center, radius: AvatarGeometry.shellR));
+/// The painted box over the ball's width.
+const double avatarBoxScale = viewBox / ballRadius;
 
-// <radialGradient cx=".34" cy=".27" r=".95"> on the shell's bounding box (23..377).
-final Paint _shade = Paint()
-  ..shader = ui.Gradient.radial(
-    const Offset(23 + 0.34 * 354, 23 + 0.27 * 354),
-    0.95 * 354,
-    const [
-      Color.fromRGBO(255, 255, 255, 0.4),
-      Color.fromRGBO(255, 255, 255, 0),
-      Color.fromRGBO(0, 0, 0, 0),
-      Color.fromRGBO(0, 0, 0, 0.42),
-    ],
-    const [0, 0.38, 0.6, 1],
-  );
+final Rect _unit = Rect.fromLTRB(-1.02, -1.02, 1.02, 1.02);
+final MaskFilter _haloBlur = MaskFilter.blur(BlurStyle.normal, 3.5);
+final MaskFilter _softBlur = MaskFilter.blur(BlurStyle.normal, 1.4);
+final MaskFilter _sparkBlur = MaskFilter.blur(BlurStyle.normal, 4);
 
-// Gloss ellipse: white .5 → 0, group opacity .55, drawn as a unit circle under scale.
-final Paint _gloss = Paint()
-  ..shader = ui.Gradient.radial(Offset.zero, 1, const [
-    Color.fromRGBO(255, 255, 255, 0.5 * 0.55),
-    Color.fromRGBO(255, 255, 255, 0),
-  ]);
+Color _c(String hex, [double alpha = 1]) => Color(argb(hexToRgb(hex), alpha));
 
-/// SVG goo: feGaussianBlur → feColorMatrix alpha × 20 − 9.5 (a soft threshold).
-ui.ImageFilter _goo(double sigma) => ui.ImageFilter.compose(
-  outer: const ColorFilter.matrix(<double>[
-    1, 0, 0, 0, 0, //
-    0, 1, 0, 0, 0, //
-    0, 0, 1, 0, 0, //
-    0, 0, 0, 20, -9.5 * 255,
-  ]),
-  inner: ui.ImageFilter.blur(
-    sigmaX: sigma,
-    sigmaY: sigma,
-    tileMode: TileMode.decal,
-  ),
-);
+List<Color> _colors(List<(String, double)> stops) => [
+  for (final s in stops) _c(s.$1, s.$2),
+];
 
-/// Everything one frame needs; the widget mutates it and calls [notify] to repaint.
-class AvatarScene extends ChangeNotifier {
-  AvatarScene({required this.bars, required this.shell});
-
-  List<AvatarBar> bars;
-  Color shell;
-
-  /// Gaze (−1…1), poke squash (0…0.8) and turn yaw (radians).
-  double gazeX = 0, gazeY = 0, poke = 0, yaw = 0;
-
-  /// Tap-reaction transform of the glyph group; skipped when [moving] is false.
-  double barScale = 1, barOffsetY = 0, barTilt = 0;
-  bool moving = false;
-
-  /// Resting face (not the signal bars): lighter goo and glow.
-  bool facial = false;
-
-  /// Goo filter on (the native renderer enables it from 48 px).
-  bool goo = false;
-
-  void notify() => notifyListeners();
+/// A radial falloff of the design (`radialPaint`) as a unit-space paint.
+Paint _falloff(double x, double y, double r, String hex, double peak) {
+  const steps = [0.0, 0.18, 0.36, 0.54, 0.72, 0.86, 1.0];
+  const alphas = [1.0, 0.96, 0.78, 0.53, 0.28, 0.11, 0.0];
+  return Paint()
+    ..shader = ui.Gradient.radial(Offset(x, y), r, [
+      for (final a in alphas) _c(hex, a * peak),
+    ], steps);
 }
 
-class AvatarPainter extends CustomPainter {
-  AvatarPainter(this.scene) : super(repaint: scene);
+/// The visor's three layers (`VISOR_PAINT`), in the visor's unit square.
+final List<Paint> _visorPaints = [
+  Paint()
+    ..shader = ui.Gradient.linear(
+      const Offset(-1, -0.45),
+      const Offset(1, 0.45),
+      _colors([('#181b2e', 1), ('#0f121f', 1), ('#0c0f1a', 1)]),
+      const [0, 0.5, 1],
+    ),
+  _falloff(-0.63, -0.67, 0.86, '#202336', 0.42),
+  Paint()
+    ..shader = ui.Gradient.linear(
+      const Offset(0, -1),
+      const Offset(0, 1),
+      _colors([
+        ('#070914', 0.82),
+        ('#070914', 0),
+        ('#222746', 0),
+        ('#222746', 0.42),
+        ('#222746', 0.93),
+      ]),
+      const [0, 0.16, 0.64, 0.88, 1],
+    ),
+];
 
-  final AvatarScene scene;
+final List<Color> _rimColors = _colors([
+  ('#414480', 0.52),
+  ('#8185f2', 0.06),
+  ('#8185f2', 0.04),
+  ('#c1c5ff', 0.5),
+]);
+final List<Color> _eyeColors = _colors([
+  ('#fffffe', 1),
+  ('#f9f9fd', 1),
+  ('#e9ebf6', 1),
+  ('#daddf1', 1),
+]);
+
+/// The shell of one colour and light: its six layers as unit-space paints, built once.
+class AvatarBrushes {
+  AvatarBrushes._(this.theme, this.shell, this.glow);
+
+  final GlassTheme theme;
+  final List<Paint> shell;
+
+  /// The colour of the state's light round the ball.
+  final List<double> glow;
+
+  static final Map<String, AvatarBrushes> _cache = {};
+
+  static AvatarBrushes of(String hex, {required bool light}) {
+    final theme = makeTheme(hex, light: light);
+    if (_cache.length > 48) _cache.clear();
+    return _cache[theme.key] ??= AvatarBrushes._(
+      theme,
+      [
+        for (final l in theme.shell)
+          Paint()
+            ..shader = l.radial
+                ? ui.Gradient.radial(
+                    Offset(l.geometry[0], l.geometry[1]),
+                    l.geometry[2],
+                    [for (final c in l.colors) Color(c)],
+                    l.offsets,
+                  )
+                : ui.Gradient.linear(
+                    Offset(l.geometry[0], l.geometry[1]),
+                    Offset(l.geometry[2], l.geometry[3]),
+                    [for (final c in l.colors) Color(c)],
+                    l.offsets,
+                  ),
+      ],
+      light
+          ? hslToRgb(theme.hue, 0.9, 0.62)
+          : mixRgb(theme.rgb, const [255, 255, 255], 0.15),
+    );
+  }
+}
+
+/// Draws what [motion] last sampled.
+class AvatarPainter extends CustomPainter {
+  AvatarPainter(this.motion, this.brushes) : super(repaint: motion);
+
+  final AvatarMotion motion;
+  final AvatarBrushes brushes;
+
+  static final Path _visor = Path(), _eye = Path(), _arc = Path();
+  static final Paint _fill = Paint(),
+      _stroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
+      _rim = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.68,
+      _halo = Paint()
+        ..color = const Color.fromRGBO(255, 255, 255, 0.23)
+        ..maskFilter = _haloBlur;
+  static final Float64List _matrix = Float64List(16)
+    ..[10] = 1
+    ..[15] = 1;
+
+  GlassTheme get _theme => brushes.theme;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = math.min(size.width, size.height) / AvatarGeometry.viewBoxSize;
+    final f = motion.frame, head = motion.head;
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(size.width / (2 * viewBox));
+    // The head's lean and squash about the ball's centre, as one matrix for every layer.
+    _matrix[0] = head.a;
+    _matrix[1] = head.b;
+    _matrix[4] = head.c;
+    _matrix[5] = head.d;
+    _matrix[12] = head.dx - head.c * f.bodyY;
+    _matrix[13] = f.bodyY + head.dy - head.d * f.bodyY;
     canvas.save();
-    canvas.translate(
-      (size.width - AvatarGeometry.viewBoxSize * s) / 2,
-      (size.height - AvatarGeometry.viewBoxSize * s) / 2,
-    );
-    canvas.scale(s);
-    canvas.translate(-AvatarGeometry.viewBoxX, -AvatarGeometry.viewBoxY);
-
-    canvas.drawCircle(
-      _center,
-      AvatarGeometry.shellR,
-      Paint()..color = scene.shell,
-    );
-    canvas.drawCircle(_center, AvatarGeometry.shellR, _shade);
-
-    final turn = avatarTurn(scene.yaw);
-    if (turn.opacity > 0) {
-      canvas.save();
-      canvas.clipPath(_sphere);
-      if (turn.opacity < 1) {
-        canvas.saveLayer(
-          _sphere.getBounds(),
-          Paint()..color = Color.fromRGBO(0, 0, 0, turn.opacity),
-        );
-      }
-      // translate(200+tx 200.5) scale(scaleX 1) translate(-200 -200.5)
-      canvas.translate(200 + turn.tx, _cy);
-      canvas.scale(turn.scaleX, 1);
-      canvas.translate(-200, -_cy);
-      // translate rotate skewY scale translate (faceTransform)
-      final look = faceTransform(scene.gazeX, scene.gazeY, scene.poke);
-      canvas.translate(200 + look.tx, _cy + look.ty);
-      canvas.rotate(look.rot * _deg);
-      canvas.skew(0, math.tan(look.skew * _deg));
-      canvas.scale(look.sx, look.sy);
-      canvas.translate(-200, -_cy);
-
-      canvas.drawRRect(_visor, Paint()..color = _visorColor);
-      canvas.clipRRect(_visor);
-      if (scene.moving) {
-        canvas.translate(200, _cy + scene.barOffsetY);
-        canvas.rotate(scene.barTilt * _deg);
-        canvas.scale(scene.barScale);
-        canvas.translate(-200, -_cy);
-      }
-      if (scene.goo) {
-        final gooSigma = scene.facial ? FaceTokens.gooBlur : 1.65;
-        final glowSigma = scene.facial ? FaceTokens.glowBlur : 5.0;
-        final glowOpacity = scene.facial ? FaceTokens.glowOpacity : 1.0;
-        canvas.saveLayer(
-          _faceRect,
-          Paint()
-            ..color = Color.fromRGBO(0, 0, 0, glowOpacity)
-            ..imageFilter = ui.ImageFilter.compose(
-              outer: ui.ImageFilter.blur(
-                sigmaX: glowSigma,
-                sigmaY: glowSigma,
-                tileMode: TileMode.decal,
-              ),
-              inner: _goo(gooSigma),
-            ),
-        );
-        _drawBars(canvas);
-        canvas.restore();
-        canvas.saveLayer(_faceRect, Paint()..imageFilter = _goo(gooSigma));
-        _drawBars(canvas);
-        canvas.restore();
-      } else {
-        _drawBars(canvas);
-      }
-      if (turn.opacity < 1) canvas.restore();
-      canvas.restore();
-    }
-
-    // <ellipse cx=150 cy=82 rx=86 ry=38 transform="rotate(-24 150 82)">
-    canvas.save();
-    canvas.translate(150, 82);
-    canvas.rotate(-24 * _deg);
-    canvas.scale(86, 38);
-    canvas.drawCircle(Offset.zero, 1, _gloss);
+    canvas.transform(_matrix);
+    _glow(canvas, f);
+    _arcs(canvas, f, front: false);
+    if (f.dotsBehind) _dots(canvas, f);
     canvas.restore();
+    canvas.save();
+    canvas.transform(_matrix);
+    _shell(canvas, f);
+    _face(canvas, f);
+    if (!f.dotsBehind) _dots(canvas, f);
+    _arcs(canvas, f, front: true);
     canvas.restore();
   }
 
-  void _drawBars(Canvas canvas) {
-    for (final bar in scene.bars) {
-      final width = math.max(bar.w * glyphScale, 0.01);
-      if (width < 0.05 || bar.o <= 0) continue;
-      final color = Color.fromRGBO(
-        bar.r.round().clamp(0, 255),
-        bar.g.round().clamp(0, 255),
-        bar.b.round().clamp(0, 255),
-        bar.o.clamp(0.0, 1.0),
+  RRect _ball(BloubFrame f) => RRect.fromLTRBR(
+    -f.bodyR,
+    f.bodyY - f.bodyR,
+    f.bodyR,
+    f.bodyY + f.bodyR,
+    Radius.circular(f.bodyR),
+  );
+
+  void _shell(Canvas canvas, BloubFrame f) {
+    canvas.save();
+    canvas.clipRRect(_ball(f));
+    canvas.translate(0, f.bodyY);
+    canvas.scale(f.bodyR);
+    for (final p in brushes.shell) {
+      canvas.drawRect(_unit, p);
+    }
+    canvas.restore();
+  }
+
+  void _face(Canvas canvas, BloubFrame f) {
+    final v = f.visor;
+    if (v.n < 3) return;
+    canvas.save();
+    canvas.clipRRect(_ball(f));
+    final fade = f.visorAlpha < 0.999;
+    if (fade) {
+      canvas.saveLayer(
+        null,
+        Paint()..color = Color.fromRGBO(0, 0, 0, f.visorAlpha),
       );
-      if (bar.len * glyphScale < 0.05) {
-        // A zero-length round-capped stroke is a dot; draw it explicitly.
-        canvas.drawCircle(
-          Offset(
-            200 + (bar.cx - 200) * glyphScale,
-            _cy + (bar.cy - _cy) * glyphScale,
-          ),
-          width / 2,
-          Paint()..color = color,
-        );
-        continue;
-      }
-      final points = avatarBarPoints(bar);
-      final path = Path()..moveTo(points.first.$1, points.first.$2);
-      for (var i = 1; i < points.length; i++) {
-        path.lineTo(points[i].$1, points[i].$2);
-      }
-      canvas.drawPath(
-        path,
+    }
+    _closed(_visor, v);
+    canvas.save();
+    canvas.clipPath(_visor);
+    canvas.translate((v.minX + v.maxX) / 2, (v.minY + v.maxY) / 2);
+    canvas.scale((v.maxX - v.minX) / 2, (v.maxY - v.minY) / 2);
+    for (final p in _visorPaints) {
+      canvas.drawRect(_unit, p);
+    }
+    canvas.restore();
+    // shortcut: the rim and eye gradients follow each frame's bounds, so they are rebuilt per
+    // frame; cache them by bounds if a profile ever shows the cost.
+    _rim.shader = ui.Gradient.linear(
+      Offset(0, v.minY),
+      Offset(0, v.maxY),
+      _rimColors,
+      const [0, 0.26, 0.7, 1],
+    );
+    canvas.drawPath(_visor, _rim);
+    canvas.clipPath(_visor);
+    for (final e in f.eyes) {
+      if (e.n < 3) continue;
+      _closed(_eye, e);
+      canvas.drawPath(_eye, _halo);
+      _fill.shader = ui.Gradient.linear(
+        Offset(0, e.minY),
+        Offset(0, e.maxY),
+        _eyeColors,
+        const [0, 0.23, 0.61, 1],
+      );
+      canvas.drawPath(_eye, _fill);
+    }
+    if (fade) canvas.restore();
+    canvas.restore();
+  }
+
+  /// A smooth closed curve through the contour's points (the design's `closedPath`).
+  static void _closed(Path path, Contour c) {
+    final n = c.n, x = c.x, y = c.y;
+    path.reset();
+    path.moveTo(x[0], y[0]);
+    for (var i = 0; i < n; i++) {
+      final p0 = (i + n - 1) % n, p2 = (i + 1) % n, p3 = (i + 2) % n;
+      path.cubicTo(
+        x[i] + (x[p2] - x[p0]) / 6,
+        y[i] + (y[p2] - y[p0]) / 6,
+        x[p2] - (x[p3] - x[i]) / 6,
+        y[p2] - (y[p3] - y[i]) / 6,
+        x[p2],
+        y[p2],
+      );
+    }
+    path.close();
+  }
+
+  void _glow(Canvas canvas, BloubFrame f) {
+    final k = clamp(f.glow);
+    if (k < 0.01) return;
+    final light = _theme.light;
+    final rgb = f.tone == Tone.error
+        ? const [255.0, 93.0, 122.0]
+        : f.tone == Tone.warning
+        ? const [255.0, 181.0, 74.0]
+        : brushes.glow;
+    final r = f.bodyR, inner = 0.8 / 1.62;
+    final peak = Color(argb(rgb, k * (light ? 0.42 : 0.55)));
+    canvas.drawRect(
+      Rect.fromLTWH(-r * 1.7, f.bodyY - r * 1.7, r * 3.4, r * 3.4),
+      Paint()
+        ..blendMode = light ? BlendMode.srcOver : BlendMode.plus
+        ..shader = ui.Gradient.radial(
+          Offset(0, f.bodyY),
+          r * 1.62,
+          [
+            peak,
+            peak,
+            Color(argb(rgb, k * (light ? 0.16 : 0.22))),
+            Color(argb(rgb, 0)),
+          ],
+          [0, inner, inner + 0.45 * (1 - inner), 1],
+        ),
+    );
+  }
+
+  void _dots(Canvas canvas, BloubFrame f) {
+    final light = _theme.light;
+    final blend = light ? BlendMode.srcOver : BlendMode.plus;
+    for (final d in f.dots) {
+      final a = d.opacity * (0.35 + 0.65 * d.depth);
+      final at = Offset(d.x, d.y), r = math.max(d.r, 0.01);
+      canvas.drawCircle(
+        at,
+        r,
         Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round,
+          ..blendMode = blend
+          ..maskFilter = _sparkBlur
+          ..color = Color(argb(_theme.rgb, a * (light ? 0.55 : 1))),
       );
+      canvas.drawCircle(
+        at,
+        r,
+        Paint()
+          ..blendMode = blend
+          ..color = Color(argb(_theme.spark, a)),
+      );
+    }
+  }
+
+  /// One arc: a blurred halo, a softer wide core and the crisp stroke, each in the arc's
+  /// gradient (the design's `drawArcs`).
+  void _arcs(Canvas canvas, BloubFrame f, {required bool front}) {
+    final light = _theme.light;
+    final l = _theme.arcL;
+    for (final a in f.arcs) {
+      final n = front ? a.fn : a.bn;
+      if (n == 0) continue;
+      final xs = front ? a.fx : a.bx, ys = front ? a.fy : a.by;
+      final moves = front ? a.fm : a.bm;
+      _arc.reset();
+      for (var i = 0; i < n; i++) {
+        moves[i] == 1 ? _arc.moveTo(xs[i], ys[i]) : _arc.lineTo(xs[i], ys[i]);
+      }
+      final h0 = _theme.arcHue(a.hue), span = _theme.arcSpan(a.hueSpan);
+      final end = hslToRgb(h0, 1, l[0]);
+      final mid = hslToRgb(h0 + span / 2, 1, l[1]);
+      final start = Offset(a.gx1, a.gy1), stop = Offset(a.gx2, a.gy2);
+      ui.Gradient gradient(double alpha) => ui.Gradient.linear(
+        start,
+        stop,
+        [
+          Color(argb(end, alpha)),
+          Color(argb(mid, alpha)),
+          Color(argb(hslToRgb(h0 + span, 1, l[0]), alpha)),
+        ],
+        const [0, 0.5, 1],
+      );
+      final glow = a.opacity * (front ? 0.95 : 0.8) * (light ? 0.55 : 1);
+      _stroke
+        ..blendMode = light ? BlendMode.srcOver : BlendMode.plus
+        ..strokeWidth = a.width * 1.6
+        ..shader = null
+        ..color = Color(
+          argb(hslToRgb(h0 + span / 2, 1, l[0] - 0.05), glow * 0.95),
+        )
+        ..maskFilter = _haloBlur;
+      canvas.drawPath(_arc, _stroke);
+      _stroke
+        ..shader = gradient(glow)
+        ..maskFilter = _softBlur;
+      canvas.drawPath(_arc, _stroke);
+      _stroke
+        ..shader = gradient(a.opacity * (front ? 1 : 0.85))
+        ..strokeWidth = a.width
+        ..maskFilter = null;
+      canvas.drawPath(_arc, _stroke);
     }
   }
 
   @override
-  bool shouldRepaint(AvatarPainter oldDelegate) => oldDelegate.scene != scene;
+  bool shouldRepaint(AvatarPainter old) =>
+      old.motion != motion || old.brushes != brushes;
 }
 
 /// Gold "trades on its own" ring: 2 px stroke whose outer edge sits 3 px outside the

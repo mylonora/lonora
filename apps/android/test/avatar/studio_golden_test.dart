@@ -18,9 +18,7 @@ void main() {
               padding: const EdgeInsets.all(20),
               child: AvatarStudioGrid(
                 agentId: 'agent-1',
-                face: 'face-wink',
                 color: '#06B6D4',
-                onFaceChanged: (_) {},
                 onColorChanged: (_) {},
               ),
             ),

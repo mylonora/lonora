@@ -12,14 +12,12 @@ import 'package:go_router/go_router.dart';
 import 'package:lonora/app/routes.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
-import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/design/design.dart' show BlockButton, LnSize, LnSpace;
 import 'package:lonora/features/settings/integrations/ext_common.dart'
     show PillButton;
 import 'package:lonora/features/settings/running_screen.dart';
 import 'package:lonora/l10n/l10n.dart' show formatDate;
 import 'package:lonora/state/app_state.dart';
-import 'package:lonora/state/realtime.dart' show ApplyEventAction;
 
 import '../../design/harness.dart';
 import 'ext_harness.dart';
@@ -284,35 +282,6 @@ void main() {
       await scrollTo(tester, find.textContaining('backtest.py'));
       expect(find.textContaining('backtest.py'), findsOneWidget);
       await flushToasts(tester);
-    });
-
-    testWidgets('a run started elsewhere appears live', (tester) async {
-      final (_, store) = await pumpRunning(tester, runs: const []);
-      expect(find.text('No agent is working right now.'), findsOneWidget);
-      store.dispatch(
-        ApplyEventAction(
-          LonoraEvent(
-            cursor: 9,
-            kind: 'run.queued',
-            threadId: 't-research',
-            runId: 'r-new',
-            payload: {
-              'run': {
-                'id': 'r-new',
-                'thread_id': 't-research',
-                'agent_id': 'a-research',
-                'status': 'queued',
-                'created_at': '2026-11-27T11:31:00+00:00',
-              },
-            },
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('No agent is working right now.'), findsNothing);
-      expect(find.textContaining('Queued'), findsOneWidget);
-      // The debounced refetch of the latest runs is not due yet.
-      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('nothing running reads as such', (tester) async {

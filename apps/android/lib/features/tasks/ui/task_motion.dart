@@ -44,12 +44,12 @@ Color taskTone(LnPalette c, String status) => switch (status) {
   'completed' => c.successText,
   'failed' => c.error,
   'waiting' => c.attention,
-  'paused' || 'cancelled' => c.fgSubtle,
+  'cancelled' => c.fgSubtle,
   _ => c.link,
 };
 
 /// The ring at the start of a task row:
-///   running → a spinning arc · queued/paused → a dotted ring · waiting → a filled half
+///   running → a spinning arc · queued → a dotted ring · waiting → a filled half
 ///   completed → a filled disc with a tick · failed/cancelled → a ring with a dash.
 /// No icon sits inside an avatar: this ring is the row's own mark, not the agent's face.
 class TaskStatusRing extends StatefulWidget {
@@ -180,7 +180,7 @@ class _RingPainter extends CustomPainter {
           o.translate(r * 0.4, 0),
           stroke..color = tone,
         );
-      default: // queued · paused: dotted
+      default: // queued: dotted
         const dots = 12;
         final dot = Paint()..color = tone;
         for (var i = 0; i < dots; i++) {

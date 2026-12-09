@@ -1,12 +1,10 @@
 // The heads-up banner's rules, a port of apps/mobile/lib/heads-up.ts with the delivery rules of
-// packages/core/src/chat-rows.ts (`headsUpAllowed`, `inQuietHours`, `attentionAlwaysShows`).
-// Pure: the controller feeds it events and the shell snapshot; the background poll reuses the
-// quiet-hours and urgency rules.
+// packages/core/src/chat-rows.ts (`headsUpAllowed`, `inQuietHours`).
+// Pure: the controller feeds it events and the shell snapshot.
 import '../../core/json.dart';
 import '../../core/models/models.dart';
 import '../../core/realtime/lonora_event.dart';
 import '../../features/chats/chat_text.dart' show plainLine;
-import '../../features/trading/recovery_link.dart';
 import '../../state/app_state.dart';
 
 /// One plain line, as Web and Expo cut it.
@@ -90,21 +88,9 @@ bool inQuietHours(QuietHours? policy, DateTime now) {
       : minute >= start || minute < end;
 }
 
-/// Critical and action-required items always show, quiet hours included (Q4, Q47).
-bool attentionAlwaysShows(String? importance) =>
-    importance == 'critical' || importance == 'action_required';
-
 /// Mute and archive suppress a message's heads-up (`headsUpAllowed`).
 bool headsUpAllowed(InboxEntry? entry) =>
     entry != null && !entry.muted && !entry.archived;
-
-const brokerHealthCodes = {
-  'broker_token_rejected',
-  'broker_account_undeployed',
-  'broker_connection_lost',
-  'broker_rate_limited',
-  'broker_token_expiring',
-};
 
 /// The owner's delivery rules: quiet hours and the agents whose in-app rule is off
 /// (`GET /owner/profile` `reach_me`, `GET /agents/notifications`).
@@ -120,26 +106,15 @@ class DeliveryRules {
   };
 }
 
-enum HeadsUpKind {
-  /// An agent's answer (the toast's default look, with the agent's avatar).
-  message,
-
-  /// An item that needs the owner (the notice look).
-  attention,
-}
-
 /// What the banner shows: the conversation it opens, its words and who said them.
 class HeadsUpBanner {
   const HeadsUpBanner({
     required this.threadId,
     required this.text,
-    required this.kind,
     required this.key,
     this.agentId,
     this.groupId,
     this.who,
-    this.around,
-    this.location,
   });
 
   final String threadId;
@@ -149,17 +124,9 @@ class HeadsUpBanner {
   /// The speaker in a group, shown apart from the words («{speaker}:»).
   final String? who;
   final String text;
-  final HeadsUpKind kind;
 
-  /// The card's position for an attention item (opens the conversation there).
-  final int? around;
-
-  /// Identity of what is announced (message id or attention id).
+  /// Identity of what is announced (the message id).
   final String key;
-
-  /// Where a tap goes instead of the conversation: «التعطل والاستعادة» for a broker health
-  /// problem (apps/web shell/lists/HeadsUp.tsx), its button reading that page's name.
-  final String? location;
 
   /// The same banner with other words (the preview switched off).
   HeadsUpBanner withText(String text, {String? who}) => HeadsUpBanner(
@@ -168,10 +135,7 @@ class HeadsUpBanner {
     groupId: groupId,
     text: text,
     who: who,
-    kind: kind,
     key: key,
-    around: around,
-    location: location,
   );
 }
 
@@ -212,85 +176,6 @@ HeadsUpBanner? messageBanner(
     groupId: group,
     text: content.isEmpty ? newMessage : content,
     who: content.isEmpty || speaker == null ? null : '$speaker:',
-    kind: HeadsUpKind.message,
     key: asStr(p['id'], 'event:${event.cursor}'),
   );
-}
-
-/// An urgent attention item (critical or action required) always shows, quiet hours
-/// included, on its group's or agent's conversation; a broker health problem with no row of
-/// its own on the personal agent's (`attentionBanner`, heads-up.ts:60-83). A broker health
-/// problem's tap opens «التعطل والاستعادة» on its account (apps/web HeadsUp.tsx:190-207).
-/// [title] is the item's catalog line (`attentionTitle`).
-HeadsUpBanner? attentionBanner(
-  Json item, {
-  required ShellState shell,
-  required DateTime openedAt,
-  required String title,
-}) {
-  if (!attentionAlwaysShows(asString(item['importance']))) return null;
-  final created = asDate(item['created_at']);
-  if (created == null ||
-      created.isBefore(openedAt.subtract(const Duration(seconds: 5)))) {
-    return null;
-  }
-  final params = asJson(item['parameters']);
-  final threadId = attentionThread(item, shell);
-  if (threadId == null) return null;
-  final text = plainLine(
-    asString(params['summary'])?.trim().isNotEmpty == true
-        ? asStr(params['summary'])
-        : title,
-    max: headsUpMaxChars,
-  );
-  if (text.isEmpty) return null;
-  final entry = shell.entryFor(threadId);
-  return HeadsUpBanner(
-    threadId: threadId,
-    agentId: entry?.agentId ?? asString(item['agent_id']),
-    groupId: entry?.groupId,
-    text: text,
-    kind: HeadsUpKind.attention,
-    key: asStr(item['id']),
-    location: brokerHealthCodes.contains(asString(item['code']))
-        ? recoveryLocation(account: attentionAccount(item))
-        : null,
-  );
-}
-
-/// The broker connection an attention item names (`parameters.account_id`), if any.
-String? attentionAccount(Json item) =>
-    asString(asJson(item['parameters'])['account_id']) ??
-    asString(item['account_id']);
-
-/// The conversation an attention item belongs to: its group's, its own thread, its agent's,
-/// or — for a broker health problem without one — the personal agent's.
-String? attentionThread(Json item, ShellState shell) {
-  final params = asJson(item['parameters']);
-  final groupId = asString(params['group_id']) ?? asString(item['group_id']);
-  if (groupId != null) {
-    final groupThread = shell.groups[groupId]?.threadId;
-    if (groupThread != null) return groupThread;
-    for (final e in shell.inbox) {
-      if (e.groupId == groupId) return e.threadId;
-    }
-  }
-  final own = asString(item['thread_id']);
-  if (own != null && shell.entryFor(own) != null) return own;
-  final agentId = asString(item['agent_id']);
-  String? agentThread(String? id) {
-    if (id == null) return null;
-    for (final e in shell.inbox) {
-      if (e.agentId == id && e.groupId == null) return e.threadId;
-    }
-    return null;
-  }
-
-  final found = agentThread(agentId);
-  if (found != null) return found;
-  if (brokerHealthCodes.contains(asString(item['code']))) {
-    final personal = shell.orderedAgents.where((a) => a.isPersonal).firstOrNull;
-    return agentThread(personal?.id);
-  }
-  return own;
 }

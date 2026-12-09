@@ -1,6 +1,7 @@
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
+from lonora_agent.notifications.system_asks import answer_settle_ask
 from lonora_agent.runs.pause import answer_run, answer_secret, refused_on_hold
 from lonora_agent.runs.service import start_after_commit
 from lonora_agent.runs.thread_reads import (
@@ -171,10 +172,22 @@ async def delete(
 async def answer_ask(
     thread_id: str, body: AskAnswer, request: Request, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, str]:
-    """Answer a v2 run's pending ask; approval cards take `allow`, `always` or `deny`."""
+    """Answer a v2 run's pending ask; approval cards take `allow`, `always` or `deny`. An answer
+    with no run is the owner's answer on a Settle ask (11 §6.5): an attestation, no run resumes."""
     rt = runtime(request)
     if rt.settings.engine != "v2":
         raise LonoraError("run_not_found", 404)
+    if body.run_id is None:
+        async with rt.db.sessions() as session, session.begin():
+            await owned_thread(session, owner.id, thread_id)
+            await answer_settle_ask(
+                session,
+                user_id=owner.id,
+                thread_id=thread_id,
+                message_id=body.message_id,
+                answer=body.answer,
+            )
+        return {}
     cipher = RecordCipher(rt.settings.encryption_key.get_secret_value())
     async with rt.db.sessions() as session:
         async with session.begin():

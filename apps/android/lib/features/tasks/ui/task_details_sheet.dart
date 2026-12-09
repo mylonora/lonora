@@ -1,6 +1,6 @@
 // Lonora · Tasks UI — the details sheet, opened from the task page's title or ⋮.
 //
-//   Track gold until it crosses 2,400          ↻   ⋮   ✕
+//   Track gold until it crosses 2,400          ↻   ⋮
 //   ◌ Working · 2 of 4 steps
 //   ── Steps ───────────────────────────────────────
 //   ● Read the price feed            ✓
@@ -10,14 +10,12 @@
 //   14:05  Started a run
 //   13:40  Waiting for you: confirm the threshold
 //
-// ⋮ pops a small menu from its corner in 100 ms: Rename · Pause/Resume · What it made · Stop
-// (Stop asks inline, inside the menu, not in a second dialog).
-//
-// SERVER GAPS: rename has no endpoint yet (hidden while [kTaskRenameSupported] is false);
-// the "what happened" list is built from runs + waiting + failure, not a real timeline.
+// ⋮ pops a small menu from its corner in 100 ms: Rename · What it made · Stop (Stop asks
+// inline, inside the menu, not in a second dialog; Rename edits the title in place).
 
 import 'dart:async';
 
+import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 
@@ -28,11 +26,8 @@ import '../../settings/settings_common.dart' show showErrorToast;
 import '../tasks_data.dart';
 import 'task_extras.dart';
 import 'task_motion.dart';
-import 'task_row.dart' show taskStateWord;
+import 'task_row.dart' show taskInk, taskStateWord;
 import 'tasks_cache.dart';
-
-/// Flip once the server can rename a task.
-const kTaskRenameSupported = false;
 
 /// Returns the task as it stands when the sheet closes (null if nothing changed).
 Future<TaskView?> showTaskDetails(
@@ -70,7 +65,9 @@ class _DetailsSheetState extends State<_DetailsSheet>
   bool _menu = false;
   bool _confirmStop = false;
   bool _busy = false;
+  bool _renaming = false;
   final _madeKey = GlobalKey();
+  final _title = TextEditingController();
 
   late final AnimationController _spin = AnimationController(
     vsync: this,
@@ -80,6 +77,7 @@ class _DetailsSheetState extends State<_DetailsSheet>
   @override
   void dispose() {
     _spin.dispose();
+    _title.dispose();
     super.dispose();
   }
 
@@ -102,14 +100,42 @@ class _DetailsSheetState extends State<_DetailsSheet>
     }
   }
 
-  Future<void> _control(String action, String toastKey) async {
+  Future<void> _cancel() async {
     setState(() => (_busy = true, _menu = false, _confirmStop = false));
     try {
-      final next = await controlTask(_task, action);
+      final next = await cancelTask(_task);
       TasksCache.instance.put(next);
       if (!mounted) return;
       setState(() => (_task = next, _changed = true));
-      LnToast.show(context, context.t(toastKey), kind: LnToastKind.positive);
+      LnToast.show(
+        context,
+        context.t('tk_cancelledToast'),
+        kind: LnToastKind.positive,
+      );
+    } on Object catch (e) {
+      if (mounted) showErrorToast(context, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _startRename() {
+    _title.text = _task.title;
+    setState(() => (_renaming = true, _menu = false));
+  }
+
+  Future<void> _rename() async {
+    final title = _title.text.trim();
+    if (title.isEmpty || title == _task.title) {
+      setState(() => _renaming = false);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final next = await renameTask(_task, title);
+      TasksCache.instance.put(next);
+      if (!mounted) return;
+      setState(() => (_task = next, _changed = true, _renaming = false));
     } on Object catch (e) {
       if (mounted) showErrorToast(context, e);
     } finally {
@@ -152,17 +178,26 @@ class _DetailsSheetState extends State<_DetailsSheet>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header: title · refresh · ⋮ · ✕
+                // Header: title · refresh · ⋮ (no ✕: the handle, a drag down and back close it).
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          t.title,
-                          style: ln.text.headline.copyWith(color: c.fg),
-                        ),
+                        child: _renaming
+                            ? LnTextField(
+                                controller: _title,
+                                autofocus: true,
+                                enabled: !_busy,
+                                maxLength: 200,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) => _rename(),
+                              )
+                            : Text(
+                                t.title,
+                                style: ln.text.headline.copyWith(color: c.fg),
+                              ),
                       ),
                     ),
                     _HeaderButton(
@@ -181,13 +216,32 @@ class _DetailsSheetState extends State<_DetailsSheet>
                       }),
                       child: const Icon(FIcons.ellipsisVertical, size: 18),
                     ),
-                    _HeaderButton(
-                      label: context.t('close'),
-                      onTap: _close,
-                      child: const Icon(FIcons.x, size: 18),
-                    ),
                   ],
                 ),
+                if (_renaming)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(
+                      children: [
+                        LnTappable(
+                          onTap: _busy ? null : _rename,
+                          enabled: !_busy,
+                          child: Text(
+                            context.t('save'),
+                            style: ln.text.button.copyWith(color: c.fgStrong),
+                          ),
+                        ),
+                        const SizedBox(width: 18),
+                        LnTappable(
+                          onTap: () => setState(() => _renaming = false),
+                          child: Text(
+                            context.t('cancel'),
+                            style: ln.text.button.copyWith(color: c.fgMuted),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -211,7 +265,11 @@ class _DetailsSheetState extends State<_DetailsSheet>
                 if (t.description.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   // The agent's description of its task, in its voice.
-                  AgentWords(t.description, style: ln.text.body),
+                  AgentWords(
+                    t.description,
+                    ink: taskInk(context, t),
+                    style: ln.text.body,
+                  ),
                 ],
 
                 if (steps.isNotEmpty) ...[
@@ -222,7 +280,11 @@ class _DetailsSheetState extends State<_DetailsSheet>
                 if (events.isNotEmpty) ...[
                   _SectionLabel(context.t('tku_happened')),
                   for (var i = 0; i < events.length; i++)
-                    _EventLine(event: events[i], last: i == events.length - 1),
+                    _EventLine(
+                      event: events[i],
+                      last: i == events.length - 1,
+                      ink: taskInk(context, t),
+                    ),
                 ],
 
                 if (outputs.isNotEmpty) ...[
@@ -246,7 +308,7 @@ class _DetailsSheetState extends State<_DetailsSheet>
           // ⋮ menu, popping from its corner.
           PositionedDirectional(
             top: 44,
-            end: 52,
+            end: 12,
             child: IgnorePointer(
               ignoring: !_menu,
               child: AnimatedScale(
@@ -263,12 +325,10 @@ class _DetailsSheetState extends State<_DetailsSheet>
                     task: t,
                     confirmStop: _confirmStop,
                     hasOutputs: outputs.isNotEmpty,
-                    onRename: kTaskRenameSupported ? () {} : null,
-                    onPause: () => _control('pause', 'tk_paused_toast'),
-                    onResume: () => _control('resume', 'tk_resumed'),
+                    onRename: t.terminal ? null : _startRename,
                     onMade: _showMade,
                     onStop: () => setState(() => _confirmStop = true),
-                    onStopYes: () => _control('cancel', 'tk_cancelledToast'),
+                    onStopYes: _cancel,
                     onStopNo: () => setState(() => _confirmStop = false),
                   ),
                 ),
@@ -369,9 +429,10 @@ class _StepLine extends StatelessWidget {
 }
 
 class _EventLine extends StatelessWidget {
-  const _EventLine({required this.event, required this.last});
+  const _EventLine({required this.event, required this.last, this.ink});
   final TaskEvent event;
   final bool last;
+  final Color? ink;
 
   @override
   Widget build(BuildContext context) {
@@ -417,7 +478,11 @@ class _EventLine extends StatelessWidget {
                   if (event.detail != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: AgentWords(event.detail!, style: ln.text.small),
+                      child: AgentWords(
+                        event.detail!,
+                        ink: ink,
+                        style: ln.text.small,
+                      ),
                     ),
                 ],
               ),
@@ -440,8 +505,6 @@ class _Menu extends StatelessWidget {
     required this.confirmStop,
     required this.hasOutputs,
     required this.onRename,
-    required this.onPause,
-    required this.onResume,
     required this.onMade,
     required this.onStop,
     required this.onStopYes,
@@ -452,8 +515,6 @@ class _Menu extends StatelessWidget {
   final bool confirmStop;
   final bool hasOutputs;
   final VoidCallback? onRename;
-  final VoidCallback onPause;
-  final VoidCallback onResume;
   final VoidCallback onMade;
   final VoidCallback onStop;
   final VoidCallback onStopYes;
@@ -538,8 +599,6 @@ class _Menu extends StatelessWidget {
                 children: [
                   if (onRename != null)
                     item(FIcons.pencil, 'tku_rename', onRename),
-                  if (task.canPause) item(FIcons.pause, 'tku_pause', onPause),
-                  if (task.canResume) item(FIcons.play, 'tku_resume', onResume),
                   if (hasOutputs) item(FIcons.squareCheck, 'tku_made', onMade),
                   if (task.canCancel)
                     item(FIcons.circleX, 'tku_stop', onStop, danger: true),

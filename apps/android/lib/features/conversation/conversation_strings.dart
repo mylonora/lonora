@@ -79,6 +79,10 @@ void registerConversationStrings([L10n? l10n]) {
     'conv_agentProfile': ['ملف الوكيل', 'Agent profile'],
     // The header capsule's hint and menu name in a group conversation (`actions` names an
     // agent's).
+    // Pulled up from the bottom of a chat: the agent's info sheet and its actions.
+    'conv_agentInfo': ['معلومات الوكيل', 'Agent info'],
+    'conv_infoMessage': ['مراسلة', 'Message'],
+    'conv_infoCall': ['اتصال', 'Call'],
     'conv_groupActions': ['إجراءات المجموعة', 'Group actions'],
     // The composer's @ list (Lonora Web's wording, apps/web/src/i18n/locales/ar/messages.po).
     'conv_mentionList': ['الإشارة إلى وكيل', 'Mention an agent'],
@@ -93,13 +97,25 @@ void registerConversationStrings([L10n? l10n]) {
     // The «/» list (Web's wording).
     'conv_noCommand': ['لا يوجد أمر بهذا الاسم', 'No command by that name'],
     'conv_skillsOf': ['مهارات {0}', "{0}'s skills"],
-    // The safety sheet's button on an operation awaiting the broker: it opens the operation's
-    // resolve card (Web's wording, AgentSheet.tsx).
-    'conv_resolve': ['حسم', 'Resolve'],
-    // Its spoken label, naming the operation: «حسم: شراء XAUUSD».
-    'conv_resolveOp': ['حسم: {0}', 'Resolve: {0}'],
     // The agent's status line under the header, as TalkBack reads it (Web's wording,
     // AgentSheet.tsx `StatusLine`): «الحالة: يراقب XAUUSD».
-    'conv_status': ['الحالة: {0}', 'Status: {0}'],
+    // Agents talking among themselves: the folded row in the chat and its read-only page.
+    'conv_discussion': ['نقاش بين {0} و{1}', 'Discussion between {0} and {1}'],
+    'conv_viewOnly': ['للاطّلاع فقط', 'View only'],
+    'conv_discussionLive': ['يتناقشون', 'Talking'],
+    'conv_discussionWriting': ['يكتب إلى {0}…', 'Writing to {0}…'],
+    'conv_discussionOpen': ['فتح النقاش', 'Open the discussion'],
+    'conv_discussionNote': [
+      'نقاش بين الوكلاء للاطّلاع فقط، ولا يمكن الرد فيه.',
+      'A discussion between the agents. You can read it, but not reply.',
+    ],
   });
+}
+
+/// A discussion's message count: «رسالة واحدة», «رسالتان», «٣ رسائل», «١١ رسالة».
+String discussionMessagesWord(String locale, int count) {
+  if (locale != 'ar') return count == 1 ? 'one message' : '$count messages';
+  if (count == 1) return 'رسالة واحدة';
+  if (count == 2) return 'رسالتان';
+  return count <= 10 ? '$count رسائل' : '$count رسالة';
 }

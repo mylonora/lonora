@@ -184,25 +184,6 @@ void main() {
         timeout: const Duration(seconds: 60),
       );
       expect(reply.content, contains(text));
-      expect(
-        kinds,
-        containsAll([
-          'run.queued',
-          'run.reply_started',
-          'run.delta',
-          'run.reply_committed',
-          'message.created',
-        ]),
-      );
-      final streams = store.state
-          .thread(threadId)
-          .streams
-          .values
-          .where((st) => st.inputSeq == mine.single.seq)
-          .toList();
-      expect(streams, isNotEmpty);
-      expect(streams.first.phase, 'committed');
-      expect(streams.first.text.trim(), isNotEmpty);
 
       // Idempotent retry with the same nonce must not create a second message.
       await store.dispatchAndWait(

@@ -1,5 +1,5 @@
 // The Arabic and English catalogs, the app's source of truth since the Expo app was removed: the
-// same keys in both languages, the counts first ported, and the attention labels' map.
+// same keys in both languages and the counts first ported.
 import 'dart:convert';
 import 'dart:io';
 
@@ -32,22 +32,44 @@ void main() {
 
     const nativeLabels = 58;
     const nativeAttentionLabels = 1;
+    // Ported keys deleted since: voice_transport_unconfigured (v2 has no voice provider setting).
+    const retired = 1;
+    // Attention items are gone (push kinds replace them): their 31 labels and every
+    // `attention.` key.
+    const retiredAttentionLabels = 31;
+    const retiredAttentionKeys = 31 + nativeAttentionLabels;
+    // The status line under the agent's name is gone, with its setting and its limit line.
+    const retiredStatusLine = 3;
     for (final lang in [ar, en]) {
       final keys = lang.keys;
       expect(keys.length, manifest['total']);
       expect(
         keys.length,
-        590 + 176 + 2 + 16 + 31 + nativeLabels + nativeAttentionLabels,
+        590 +
+            176 +
+            2 +
+            16 +
+            31 +
+            nativeLabels +
+            nativeAttentionLabels -
+            retired -
+            retiredAttentionLabels -
+            retiredAttentionKeys -
+            retiredStatusLine,
       );
       expect(keys.where((k) => k.startsWith('sh_')).length, 176 + 2);
       expect(keys.where((k) => k.startsWith('incoming.')).length, 16);
       expect(
         keys.where((k) => k.startsWith('attention.')).length,
-        31 + nativeAttentionLabels,
+        31 + nativeAttentionLabels - retiredAttentionKeys,
       );
       expect(
         keys.where((k) => !k.contains('.') && !k.startsWith('sh_')).length,
-        590 + nativeLabels,
+        590 +
+            nativeLabels -
+            retired -
+            retiredAttentionLabels -
+            retiredStatusLine,
       );
     }
   });
@@ -60,19 +82,6 @@ void main() {
       expect(en[key]!.trim(), isNotEmpty, reason: key);
       expect(ar[key]!.trim(), isNotEmpty, reason: key);
       expect(of(ar[key]!), of(en[key]!), reason: key);
-    }
-  });
-
-  test('attention.<code> is the label attention-labels.ts names', () {
-    final labels = (manifest['attention'] as Map).cast<String, String>();
-    for (final MapEntry(key: code, value: label) in labels.entries) {
-      expect(en['attention.$code'], en[label], reason: code);
-      expect(ar['attention.$code'], ar[label], reason: code);
-    }
-    final model = (manifest['attentionModel'] as Map).cast<String, String>();
-    for (final MapEntry(key: reason, value: label) in model.entries) {
-      expect(en['attention.model.$reason'], en[label], reason: reason);
-      expect(ar['attention.model.$reason'], ar[label], reason: reason);
     }
   });
 }

@@ -8,6 +8,7 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:forui/forui.dart';
+import 'package:lonora/app/home_shell.dart' show AppTabBar;
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/json.dart';
@@ -16,7 +17,6 @@ import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
-import 'package:lonora/state/reply_stream.dart';
 
 import '../../design/harness.dart';
 
@@ -88,24 +88,6 @@ FakeApi registerFakeApi() {
   return fake;
 }
 
-const _tabs = [
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.chats),
-    selectedIcon: LnGlyph(LnGlyphs.chatsFilled),
-    label: 'Chats',
-  ),
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.market),
-    selectedIcon: LnGlyph(LnGlyphs.marketFilled),
-    label: 'Market',
-  ),
-  LnTabItem(
-    icon: LnGlyph(LnGlyphs.me),
-    selectedIcon: LnGlyph(LnGlyphs.meFilled),
-    label: 'Me',
-  ),
-];
-
 /// The app around [child]: store, `ar`/`en` localization (RTL for Arabic), Lonora theme,
 /// toaster, simulated status bar, reduced motion (static avatar and typing frames), and the
 /// floating tab bar over the screen as in the home shell.
@@ -169,14 +151,7 @@ Widget conversationApp({
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: FloatingTabBar(
-                  items: _tabs,
-                  selectedIndex: 0,
-                  onSelect: (_) {},
-                  actionIcon: const LnGlyph(LnGlyphs.attention),
-                  actionLabel: 'Attention',
-                  onAction: () {},
-                ),
+                child: const AppTabBar(index: 0, ownerName: 'Owner'),
               ),
             ],
           ),
@@ -281,28 +256,12 @@ Run run(
   'updated_at': iso(createdAt ?? at(10)),
 });
 
-LiveReplyStream liveStream(String runId, String text, {int inputSeq = 3}) =>
-    LiveReplyStream(
-      runId: runId,
-      threadId: threadId,
-      agentId: agentId,
-      turnId: 'turn-1',
-      fence: 1,
-      generation: 1,
-      sequence: 3,
-      text: text,
-      truncated: false,
-      phase: 'streaming',
-      cursor: 0,
-      gap: false,
-      chunks: const [],
-      inputSeq: inputSeq,
-    );
+LiveRow liveRow(String runId, String text) => LiveRow(runId: runId, text: text);
 
 AppState conversationState({
   List<Message> messages = const [],
   Map<String, Run> runs = const {},
-  Map<String, LiveReplyStream> streams = const {},
+  Map<String, LiveRow> liveRows = const {},
   List<OutgoingMessage> outbox = const [],
   bool loaded = true,
   String? error,
@@ -326,7 +285,7 @@ AppState conversationState({
         }),
         messages: messages,
         runs: runs,
-        streams: streams,
+        liveRows: liveRows,
         loaded: loaded,
         error: error,
         focusSeq: focusSeq,

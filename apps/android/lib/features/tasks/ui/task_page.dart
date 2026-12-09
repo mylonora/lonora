@@ -20,6 +20,7 @@ import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
 
 import '../../../app/routes.dart';
+import '../../../avatar/avatar.dart';
 import '../../../core/models/models.dart' show Message;
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
@@ -34,7 +35,7 @@ import 'task_details_sheet.dart';
 import 'task_extras.dart';
 import 'task_motion.dart';
 import 'task_results.dart';
-import 'task_row.dart' show taskStateWord;
+import 'task_row.dart' show taskInk, taskStateWord;
 import 'task_skeleton.dart';
 import '../tasks_strings.dart';
 import 'tasks_cache.dart';
@@ -56,16 +57,58 @@ class _TaskPageState extends State<TaskPage> {
   TaskView? _task;
   bool _fresh = false;
 
+  // The companion flies into the page's header once it is open, and back as it closes.
+  GlassCompanionController? _companion;
+  Animation<double>? _route;
+
   @override
   void initState() {
     super.initState();
     registerTasksStrings();
     registerTasksUiStrings();
     _task = widget.initial ?? TasksCache.instance.byId(widget.taskId);
+    TasksCache.instance.addListener(_listed);
     unawaited(_reload());
   }
 
-  Future<void> _reload() async {
+  /// The list re-reads on the board's signal: a newer version of this ticket there means the
+  /// open page re-reads it too (its outputs and timeline come only with the ticket itself).
+  void _listed() {
+    final listed = TasksCache.instance.byId(widget.taskId);
+    final t = _task;
+    if (listed != null && t != null && listed.version > t.version) {
+      unawaited(_reload());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_route != null) return;
+    _companion = GlassCompanionLayer.maybeOf(context);
+    _route = ModalRoute.of(context)?.animation?..addStatusListener(_moved);
+    if (_route == null || _route!.isCompleted) {
+      _moved(AnimationStatus.completed);
+    }
+  }
+
+  void _moved(AnimationStatus status) =>
+      _companion?.visit(status == AnimationStatus.completed ? 'task' : null);
+
+  @override
+  void dispose() {
+    TasksCache.instance.removeListener(_listed);
+    _route?.removeStatusListener(_moved);
+    _companion?.visit(null);
+    super.dispose();
+  }
+
+  Future<void>? _reading;
+
+  Future<void> _reload() =>
+      _reading ??= _read().whenComplete(() => _reading = null);
+
+  Future<void> _read() async {
     try {
       final t = await fetchTask(widget.taskId);
       TasksCache.instance.put(t);
@@ -117,7 +160,15 @@ class _TaskPageState extends State<TaskPage> {
                   semanticLabel: context.t('back'),
                   onTap: () => Navigator.of(context).maybePop(),
                 ),
-                center: t == null ? null : _Title(task: t, onTap: _details),
+                center: t == null
+                    ? null
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _Face(task: t),
+                          _Title(task: t, onTap: _details),
+                        ],
+                      ),
                 trailing: CircleIconButton(
                   icon: const Icon(FIcons.ellipsisVertical),
                   semanticLabel: context.t('tku_details'),
@@ -147,6 +198,31 @@ class _TaskPageState extends State<TaskPage> {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The companion's place on the page: the task's agent, at work while the task runs.
+class _Face extends StatelessWidget {
+  const _Face({required this.task});
+  final TaskView task;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.select((AppState s) => s.shell.agents[task.agentId]);
+    return GlassAnchor(
+      id: 'task',
+      size: 44,
+      child: LonoraAvatar(
+        agentId: task.agentId,
+        face: a?.avatar,
+        color: a?.color,
+        tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
+        state: task.status == 'running'
+            ? LonoraAvatarState.working
+            : LonoraAvatarState.idle,
+        size: 44,
       ),
     );
   }
@@ -201,7 +277,12 @@ class _Title extends StatelessWidget {
                         // The agent's own words: its voice, its mark (agent_words.dart).
                         if (next != null && !task.terminal) ...[
                           const TextSpan(text: '  '),
-                          agentWordsSpan(context, next, height: 10),
+                          agentWordsSpan(
+                            context,
+                            next,
+                            height: 10,
+                            ink: taskInk(context, task),
+                          ),
                         ],
                       ],
                     ),
@@ -265,14 +346,19 @@ class _Body extends StatelessWidget {
                   child: TaskResultCard(
                     taskId: t!.id,
                     output: o,
-                    // Lands on the work conversation; with `message_id` on the output (server
-                    // gap) pass `around:` so the conversation scrolls to it.
+                    // Lands on the message that made it, when that message is loaded.
+                    // shortcut: an older message opens the conversation at its newest; the
+                    // output would need its message's seq to land there too.
                     onOpen: () {
                       final th = thread;
                       if (th == null) return;
+                      final seq = messages
+                          .where((m) => m.id == o.messageId)
+                          .firstOrNull
+                          ?.seq;
                       final router = GoRouter.of(context);
                       Navigator.of(context).pop();
-                      router.go(Routes.thread(th));
+                      router.go(Routes.thread(th, around: seq));
                     },
                   ),
                 ),

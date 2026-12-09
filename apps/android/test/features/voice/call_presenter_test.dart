@@ -23,9 +23,7 @@ void main() {
       setPlatformViewport(tester);
       final store = voiceStore();
       late FakeTransport transport;
-      final api = FakeApi()
-        ..on('GET /voice/status', (_) => {'transport_configured': true})
-        ..on('GET /trading/approvals', (_) => const []);
+      final api = FakeApi()..on('GET /trading/approvals', (_) => const []);
       final controller = VoiceCallController(
         api: () => api,
         store: () => store,
@@ -36,7 +34,6 @@ void main() {
         showOngoing: (_) async {},
         hideOngoing: () async {},
         endedLinger: const Duration(milliseconds: 500),
-        approvalsEvery: const Duration(hours: 1),
       );
       platformL10n.setLocale(const Locale('en'));
       await tester.pumpWidget(

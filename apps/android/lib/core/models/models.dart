@@ -16,7 +16,6 @@ class Agent {
     this.color,
     this.instructions = '',
     this.paused = false,
-    this.tradingMode = 'ask',
     this.tradesOnItsOwn = false,
     this.role = 'general',
     this.scopeMode,
@@ -36,7 +35,6 @@ class Agent {
   final String? color;
   final String instructions;
   final bool paused;
-  final String tradingMode;
   final bool tradesOnItsOwn;
   final String role;
   final String? scopeMode;
@@ -58,7 +56,6 @@ class Agent {
     color: asString(j['color']),
     instructions: asStr(j['instructions']),
     paused: asBool(j['paused']),
-    tradingMode: asString(j['trading_mode']) ?? 'ask',
     tradesOnItsOwn: asBool(j['trades_on_its_own']),
     role: asString(j['role']) ?? 'general',
     scopeMode: asString(j['scope_mode']),
@@ -475,46 +472,6 @@ class Message {
   );
 }
 
-class InputChoice {
-  const InputChoice({required this.id, required this.label});
-  final String id;
-  final String label;
-}
-
-class InputRequest {
-  const InputRequest({
-    required this.id,
-    required this.runId,
-    required this.question,
-    required this.choices,
-    this.messageId,
-    this.status = 'pending',
-    this.selectedChoiceId,
-  });
-
-  final String id;
-  final String runId;
-  final String? messageId;
-  final String question;
-  final List<InputChoice> choices;
-  final String status;
-  final String? selectedChoiceId;
-
-  bool get pending => status == 'pending';
-
-  static InputRequest fromJson(Json j) => InputRequest(
-    id: asStr(j['id']),
-    runId: asStr(j['run_id']),
-    messageId: asString(j['message_id']),
-    question: asStr(j['question']),
-    choices: asJsonList(j['choices'])
-        .map((c) => InputChoice(id: asStr(c['id']), label: asStr(c['label'])))
-        .toList(growable: false),
-    status: asStr(j['status'], 'pending'),
-    selectedChoiceId: asString(j['selected_choice_id']),
-  );
-}
-
 class Run {
   const Run({
     required this.id,
@@ -530,7 +487,6 @@ class Run {
     this.result,
     this.modelMetadata = const {},
     this.stream,
-    this.inputRequests = const [],
     this.createdAt,
     this.updatedAt,
     this.raw = const {},
@@ -549,7 +505,6 @@ class Run {
   final String? result;
   final Json modelMetadata;
   final Json? stream;
-  final List<InputRequest> inputRequests;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final Json raw;
@@ -575,9 +530,6 @@ class Run {
     result: asString(j['result']),
     modelMetadata: asJson(j['model_metadata']),
     stream: j['stream'] is Map ? asJson(j['stream']) : null,
-    inputRequests: asJsonList(j['input_requests'])
-        .map(InputRequest.fromJson)
-        .toList(growable: false),
     createdAt: asDate(j['created_at']),
     updatedAt: asDate(j['updated_at']),
     raw: j,

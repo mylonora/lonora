@@ -2,12 +2,38 @@
 /// built only from the server's live state (AgentLiveState JSON).
 library;
 
-import '../bidi.dart' show dotSeparator;
+import '../bidi.dart' show dotSeparator, isolate;
+import '../format.dart';
+import '../languages.dart';
 import '../plurals.dart' show pluralIn;
 import 'core_tables.g.dart';
 import 'text.dart';
-import 'trading_readiness.dart';
 import 'values.dart';
+
+/// A short local time today, otherwise day and time; isolated for Arabic text (a watch's end;
+/// trading-readiness.ts:77-88: `toLocaleString(language, {hour, minute: "2-digit"})`, with
+/// `day: "numeric", month: "short"` on another day).
+String readinessTime(Object iso, String locale, DateTime now) {
+  final when = parseDate(iso);
+  if (when == null) return isolate('Invalid Date');
+  final local = now.toLocal();
+  final sameDay =
+      when.year == local.year &&
+      when.month == local.month &&
+      when.day == local.day;
+  final lang = appLanguage(locale);
+  if (lang != 'ar' && lang != 'en') {
+    // An added language: its own day and time forms.
+    final time = formatDate('jm', lang, when);
+    return isolate(sameDay ? time : '${formatDate('MMMd', lang, when)} $time');
+  }
+  final pattern = sameDay
+      ? 'hh:mm a'
+      : lang == 'ar'
+      ? 'd MMM، hh:mm a'
+      : 'MMM d, hh:mm a';
+  return isolate(formatDate(pattern, lang, when));
+}
 
 /// The status labels in [locale]'s language (agent-status.ts:98-100).
 AgentStatusText agentStatusText(String locale) => agentStatusTextOf(locale);

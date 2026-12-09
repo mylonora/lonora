@@ -149,7 +149,7 @@ async def checks() -> None:
     )
     order = {"account_id": account_id, "symbol": "FIXTURE", "action": "buy", "volume": "0.5"}
     card = await order_card(context.for_call("effect-card"), order)
-    assert "Limits still apply when you allow this: 0.3 lots per order" in card.lines, card
+    assert "Limits still apply when you allow this: 0.3 lots per order" in card.title, card
 
     # T-L5: the owner's own order above the limit is not limited.
     assert (await service.execute(owner_id, buy("0.5"))).status == "confirmed"

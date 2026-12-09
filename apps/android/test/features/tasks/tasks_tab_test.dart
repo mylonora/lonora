@@ -5,10 +5,12 @@
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lonora/app/open_chat.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/features/tasks/tasks_data.dart';
+import 'package:lonora/features/tasks/ui/task_extras.dart';
 import 'package:lonora/features/tasks/ui/tasks_cache.dart';
 import 'package:lonora/features/tasks/ui/tasks_tab_screen.dart';
 import 'package:lonora/l10n/l10n.dart';
@@ -26,27 +28,18 @@ const _agents = {
 
 final _tasks = [
   {
-    'id': 't1',
+    'ref': 't1',
     'agent_id': 'a1',
     'title': 'Watch gold before the Fed',
-    'status': 'running',
+    'status': 'doing',
     'version': 2,
-    'steps': [
-      {'id': 's1', 'title': 'Read the calendar', 'state': 'completed'},
-      {
-        'id': 's2',
-        'title': 'Check the price every 5 minutes',
-        'state': 'running',
-      },
-    ],
   },
   {
-    'id': 't2',
+    'ref': 't2',
     'agent_id': 'a2',
     'title': 'Summarize this week\'s trades',
-    'status': 'waiting',
+    'status': 'review',
     'version': 1,
-    'waiting_reason': 'Which account should I use?',
   },
 ];
 
@@ -58,7 +51,11 @@ void main() {
   });
   setUp(() async {
     await sl.reset();
-    sl.registerSingleton<ApiClient>(FakeApi({'GET /tasks': (_) => _tasks}));
+    sl.registerSingleton<ApiClient>(
+      FakeApi({
+        'GET /board/tickets': (_) => {'tickets': _tasks},
+      }),
+    );
     TasksCache.instance.value = const [];
   });
 
@@ -87,6 +84,41 @@ void main() {
       });
     });
   }
+
+  testWidgets(
+    'tasks follow the open chat: one agent alone, the main one shows everyone',
+    (tester) async {
+      final chat = Object();
+      addTearDown(() => OpenChat.instance.hide(chat));
+      await tester.pumpWidget(
+        richTestApp(
+          l10n: l10n,
+          store: store(),
+          locale: 'en',
+          child: const TasksTabScreen(),
+        ),
+      );
+      await settle(tester);
+      // No chat open: everyone's tasks, each with its agent's name.
+      expect(find.text('Watch gold before the Fed'), findsOneWidget);
+      expect(find.text('Summarize this week\'s trades'), findsOneWidget);
+      expect(find.text('Add a task…'), findsOneWidget);
+
+      // Nora's chat (not the first in the order): only her tasks, and new ones go to her.
+      OpenChat.instance.show(chat, 'a2');
+      await settle(tester);
+      expect(find.text('Watch gold before the Fed'), findsNothing);
+      expect(find.text('Summarize this week\'s trades'), findsOneWidget);
+      expect(find.text('Add a task for Nora…'), findsOneWidget);
+      expect(TasksCache.instance.badgeCountFor('a2'), 1);
+
+      // The main agent's chat: everyone again.
+      OpenChat.instance.show(chat, 'a1');
+      await settle(tester);
+      expect(find.text('Watch gold before the Fed'), findsOneWidget);
+      expect(find.text('Add a task…'), findsOneWidget);
+    },
+  );
 
   test('board tickets read as tasks: ref, status words, cancel only', () {
     TaskView ticket(String status) => TaskView.fromTicket({
@@ -122,10 +154,68 @@ void main() {
     final open = ticket('doing');
     expect(open.id, 'LON-3');
     expect(open.version, 4);
-    expect(
-      [open.canCancel, open.canPause, open.canResume],
-      [true, false, false],
-    );
+    expect(open.canCancel, isTrue);
     expect(ticket('done').canCancel, isFalse);
+  });
+
+  test(
+    'a ticket snapshot\'s outputs and timeline; the fallback without one',
+    () {
+      final task = TaskView.fromTicket({
+        'ref': 'LON-3',
+        'title': 'Check the stop',
+        'status': 'doing',
+        'outputs': [
+          {
+            'id': 'page-1',
+            'title': 'Stop report',
+            'kind': 'page',
+            'preview': '',
+            'updated_at': '2026-12-07T09:05:00+00:00',
+            'message_id': 'm1',
+          },
+        ],
+        'timeline': [
+          {'at': '2026-12-07T09:05:00+00:00', 'kind': 'approval_approved'},
+          {'at': '2026-12-07T09:04:00+00:00', 'kind': 'something_new'},
+          {
+            'at': '2026-12-07T09:00:00+00:00',
+            'kind': 'comment',
+            'detail': 'Hi',
+          },
+        ],
+      });
+      expect(task.outputs.map((o) => (o.id, o.kind, o.messageId)), [
+        ('page-1', 'page', 'm1'),
+      ]);
+      expect(task.timeline.map((e) => (e.key, e.detail)), [
+        ('tku_evApproved', null),
+        ('tku_evComment', 'Hi'),
+      ]);
+      final older = TaskView.fromTicket({
+        'ref': 'LON-4',
+        'status': 'blocked',
+        'runs': [
+          {'id': 'r1', 'status': 'failed', 'error_code': 'x'},
+        ],
+      });
+      expect(older.timeline.map((e) => e.key), ['tku_evRunFailed']);
+    },
+  );
+
+  test('rename sends the new title to the ticket', () async {
+    final api = FakeApi({
+      'PATCH /board/tickets/LON-3': (body) => {
+        'ref': 'LON-3',
+        'status': 'doing',
+        'title': (body! as Map)['title'],
+      },
+    });
+    await sl.reset();
+    sl.registerSingleton<ApiClient>(api);
+    final task = TaskView.fromTicket({'ref': 'LON-3', 'status': 'doing'});
+    final renamed = await renameTask(task, 'Watch the stop');
+    expect(renamed.title, 'Watch the stop');
+    expect(api.bodies.single, {'title': 'Watch the stop'});
   });
 }

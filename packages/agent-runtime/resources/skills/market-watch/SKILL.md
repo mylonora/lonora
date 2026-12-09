@@ -1,29 +1,29 @@
 ---
 name: market-watch
-description: Persist event-driven market monitoring and resume analysis on meaningful changes without model calls per tick.
+description: Use when a market condition should wake you later, to save it as a watch that checks without the model and resumes analysis when it fires (مراقبة السوق)
 ---
 
 # Market Watch
 
 ## Steps
 
-1. Recover the same objective and exact market; inspect watch_list before
-   creating duplicate monitoring.
-2. Derive a meaningful condition from current evidence or the owner's explicit
-   threshold. Persist it with watch_create, actual account/symbol, expiry and
-   continuation objective. Never invent a threshold just to fill a schema.
-3. A trigger wakes analysis, never execution directly. Read fresh market, account,
-   positions and objective before deciding the next step.
-4. Use continuous work for ongoing monitoring. Before yielding, use task_wait
-   on the actual watch, recovery or justified timer; a reply does not finish
-   that responsibility. Include a brief useful result with the wait when
-   warranted. Use an existing routine for a requested time/interval. Memory
-   entries are not schedules.
-5. Respect cancellation and health suspension. Do not poll the model or promise
-   uninterrupted monitoring. On a wake with nothing new, end with an empty reply.
+1. Recover the objective and the exact market; read schedule_list before
+   creating a routine that may already watch it.
+2. Derive a meaningful condition from current evidence or the user's own
+   threshold. Save it with schedule_create and a watch of kind market: the
+   market object holds the account, symbol, condition and level; the prompt says
+   what to do when it fires. Never invent a threshold just to fill a field.
+3. A firing starts a run, never an order by itself. Read fresh market, account,
+   positions and the objective before deciding the next step.
+4. For a requested time or interval, schedule_create takes cron, every or runAt
+   instead of a watch. Change or stop a watch with schedule_update or
+   schedule_cancel. Memory is not a schedule.
+5. Do not promise uninterrupted monitoring. On a firing with nothing new, end
+   with an empty reply.
 
 ## Output
 
-- After watch_create succeeds, the saved condition and its level or time, briefly;
-  before that result, nothing is watching.
-- Monitoring grants no financial authority.
+- After schedule_create succeeds, the saved condition and its level or time,
+  briefly; before that result, nothing is watching.
+- A watch grants nothing: every order still passes Lonora's approval check and
+  the user's trading limits.

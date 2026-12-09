@@ -1,5 +1,5 @@
 // What the conversation draws, in order: canonical messages, the owner's unsent messages
-// (outbox), live reply previews, run status rows and the cards of the cards feature. Pure
+// (outbox), live reply previews and run status rows. Pure
 // functions (no widgets) ported from Lonora's clients:
 // - apps/mobile/lib/conversation-projection.ts (`projectConversation`: where a preview goes),
 // - packages/core/src/thread-questions.ts, run-state.ts (`retryableFailure`, `stopTargets`),
@@ -11,22 +11,16 @@ import '../../core/json.dart';
 import '../../core/models/models.dart';
 import '../../l10n/l10n.dart' show needsTimeSeparator;
 import '../../state/app_state.dart';
-import '../../state/reply_stream.dart';
-import '../cards/thread_cards.dart';
 
 /// One row of the transcript, before presentation.
 sealed class TimelineItem {
-  const TimelineItem(this.key, this.order, [this.tie = 0]);
+  const TimelineItem(this.key, this.order);
 
   /// Stable identity (list keys, jump targets).
   final String key;
 
   /// Position: the server seq, with fractions for rows placed after a message.
   final double order;
-
-  /// Breaks ties between rows of one kind at the same [order] (a card's index in the cards
-  /// list, which already orders cards that share a seq).
-  final int tie;
 
   int get _rank;
 }
@@ -47,19 +41,19 @@ class OutgoingItem extends TimelineItem {
   int get _rank => 5;
 }
 
-/// A reply being written: the live stream when it has text, else the typing bubble.
+/// A reply being written: the live row when it has text, else the typing bubble.
 class PreviewItem extends TimelineItem {
   PreviewItem(
     this.run,
-    this.stream, {
+    this.row, {
     required this.visible,
     required double order,
     this.at,
   }) : super('p:${run.id}', order);
   final Run run;
-  final LiveReplyStream? stream;
+  final LiveRow? row;
 
-  /// The stream has text or rich parts to draw.
+  /// The live row has text to draw.
   final bool visible;
   final DateTime? at;
   @override
@@ -74,13 +68,101 @@ class RunStatusItem extends TimelineItem {
   int get _rank => 4;
 }
 
-/// A card of the cards feature (owner action, approval, receipt, peer exchange…).
-class CardItem extends TimelineItem {
-  CardItem(this.card, double order, int index)
-    : super('c:${card.key}', order, index);
-  final TimelineCard card;
+/// One message of agents talking among themselves: `agent_message_sent` in the sender's chat,
+/// `agent_message_received` in the receiver's. [speaker] wrote it; [peerId] is the chat's
+/// other agent.
+typedef DiscussionLine = ({
+  Message message,
+  String speaker,
+  String peerId,
+  String peerName,
+  String intent,
+  String text,
+});
+
+DiscussionLine? discussionLine(Message m) {
+  if (m.blocks.length != 1) return null;
+  final b = m.blocks.single.raw;
+  final (speaker, peerId, peerName) = switch (b['kind']) {
+    'agent_message_sent' => (
+      m.agentId ?? '',
+      asStr(b['to_agent_id']),
+      asStr(b['to_name']),
+    ),
+    'agent_message_received' => (
+      asStr(b['from_agent_id']),
+      asStr(b['from_agent_id']),
+      asStr(b['from_name']),
+    ),
+    _ => (null, '', ''),
+  };
+  if (speaker == null) return null;
+  return (
+    message: m,
+    speaker: speaker,
+    peerId: peerId,
+    peerName: peerName,
+    intent: asStr(b['intent']),
+    text: asStr(b['text']),
+  );
+}
+
+const _asks = {'request', 'question'};
+
+/// Agents talking among themselves, folded into one row; its page shows the exchange. The key is
+/// the first message's, so it stays while the discussion grows.
+class DiscussionItem extends TimelineItem {
+  DiscussionItem(this.lines)
+    : super('d:${lines.first.message.id}', lines.first.message.seq.toDouble());
+  final List<DiscussionLine> lines;
+
+  String get _own => lines.first.message.agentId ?? '';
+  String get peerId => lines.first.peerId;
+
+  /// The agent who opened the discussion, and the other one.
+  String get askerId => lines.first.speaker;
+  String get helperId => askerId == _own ? peerId : _own;
+
+  /// The other agent's name as the server wrote it, for when it is not in the agent list.
+  String fallbackName(String id) => id == peerId ? lines.first.peerName : '';
+
+  /// An ask still waits for its answer, which joins this discussion when it comes.
+  bool get waiting => _asks.contains(lines.last.intent);
+
+  /// The agent still answering: the chat's agent asked and the answer has not come back.
+  /// shortcut: the receiver's chat cannot tell when its own answer went out (no block marks
+  /// it), so it shows none; upgrade when the server marks the returned result.
+  String? get answering =>
+      waiting && lines.last.speaker == _own ? peerId : null;
+
+  bool contains(String messageId) =>
+      lines.any((l) => l.message.id == messageId);
+
   @override
-  int get _rank => 2;
+  int get _rank => 3;
+}
+
+/// Folds agent messages into discussions, one per other agent. A discussion takes the messages
+/// right after it, and any later one while an ask in it waits for its answer.
+List<TimelineItem> _foldDiscussions(List<TimelineItem> items) {
+  final out = <TimelineItem>[];
+  final open = <String, int>{};
+  for (final item in items) {
+    final line = item is MessageItem ? discussionLine(item.message) : null;
+    if (line == null) {
+      open.removeWhere((_, i) => !(out[i] as DiscussionItem).waiting);
+      out.add(item);
+      continue;
+    }
+    final at = open[line.peerId];
+    if (at == null) {
+      open[line.peerId] = out.length;
+      out.add(DiscussionItem([line]));
+    } else {
+      out[at] = DiscussionItem([...(out[at] as DiscussionItem).lines, line]);
+    }
+  }
+  return out;
 }
 
 const _activeOrWaiting = {
@@ -90,15 +172,13 @@ const _activeOrWaiting = {
   'waiting_input',
   'waiting_takeover',
 };
-const _drawnPhases = {'streaming', 'committed', 'cancelled', 'failed'};
 
-bool streamHasContent(LiveReplyStream? s) => s != null && s.text.isNotEmpty;
+bool liveRowHasText(LiveRow? row) => row != null && row.text.isNotEmpty;
 
 /// Orders everything the conversation shows (oldest first).
 List<TimelineItem> buildTimeline({
   required ThreadState thread,
   List<OutgoingMessage> outbox = const [],
-  List<TimelineCard> cards = const [],
 }) {
   final canonical = [
     for (final m in thread.messages)
@@ -107,7 +187,6 @@ List<TimelineItem> buildTimeline({
   final items = <TimelineItem>[for (final m in canonical) MessageItem(m)];
   final last = canonical.isEmpty ? 0 : canonical.last.seq;
   final minimum = canonical.isEmpty ? 0 : canonical.first.seq;
-  final ids = {for (final m in canonical) m.id};
   final accepted = {
     for (final m in canonical)
       if (m.clientNonce != null) m.clientNonce!,
@@ -126,15 +205,10 @@ List<TimelineItem> buildTimeline({
 
   for (final run in thread.runs.values) {
     if (run.threadId.isNotEmpty && run.threadId != thread.threadId) continue;
-    final stream = thread.streams[run.id] ?? _liveStream(thread, run);
-    if (stream?.messageId != null && ids.contains(stream!.messageId)) continue;
+    final row = thread.liveRows[run.id];
     final active = _activeOrWaiting.contains(run.status);
-    if (stream?.phase == 'committed' && canonical.isEmpty) continue;
-    final visible =
-        stream != null &&
-        _drawnPhases.contains(stream.phase) &&
-        streamHasContent(stream);
-    final inputSeq = stream?.inputSeq ?? run.inputSeq;
+    final visible = liveRowHasText(row);
+    final inputSeq = run.inputSeq;
     final input = _inputOf(canonical, run, inputSeq);
     final ownersReply =
         (run.trigger == 'user' || run.trigger == 'group') &&
@@ -156,7 +230,7 @@ List<TimelineItem> buildTimeline({
         canonical.where((m) => m.seq == anchor).firstOrNull?.createdAt ??
         run.createdAt;
     items.add(
-      PreviewItem(run, stream, visible: visible, order: anchor + 0.125, at: at),
+      PreviewItem(run, row, visible: visible, order: anchor + 0.125, at: at),
     );
     if (visible && (run.status == 'failed' || run.status == 'cancelled')) {
       if (_reportsEnd(run, ownersReply)) {
@@ -165,41 +239,13 @@ List<TimelineItem> buildTimeline({
     }
   }
 
-  for (final (i, card) in cards.indexed) {
-    items.add(CardItem(card, _cardOrder(card, canonical, last), i));
-  }
-
-  // Cards that share a seq keep the order of the cards list (List.sort is not stable).
   items.sort((a, b) {
     final byOrder = a.order.compareTo(b.order);
     if (byOrder != 0) return byOrder;
     final byRank = a._rank.compareTo(b._rank);
-    if (byRank != 0) return byRank;
-    final byTie = a.tie.compareTo(b.tie);
-    return byTie != 0 ? byTie : a.key.compareTo(b.key);
+    return byRank != 0 ? byRank : a.key.compareTo(b.key);
   });
-  return items;
-}
-
-/// Protocol 2: a run's progress text drawn as its reply preview (the live row, 11 §11.4).
-LiveReplyStream? _liveStream(ThreadState thread, Run run) {
-  final row = thread.liveRows[run.id];
-  if (row == null || row.text.isEmpty) return null;
-  return LiveReplyStream(
-    runId: run.id,
-    threadId: thread.threadId,
-    agentId: run.agentId,
-    turnId: run.id,
-    fence: 0,
-    generation: 0,
-    sequence: 0,
-    text: row.text,
-    truncated: false,
-    phase: 'streaming',
-    cursor: 0,
-    gap: false,
-    chunks: const [],
-  );
+  return _foldDiscussions(items);
 }
 
 /// A failed reply is reported unless it ran in the background (then only a model access or
@@ -240,17 +286,6 @@ int? _lastOwnerBefore(List<Message> canonical, DateTime? at) {
   return seq;
 }
 
-/// A card anchored to a message sits right after it; one anchored in time sits before the
-/// first message written at or after that time (else at the end).
-double _cardOrder(TimelineCard card, List<Message> canonical, int last) {
-  if (card.seq != null) return card.seq! + 0.5;
-  for (final m in canonical) {
-    final at = m.createdAt;
-    if (at != null && !at.isBefore(card.at)) return m.seq - 0.5;
-  }
-  return last + 0.55;
-}
-
 /// Who wrote a row, for the vertical rhythm and group sender rows.
 String senderOf(TimelineItem item) => switch (item) {
   MessageItem(:final message) => switch (message.role) {
@@ -260,14 +295,14 @@ String senderOf(TimelineItem item) => switch (item) {
   },
   OutgoingItem() => 'owner',
   PreviewItem(:final run) => 'agent:${run.agentId}',
-  RunStatusItem() => 'event',
-  CardItem() => 'card',
+  RunStatusItem() || DiscussionItem() => 'event',
 };
 
 DateTime? timeOf(TimelineItem item) => switch (item) {
   MessageItem(:final message) => message.createdAt,
   OutgoingItem(:final outgoing) => outgoing.createdAt,
   PreviewItem(:final at) => at,
+  DiscussionItem(:final lines) => lines.first.message.createdAt,
   _ => null,
 };
 
@@ -413,23 +448,6 @@ List<TimelineRow> presentTimeline(
     previousAt = at;
   }
   return rows;
-}
-
-/// The questions this conversation shows, keyed by the message that holds each. A background
-/// run's question copied here names this thread; a request without a thread is in its run's.
-Map<String, InputRequest> threadQuestions(Iterable<Run> runs, String threadId) {
-  final out = <String, InputRequest>{};
-  for (final run in runs) {
-    final raw = asJsonList(run.raw['input_requests']);
-    for (var i = 0; i < run.inputRequests.length; i++) {
-      final request = run.inputRequests[i];
-      final rawThread = i < raw.length ? asString(raw[i]['thread_id']) : null;
-      final messageId = request.messageId;
-      if (messageId == null) continue;
-      if ((rawThread ?? run.threadId) == threadId) out[messageId] = request;
-    }
-  }
-  return out;
 }
 
 /// Why a reply failed: the server's family, else one read from the error code.

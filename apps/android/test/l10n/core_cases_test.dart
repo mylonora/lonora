@@ -24,13 +24,11 @@ Object? tsSpacing(Object? value) => switch (value) {
 /// * a date or time of day prints Arabic-Indic digits in Arabic, so the rows of these functions
 ///   are compared with every digit read by value;
 const datedFunctions = {
-  'ownerActionCard',
   'watchUntil',
   'agentStatusLine',
   'sourceLine',
   'serverLine',
   'readinessTime',
-  'tradingReadinessLine',
 };
 
 /// * the conversation's time separator shows the time alone today and the date otherwise,
@@ -69,12 +67,6 @@ void main() {
     'failedResultFallback': (a) => failedResultFallback(a[0]),
     'brokerWordsLabel': (a) => brokerWordsLabel(a[0]),
     'runStatusText': (a) => runStatusText(a[0], a[1]),
-    // owner-actions
-    'ownerActionError': (a) => ownerActionError(a[0], a[1]),
-    'mandateLine': (a) => mandateLine(a[0], a[1]),
-    'modeChangeLine': (a) => modeChangeLine(a[0], a[1], a[2], a[3]),
-    'ownerActionStatus': (a) => ownerActionStatus(m(a[0]), a[1]),
-    'ownerActionCard': (a) => ownerActionCard(m(a[0]), a[1], at(a[2])).toJson(),
     // owner-profile
     'ownerProfileError': (a) => ownerProfileError(a[0], a[1]),
     'ownerProfileLabel': (a) => ownerProfileLabel(a[0], a[1]),
@@ -111,18 +103,8 @@ void main() {
     'integrationLine': (a) => integrationLine(m(a[0]), a[1]),
     'builtInLine': (a) => builtInLine(m(a[0]), a[1]),
     'toolTitle': (a) => toolTitle(m(a[0]), a[1]),
-    // trading-readiness
+    // readinessTime (agent-status)
     'readinessTime': (a) => readinessTime(a[0], a[1], at(a[2])),
-    'tradingReadinessLine': (a) {
-      final names = m(a[3]);
-      return tradingReadinessLine(
-        m(a[0]),
-        a[1],
-        at(a[2]),
-        (id) => names[id] as String?,
-      );
-    },
-    'tradingReadinessTone': (a) => tradingReadinessTone(m(a[0])),
     'listSeparator': (a) => listSeparator(a[0]),
     'isolate': (a) => isolate(a[0]),
     'textDirection': (a) => switch (readingDirection(a[0])) {
@@ -198,24 +180,6 @@ void main() {
     );
     // The other metadata lines the l10n layer builds use the same join.
     for (final locale in ['ar', 'en']) {
-      final readiness = tradingReadinessLine(
-        {
-          'state': 'on_its_own',
-          'params': {
-            'account_id': 'a1',
-            'symbols': ['XAUUSD'],
-          },
-        },
-        locale,
-        DateTime(2026, 11, 27),
-        (_) => 'Demo',
-      );
-      expect(dotSeparator.allMatches(readiness), hasLength(3));
-      expect(readiness, isNot(contains(' · ')));
-      expect(
-        modeChangeLine('Atlas', 'full', 2, locale),
-        allOf(contains(dotSeparator), isNot(contains(' · '))),
-      );
       expect(
         watchCondition({'kind': 'calendar'}, locale),
         allOf(contains(dotSeparator), isNot(contains(' · '))),

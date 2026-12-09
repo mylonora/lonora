@@ -360,6 +360,10 @@
       "name": "Billing notice",
       "description": "The system message a thread gets when a billing hold stopped a message, a run or an Allow, with its text catalog."
     },
+    "packages/agent-runtime/src/lonora_agent/notifications/system_asks.py": {
+      "name": "Trading system messages",
+      "description": "Under v2: a confirmed operation's receipt message and an uncertain operation's Settle ask with its one push, and the owner's answer that attests it."
+    },
     "packages/agent-runtime/src/lonora_agent/runs/assembly.py": {
       "name": "Run assembly",
       "description": "Builds a claimed v2 run's request: its pinned model, system and turn prompts, thread history, memory, memory and history tools, and the credit meter that charges every model call."
@@ -426,7 +430,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py": {
       "name": "Tickets",
-      "description": "Board tickets for agents: the space board created lazily, LON-n numbering, read, create, update and comment, and one tickets run when work moves to another agent. A ticket an agent adds keeps the conversation and run it came from."
+      "description": "Board tickets for agents: the space board created lazily, LON-n numbering, read, create, update and comment, and one tickets run when work moves to another agent. A ticket an agent adds keeps the conversation and run it came from. The person's view of one ticket adds what its runs made (page, file and chart blocks) and a timeline of comments, runs, retries and approvals."
     },
     "packages/agent-runtime/src/lonora_agent/autonomy/check_in.py": {
       "name": "Daily check-in",
@@ -598,7 +602,7 @@
     },
     "packages/agent-runtime/src/lonora_agent/notifications/push.py": {
       "name": "Push over FCM",
-      "description": "Who a run's completion, failure, help or takeover notice reaches (trigger table, space members or the run user, preferences, mute and snooze), the billing push to the owners once per hold transition, one keyed job per phone, and the FCM HTTP v1 sender that removes unregistered phones."
+      "description": "Who a run's completion, failure, help or takeover notice reaches (trigger table, space members or the run user, preferences, mute and snooze), the help push of a Settle ask, the billing push to the owners once per hold transition, one keyed job per phone, and the FCM HTTP v1 sender that removes unregistered phones."
     },
     "packages/agent-runtime/src/lonora_agent/runs/thread_reads.py": {
       "name": "Thread reads and marks (protocol 2)",

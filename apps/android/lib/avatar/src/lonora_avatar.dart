@@ -1,4 +1,4 @@
-// The Lonora agent avatar widget: port of apps/mobile/components/bot-avatar.tsx.
+// The Lonora agent avatar widget: the owner's Glass Bloub ball.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show FlutterView;
@@ -13,21 +13,21 @@ import 'avatar_faces.dart';
 import 'avatar_motion.dart';
 import 'avatar_painter.dart';
 import 'avatar_state.dart';
-import 'motion.dart';
 
-/// The agent's own avatar: a glossy sphere in the agent colour with a dark visor showing
-/// the animated glyph (four signal bars at rest, the chosen face, or a state glyph).
+/// The agent's own avatar: a glass ball in the agent colour with a dark visor and two eyes,
+/// whose state shows in the eyes, the motion and the light round it.
 ///
-/// * [agentId] seeds the personality (idle gaze, tempo, spin) and, when [color] is empty
-///   or unknown, the shell colour — the same ones web and Expo derive.
-/// * [face] is `Agent.avatar` (`orb` or one of the `face-*` ids; unknown → `orb`).
-/// * [color] is `Agent.color`: a palette id/name/hex or any `#rgb/#rrggbb`.
+/// * [agentId] sets where it starts on the blink schedule and, when [color] is empty or
+///   unknown, the shell colour.
+/// * [face] is `Agent.avatar`. The ball no longer draws it; the look is the colour.
+/// * [color] is `Agent.color`: a palette id/name/hex or any `#rgb/#rrggbb`. Light or dark
+///   follows the app theme.
 /// * [animate] runs a ≤ 30 fps ticker only while visible, foregrounded, inside an enabled
-///   [TickerMode] and with animations allowed; otherwise a static poster frame is drawn
+///   [TickerMode] and with animations allowed; otherwise a still poster of the state is drawn
 ///   (use `animate: false` in long lists).
-/// * A touch pokes the visor and, at rest, spins the signals / plays the face reaction. It
-///   never claims the gesture, so a surrounding row still receives its tap. [onTap] is
-///   optional and, when set, makes the avatar itself tappable.
+/// * A touch plays the next reaction and, at rest, the eyes follow it. It never claims the
+///   gesture, so a surrounding row still receives its tap. [onTap] is optional and, when set,
+///   makes the avatar itself tappable.
 class LonoraAvatar extends StatefulWidget {
   const LonoraAvatar({
     super.key,
@@ -61,42 +61,40 @@ const Duration _offscreenPoll = Duration(milliseconds: 500);
 class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     with SingleTickerProviderStateMixin {
   late final AvatarMotion _motion;
-  late final AvatarScene _scene;
   late final Ticker _ticker;
   late final AppLifecycleListener _lifecycle;
+  late AvatarBrushes _brushes;
   Timer? _offscreen;
   bool _foreground = true;
   bool _reduced = false;
   bool _started = false;
   FlutterView? _view;
-
   Duration? _previous;
-  double _elapsed = 0;
-  double _idleEpoch = 0;
-  double? _tapSpin;
-  ({double x, double y, double until})? _pointer;
 
-  String get _face => resolveAvatarFace(widget.face);
   bool get _animating => widget.animate && !_reduced;
 
   @override
   void initState() {
     super.initState();
-    _motion = AvatarMotion(widget.state, widget.agentId, _face);
-    _scene = AvatarScene(
-      bars: _motion.frame(0, reduced: !widget.animate),
-      shell: resolveAvatarColor(widget.agentId, widget.color).color,
-    );
+    _motion = AvatarMotion(widget.agentId, widget.state);
     _ticker = createTicker(_tick);
     final lifecycle = SchedulerBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
   }
 
+  void _resolveBrushes() {
+    _brushes = AvatarBrushes.of(
+      resolveAvatarColor(widget.agentId, widget.color).hex,
+      light: Theme.of(context).brightness == Brightness.light,
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _view = View.maybeOf(context);
+    _resolveBrushes();
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (!_started || reduced != _reduced) {
       _started = true;
@@ -108,21 +106,9 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
   @override
   void didUpdateWidget(LonoraAvatar old) {
     super.didUpdateWidget(old);
-    if (old.color != widget.color || old.agentId != widget.agentId) {
-      _scene.shell = resolveAvatarColor(widget.agentId, widget.color).color;
-    }
-    if (resolveAvatarFace(old.face) != _face) {
-      _motion.setFace(_face);
-      _scene.bars = _motion.frame(0, reduced: !_animating);
-    }
-    if (old.state != widget.state ||
-        old.agentId != widget.agentId ||
-        old.animate != widget.animate) {
-      _restart();
-    } else {
-      _syncScene();
-      _scene.notify();
-    }
+    _resolveBrushes();
+    if (old.state != widget.state) _motion.setState(widget.state);
+    if (old.state != widget.state || old.animate != widget.animate) _restart();
   }
 
   @override
@@ -130,41 +116,14 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     _offscreen?.cancel();
     _lifecycle.dispose();
     _ticker.dispose();
-    _scene.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
-  /// bot-avatar.tsx:91-153 effect: retarget the sampler, reset idle/tap timing, draw the
-  /// first frame and (re)start the loop when animating.
+  /// Shows the poster when still, and (re)starts the loop when animating.
   void _restart() {
-    _motion.setIdentity(widget.agentId);
-    _motion.setState(widget.state);
-    _idleEpoch = _elapsed;
-    _tapSpin = null;
-    _scene.bars = _motion.frame(0, reduced: !_animating);
-    if (!_animating) {
-      _scene
-        ..gazeX = 0
-        ..gazeY = 0
-        ..poke = 0
-        ..yaw = 0;
-    }
-    _syncScene();
-    _scene.notify();
+    if (!_animating) _motion.poster();
     _syncTicker();
-  }
-
-  void _syncScene() {
-    _scene
-      ..moving = _animating
-      ..goo = widget.size >= 48
-      ..facial = widget.state == LonoraAvatarState.waiting && _face != 'orb';
-    if (!_animating) {
-      _scene
-        ..barScale = 1
-        ..barOffsetY = 0
-        ..barTilt = 0;
-    }
   }
 
   void _onLifecycle(AppLifecycleState state) {
@@ -211,7 +170,6 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     });
   }
 
-  /// One animation frame (bot-avatar.tsx:107-148).
   void _tick(Duration now) {
     final previous = _previous;
     if (previous != null && now - previous < _frameInterval) return;
@@ -221,80 +179,34 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     }
     final dt = previous == null
         ? 0.0
-        : math.min((now - previous).inMicroseconds / 1e6, 0.1);
+        : math.min((now - previous).inMicroseconds / 1e6, 0.064);
     _previous = now;
-    _elapsed += dt;
-    final face = _face, waiting = widget.state == LonoraAvatarState.waiting;
-    _scene.bars = _motion.frame(dt);
-    final idle = waiting
-        ? idleAvatarPose(_elapsed - _idleEpoch, widget.agentId, face)
-        : (
-            gazeX: math.sin(now.inMicroseconds / 1000 / 2400) * 0.4,
-            gazeY: 0.0,
-            yaw: 0.0,
-          );
-    var yaw = idle.yaw;
-    var reaction = faceReaction(1, 'face-smile');
-    final tapSpin = _tapSpin;
-    if (waiting && tapSpin != null) {
-      final spinSeconds = avatarPersonality(widget.agentId).spinSeconds;
-      final progress = math.min(1.0, (_elapsed - tapSpin) / spinSeconds);
-      reaction = faceReaction(progress, face, widget.agentId);
-      yaw = reaction.yaw;
-      if (progress >= 1) {
-        _tapSpin = null;
-        // Start the next idle cycle facing forward after a requested turn.
-        _idleEpoch = _elapsed;
-      }
-    }
-    final pointer = _pointer,
-        aimed = pointer != null && _elapsed < pointer.until;
-    _scene
-      ..gazeX = ((aimed ? pointer.x : idle.gazeX) + reaction.gazeX).clamp(
-        -1.0,
-        1.0,
-      )
-      ..gazeY = ((aimed ? pointer.y : idle.gazeY) + reaction.gazeY).clamp(
-        -1.0,
-        1.0,
-      )
-      ..yaw = yaw
-      ..barScale = reaction.scale
-      ..barOffsetY = reaction.offsetY
-      ..barTilt = reaction.tilt
-      ..poke = _scene.poke < 0.005 ? 0 : _scene.poke * math.exp(-dt * 12)
-      ..notify();
+    _motion.tick(dt);
   }
 
   void _aim(Offset local) {
     if (!_animating) return;
     final size = widget.size;
-    _pointer = (
-      x: ((local.dx / size - 0.5) * 2).clamp(-1.0, 1.0),
-      y: ((local.dy / size - 0.5) * 1.6).clamp(-0.8, 0.8),
-      until: _elapsed + 1.5,
+    _motion.aim(
+      ((local.dx / size - 0.5) * 2).clamp(-1.0, 1.0),
+      ((local.dy / size - 0.5) * 2).clamp(-1.0, 1.0),
     );
-  }
-
-  void _react(PointerDownEvent event) {
-    if (!_animating) return;
-    _aim(event.localPosition);
-    _scene.poke = 0.8;
-    if (widget.state == LonoraAvatarState.waiting) {
-      _tapSpin = _elapsed;
-      _motion.react();
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
+    final box = size * avatarBoxScale, inset = (box - size) / 2;
     Widget avatar = Stack(
       clipBehavior: Clip.none,
       children: [
-        Positioned.fill(
+        Positioned(
+          left: -inset,
+          top: -inset,
+          width: box,
+          height: box,
           child: RepaintBoundary(
-            child: CustomPaint(painter: AvatarPainter(_scene)),
+            child: CustomPaint(painter: AvatarPainter(_motion, _brushes)),
           ),
         ),
         if (widget.tradesOnItsOwn) ...[
@@ -313,7 +225,11 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     );
     avatar = Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: _react,
+      onPointerDown: (event) {
+        if (!_animating) return;
+        _aim(event.localPosition);
+        _motion.react();
+      },
       onPointerMove: (event) => _aim(event.localPosition),
       child: SizedBox.square(dimension: size, child: avatar),
     );

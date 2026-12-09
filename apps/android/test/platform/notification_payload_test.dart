@@ -81,7 +81,6 @@ void main() {
       expect(a, greaterThanOrEqualTo(10000));
       expect(a, lessThanOrEqualTo(0x7fffffff));
       expect(threadNotificationId('abc'), a);
-      expect(attentionNotificationId('abc'), isNot(a));
       // Known value (FNV-1a), so every isolate and every run agrees.
       expect(notificationIdFor(''), 0x811c9dc5 & 0x7fffffff);
     });

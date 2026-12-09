@@ -144,7 +144,7 @@ androidComponents {
         } else if (variant.buildType == "release") {
             // The lonora.io APK is arm64 only. `--target-platform android-arm64` covers Flutter's
             // own libraries, and `ndk.abiFilters` did not reach prebuilt plugin libraries, so their
-            // other ABIs are left out here (WebRTC: about 22 MB). Debug builds keep every ABI for
+            // other ABIs are left out here. Debug builds keep every ABI for
             // emulators; Google Play serves one ABI per device from the App Bundle.
             variant.packaging.jniLibs.excludes.addAll(
                 listOf("**/armeabi-v7a/*.so", "**/x86/*.so", "**/x86_64/*.so"),

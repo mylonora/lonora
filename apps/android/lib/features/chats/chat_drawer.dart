@@ -87,7 +87,12 @@ class _ChatDrawerState extends State<ChatDrawer> {
         replace: true,
         beforeOpen: () {
           if (from != null && avatar != null && mounted) {
-            FaceFlight.fly(context, from: from, face: avatar);
+            FaceFlight.fly(
+              context,
+              from: from,
+              face: avatar,
+              onLand: GlassCompanionLayer.maybeOf(context)?.back,
+            );
           }
           _close();
         },

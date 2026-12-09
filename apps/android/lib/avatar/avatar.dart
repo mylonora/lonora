@@ -1,4 +1,4 @@
-/// Lonora agent avatar: motion maths, widgets and studio catalogue.
+/// Lonora agent avatar: the Glass Bloub ball, its widgets and the studio catalogue.
 library;
 
 export 'src/avatar_colors.dart'
@@ -8,11 +8,14 @@ export 'src/avatar_colors.dart'
         defaultAvatarColor,
         avatarHexColor,
         resolveAvatarColor,
-        identityHash,
-        seededRandom;
+        identityHash;
 export 'src/avatar_faces.dart'
-    show AvatarFace, avatarFaces, avatarFaceFor, avatarIsArabic;
-export 'src/avatar_motion.dart' show AvatarMotion;
+    show
+        AvatarFace,
+        avatarFaces,
+        avatarFaceFor,
+        avatarIsArabic,
+        resolveAvatarFace;
 export 'src/avatar_state.dart'
     show
         LonoraAvatarState,
@@ -24,31 +27,3 @@ export 'src/avatar_studio.dart' show AvatarStudioGrid;
 export 'src/group_avatar.dart'
     show LonoraGroupAvatar, LonoraGroupAvatarLayout, LonoraAvatarMember;
 export 'src/lonora_avatar.dart' show LonoraAvatar;
-export 'src/motion.dart'
-    show
-        AvatarGeometry,
-        AvatarMorph,
-        AvatarBar,
-        AvatarPersonality,
-        FaceTokens,
-        FacialGeometry,
-        FaceReaction,
-        MorphPlan,
-        avatarFaceIds,
-        avatarParticles,
-        glyphScale,
-        resolveAvatarFace,
-        poseAt,
-        planMorph,
-        morphSegment,
-        segmentPoints,
-        avatarBarPoints,
-        loopSeconds,
-        posterPhase,
-        stateGaze,
-        avatarPersonality,
-        faceReaction,
-        idleAvatarPose,
-        avatarTurn,
-        faceTransform,
-        parseHexColor;

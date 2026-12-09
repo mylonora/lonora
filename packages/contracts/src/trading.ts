@@ -34,6 +34,7 @@ export type Instrument = {
   contract_size?: string | null;
   base_currency?: string | null;
   profit_currency?: string | null;
+  price_calculation_mode?: string | null;
 };
 export type Position = {
   id: string;

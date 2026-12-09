@@ -9,7 +9,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -21,10 +20,61 @@ import '../../core/json.dart';
 import '../../core/models/models.dart';
 import '../../core/realtime/lonora_event.dart';
 import '../../l10n/l10n.dart';
+import '../../platform/platform_bridge.dart';
 import '../../state/app_state.dart';
 import 'voice_note_machine.dart' show levelFromDbfs;
 import 'voice_strings.dart';
-import 'voice_transport.dart';
+
+/// What the call reports while it runs.
+class VoiceActivity {
+  const VoiceActivity({this.speaking = false, this.level = 0});
+  final bool speaking;
+  final double level;
+}
+
+class VoiceTransportCallbacks {
+  const VoiceTransportCallbacks({
+    required this.onConnected,
+    required this.onError,
+    required this.onActivity,
+    required this.onClosed,
+    this.onFragment,
+    this.onScreen,
+  });
+
+  final void Function() onConnected;
+
+  /// An API error code (`billing_hold`, `voice_permission_denied`, …).
+  final void Function(String code) onError;
+  final void Function(VoiceActivity activity) onActivity;
+  final void Function() onClosed;
+
+  /// A call's words, as transcript fragments of `input` or `output`.
+  final void Function(String channel, Json fragment)? onFragment;
+
+  /// A turn needs the screen (an approval or a code is answered there).
+  final void Function()? onScreen;
+}
+
+/// One call's audio and server session.
+abstract class VoiceTransport {
+  Future<void> connect({
+    required String agentId,
+    required String threadId,
+    String? incomingCallId,
+  });
+  Future<void> setMuted(bool muted);
+  Future<void> setSpeaker(bool on);
+
+  /// Ends the call (idempotent); resolves once the server session is finalized. Without
+  /// [finalize] only this phone's side closes (no token left to tell the server).
+  Future<void> close({bool finalize = true});
+}
+
+typedef VoiceTransportFactory = VoiceTransport Function(
+  VoiceTransportCallbacks callbacks,
+  ApiClient api,
+);
 
 /// Where one utterance goes (Rakazo's `callTurn`).
 enum CallTurn { enterCode, approveOnScreen, answer, followUp, send }
@@ -32,11 +82,14 @@ enum CallTurn { enterCode, approveOnScreen, answer, followUp, send }
 /// The pending ask a turn answers, if any.
 typedef PendingAsk = ({Message message, AskBlock ask});
 
-/// The newest pending ask of [thread] (an approval, a secret or a question).
+/// The newest pending ask of [thread] (an approval, a secret, a question or a settle ask).
+/// A settle ask belongs to no run: it is answered on the screen, by its card.
 PendingAsk? pendingAsk(ThreadState? thread) {
   for (final message in (thread?.messages ?? const <Message>[]).reversed) {
     for (final block in message.blocks.reversed) {
-      if (block is AskBlock && block.pending && message.runId != null) {
+      if (block is AskBlock &&
+          block.pending &&
+          (message.runId != null || block.type == AskType.settle)) {
         return (message: message, ask: block);
       }
     }
@@ -177,12 +230,6 @@ class CallSession implements VoiceTransport {
   final List<Future<Uint8List?>> _queue = [];
   Future<void>? _speaking;
   String? _farewell;
-
-  @override
-  String? get sessionId => _closed ? null : _callId;
-
-  @override
-  String get nonce => _callId;
 
   @override
   Future<void> connect({
@@ -416,11 +463,7 @@ class CallSession implements VoiceTransport {
   }
 
   @override
-  Future<void> setSpeaker(bool on) async {
-    try {
-      await Helper.setSpeakerphoneOn(on);
-    } catch (_) {}
-  }
+  Future<void> setSpeaker(bool on) => PlatformBridge.speakerphone(on);
 
   @override
   Future<void> close({bool finalize = true}) async {

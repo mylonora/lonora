@@ -38,7 +38,7 @@
     },
     "apps/android/lib/avatar/avatar.dart": {
       "name": "Avatar",
-      "description": "Lonora agent avatar."
+      "description": "Lonora agent avatar: the Glass Bloub ball and its helpers."
     },
     "apps/android/lib/avatar/src/avatar_colors.dart": {
       "name": "Avatar colors",
@@ -46,15 +46,15 @@
     },
     "apps/android/lib/avatar/src/avatar_faces.dart": {
       "name": "Avatar faces",
-      "description": "Face catalogue of the avatar studio."
+      "description": "Face catalogue ids and words of the avatar studio; resolveAvatarFace."
     },
     "apps/android/lib/avatar/src/avatar_motion.dart": {
       "name": "Avatar motion",
-      "description": "Port of packages/core/src/avatar-motion.ts:15-106 (`AvatarMotion`)."
+      "description": "Director and head spring: app state to engine state (one table), tap reactions, glances."
     },
     "apps/android/lib/avatar/src/avatar_painter.dart": {
       "name": "Avatar painter",
-      "description": "CustomPainter that draws one avatar frame exactly as the native SVG renderer composes it."
+      "description": "CustomPainter drawing the glass ball, visor, eyes, glow and trails; ring and crown."
     },
     "apps/android/lib/avatar/src/avatar_state.dart": {
       "name": "Avatar state",
@@ -62,7 +62,7 @@
     },
     "apps/android/lib/avatar/src/avatar_studio.dart": {
       "name": "Avatar studio",
-      "description": "Embeddable avatar studio body."
+      "description": "Embeddable avatar studio body: preview and shell colours."
     },
     "apps/android/lib/avatar/src/group_avatar.dart": {
       "name": "Group avatar",
@@ -71,10 +71,6 @@
     "apps/android/lib/avatar/src/lonora_avatar.dart": {
       "name": "Lonora avatar",
       "description": "The Lonora agent avatar widget."
-    },
-    "apps/android/lib/avatar/src/motion.dart": {
-      "name": "Motion",
-      "description": "Pure motion and geometry maths of the Lonora avatar."
     },
     "apps/android/lib/core/api/api_client.dart": {
       "name": "Api client",
@@ -98,7 +94,7 @@
     },
     "apps/android/lib/core/realtime/event_stream.dart": {
       "name": "Event stream",
-      "description": "The owner's live event feed over `wss://<server>/api/ws/events`, protocol 1 by default and protocol 2 (event and change frames) behind `LONORA_EVENTS_PROTOCOL`."
+      "description": "The owner's live event feed over `wss://<server>/api/ws/events`, protocol 2 only (ready, event and change frames)."
     },
     "apps/android/lib/core/realtime/lonora_event.dart": {
       "name": "Lonora event",
@@ -304,10 +300,6 @@
       "name": "Delivery section",
       "description": "One agent's delivery rules."
     },
-    "apps/android/lib/features/agents/settings/mandate_section.dart": {
-      "name": "Mandate section",
-      "description": "The agent's trading Mandate (Full / Ask), exactly as the Expo settings row and the Web chip menu change it."
-    },
     "apps/android/lib/features/agents/settings/market_section.dart": {
       "name": "Market section",
       "description": "The agent's market scope."
@@ -315,14 +307,6 @@
     "apps/android/lib/features/agents/settings/model_section.dart": {
       "name": "Model section",
       "description": "One agent's model."
-    },
-    "apps/android/lib/features/attention/attention_actions.dart": {
-      "name": "Attention actions",
-      "description": "«يحتاج انتباهك» reads and the seen mark."
-    },
-    "apps/android/lib/features/attention/attention_strings.dart": {
-      "name": "Attention strings",
-      "description": "Android-only labels of «يحتاج انتباهك»."
     },
     "apps/android/lib/features/auth/auth_strings.dart": {
       "name": "Auth strings",
@@ -354,31 +338,11 @@
     },
     "apps/android/lib/features/cards/card_parts.dart": {
       "name": "Card parts",
-      "description": "Shared pieces of the conversation's fixed cards, composed from the Lonora kit."
-    },
-    "apps/android/lib/features/cards/cards_actions.dart": {
-      "name": "Cards actions",
-      "description": "Server reads and owner taps of the conversation's fixed cards."
-    },
-    "apps/android/lib/features/cards/cards_strings.dart": {
-      "name": "Cards strings",
-      "description": "Part of the Android app's features/cards code."
+      "description": "Shared pieces of the receipt and ask cards (kicker, fact rows, evidence line), composed from the Lonora kit."
     },
     "apps/android/lib/features/cards/execution_receipt_card.dart": {
       "name": "Execution receipt card",
-      "description": "The Execution Receipt, laid out like the kit's ScheduleCard."
-    },
-    "apps/android/lib/features/cards/peer_card.dart": {
-      "name": "Peer card",
-      "description": "A persisted exchange between two agents."
-    },
-    "apps/android/lib/features/cards/thread_cards.dart": {
-      "name": "Thread cards",
-      "description": "A fixed card placed in the conversation timeline (owner action, trade approval, execution receipt...)."
-    },
-    "apps/android/lib/features/cards/trade_approval_card.dart": {
-      "name": "Trade approval card",
-      "description": "The trade approval card laid out as an approval card."
+      "description": "The Execution Receipt of a `trade_receipt` block, laid out like the kit's ScheduleCard."
     },
     "apps/android/lib/features/charts/chart_bridge.dart": {
       "name": "Chart bridge",
@@ -464,10 +428,6 @@
       "name": "Search screen",
       "description": "Search (a field in the header slot over list rows)."
     },
-    "apps/android/lib/features/conversation/agent_status_line.dart": {
-      "name": "Agent status line",
-      "description": "The agent's status line in a direct agent conversation."
-    },
     "apps/android/lib/features/conversation/assist_list.dart": {
       "name": "Assist list",
       "description": "The composer's @ and «/» lists."
@@ -516,17 +476,9 @@
       "name": "Message widgets",
       "description": "Transcript rows built from the design kit."
     },
-    "apps/android/lib/features/conversation/question_card.dart": {
-      "name": "Question card",
-      "description": "The agent's question (`Run.input_requests[]`), drawn in place of the message that holds it, as apps/mobile/components/conversation-question.tsx."
-    },
     "apps/android/lib/features/conversation/run_rows.dart": {
       "name": "Run rows",
       "description": "Run rows in the transcript, composed from the inline event row."
-    },
-    "apps/android/lib/features/conversation/safety_pill.dart": {
-      "name": "Safety pill",
-      "description": "The safety pill of an agent's conversation and its sheet."
     },
     "apps/android/lib/features/files/artifact_screen.dart": {
       "name": "Artifact screen",
@@ -782,7 +734,7 @@
     },
     "apps/android/lib/features/settings/voice_settings_screen.dart": {
       "name": "Voice settings screen",
-      "description": "Voice, built from forui tile groups."
+      "description": "Voice: where calls start, and the microphone permission calls need."
     },
     "apps/android/lib/features/share/share_picker.dart": {
       "name": "Share picker",
@@ -872,13 +824,9 @@
       "name": "Call transcript",
       "description": "The call's live transcript, built as Lonora's Web client builds it."
     },
-    "apps/android/lib/features/voice/incoming_call.dart": {
-      "name": "Incoming call",
-      "description": "An agent ringing the owner."
-    },
     "apps/android/lib/features/voice/voice_api.dart": {
       "name": "Voice api",
-      "description": "Voice calls with an agent (GPT-Live over WebRTC, `POST /voice/sessions`), as Lonora's Expo client runs them."
+      "description": "Voice calls with an agent: the turn-based call session, its overlay state and the call requests an agent raises."
     },
     "apps/android/lib/features/voice/voice_note_button.dart": {
       "name": "Voice note button",
@@ -891,14 +839,6 @@
     "apps/android/lib/features/voice/voice_strings.dart": {
       "name": "Voice strings",
       "description": "Android-only labels of voice calls and voice notes."
-    },
-    "apps/android/lib/features/voice/voice_transport.dart": {
-      "name": "Voice transport",
-      "description": "GPT-Live over WebRTC, exactly as Lonora's Expo client joins a call."
-    },
-    "apps/android/lib/l10n/attention.dart": {
-      "name": "Attention",
-      "description": "What one attention item says."
     },
     "apps/android/lib/l10n/bidi.dart": {
       "name": "Bidi",
@@ -944,10 +884,6 @@
       "name": "Order line",
       "description": "Port of the text of packages/core/src/order-line.ts and trade-action-labels.ts."
     },
-    "apps/android/lib/l10n/core/owner_actions.dart": {
-      "name": "Owner actions",
-      "description": "Port of the text of packages/core/src/owner-actions.ts."
-    },
     "apps/android/lib/l10n/core/owner_profile.dart": {
       "name": "Owner profile",
       "description": "Port of packages/core/src/owner-profile.ts."
@@ -963,10 +899,6 @@
     "apps/android/lib/l10n/core/time_separators.dart": {
       "name": "Time separators",
       "description": "Port of packages/core/src/time-separators.ts."
-    },
-    "apps/android/lib/l10n/core/trading_readiness.dart": {
-      "name": "Trading readiness",
-      "description": "Port of packages/core/src/trading-readiness.ts."
     },
     "apps/android/lib/l10n/core/turn_activity.dart": {
       "name": "Turn activity",
@@ -999,18 +931,6 @@
     "apps/android/lib/main.dart": {
       "name": "Main",
       "description": "Part of the Android app's lib code."
-    },
-    "apps/android/lib/platform/background/background_sync.dart": {
-      "name": "Background sync",
-      "description": "The background check."
-    },
-    "apps/android/lib/platform/background/poll_logic.dart": {
-      "name": "Poll logic",
-      "description": "The background check's decisions, pure (unit-tested)."
-    },
-    "apps/android/lib/platform/background/poll_store.dart": {
-      "name": "Poll store",
-      "description": "Where the background check keeps its cursor."
     },
     "apps/android/lib/platform/google_identity.dart": {
       "name": "Google sign-in",
@@ -1103,10 +1023,6 @@
     "apps/android/lib/state/realtime.dart": {
       "name": "Realtime",
       "description": "Part of the Android app's state code."
-    },
-    "apps/android/lib/state/reply_stream.dart": {
-      "name": "Reply stream",
-      "description": "Port of packages/core/src/reply-stream.ts (accumulateStream / seedStream)."
     },
     "apps/android/lib/features/settings/integrations/telegram_account_page.dart": {
       "name": "Telegram account page",
@@ -1382,11 +1298,15 @@
     },
     "apps/android/lib/features/conversation/blocks/helper_card.dart": {
       "name": "HelperCard",
-      "description": "A helper agent's card in the conversation (the 'subagent' block): its name, Working, Done or Did not finish, and Stop while it runs."
+      "description": "A helper agent's card in the conversation (the 'subagent' block): its name (the agent's words, with its mark), Working, Done or Did not finish, and Stop while it runs."
     },
     "apps/android/lib/features/conversation/chat_find.dart": {
       "name": "Chat find",
-      "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place. ChatFindScope and FindMarker mark the hits inside the bubbles."
+      "description": "Find in the conversation: Arabic folding, the hits among the loaded messages, and the find bar that takes the header's place, hits inside an agents' discussion included. ChatFindScope and FindMarker mark the hits inside the bubbles."
+    },
+    "apps/android/lib/features/conversation/agent_discussion.dart": {
+      "name": "Agents' discussion",
+      "description": "Agents talking among themselves (agent_message_sent/received), folded into one muted row in the chat; tapping it grows a read-only page with both faces, the messages on two sides and a note that it cannot be answered. Live from the timeline; a search hit opens it on that message."
     },
     "apps/android/lib/features/conversation/finished_steps.dart": {
       "name": "Finished steps",
@@ -1394,7 +1314,27 @@
     },
     "apps/android/lib/features/chats/face_flight.dart": {
       "name": "Face flight",
-      "description": "A chat row's face flies on a short arc into the conversation header's avatar (FaceFlightSlot) when the row is tapped in the drawer or the full list, then fades."
+      "description": "A chat row's face flies on a short arc into the conversation header's avatar (FaceFlightSlot) when the row is tapped in the drawer or the full list; as it lands the companion docks back in the header."
+    },
+    "apps/android/lib/platform/updates/server_gate.dart": {
+      "name": "Server gate",
+      "description": "Reads `GET /version`: a server below protocol 2 shows \"updating\" with Retry (asked again on foreground); a minimum client version above this build opens the update flow."
+    },
+    "apps/android/lib/avatar/src/bloub_engine.dart": {
+      "name": "Bloub engine",
+      "description": "Pure-Dart Glass Bloub maths: sphere projection, 21 states, blends, blinks, colour themes."
+    },
+    "apps/android/lib/design/components/glass_companion.dart": {
+      "name": "Glass companion",
+      "description": "The one living avatar: GlassCompanionController holds its dock ('top', 'composer', 'pull', 'none' or a surface's own place), GlassAnchor marks each place and draws the avatar while it sits there, and GlassCompanionLayer (in the home shell) flies it between places on the design's short arc and fades it off the lists."
+    },
+    "apps/android/lib/features/conversation/agent_info_sheet.dart": {
+      "name": "Agent info sheet",
+      "description": "Pulled up past a direct chat's last message (120 dp, with a filling ring that holds the companion): the agent's face and name, message, call and settings, and rows to charts, scheduled tasks, files and the chat experience."
+    },
+    "apps/android/lib/features/conversation/companion_face.dart": {
+      "name": "Companion face",
+      "description": "The companion's place on Market's header and Profile's Agents row: the open chat's agent, else the personal agent, in a GlassAnchor."
     }
   }
 }

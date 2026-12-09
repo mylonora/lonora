@@ -226,8 +226,50 @@ async def test_a_failing_step_never_stops_reconciliation_and_liveness_is_persist
     assert row.liveness["steps"]["reconcile"]["failures"] == 0
 
 
+V1_ONLY_STEP_NAMES = {
+    # v1 owner cards, attention items and pushes, and the v1 work they wake (12 §7).
+    "routines",
+    "task_retries",
+    "management_tasks",
+    "kept_messages",
+    "activation_reviews",
+    "task_waits",
+    "outcomes",
+    "telegram_channels",
+    "opportunities",
+    "history",
+    "approval_drift",
+    "voice",
+    "voice_notes",
+    "channels",
+    "attention",
+    "push",
+    "incoming",
+    "thread_prefs",
+    "workspace",
+    "workspace_stops",
+    "morning_brief",
+    "watchdog",
+}
+
+
+def test_v2_runs_the_kept_steps_and_none_of_the_v1_ones() -> None:
+    declared = {spec.name for spec in service.STEPS}
+    assert service.V2_STEPS <= declared
+    assert declared - service.V2_STEPS == V1_ONLY_STEP_NAMES
+    # 10 §11: every financial maintenance step it keeps still runs.
+    assert {
+        "reconcile",
+        "verifications",
+        "account_recovery",
+        "broker_relay",
+        "broker_provisioning",
+        "closed_trades",
+    } <= service.V2_STEPS
+
+
 @pytest.mark.asyncio
-async def test_v2_never_schedules_activation_reviews_or_card_drift(
+async def test_v2_starts_only_its_steps_and_no_v1_run_worker(
     task_db: Fixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     db = task_db[0]
@@ -240,17 +282,19 @@ async def test_v2_never_schedules_activation_reviews_or_card_drift(
             StepSpec("heartbeat", 0.02, 1),
         ),
     )
-    gateway = service.Gateway(db, "unused-key", tmp_path, maximum_subagents=0)
+    gateway = service.Gateway(db, "unused-key", tmp_path, maximum_subagents=2)
+    workers: list[str] = []
 
     async def idle(lane: str | None = None, name: str = "worker") -> None:
+        workers.append(name)
         await gateway.stop.wait()
 
     monkeypatch.setattr(gateway, "worker_loop", idle)
-    tasks = gateway.start(service.V1_ONLY_STEPS)
+    tasks = gateway.start(service.V2_STEPS)
     await asyncio.sleep(0.2)
     gateway.request_stop()
     await drain(tasks, 2)
-    assert set(gateway.liveness.steps) == {"heartbeat"}
+    assert set(gateway.liveness.steps) == {"heartbeat"} and workers == []
 
 
 @pytest.mark.asyncio

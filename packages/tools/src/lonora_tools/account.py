@@ -1,13 +1,16 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from lonora_adapters.brokers.base import BrokerManager
 from lonora_contracts.domain import Contract
+from lonora_contracts.execution_quality import PerformanceRead
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.schema import EventRow
 from lonora_trading.accounts import account_snapshot
+from lonora_trading.journal import unresolved_operations
 from lonora_trading.limits import agent_limits
-from pydantic import Field, model_validator
+from lonora_trading.performance import performance_snapshot
+from pydantic import AwareDatetime, Field, model_validator
 from sqlalchemy import select
 
 from .base import Tool, eager_for
@@ -19,6 +22,10 @@ class HistoryInput(AccountInput):
     start: datetime
     end: datetime
     limit: int = Field(default=100, ge=1, le=1000)
+    include_performance: bool = False
+    group_by: Literal["label", "symbol", "session", "side", "label_symbol"] = "label"
+    since: AwareDatetime | None = None
+    scope: Literal["own", "team"] = "own"
 
     @model_validator(mode="after")
     def check_range(self) -> "HistoryInput":
@@ -35,11 +42,22 @@ class HistoryInput(AccountInput):
 async def history(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     params = HistoryInput.model_validate(args)
     broker = await context.brokers.get(context.owner_id, params.account_id)
-    return {
+    result: dict[str, Any] = {
         "history": await broker.history(params.start, params.end, params.limit),
         "start": params.start.isoformat(),
         "end": params.end.isoformat(),
     }
+    if params.include_performance:
+        query = PerformanceRead(
+            account_id=params.account_id,
+            group_by=params.group_by,
+            since=params.since,
+            scope=params.scope,
+        )
+        result["performance"] = await performance_snapshot(
+            context.db, context.owner_id, context.agent_id, query
+        )
+    return result
 
 
 class ListAccountsInput(Contract):
@@ -85,6 +103,9 @@ async def read(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     async with context.db.sessions() as session:
         snapshot["limits"] = await agent_limits(
             session, context.owner_id, args["account_id"], account
+        )
+        snapshot["unresolved_operations"] = await unresolved_operations(
+            session, context.owner_id, args["account_id"]
         )
     return snapshot
 

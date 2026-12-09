@@ -207,6 +207,10 @@
     "packages/agent-runtime/src/lonora_agent/approvals/sites.py": {
       "name": "Run site trust",
       "description": "Which sites a run may reach without a review: sites named in its task, exact search results and hosts it already reached, kept per run."
+    },
+    "packages/agent-runtime/src/lonora_agent/tools/builtin/trading/turn_data.py": {
+      "name": "Unresolved trades note",
+      "description": "Tells the agent, when a run starts and after each trading tool, which orders have an unknown outcome and are being checked with the broker, so it never sends them again."
     }
   }
 }

@@ -3,7 +3,6 @@
 // discard question, layout in both directions; goldens of the form, the studio and the popover.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/agent_profile
-import 'dart:ui' show CheckedState;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,7 +129,7 @@ void main() {
   });
 
   testWidgets('the edit badge opens the studio as a second page; ✓ keeps the '
-      'face and the colour picked in the popover', (tester) async {
+      'colour picked in the popover', (tester) async {
     fakeApi
       ..on('POST /agents', (_, _) => _created)
       ..on(
@@ -144,7 +143,6 @@ void main() {
     // A second page of the same sheet: › back, not a new sheet.
     expect(find.bySemanticsLabel('Back'), findsOneWidget);
     expect(find.byType(CreateAgentForm), findsOneWidget);
-    await tapAndSettle(tester, find.bySemanticsLabel('Wink'));
     await tapAndSettle(tester, find.bySemanticsLabel('Choose a color'));
     expect(find.bySemanticsLabel(RegExp('^Color #')), findsNWidgets(11));
     await tapAndSettle(tester, find.bySemanticsLabel('Color #3B82F6'));
@@ -155,7 +153,8 @@ void main() {
     await tester.pump();
     await tapAndSettle(tester, find.byType(HeaderPillButton));
     final body = fakeApi.callsTo('POST', '/agents').single.body! as Map;
-    expect(body['avatar'], 'face-wink');
+    // The face is no longer chosen: the default one is stored.
+    expect(body['avatar'], avatarFaces.first.id);
     expect(body['color'], '#3B82F6');
   });
 
@@ -163,18 +162,14 @@ void main() {
       'does too', (tester) async {
     await _open(tester);
     await tapAndSettle(tester, find.bySemanticsLabel('Edit avatar'));
-    await tapAndSettle(tester, find.bySemanticsLabel('Wink'));
+    await _pickBlue(tester);
     await tapAndSettle(tester, find.bySemanticsLabel('Back'));
     expect(find.byType(AvatarStudio), findsNothing);
     await tapAndSettle(tester, find.bySemanticsLabel('Edit avatar'));
-    // The studio opens on the form's face again.
+    // The studio opens on the form's colour again.
     expect(
-      tester
-          .getSemantics(find.bySemanticsLabel('Wink'))
-          .getSemanticsData()
-          .flagsCollection
-          .isChecked,
-      CheckedState.isFalse,
+      tester.widget<ColorRingButton>(find.byType(ColorRingButton)).color,
+      defaultAvatarColor,
     );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -214,10 +209,10 @@ void main() {
   ) async {
     await _open(tester);
     await tapAndSettle(tester, find.bySemanticsLabel('Edit avatar'));
-    await tapAndSettle(tester, find.bySemanticsLabel('Wink'));
+    await _pickBlue(tester);
     await _dragDown(tester, from: find.text('Edit avatar'));
     expect(find.byType(AvatarStudio), findsOneWidget);
-    // ✓ keeps the draft, and the form is back with the drag still off (the face changed).
+    // ✓ keeps the draft, and the form is back with the drag still off (the colour changed).
     await tapAndSettle(tester, find.bySemanticsLabel('Save'));
     expect(find.byType(AvatarStudio), findsNothing);
     await _dragDown(tester);
@@ -255,35 +250,20 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the studio: a five-column face grid, the selected face on its '
-      'tile; the colour popover holds the eleven shells', (tester) async {
+  testWidgets('the studio chooses the colour only: no face grid, the colour '
+      'popover holds the eleven shells', (tester) async {
     final handle = tester.ensureSemantics();
     await _open(tester);
     await tapAndSettle(tester, find.bySemanticsLabel('Edit avatar'));
-    final faces = find.descendant(
-      of: find.byType(AvatarStudio),
-      matching: find.byWidgetPredicate(
-        (w) => w is LonoraAvatar && w.size == AvatarStudio.faceSize,
+    // The live preview is the studio's only avatar.
+    expect(
+      find.descendant(
+        of: find.byType(AvatarStudio),
+        matching: find.byType(LonoraAvatar),
       ),
+      findsOneWidget,
     );
-    expect(faces, findsNWidgets(avatarFaces.length));
-    final first = tester.getRect(faces.at(0));
-    final second = tester.getRect(faces.at(1));
-    final sixth = tester.getRect(faces.at(5));
-    final screen = tester.getSize(find.byType(MaterialApp));
-    expect(
-      second.center.dx - first.center.dx,
-      moreOrLessEquals((screen.width - 32) / 5),
-    );
-    expect(sixth.center.dy - first.center.dy, AvatarStudio.faceRowPitch);
-    expect(
-      tester
-          .getSemantics(find.bySemanticsLabel('Signals'))
-          .getSemanticsData()
-          .flagsCollection
-          .isChecked,
-      CheckedState.isTrue,
-    );
+    expect(find.bySemanticsLabel('Signals'), findsNothing);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await tapAndSettle(tester, find.bySemanticsLabel('Choose a color'));
@@ -343,4 +323,10 @@ void main() {
       );
     });
   });
+}
+
+/// Picks the blue shell in the studio's colour popover.
+Future<void> _pickBlue(WidgetTester tester) async {
+  await tapAndSettle(tester, find.bySemanticsLabel('Choose a color'));
+  await tapAndSettle(tester, find.bySemanticsLabel('Color #3B82F6'));
 }

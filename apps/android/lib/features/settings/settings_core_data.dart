@@ -6,92 +6,33 @@ import '../../app/services.dart';
 import '../../core/json.dart';
 import '../../state/actions/prefs_actions.dart' show platformChannel;
 
-/// `GET/PUT /attention/policy`: what raises an alert. `locale` also picks the push language.
-@immutable
-class AttentionPolicy {
-  const AttentionPolicy({
-    required this.opportunities,
-    required this.informational,
-    required this.locale,
-  });
-
-  factory AttentionPolicy.fromJson(Json j) => AttentionPolicy(
-    opportunities: asBool(j['opportunities'], true),
-    informational: asBool(j['informational']),
-    locale: asStr(j['locale'], 'ar'),
-  );
-
-  final bool opportunities;
-  final bool informational;
-  final String locale;
-
-  Json toJson() => {
-    'opportunities': opportunities,
-    'informational': informational,
-    'locale': locale,
-  };
-}
-
-Future<AttentionPolicy> fetchAttentionPolicy() async =>
-    AttentionPolicy.fromJson(asJson(await api.get('/attention/policy')));
-
-/// Keeps the push language (the policy's `locale`) the app's language once it changes: best
-/// effort, the next change or the notifications page tries again.
-Future<void> syncPushLanguage(String lang) async {
-  try {
-    final policy = await fetchAttentionPolicy();
-    if (policy.locale == lang) return;
-    await saveAttentionPolicy(
-      AttentionPolicy(
-        opportunities: policy.opportunities,
-        informational: policy.informational,
-        locale: lang,
-      ),
-    );
-  } catch (_) {
-    // Offline or signed out: nothing to keep in step now.
-  }
-}
-
-Future<AttentionPolicy> saveAttentionPolicy(AttentionPolicy policy) async =>
-    AttentionPolicy.fromJson(
-      asJson(await api.put('/attention/policy', policy.toJson())),
-    );
-
 /// `GET /agents/notifications`: each agent's delivery rules by agent id (`in_app`, `calls`,
 /// `daily_limit`); an agent without saved rules is absent and alerts.
 Future<Json> fetchAgentAlertRules() async =>
     asJson(await api.get('/agents/notifications'));
 
-/// `GET /voice/status`: whether GPT-Live has a server-side OpenAI credential, and its model.
-@immutable
-class VoiceStatus {
-  const VoiceStatus({required this.configured, this.model, this.transport});
-
-  factory VoiceStatus.fromJson(Json j) => VoiceStatus(
-    configured: asBool(j['transport_configured']),
-    model: asString(j['model']),
-    transport: asString(j['transport']),
-  );
-
-  final bool configured;
-  final String? model;
-  final String? transport;
-}
-
-Future<VoiceStatus> fetchVoiceStatus() async =>
-    VoiceStatus.fromJson(asJson(await api.get('/voice/status')));
-
-/// `GET /version`: the server's version and web build id.
+/// `GET /version`: the server's version and web build id, the oldest app it accepts and the
+/// event protocol it speaks (11 §10.4; a server that does not say is on protocol 1).
 @immutable
 class ServerVersion {
-  const ServerVersion({required this.version, this.build});
+  const ServerVersion({
+    required this.version,
+    this.build,
+    this.minClientVersion,
+    this.eventsProtocol = 1,
+  });
 
-  factory ServerVersion.fromJson(Json j) =>
-      ServerVersion(version: asStr(j['version']), build: asString(j['build']));
+  factory ServerVersion.fromJson(Json j) => ServerVersion(
+    version: asStr(j['version']),
+    build: asString(j['build']),
+    minClientVersion: asString(j['min_client_version']),
+    eventsProtocol: asInt(j['events_protocol']) ?? 1,
+  );
 
   final String version;
   final String? build;
+  final String? minClientVersion;
+  final int eventsProtocol;
 
   /// «0.2.0» or «0.2.0 · 1a2b3c4» (the Web shows the first 7 characters of the build).
   String get label {

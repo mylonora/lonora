@@ -102,10 +102,29 @@ STEPS = (
     StepSpec("watchdog", 30, 120),
 )
 
-# Under LONORA_ENGINE=v2 the approval gate decides on trades: no activation review or
-# card drift is scheduled there (12 §14.1 step 3), and routines wake on the Worker's timers
-# (08 §3.6).
-V1_ONLY_STEPS = frozenset({"activation_reviews", "approval_drift", "routines"})
+# Under LONORA_ENGINE=v2 the Worker runs only these steps, and none of the run workers below:
+# the financial maintenance 10 §11 keeps, the broker, market and chart data it reads, and the
+# heartbeat and owner services that carry them (12 §7). Every other step is v1's: it raises v1
+# cards or attention items, wakes or resumes v1 runs, or repeats a job the v2 Worker already
+# has (routines wake on its timers, 08 §3.6; the approval gate decides trades, 12 §14.1).
+V2_STEPS = frozenset(
+    {
+        "heartbeat",
+        "owners",
+        "reconcile",
+        "verifications",
+        "account_recovery",
+        "broker_relay",
+        "instrument_currencies",
+        "calendar",
+        "broker_provisioning",
+        "closed_trades",
+        "close_wakes",
+        "market",
+        "charts",
+        "watches",
+    }
+)
 
 
 class Gateway:
@@ -503,23 +522,25 @@ class Gateway:
             "watchdog": self.watchdog.tick,
         }
 
-    def start(self, skip: frozenset[str] = frozenset()) -> list[asyncio.Task[None]]:
-        """Start every worker and every step but `skip`, each in its own supervised task."""
+    def start(self, only: frozenset[str] | None = None) -> list[asyncio.Task[None]]:
+        """Start every worker and step, each in its own supervised task; with `only`, just
+        those steps and no worker (the v2 Worker's runs are not this Gateway's)."""
         loops: list[asyncio.Task[None]] = []
-        for index in range(self.maximum_subagents + 1):
-            name = "worker-" + str(index)
+        if only is None:
+            for index in range(self.maximum_subagents + 1):
+                name = "worker-" + str(index)
 
-            async def shared(name: str = name) -> None:
-                await self.worker_loop(None, name)
+                async def shared(name: str = name) -> None:
+                    await self.worker_loop(None, name)
 
-            loops.append(asyncio.create_task(supervise(name, shared, self.stop)))
+                loops.append(asyncio.create_task(supervise(name, shared, self.stop)))
 
-        async def foreground() -> None:
-            await self.worker_loop("conversation", "conversation")
+            async def foreground() -> None:
+                await self.worker_loop("conversation", "conversation")
 
-        loops.append(asyncio.create_task(supervise("conversation", foreground, self.stop)))
+            loops.append(asyncio.create_task(supervise("conversation", foreground, self.stop)))
         iterations = self.iterations()
-        for spec in (each for each in STEPS if each.name not in skip):
+        for spec in (each for each in STEPS if only is None or each.name in only):
             loops.append(
                 asyncio.create_task(
                     supervise_step(spec, iterations[spec.name], self.stop, self.liveness)
@@ -527,9 +548,9 @@ class Gateway:
             )
         return loops
 
-    async def serve(self, skip: frozenset[str] = frozenset()) -> None:
+    async def serve(self, only: frozenset[str] | None = None) -> None:
         self.state = GatewayState.RUNNING
-        loops = self.start(skip)
+        loops = self.start(only)
         await self.stop.wait()
         self.run_drain.requested = True
         self.state = GatewayState.DRAINING

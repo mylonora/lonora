@@ -172,7 +172,6 @@ final fixtureAgents = <Json>[
     'color': '#8B5CF6',
     'role': 'personal',
     'scope_mode': 'fixed_market',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-gold',
@@ -189,7 +188,6 @@ final fixtureAgents = <Json>[
     'scope_revision': 2,
     'trading_account_id': 'acct-1',
     'trading_symbol': 'XAUUSD',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-research',
@@ -200,7 +198,6 @@ final fixtureAgents = <Json>[
     'role': 'general',
     'template': 'research',
     'scope_mode': 'flexible',
-    'trading_mode': 'ask',
   },
   {
     'id': 'a-writer',

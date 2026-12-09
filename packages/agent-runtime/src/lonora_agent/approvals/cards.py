@@ -59,7 +59,7 @@ def approval_ask(
     if card is not None:
         detail = "\n".join(card.lines)
     if decision.review_reason:
-        detail = f"{decision.review_reason}\n\n{detail}"
+        detail = "\n\n".join(part for part in (decision.review_reason, detail) if part)
     actions = [AskChoice(id="allow", label="Allow once")]
     if not decision.once_only:
         actions.append(AskChoice(id="always", label="Always allow this tool"))
@@ -67,7 +67,8 @@ def approval_ask(
     return AskEvent(
         execution_id=execution_id,
         text=_clip(card.title, MAX_APPROVAL_SUMMARY_LENGTH) if card else f"Allow {summary}?",
-        detail=_clip(detail, MAX_APPROVAL_DETAIL_LENGTH),
+        detail=_clip(detail, MAX_APPROVAL_DETAIL_LENGTH) or None,
         actions=actions,
         approval_effect_id=effect_id,
+        trade_order=card.order if card else None,
     )

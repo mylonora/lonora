@@ -43,6 +43,7 @@ class TurnPromptContext:
     call_end_run: bool = False
     end_call_offered: bool = False
     late_routine_note: str | None = None
+    unresolved_operations_note: str | None = None
     shared_space: tuple[tuple[str, ...], str | None] | None = None
     durable_memory: str | None = None
     open_scratchpad: str | None = None
@@ -108,6 +109,7 @@ def build_turn_prompt(ctx: TurnPromptContext) -> str:
             unknown_zone_rule=ctx.owner_started_run and ctx.trigger not in ("routine", "helper"),
         ),
         ctx.late_routine_note,
+        ctx.unresolved_operations_note,
         format_shared_space_note(*ctx.shared_space)
         if ctx.shared_space and len(ctx.shared_space[0]) > 1
         else None,

@@ -14,14 +14,15 @@ import '../../core/models/models.dart';
 import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
-import '../../state/reply_stream.dart';
+import '../../state/app_state.dart' show LiveRow;
 import 'message_widgets.dart';
 
-/// The run as `turnActivity` reads it: its JSON with the live stream's phase and text.
-Map<String, Object?> runJsonFor(Run run, LiveReplyStream? stream) => {
+/// The run as `turnActivity` reads it: its JSON with the words the live row has so far.
+Map<String, Object?> runJsonFor(Run run, LiveRow? row) => {
   ...run.raw,
   'status': run.status,
-  if (stream != null) 'stream': {'phase': stream.phase, 'text': stream.text},
+  if (row != null && row.text.isNotEmpty)
+    'stream': {'phase': 'streaming', 'text': row.text},
 };
 
 /// A reply that has no words yet: the agent's 32 dp avatar in the run's phase (animated) at the
@@ -36,9 +37,13 @@ class WorkingRow extends StatelessWidget {
     required this.state,
     this.label,
     this.semanticLabel,
+    this.anchor,
   });
 
   final Agent? agent;
+
+  /// The companion's place id when this row's avatar is the companion (glass_companion.dart).
+  final String? anchor;
   final String agentId;
   final LonoraAvatarState state;
   final String? label;
@@ -60,6 +65,14 @@ class WorkingRow extends StatelessWidget {
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final a = agent;
     final text = label;
+    final face = LonoraAvatar(
+      agentId: a?.id ?? agentId,
+      face: a?.avatar,
+      color: a?.color,
+      tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
+      state: state,
+      size: avatar,
+    );
     Widget? words;
     if (text != null) {
       final plain = Text(
@@ -87,17 +100,10 @@ class WorkingRow extends StatelessWidget {
             height: LnSize.minTouch,
             child: Row(
               children: [
-                SizedBox.square(
-                  dimension: avatar,
-                  child: LonoraAvatar(
-                    agentId: a?.id ?? agentId,
-                    face: a?.avatar,
-                    color: a?.color,
-                    tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
-                    state: state,
-                    size: avatar,
-                  ),
-                ),
+                if (anchor case final id?)
+                  GlassAnchor(id: id, size: avatar, child: face)
+                else
+                  SizedBox.square(dimension: avatar, child: face),
                 if (words != null) ...[
                   const SizedBox(width: gap),
                   Flexible(child: words),
@@ -117,7 +123,7 @@ class ActivityLine extends StatefulWidget {
   const ActivityLine({
     super.key,
     required this.run,
-    this.stream,
+    this.row,
     this.events = const [],
     this.connection = StreamStatus.connected,
     this.steps = true,
@@ -126,7 +132,7 @@ class ActivityLine extends StatefulWidget {
   });
 
   final Run run;
-  final LiveReplyStream? stream;
+  final LiveRow? row;
 
   /// This conversation's recent run/tool events (Event JSON).
   final List<Map<String, Object?>> events;
@@ -150,7 +156,7 @@ class _ActivityLineState extends State<ActivityLine> {
     final c = ln.colors;
     final l10n = context.l10n;
     final activity = turnActivity(
-      runJsonFor(widget.run, widget.stream),
+      runJsonFor(widget.run, widget.row),
       widget.events,
     );
     final working = widget.run.isActive;

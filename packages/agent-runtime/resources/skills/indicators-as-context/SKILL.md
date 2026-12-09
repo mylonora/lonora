@@ -78,8 +78,8 @@ Illustration: the most watched retracements are 38.2, 50 and 61.8 percent of the
 
 ## VWAP and pivots
 
-Neither is built in. Compute them in the workspace: market_candles_to_workspace, then
-workspace_run. VWAP needs an anchor (a session open, a swing, an event) and on currency
+Neither is built in. Compute them on your computer: market_candles with save_to, then
+shell. VWAP needs an anchor (a session open, a swing, an event) and on currency
 and CFD candles weights by tick volume, so it approximates. Floor pivots come from the
 prior day's high, low and close, so they follow the broker's day boundary. Both are
 watched levels, not forecasts.
@@ -94,7 +94,7 @@ watched levels, not forecasts.
 3. The reading against its own history on this symbol.
 4. Agreement with structure (market-structure): the indicator supports or warns, the
    level decides.
-5. An indicator watch (watch_create) can wake you; on waking, read the structure again.
+5. An indicator watch (schedule_create) can wake you; on waking, read the structure again.
 
 ## Weak when
 

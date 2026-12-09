@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 
 import '../app/services.dart';
-import '../core/api/api_client.dart' show eventsProtocol, serverAllowed;
+import '../core/api/api_client.dart' show serverAllowed;
 import '../core/json.dart';
 import '../core/models/models.dart';
 import '../core/realtime/event_stream.dart';
@@ -15,20 +14,13 @@ import 'actions/session_actions.dart';
 import 'actions/shell_actions.dart';
 import 'actions/thread_actions.dart';
 import 'app_state.dart';
-import 'reply_stream.dart';
 
 late RealtimeController realtime;
 
 /// Owns the owner event feed for the signed-in session and turns events into actions.
 /// Feature modules can listen to [events] for kinds they own (e.g. charts, voice calls).
 ///
-/// While the app is in front and signed in but the feed is not connected (a Wi-Fi, VPN or
-/// proxy that breaks WebSockets and lets HTTPS through), the chat lists and the open
-/// conversation are read over HTTP every [fallbackPollEvery]. Expo's shell read them every
-/// 5 s whatever the feed did (apps/mobile/lib/shell-data.tsx); here only while the feed is
-/// down. One read at a time: a tick is skipped while the last one still runs. The reads stop
-/// on connect, in the background and on sign-out. An open conversation landed around a
-/// searched message, or one the server does not know, is not read.
+/// Clients never poll: a reconnect (`ready`) and coming to the front are the catch-up.
 class RealtimeController {
   RealtimeController(this.store) {
     _stream = EventStream(
@@ -41,27 +33,21 @@ class RealtimeController {
       },
       onRejected: () => unawaited(_checkSession()),
       onChange: _changes.add,
-      protocol: protocol,
     );
     _stream.status.addListener(() {
       store.dispatch(_ConnectionAction(_stream.status.value));
-      _syncFallbackPoll();
     });
   }
-
-  static const fallbackPollEvery = Duration(seconds: 15);
-
-  /// The feed protocol this build asks for ([eventsProtocol]).
-  static const protocol = eventsProtocol;
 
   final Store<AppState> store;
   late final EventStream _stream;
   final StreamController<LonoraEvent> _events = StreamController.broadcast();
   final StreamController<String> _changes = StreamController.broadcast();
-  Timer? _fallbackPoll;
-  bool _polling = false;
 
   Stream<LonoraEvent> get events => _events.stream;
+
+  @visibleForTesting
+  void debugEmit(LonoraEvent event) => _events.add(event);
 
   /// Protocol 2 `change` kinds (`pages`, `routines`, `memory`, `preferences`, `artifacts`,
   /// `billing`): the screen showing that kind re-reads its API.
@@ -80,8 +66,6 @@ class RealtimeController {
   void pause() => _stream.pause();
   void resume() {
     if (store.state.session.signedIn) _stream.resume();
-    // Back in front with the feed still failing: its status did not change.
-    _syncFallbackPoll();
   }
 
   void stop() => _stream.stop();
@@ -89,60 +73,6 @@ class RealtimeController {
   /// Sets the feed's status as its socket would (tests: a connected feed needs a server).
   @visibleForTesting
   set debugStatus(StreamStatus value) => _stream.status.value = value;
-
-  /// In front: resumed or inactive (a shade or a dialog over the app). A network change also
-  /// resumes the feed in the background (app.dart), where nothing is polled.
-  static bool get _inFront {
-    try {
-      final state = WidgetsBinding.instance.lifecycleState;
-      return state == null ||
-          state == AppLifecycleState.resumed ||
-          state == AppLifecycleState.inactive;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Idle is a feed paused (background) or stopped (signed out), or not started yet.
-  bool get _wantsFallbackPoll =>
-      status != StreamStatus.idle &&
-      status != StreamStatus.connected &&
-      _inFront &&
-      store.state.session.signedIn;
-
-  void _syncFallbackPoll() {
-    if (!_wantsFallbackPoll) {
-      _fallbackPoll?.cancel();
-      _fallbackPoll = null;
-    } else {
-      _fallbackPoll ??= Timer.periodic(
-        fallbackPollEvery,
-        (_) => unawaited(_fallbackTick()),
-      );
-    }
-  }
-
-  Future<void> _fallbackTick() async {
-    if (_polling) return;
-    _polling = true;
-    try {
-      final open = store.state.openThreadId;
-      final t = open == null ? null : store.state.threads[open];
-      await Future.wait([
-        store.dispatchAndWait(RefreshShellAction()),
-        // A window landed around a searched message (focusSeq, set while its page loads too)
-        // keeps its place: the newest page would clear the landing and join the window with
-        // the messages between them missing («Jump to latest» reads it). A conversation the
-        // server does not know is not read again.
-        if (open != null &&
-            t?.focusSeq == null &&
-            t?.error != 'thread_not_found')
-          store.dispatchAndWait(LoadThreadAction(open)),
-      ]);
-    } finally {
-      _polling = false;
-    }
-  }
 
   Future<void> _checkSession() async {
     try {
@@ -190,183 +120,20 @@ class ApplyEventAction extends AppAction {
   @override
   AppState? reduce() {
     final e = event;
-    final kind = e.kind;
-    var next = state;
-
-    if (e.protocol == 2 && kind != 'message.reaction_updated') {
-      return _applyV2(next, e);
-    }
-
-    if (kind == 'message.created' || kind == 'message.updated') {
-      final message = Message.fromJson(e.payload);
-      final threadId = message.threadId.isNotEmpty
-          ? message.threadId
-          : (e.threadId ?? '');
-      if (threadId.isEmpty) return null;
-      final t = next.threads[threadId];
-      // An update of a message the owner cleared (a transcript, an edit's original) stays
-      // hidden.
-      if (t != null) {
-        next = next.withThread(
-          withoutCleared(next, t.mergeMessages([message])),
-        );
-      }
-      if (message.clientNonce != null &&
-          next.outbox.any((o) => o.nonce == message.clientNonce)) {
-        next = next.copyWith(
-          outbox: next.outbox
-              .where((o) => o.nonce != message.clientNonce)
-              .toList(),
-        );
-      }
-      if (kind == 'message.created') next = _bumpInbox(next, threadId, message);
-      _scheduleShell();
-      return next;
-    }
-
-    if (kind == 'message.reaction_updated') {
-      final threadId = asString(e.payload['thread_id']) ?? e.threadId;
-      final messageId = asString(e.payload['message_id']);
-      final t = threadId == null ? null : next.threads[threadId];
-      if (t == null || messageId == null) return null;
-      final m = t.messages.where((m) => m.id == messageId).firstOrNull;
-      if (m == null) return null;
-      return next.withThread(
-        t.mergeMessages([
-          m.withReactions(
-            asJsonList(e.payload['reactions']).map(Reaction.fromJson).toList(),
-          ),
-        ]),
-      );
-    }
-
-    if (kind == 'thread.updated') {
-      final threadId = asString(e.payload['thread_id']) ?? e.threadId;
-      final t = threadId == null ? null : next.threads[threadId];
-      if (t?.thread == null) return null;
-      return next.withThread(
-        t!.copyWith(
-          thread: t.thread!.copyWith(
-            webSearch: asBool(asJson(e.payload['options'])['web_search']),
-          ),
+    if (e.kind != 'message.reaction_updated') return _applyV2(state, e);
+    final threadId = asString(e.payload['thread_id']) ?? e.threadId;
+    final messageId = asString(e.payload['message_id']);
+    final t = threadId == null ? null : state.threads[threadId];
+    if (t == null || messageId == null) return null;
+    final m = t.messages.where((m) => m.id == messageId).firstOrNull;
+    if (m == null) return null;
+    return state.withThread(
+      t.mergeMessages([
+        m.withReactions(
+          asJsonList(e.payload['reactions']).map(Reaction.fromJson).toList(),
         ),
-      );
-    }
-
-    if (kind == 'thread.read' || kind == 'thread.prefs_updated') {
-      final threadId = asString(e.payload['thread_id']) ?? e.threadId;
-      if (threadId == null) return null;
-      final index = next.shell.inbox.indexWhere((x) => x.threadId == threadId);
-      if (index < 0) {
-        _scheduleShell();
-        return null;
-      }
-      final inbox = [...next.shell.inbox];
-      // Both writers of thread.read also clear the marked dot (thread_prefs.py), but its
-      // payload carries only {thread_id, last_read_seq}: another device would keep the dot.
-      inbox[index] = inbox[index].withPrefs(
-        kind == 'thread.read'
-            ? {...e.payload, 'marked_unread': false}
-            : e.payload,
-      );
-      next = next.copyWith(shell: next.shell.copyWith(inbox: inbox));
-      // A clear on another device raises the floor: an open conversation hides that history
-      // at once.
-      final t = next.threads[threadId];
-      if (t != null) {
-        final trimmed = withoutCleared(next, t);
-        if (!identical(trimmed, t)) next = next.withThread(trimmed);
-      }
-      return next;
-    }
-
-    if (kind.startsWith('run.')) {
-      final runId = e.runId;
-      final threadId = e.threadId;
-      var t = threadId == null ? null : next.threads[threadId];
-      // Run projections ride on queued/leased/recovered events.
-      final runJson = asJson(e.payload['run']);
-      Run? run = runJson.isNotEmpty ? Run.fromJson(runJson) : null;
-      // A transition without a snapshot applies to the run already known, in the open
-      // conversation or in the owner-wide list (so the chats list's "Working…" follows it).
-      final current =
-          run ??
-          (runId == null
-              ? null
-              : t?.runs[runId] ??
-                    next.shell.runs.where((r) => r.id == runId).firstOrNull);
-      if (current != null) {
-        final status = switch (kind) {
-          'run.running' => 'running',
-          'run.waiting_input' => 'waiting_input',
-          'run.completed' => 'completed',
-          'run.failed' => 'failed',
-          'run.cancelled' => 'cancelled',
-          _ => current.status,
-        };
-        run = status == current.status
-            ? current
-            : current.withStatus(
-                status,
-                extra: kind == 'run.failed'
-                    ? {
-                        'error_code': e.payload['code'],
-                        'failure': e.payload['failure'],
-                      }
-                    : null,
-              );
-      }
-      if (t != null && runId != null) {
-        final runs = {...t.runs};
-        if (run != null) runs[runId] = run;
-        final streams = {...t.streams};
-        final live = accumulateStream(streams[runId], e);
-        if (live != null) streams[runId] = live;
-        t = t.copyWith(runs: runs, streams: streams);
-        if (live != null && live.gap) _scheduleThread(threadId!);
-        next = next.withThread(t);
-      }
-      // Owner-wide run list (tasks view / avatar activity).
-      if (run != null) {
-        final list = [...next.shell.runs];
-        final i = list.indexWhere((r) => r.id == run!.id);
-        if (i >= 0) {
-          list[i] = run;
-        } else {
-          list.insert(0, run);
-        }
-        next = next.copyWith(shell: next.shell.copyWith(runs: list));
-      }
-      if (!e.isStreamChunk && threadId != null && kind != 'run.delta') {
-        _scheduleThread(threadId, refetchRunsOnly: true);
-      }
-      return next;
-    }
-
-    if (kind.startsWith('tool.')) {
-      final threadId = e.threadId;
-      final runId = e.runId;
-      final t = threadId == null ? null : next.threads[threadId];
-      if (t == null || runId == null) return null;
-      return next.withThread(
-        t.copyWith(
-          toolActivity: {
-            ...t.toolActivity,
-            runId: {...e.payload, 'state': kind.substring(5)},
-          },
-        ),
-      );
-    }
-
-    if (kind == 'agent.updated') {
-      final agent = Agent.fromJson(e.payload);
-      if (agent.id.isEmpty) return null;
-      dispatch(UpsertAgentAction(agent));
-      return null;
-    }
-
-    // Everything else: refetch the affected snapshots (debounced).
-    return _refetch(next, e);
+      ]),
+    );
   }
 
   /// The v2 engine's kinds (11 §11.4, a port of Rakazo's `reduceThreadSnapshot`).
@@ -487,42 +254,12 @@ class ApplyEventAction extends AppAction {
     );
   }
 
-  void _scheduleThread(String threadId, {bool refetchRunsOnly = false}) {
+  void _scheduleThread(String threadId) {
     _threadDebounce[threadId]?.cancel();
     _threadDebounce[threadId] = Timer(const Duration(milliseconds: 150), () {
       _threadDebounce.remove(threadId);
-      dispatch(
-        refetchRunsOnly
-            ? RefreshRunsAction(threadId)
-            : LoadThreadAction(threadId),
-      );
+      dispatch(LoadThreadAction(threadId));
     });
-  }
-}
-
-/// Rebases a conversation's runs and previews on the durable snapshot (`GET /runs?thread_id=`).
-class RefreshRunsAction extends AppAction {
-  RefreshRunsAction(this.threadId);
-  final String threadId;
-
-  @override
-  Future<AppState?> reduce() async {
-    try {
-      final runs = asJsonList(
-        await apiClient.get('/runs', query: {'thread_id': threadId}),
-      ).map(Run.fromJson);
-      final t = state.thread(threadId);
-      final map = {...t.runs};
-      final streams = {...t.streams};
-      for (final r in runs) {
-        map[r.id] = r;
-        final seeded = seedStream(streams[r.id], r);
-        if (seeded != null) streams[r.id] = seeded;
-      }
-      return state.withThread(t.copyWith(runs: map, streams: streams));
-    } catch (_) {
-      return null;
-    }
   }
 }
 

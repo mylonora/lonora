@@ -3,9 +3,12 @@ from typing import Any
 
 from lonora_adapters.brokers.base import BrokerManager
 from lonora_contracts.domain import Contract, utcnow
+from lonora_contracts.market import Candle
 from lonora_core.chart_controller import validate_timeframe
 from lonora_market.broker import broker_market
+from lonora_market.candles import CSV_COLUMNS, candles_csv
 from lonora_market.structure import analyze_structure
+from lonora_market.watch_lifecycle import candle_close_time
 from pydantic import Field
 
 from .base import Tool, eager_for
@@ -28,6 +31,10 @@ class CandlesInput(QuoteInput):
         description="Exact supported broker timeframe, e.g. 15m, 1h or 1mn; not M15/H1."
     )
     limit: int = Field(default=300, ge=1, le=1000)
+
+
+class CandlesReadInput(CandlesInput):
+    save_to: str = ""
 
 
 class StructureInput(CandlesInput):
@@ -101,6 +108,24 @@ async def candles(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def candles_file(body: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
+    """market_candles(save_to=...): exact broker bars as CSV, and what the reply says of them."""
+    bars = [Candle.model_validate(bar) for bar in body["candles"]]
+    now = utcnow()
+    closes = [candle_close_time(bar.time, bar.timeframe) for bar in bars]
+    flags = [closes_at <= now for closes_at in closes]
+    data = candles_csv(bars, flags, [closes_at.isoformat() for closes_at in closes])
+    summary = {key: value for key, value in body.items() if key != "candles"}
+    return data, {
+        **summary,
+        "rows": len(bars),
+        "closed_rows": sum(flags),
+        "first_bar_at": bars[0].time.isoformat() if bars else None,
+        "last_bar_at": bars[-1].time.isoformat() if bars else None,
+        "columns": list(CSV_COLUMNS),
+    }
+
+
 async def structure(context: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
     timeframe = validate_timeframe(args["timeframe"])
     broker = await context.brokers.get(context.owner_id, args["account_id"])
@@ -159,8 +184,8 @@ def tools() -> list[Tool]:
         ),
         Tool(
             "market_candles",
-            "Read historical broker candles for this account's symbol.",
-            CandlesInput,
+            "Broker candles; save_to: CSV path.",
+            CandlesReadInput,
             candles,
             True,
             eager=eager_for("market"),

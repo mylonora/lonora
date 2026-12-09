@@ -466,11 +466,6 @@ void main() {
         reach['enabled'] = reach['channel'] == 'call';
         return {...profileJson(devices: devices), 'reach_me': reach};
       });
-      api.on(
-        'GET /attention/policy',
-        (_) => {'opportunities': true, 'informational': false, 'locale': 'ar'},
-      );
-      api.on('PUT /attention/policy', (body) => body);
     }
 
     testWidgets('reach-me choice saves without the derived flag', (
@@ -630,36 +625,6 @@ void main() {
       expect(find.textContaining('23:00'), findsWidgets);
     });
 
-    testWidgets('confirmed opportunities: one save at a time', (tester) async {
-      final answer = Completer<Object?>();
-      final api = await pumpPage(
-        tester,
-        const NotificationsScreen(),
-        routes: (api) {
-          routes(api);
-          api.on('PUT /attention/policy', (_) => answer.future);
-        },
-      );
-      final row = find.text('Notify me about confirmed opportunities');
-      await scrollTo(tester, row);
-      await tester.tap(row);
-      await tester.pump();
-      await tester.tap(row, warnIfMissed: false);
-      await tester.pump();
-      expect(api.callsTo('PUT', '/attention/policy'), hasLength(1));
-      expect(asJson(api.callsTo('PUT', '/attention/policy').single.body), {
-        'opportunities': false,
-        'informational': false,
-        'locale': 'en',
-      });
-      answer.complete({
-        'opportunities': false,
-        'informational': false,
-        'locale': 'en',
-      });
-      await tester.pumpAndSettle();
-    });
-
     testWidgets('per agent: whether each agent alerts; opens its settings', (
       tester,
     ) async {
@@ -786,19 +751,11 @@ void main() {
   });
 
   group('voice', () {
-    void routes(ScriptedApi api) => api.on(
-      'GET /voice/status',
-      (_) => {
-        'transport': 'gpt_live',
-        'transport_configured': false,
-        'model': 'gpt-live-1',
-      },
-    );
-
-    testWidgets('shows the server status', (tester) async {
-      await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
-      expect(find.text('Not configured'), findsOneWidget);
-      expect(find.textContaining('gpt-live-1'), findsOneWidget);
+    testWidgets('shows the call hint, and no voice provider status', (
+      tester,
+    ) async {
+      await pumpPage(tester, const VoiceSettingsScreen());
+      expect(find.textContaining('GPT-Live'), findsNothing);
       expect(
         find.textContaining('Start a call from the call button'),
         findsOneWidget,
@@ -806,7 +763,7 @@ void main() {
     });
 
     testWidgets('no row opens the web settings', (tester) async {
-      await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
+      await pumpPage(tester, const VoiceSettingsScreen());
       await scrollTo(tester, find.text('Microphone'));
       expect(find.text('Open Web settings'), findsNothing);
       expect(find.byIcon(FIcons.globe), findsNothing);
@@ -815,7 +772,7 @@ void main() {
     testWidgets('ms:C12 the call hint is in the section footers\' style', (
       tester,
     ) async {
-      await pumpPage(tester, const VoiceSettingsScreen(), routes: routes);
+      await pumpPage(tester, const VoiceSettingsScreen());
       final note = find.descendant(
         of: find.byType(SettingsNote),
         matching: find.byType(Text),
@@ -840,7 +797,6 @@ void main() {
           const VoiceSettingsScreen(),
           locale: 'ar',
           theme: AppThemeMode.dark,
-          routes: routes,
         );
         await expectLater(
           find.byType(WidgetsApp),

@@ -42,7 +42,6 @@ import '../settings/settings_common.dart'
         WrapTile,
         errorMessage,
         showErrorToast;
-import '../settings/settings_core_data.dart' show fetchVoiceStatus;
 import '../voice/voice_api.dart';
 import 'profile/agent_data.dart';
 import 'profile/agent_hub.dart';
@@ -60,7 +59,6 @@ class AgentProfileScreen extends StatefulWidget {
 
 class _AgentProfileScreenState extends State<AgentProfileScreen> {
   Json? _live;
-  bool? _voiceReady;
   List<Routine>? _routines;
   Object? _routinesError;
   List<Watch>? _watches;
@@ -112,7 +110,6 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
     final trader = isTrader(agent);
     await Future.wait([
       _quiet(() async => _live = await fetchAgentState(_id)),
-      _quiet(() async => _voiceReady = (await fetchVoiceStatus()).configured),
       fetchRoutines(agentId: _id).then(
         (rows) {
           _routines = rows;
@@ -124,9 +121,8 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
       ),
       if (trader) _loadWatches(),
     ]);
-    // Lonora shows its Trading section once /state says an account is connected
-    // (apps/web AgentPage.tsx: `trader = isTrader(agent) || hasMode`).
-    if (!trader && _hasMode(agent, _live)) await _loadWatches();
+    // Lonora shows its Trading section once /state says an account is connected.
+    if (!trader && _connected(agent, _live)) await _loadWatches();
     if (mounted) setState(() {});
   }
 
@@ -140,8 +136,8 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
     },
   );
 
-  /// Whether the agent shows a trading mode, from its live state.
-  static bool _hasMode(Agent agent, Json? live) {
+  /// Whether the agent's live state says it has a trading account.
+  static bool _connected(Agent agent, Json? live) {
     final readiness = asJson(live?['trading_readiness']);
     return showsTradingControl(
       agent,
@@ -172,33 +168,6 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
 
   Future<void> _call(Agent agent) async {
     final l10n = context.l10n;
-    if (_voiceReady == false) {
-      await showLnSheet<void>(
-        context,
-        title: l10n.t('ag_callsNotSetUp'),
-        builder: (sheet) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l10n.t('ag_callsNeedProvider'),
-              style: sheet.ln.text.body.copyWith(
-                color: sheet.ln.colors.fgMuted,
-              ),
-            ),
-            const SizedBox(height: LnSpace.lg),
-            BlockButton(
-              label: l10n.t('ag_openVoiceSettings'),
-              onPressed: () {
-                Navigator.of(sheet).pop();
-                context.push(Routes.voice);
-              },
-            ),
-          ],
-        ),
-      );
-      return;
-    }
     if (agent.paused) {
       LnToast.show(context, l10n.t('agent_paused'), kind: LnToastKind.notice);
       return;
@@ -398,8 +367,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
 
     final live = _live;
     final readiness = asJson(live?['trading_readiness']);
-    final hasMode = _hasMode(agent, live);
-    final trader = isTrader(agent) || hasMode;
+    final trader = isTrader(agent) || _connected(agent, live);
     final status = hubStatusOf(agent, live, running: running);
     final words = agentStatusText(l10n.lang);
     final line = live == null || agent.paused
@@ -439,7 +407,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
         HubAction(
           icon: FIcons.phone,
           label: l10n.t('ag_call'),
-          enabled: _voiceReady != false && !agent.paused,
+          enabled: !agent.paused,
           onTap: () => _call(agent),
         ),
         HubAction(
@@ -560,24 +528,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
         LnSection(
           flat: true,
           title: l10n.t('ag_trading'),
-          footer: hasMode ? l10n.t('ag_mandateInSettings') : null,
           children: [
-            if (hasMode)
-              WrapTile(
-                icon: agent.tradingMode == 'full'
-                    ? FIcons.triangleAlert
-                    : FIcons.shieldCheck,
-                title:
-                    mandateLine(agent.tradingMode, l10n.lang) ??
-                    l10n.t('ag_modeUnknown'),
-                subtitle: tradingSubLine(
-                  asInt(readiness['unresolved_count']),
-                  agent.tradingMode,
-                  l10n.lang,
-                ),
-                trailing: const TileChevron(),
-                onTap: () => context.push(Routes.agentSettings(agent.id)),
-              ),
             WrapTile(
               icon: FIcons.chartLine,
               title: l10n.t('ag_tradingAccount'),

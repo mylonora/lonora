@@ -75,7 +75,7 @@ void main() {
       expect(find.textContaining('Buy limit'), findsOneWidget);
       await scrollTo(tester, find.text('Order log'));
       await scrollTo(tester, find.textContaining('shows only with the broker'));
-      expect(find.byType(OrderLogRow), findsNWidgets(5));
+      expect(find.byType(OrderLogRow), findsNWidgets(6));
       // A partial fill shows the executed size over the asked one; a fill its price only.
       expect(find.textContaining('0.2 / 0.5'), findsOneWidget);
       Finder inLog(String text) => find.descendant(
@@ -87,7 +87,7 @@ void main() {
       expect(inLog('2350.00'), findsNothing);
       expect(find.text('Partly filled'), findsOneWidget);
       expect(find.text('Rejected'), findsOneWidget);
-      expect(find.text('Unconfirmed'), findsOneWidget);
+      expect(find.text('Unconfirmed'), findsNWidgets(2));
       expect(find.text('Accepted by the broker'), findsOneWidget);
       expect(
         find.text(
@@ -185,7 +185,6 @@ void main() {
       expect(body, {
         'account_id': 'acct-1',
         'action': 'close_position',
-        'symbol': 'XAUUSD',
         'position_id': 'p-1',
         'operation_id': body['operation_id'],
       });

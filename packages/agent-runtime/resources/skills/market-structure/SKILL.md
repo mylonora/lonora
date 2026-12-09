@@ -82,8 +82,8 @@ against the higher frame is still a weak trade.
    points or pips carried from another symbol.
    Illustration: one typical candle is noise on one symbol and a session's range on another.
 4. Scheduled events that can run through it (news-and-macro).
-5. Your journal: market_performance_read for this symbol and search_internal for past
-   reviews of this setup, both sides.
+5. Your journal: account_history with include_performance for this symbol and
+   search_history for past reviews of this setup, both sides.
 
 ## Weak when
 

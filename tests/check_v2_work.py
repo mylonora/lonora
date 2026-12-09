@@ -285,9 +285,88 @@ async def main() -> None:
         assert (await board.patch("/api/board/tickets/LON-3", json={})).status_code == 422
         stranger = {"title": "Who?", "agent_id": "nobody"}
         assert (await board.post("/api/board/tickets", json=stranger)).status_code == 422
+
+        # Rename: a new title is kept; an empty or overlong one is refused.
+        renamed = await board.patch("/api/board/tickets/LON-3", json={"title": "Hedge check"})
+        assert renamed.json()["title"] == "Hedge check", renamed.text
+        for title in ("", "x" * 201):
+            refused = await board.patch("/api/board/tickets/LON-3", json={"title": title})
+            assert refused.status_code == 422, refused.text
+
+        # The ticket's story: what its wake run posted, and what happened, newest first.
+        quiet = (await board.get("/api/board/tickets/LON-3")).json()
+        assert (quiet["outputs"], [e["kind"] for e in quiet["timeline"]]) == ([], ["comment"])
+        async with db.sessions.begin() as session:
+            run_id, thread_id = (
+                await session.execute(
+                    text("SELECT id, thread_id FROM ln_runs WHERE client_nonce LIKE :nonce"),
+                    {"nonce": f"ticket:{added['id']}:%"},
+                )
+            ).one()
+            blocks: list[dict[str, Any]] = [
+                {"kind": "text", "text": "Done"},
+                {"kind": "page", "page_id": "page-1", "version": 2, "title": "Hedge report"},
+                {"kind": "chart", "name": "Exposure", "spec": {}, "data": []},
+            ]
+            await session.execute(
+                text("""UPDATE ln_runs SET status = 'completed',
+                    started_at = now() - interval '2 minutes', finished_at = now() WHERE id = :id"""),
+                {"id": run_id},
+            )
+            await session.execute(
+                text("""INSERT INTO ln_messages (id, thread_id, seq, role, content, attachment_ids,
+                        created_at, blocks, run_id)
+                    SELECT 'story-message', :thread, coalesce(max(seq), 0) + 1, 'assistant', '', '[]', now(),
+                        CAST(:blocks AS jsonb), :run FROM ln_messages WHERE thread_id = :in_thread"""),
+                {
+                    "thread": thread_id,
+                    "in_thread": thread_id,
+                    "blocks": json.dumps(blocks),
+                    "run": run_id,
+                },
+            )
+            await session.execute(
+                text("""INSERT INTO ln_external_effects (id, key, run_id, space_id, tool,
+                        connector, args_hash, state, request, approval_source, approval_message_id,
+                        created_at)
+                    SELECT 'story-effect', 'story-effect', id, space_id, 'send_email', 'mail', 'h',
+                        'approved', '{}', 'person', 'story-message', now() - interval '1 minute'
+                    FROM ln_runs WHERE id = :run"""),
+                {"run": run_id},
+            )
+        story = (await board.get("/api/board/tickets/LON-3")).json()
+        assert [(o["kind"], o["title"], o["message_id"]) for o in story["outputs"]] == [
+            ("chart", "Exposure", "story-message"),
+            ("page", "Hedge report", "story-message"),
+        ], story["outputs"]
+        assert story["outputs"][1]["id"] == "page-1", story["outputs"]
+        # The list carries each ticket's newest output, for its thumbnail.
+        listed = (await board.get("/api/board/tickets")).json()["tickets"]
+        by_ref = {ticket["ref"]: ticket["outputs"] for ticket in listed}
+        assert by_ref["LON-3"] == story["outputs"][:1], by_ref
+        assert all(outputs == [] for ref, outputs in by_ref.items() if ref != "LON-3"), by_ref
+        # Pins live on the ticket, without moving its version or update time.
+        pinned = await board.put("/api/board/tickets/LON-3/pins", json={"outputs": ["page-1"]})
+        assert pinned.json()["pinned_outputs"] == ["page-1"], pinned.text
+        assert pinned.json()["version"] == story["version"], pinned.text
+        assert pinned.json()["updated_at"] == story["updated_at"], pinned.text
+        assert (await board.get("/api/board/tickets/LON-3")).json()["pinned_outputs"] == ["page-1"]
+        assert (
+            await board.put("/api/board/tickets/LON-99/pins", json={"outputs": []})
+        ).status_code == 404
+        kinds = [event["kind"] for event in story["timeline"]]
+        assert set(kinds) == {
+            "comment",
+            "run_started",
+            "run_done",
+            "approval_asked",
+            "approval_approved",
+        }, kinds
+        times = [event["at"] for event in story["timeline"]]
+        assert times == sorted(times, reverse=True), times
         print(
             "PASS v2 work: scratchpad limits and context, follow-ups on a person's turn, "
-            "daily check-in guard/backoff/parking/hold, stuck-work overrides, ticket refs and wakes, the person's board"
+            "daily check-in guard/backoff/parking/hold, stuck-work overrides, ticket refs and wakes, the person's board, rename and the ticket's story"
         )
     finally:
         await fixture.client.aclose()

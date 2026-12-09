@@ -11,8 +11,6 @@ enum LnGlyphs {
   meFilled,
   market,
   marketFilled,
-  attention,
-  attentionFilled,
   sendArrow,
   stop;
 
@@ -99,13 +97,6 @@ class _GlyphPainter extends CustomPainter {
         _candles(canvas, stroke, null);
       case LnGlyphs.marketFilled:
         _candles(canvas, stroke, fill);
-      case LnGlyphs.attention:
-        canvas.drawPath(_bell(), stroke);
-        canvas.drawPath(_clapper(), stroke);
-      case LnGlyphs.attentionFilled:
-        canvas.drawPath(_bell(), fill);
-        canvas.drawPath(_bell(), stroke);
-        canvas.drawPath(_clapper(), stroke);
       case LnGlyphs.sendArrow:
         final s = stroke..strokeWidth = 2.4;
         canvas.drawLine(const Offset(12, 18.5), const Offset(12, 6), s);
@@ -163,23 +154,6 @@ class _GlyphPainter extends CustomPainter {
       ..drawRRect(left, stroke)
       ..drawRRect(right, stroke);
   }
-
-  /// Bell body: rounded dome with a flared rim on a flat base.
-  static Path _bell() => Path()
-    ..moveTo(3.8, 17)
-    ..lineTo(20.2, 17)
-    ..cubicTo(18.6, 15.3, 18, 13.4, 18, 9.8)
-    ..arcToPoint(
-      const Offset(6, 9.8),
-      radius: const Radius.circular(6),
-      clockwise: false,
-    )
-    ..cubicTo(6, 13.4, 5.4, 15.3, 3.8, 17)
-    ..close();
-
-  static Path _clapper() => Path()
-    ..moveTo(10, 20.6)
-    ..quadraticBezierTo(12, 22.4, 14, 20.6);
 
   static Path _shoulders() => Path()
     ..moveTo(4.5, 20.5)

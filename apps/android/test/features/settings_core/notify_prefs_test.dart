@@ -4,7 +4,6 @@
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/app/services.dart';
-import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/features/settings/notifications_screen.dart';
 import 'package:lonora/state/actions/prefs_actions.dart';
 import 'package:lonora/state/app_state.dart';
@@ -38,18 +37,9 @@ void main() {
   });
 
   group('Notifications page', () {
-    Future<(ScriptedApi, Store<AppState>)> pump(
-      WidgetTester tester, {
-      bool attentionFails = false,
-    }) async {
+    Future<(ScriptedApi, Store<AppState>)> pump(WidgetTester tester) async {
       final api = await setUpServices();
       api.on('GET /owner/profile', (_) => profileJson());
-      api.on(
-        'GET /attention/policy',
-        (_) => attentionFails
-            ? throw ApiError(status: 500, code: 'request_failed')
-            : {'opportunities': true, 'informational': false, 'locale': 'en'},
-      );
       final store = testStore(locale: 'en');
       setFeatureViewport(tester);
       await tester.pumpWidget(
@@ -59,17 +49,12 @@ void main() {
       return (api, store);
     }
 
-    testWidgets('the two switches come before opportunities and save here', (
-      tester,
-    ) async {
+    testWidgets('the two switches, in order, save here', (tester) async {
       final (api, store) = await pump(tester);
       await scrollTo(tester, find.text('In-app notifications'));
       final inApp = tester.getTopLeft(find.text('In-app notifications')).dy;
       final preview = tester.getTopLeft(find.text('Text preview')).dy;
-      final opportunities = tester
-          .getTopLeft(find.text('Notify me about confirmed opportunities'))
-          .dy;
-      expect(inApp < preview && preview < opportunities, isTrue);
+      expect(inApp < preview, isTrue);
       expect(
         find.text(
           'A bar at the top of the screen when a reply arrives in another conversation',
@@ -89,18 +74,6 @@ void main() {
       expect(devicePrefs.getBool('lonora.notify.preview'), isFalse);
       // Device-only: nothing is written to the server.
       expect(api.calls.where((c) => c.method != 'GET'), isEmpty);
-    });
-
-    testWidgets('they show even when the opportunities policy fails', (
-      tester,
-    ) async {
-      await pump(tester, attentionFails: true);
-      await scrollTo(tester, find.text('Text preview'));
-      expect(find.text('In-app notifications'), findsOneWidget);
-      expect(
-        find.text('Notify me about confirmed opportunities'),
-        findsNothing,
-      );
     });
   });
 }

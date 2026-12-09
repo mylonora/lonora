@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime
-from typing import Any, Protocol, runtime_checkable
+from decimal import Decimal
+from typing import Any, Literal, Protocol, runtime_checkable
 
 from lonora_contracts.account import AccountState, Order, Position
 from lonora_contracts.market import Candle, Instrument, Quote, TradingHours
@@ -40,3 +41,17 @@ class TradingHoursReader(Protocol):
     """Optional broker capability. An adapter without it has unknown trading hours."""
 
     async def trading_hours(self, symbol: str) -> TradingHours: ...
+
+
+@runtime_checkable
+class InstrumentCatalog(Protocol):
+    async def instruments(self) -> list[Instrument]: ...
+
+
+@runtime_checkable
+class MarginReader(Protocol):
+    """Broker-native standalone margin in account currency."""
+
+    async def required_margin(
+        self, symbol: str, side: Literal["buy", "sell"], volume: Decimal, price: Decimal
+    ) -> Decimal | None: ...

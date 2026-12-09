@@ -250,8 +250,12 @@ Future<T?> openTaskPage<T>(
   required WidgetBuilder page,
 }) {
   HapticFeedback.lightImpact();
-  return Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push<T>(TaskPageRoute<T>(builder: page, originKey: originKey));
+  // Pushed above the shell, the page still sees the companion, which flies into it.
+  final share = GlassCompanionLayer.share(context);
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    TaskPageRoute<T>(
+      builder: (pageContext) => share(page(pageContext)),
+      originKey: originKey,
+    ),
+  );
 }

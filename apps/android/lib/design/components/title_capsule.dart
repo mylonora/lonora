@@ -6,7 +6,8 @@ import 'tappable.dart';
 
 /// Chat-header identity: a 48 dp avatar centred above a 31 dp name pill with a narrow trailing
 /// chevron 8 dp after the name. The avatar is painted over the pill's top edge. The pill is the
-/// chrome-circle fill (no rim in dark); the name is the 16 dp title style in the ink.
+/// chrome-circle fill (no rim in dark); the name is the 16 dp title style in the ink. When
+/// [lifted], the pill rises into the avatar's place (the companion left the header).
 class TitleCapsule extends StatelessWidget {
   const TitleCapsule({
     super.key,
@@ -15,6 +16,7 @@ class TitleCapsule extends StatelessWidget {
     this.onTap,
     this.semanticHint,
     this.showChevron = true,
+    this.lifted = false,
   });
 
   /// Avatar widget, laid out in a 48 × 48 box.
@@ -23,6 +25,12 @@ class TitleCapsule extends StatelessWidget {
   final VoidCallback? onTap;
   final String? semanticHint;
   final bool showChevron;
+
+  /// The avatar has left the header: the pill rises into its place.
+  final bool lifted;
+
+  /// How far the pill rises (it stops just under the status bar's gap).
+  static const double liftBy = 33;
 
   /// Vertical distance from the avatar box top to the pill top.
   static const double pillOffset = 39.5;
@@ -46,8 +54,10 @@ class TitleCapsule extends StatelessWidget {
           alignment: AlignmentDirectional.topCenter,
           clipBehavior: Clip.none,
           children: [
-            Positioned(
-              top: pillOffset,
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 360),
+              curve: LnMotion.emphasized,
+              top: lifted ? pillOffset - liftBy : pillOffset,
               child: Container(
                 height: LnSize.namePill,
                 constraints: const BoxConstraints(maxWidth: 240),

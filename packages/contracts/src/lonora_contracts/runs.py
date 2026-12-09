@@ -62,9 +62,10 @@ class Lease(Contract):
 
 
 class AskAnswer(Contract):
-    """An answer to a run's pending ask: a choice id, free text, or an approval action."""
+    """An answer to a pending ask: a choice id, free text, or an approval action. A run's ask
+    names its run; a Settle ask belongs to no run (11 §6.5)."""
 
-    run_id: str = Field(min_length=1, max_length=64)
+    run_id: str | None = Field(default=None, min_length=1, max_length=64)
     message_id: str = Field(min_length=1, max_length=64)
     answer: str = Field(min_length=1, max_length=4_000)
 

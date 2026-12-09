@@ -1,106 +1,8 @@
-// Server-shaped records for the card tests. The owner action is the real Mandate card the local
-// Lonora server returns for a thread (GET /api/owner-actions?thread_id=, captured read-only);
-// approvals and receipts follow packages/contracts/src/trading.ts and D/trade_approvals.py.
+// A recording ApiClient for tests: answers from routes, keeps what was sent.
 import 'dart:convert';
 
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/api/api_error.dart';
-import 'package:lonora/core/json.dart';
-import 'package:lonora/core/models/models.dart';
-
-const threadId = 'a31a5846-d84e-4ea0-b8a3-a78fe4c648a3';
-const agentId = 'ecf97259-3681-5cb5-a5be-ce7eb5e0fd95';
-
-/// The trading connection's resource id: what an approval request's `account_id` and an
-/// agent's `trading_account_id` name (lonora_tools/trade.py, account_authority.py).
-const accountId = '6b1f0c3e-2d4a-4f7e-9c58-1a2b3c4d5e6f';
-
-/// The broker's own account number inside the connection's payload: never a card's key.
-const brokerAccountNumber = '20581137';
-
-/// `GET /trading/connections` as the server answers it (`resource_data` rows).
-List<Json> connections({String provider = 'simulation'}) => [
-  {
-    'id': accountId,
-    'kind': 'broker_sessions',
-    'payload': {
-      'provider': provider,
-      'account_id': brokerAccountNumber,
-      'api_key': 'never-kept',
-    },
-  },
-];
-
-final agent = Agent.fromJson({
-  'id': agentId,
-  'name': 'Lonora',
-  'avatar': 'face-smile',
-  'color': 'violet',
-  'trading_mode': 'ask',
-  'trading_account_id': accountId,
-});
-
-Json approval({
-  String id = 'appr-1',
-  String status = 'pending',
-  int? timelineSeq = 3,
-  String createdAt = '2026-11-27T09:00:00Z',
-  List<Json> results = const [],
-}) => {
-  'id': id,
-  'run_id': 'run-1',
-  'thread_id': threadId,
-  'agent_id': agentId,
-  'timeline_seq': timelineSeq,
-  'status': status,
-  'requests': [
-    {
-      'account_id': accountId,
-      'operation_id': 'op-1',
-      'action': 'buy_limit',
-      'symbol': 'XAUUSD',
-      'volume': '0.10',
-      'price': '2346.80',
-      'stop_loss': '2330.00',
-      'take_profit': '2380.00',
-    },
-  ],
-  'contracts': <Object?>[],
-  'results': results,
-  'reason': 'الذهب يرتد من دعم يومي واضح.',
-  'tolerance': '1.50',
-  'reference_price': '2346.80',
-  'expires_at': null,
-  'created_at': createdAt,
-};
-
-Json receipt({String verification = 'verified', int? timelineSeq = 5}) => {
-  'operation_id': 'op-1',
-  'thread_id': threadId,
-  'timeline_seq': timelineSeq,
-  'agent_id': agentId,
-  'created_at': '2026-11-27T09:05:00Z',
-  'kind': 'fill',
-  'action': 'buy',
-  'symbol': 'XAUUSD',
-  'ticket': '50311987',
-  'volume': '0.10',
-  'price': '2346.75',
-  'partial': false,
-  'reason': 'Daily support held.',
-  'verification': verification,
-};
-
-Message message(int seq, {String role = 'assistant', String? created}) =>
-    Message.fromJson({
-      'id': 'm$seq',
-      'thread_id': threadId,
-      'role': role,
-      'agent_id': role == 'assistant' ? agentId : null,
-      'seq': seq,
-      'content': 'message $seq',
-      'created_at': created ?? '2026-11-27T09:0$seq:30Z',
-    });
 
 /// Records every request; answers from [routes] (`METHOD path` → value, a Future of one,
 /// or ApiError).
@@ -142,4 +44,12 @@ class FakeApi extends ApiClient {
   @override
   Future<dynamic> post(String path, [Object? body]) =>
       _answer('POST $path', body);
+
+  @override
+  Future<dynamic> patch(String path, [Object? body]) =>
+      _answer('PATCH $path', body);
+
+  @override
+  Future<dynamic> put(String path, [Object? body]) =>
+      _answer('PUT $path', body);
 }

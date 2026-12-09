@@ -16,6 +16,7 @@ from lonora_contracts.agent_runtime import (
     TurnCheckpoint,
     UsageOperationKind,
 )
+from lonora_contracts.blocks import TradeOrderFacts
 from lonora_contracts.model_stream import AgentRunModel as AgentRunModel
 from pydantic import ConfigDict, Field
 
@@ -54,11 +55,14 @@ class ToolRoute:
 @dataclass(frozen=True)
 class CardSummary:
     """A connector's own card text for one call, built from the resolved request; ``facts``
-    is what the card captured (a quote, ticket states) for the door after approval."""
+    is what the card captured (a quote, ticket states) for the door after approval. A new
+    order's ``order`` facts are the card's header, so its ``lines`` are then only the agent's
+    own words."""
 
     title: str
     lines: tuple[str, ...] = ()
     facts: dict[str, Any] | None = None
+    order: TradeOrderFacts | None = None
 
 
 @dataclass(frozen=True)

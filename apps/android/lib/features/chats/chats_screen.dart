@@ -24,6 +24,7 @@ import 'chat_rows.dart';
 import 'chat_widgets.dart';
 import 'chats_actions.dart';
 import 'chats_strings.dart';
+import 'face_flight.dart' show FaceFlight;
 import 'list_sheets.dart';
 import 'pull_to_refresh.dart';
 
@@ -54,10 +55,17 @@ class _ChatsScreenState extends State<ChatsScreen>
   late Set<String>? _selected = widget.select == null ? null : {widget.select!};
   final _scroll = ScrollController(initialScrollOffset: chatFilterExtent);
   late final FPopoverController _create = FPopoverController(vsync: this);
+  GlassCompanionController? _companion;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // The companion is not shown on the full list; it comes back when the list closes, or as a
+    // picked chat's face lands (face_flight.dart).
+    if (widget.pushed && _companion == null) {
+      final c = _companion = GlassCompanionLayer.maybeOf(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) => c?.dockTo('none'));
+    }
     // The home shell keeps other tabs' pages offstage with tickers off. Leaving for another tab
     // ends the selection: on the way back nothing tells Android again that the list holds Back.
     if (!TickerMode.valuesOf(context).enabled) _selected = null;
@@ -65,6 +73,10 @@ class _ChatsScreenState extends State<ChatsScreen>
 
   @override
   void dispose() {
+    final c = _companion;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!FaceFlight.inFlight) c?.back();
+    });
     _scroll.dispose();
     _create.dispose();
     super.dispose();

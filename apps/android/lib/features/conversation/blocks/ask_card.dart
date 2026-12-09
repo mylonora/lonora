@@ -21,12 +21,16 @@ class AskCard extends StatefulWidget {
     required this.threadId,
     required this.messageId,
     required this.runId,
+    this.ink,
   });
 
   final AskBlock block;
   final String threadId;
   final String messageId;
   final String? runId;
+
+  /// The agent's colour for the mark on its words.
+  final Color? ink;
 
   @override
   State<AskCard> createState() => _AskCardState();
@@ -59,12 +63,11 @@ class _AskCardState extends State<AskCard> {
   }
 
   Future<void> _answer(String answer) async {
-    final runId = widget.runId;
-    if (runId == null || _sending != null) return;
+    if (!_canAnswer || _sending != null) return;
     setState(() => _sending = answer);
     final action = AnswerAskAction(
       threadId: widget.threadId,
-      runId: runId,
+      runId: widget.runId,
       messageId: widget.messageId,
       answer: answer,
     );
@@ -78,8 +81,20 @@ class _AskCardState extends State<AskCard> {
         context.l10n.errorText(code),
         kind: code == 'billing_hold' ? LnToastKind.notice : LnToastKind.error,
       );
+    } else if (answer == 'unknown') {
+      // The server keeps a settle ask pending on «I don't know».
+      setState(() => _sending = null);
+      LnToast.show(
+        context,
+        context.t('blk_unknownKept'),
+        kind: LnToastKind.notice,
+      );
     }
   }
+
+  /// A settle ask is answered without a run; every other ask needs the run it waits in.
+  bool get _canAnswer =>
+      widget.runId != null || widget.block.type == AskType.settle;
 
   Future<void> _secret() async {
     final runId = widget.runId;
@@ -113,7 +128,7 @@ class _AskCardState extends State<AskCard> {
     final c = ln.colors;
     final l10n = context.l10n;
     final block = widget.block;
-    final open = block.pending && _sending == null && widget.runId != null;
+    final open = block.pending && _sending == null && _canAnswer;
     final status = block.expired
         ? l10n.t('blk_expired')
         : block.dismissed
@@ -122,6 +137,9 @@ class _AskCardState extends State<AskCard> {
         ? switch (block.answer) {
             'allow' || 'always' => l10n.t('blk_allowed'),
             'deny' => l10n.t('blk_denied'),
+            'executed' => l10n.t('blk_executed'),
+            'not_executed' => l10n.t('blk_notExecuted'),
+            'settled_by_broker' => l10n.t('blk_settledByBroker'),
             final answer? when block.type != AskType.secret => l10n.t(
               'blk_answered',
               [answer],
@@ -146,6 +164,10 @@ class _AskCardState extends State<AskCard> {
               FactRow(l10n.t('blk_account'), asStr(settle['account_label'])),
             ],
           ),
+          if (asString(settle['summary']) case final summary?) ...[
+            const SizedBox(height: 6),
+            Text(summary),
+          ],
           const SizedBox(height: LnSpace.sm),
         ],
         Text(block.text),
@@ -156,10 +178,13 @@ class _AskCardState extends State<AskCard> {
               l10n.t('blk_agentWords'),
               style: ln.text.footnote.copyWith(color: c.fgMuted),
             ),
-          // A trade's reason is the agent's own words and wears its mark; any other detail is
-          // what the server wrote (the call's arguments) and stays plain.
-          if (order != null && !block.detailIsCode)
-            AgentWords(detail, style: ln.text.caption)
+          // A trade's reason and a question's detail are the agent's own words and wear its
+          // mark; an approval's arguments and a settle card's facts are the server's and stay
+          // plain.
+          if (!block.detailIsCode &&
+              settle == null &&
+              (order != null || block.approvalEffectId == null))
+            AgentWords(detail, ink: widget.ink, style: ln.text.caption)
           else
             Text(
               detail,

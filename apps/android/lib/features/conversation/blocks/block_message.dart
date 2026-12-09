@@ -10,6 +10,7 @@ import '../../../core/models/models.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../cards/card_parts.dart';
+import '../../cards/execution_receipt_card.dart';
 import '../../pages/page_card.dart';
 import '../../voice/call_request_card.dart';
 import '../conversation_timeline.dart' show plainLine;
@@ -31,6 +32,7 @@ class BlockMessage extends StatelessWidget {
     required this.textBubble,
     this.artifacts = const {},
     this.newestPages = const {},
+    this.ink,
   });
 
   final Message message;
@@ -42,6 +44,9 @@ class BlockMessage extends StatelessWidget {
 
   /// Each page's newest card in the thread (`newestPageCards`); an older one is its title alone.
   final Map<String, String> newestPages;
+
+  /// The agent's colour for the mark on its own words (AgentWords); null falls back to the brand.
+  final Color? ink;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +108,7 @@ class BlockMessage extends StatelessWidget {
           threadId: threadId,
           messageId: message.id,
           runId: message.runId,
+          ink: ink,
         ),
       ),
       CardBlock() => ActionCard(
@@ -112,26 +118,9 @@ class BlockMessage extends StatelessWidget {
         artifactId: block.artifactId,
         artifact: artifacts[block.artifactId],
       ),
-      TradeReceiptBlock() => ActionCard(
-        body: FactRows(
-          rows: [
-            FactRow(l10n.t('blk_account'), asStr(block.raw['account_label'])),
-            FactRow(
-              l10n.t('blk_symbol'),
-              asStr(block.raw['symbol']),
-              ltr: true,
-            ),
-            for (final (key, label) in const [
-              ('volume', 'blk_volume'),
-              ('price', 'blk_price'),
-              ('stop_loss', 'blk_stopLoss'),
-              ('take_profit', 'blk_takeProfit'),
-              ('broker_ticket', 'blk_ticket'),
-            ])
-              if (block.raw[key] != null)
-                FactRow(l10n.t(label), '${block.raw[key]}', ltr: true),
-          ],
-        ),
+      TradeReceiptBlock() => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ExecutionReceiptCard(block: block),
       ),
       BillingNoticeBlock() => BillingNoticeRow(block: block),
       PageBlock() => PageCard(
@@ -149,12 +138,24 @@ class BlockMessage extends StatelessWidget {
       MetaBlock() => row(FIcons.info, block.text),
       RowBlock() when block.kind == 'subagent' => Align(
         alignment: AlignmentDirectional.centerStart,
-        child: HelperCard(block: block),
+        child: HelperCard(block: block, ink: ink),
       ),
       RowBlock() when block.kind == 'voice_call' => row(
         FIcons.phone,
         voiceCallLine(l10n, block.raw),
       ),
+      // The handoff's brief is the agent's own words.
+      RowBlock() when block.kind == 'handoff' =>
+        block.text.isEmpty
+            ? null
+            : Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: LnSpace.md,
+                  top: LnSpace.xs,
+                  bottom: LnSpace.xs,
+                ),
+                child: AgentWords(block.text, ink: ink),
+              ),
       RowBlock() =>
         block.text.isEmpty ? null : row(FIcons.circleDot, block.text),
       CallRequestBlock() => Align(

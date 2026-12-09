@@ -11,7 +11,6 @@ import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
-import '../../core/api/api_client.dart' show eventsProtocol;
 import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
 import '../../core/models/models.dart';
@@ -263,7 +262,7 @@ class _TradesScreenState extends State<TradesScreen> {
           );
         }
       }
-      if (eventsProtocol == 2 && positions.length > 1) {
+      if (positions.length > 1) {
         out
           ..add(const SizedBox(height: LnSpace.sm))
           ..add(
@@ -301,12 +300,10 @@ class _TradesScreenState extends State<TradesScreen> {
       }
     }
 
-    final unresolved = eventsProtocol == 2
-        ? [
-            for (final e in _journal ?? const <JournalEntry>[])
-              if (e.status == 'ambiguous') e,
-          ]
-        : const <JournalEntry>[];
+    final unresolved = [
+      for (final e in _journal ?? const <JournalEntry>[])
+        if (e.status == 'ambiguous') e,
+    ];
     if (unresolved.isNotEmpty) {
       out
         ..add(section(l10n.t('tr_unresolved')))

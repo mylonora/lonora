@@ -8,9 +8,11 @@ import '../design/design.dart';
 import '../features/chats/chat_drawer.dart';
 import '../features/chats/chats_home.dart';
 import '../features/chats/chats_strings.dart';
+import '../features/chats/face_flight.dart' show FaceFlight;
 import '../features/me/me_data.dart';
 import '../features/me/me_screen.dart' show OwnerInitialAvatar;
 import '../features/tasks/ui/tasks_cache.dart';
+import 'app_strings.dart' show registerAppStrings;
 import '../features/tasks/ui/tasks_ui_strings.dart';
 import '../l10n/l10n.dart';
 import '../state/actions/base.dart';
@@ -46,6 +48,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _profileBranch = 3;
 
   final _drawer = LnDrawerController();
+  final _companion = GlassCompanionController();
 
   StatefulNavigationShell get shell => widget.shell;
 
@@ -53,6 +56,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     registerTasksUiStrings();
+    _drawer.progress.addListener(_drawerMoved);
     TasksCache.instance.follow();
     unawaited(TasksCache.instance.refresh());
   }
@@ -69,8 +73,21 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  /// The companion is away while the drawer shows; closed without a pick, it comes back (a
+  /// picked chat's face lands first, then docks it: face_flight.dart).
+  void _drawerMoved() {
+    final open = _drawer.progress.value > 0;
+    if (open && _companion.dock != 'none') {
+      _companion.dockTo('none');
+    } else if (!open && _companion.dock == 'none' && !FaceFlight.inFlight) {
+      _companion.back();
+    }
+  }
+
   @override
   void dispose() {
+    _drawer.progress.removeListener(_drawerMoved);
+    _companion.dispose();
     _drawer.dispose();
     super.dispose();
   }
@@ -130,38 +147,15 @@ class _HomeShellState extends State<HomeShell> {
                     final tasks = TasksCache.instance.badgeCountFor(
                       _taskScope(context),
                     );
-                    return FloatingTabBar(
-                      selectedIndex: index == _profileBranch ? -1 : index,
-                      onSelect: (i) => _go(i),
-                      track: TabTrack.main,
-                      items: [
-                        LnTabItem(
-                          icon: const LnGlyph(LnGlyphs.chats),
-                          selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
-                          label: context.t('sh_chats'),
-                          badgeCount: unread > 0 ? unread : null,
-                        ),
-                        LnTabItem(
-                          icon: const Icon(FIcons.listTodo),
-                          selectedIcon: const Icon(FIcons.listTodo),
-                          label: context.t('tku_tab'),
-                          badgeCount: tasks > 0 ? tasks : null,
-                        ),
-                        LnTabItem(
-                          icon: const LnGlyph(LnGlyphs.market),
-                          selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
-                          label: context.t('android_market'),
-                        ),
-                      ],
-                      actionIcon: OwnerInitialAvatar(
-                        name: owner == null
-                            ? ''
-                            : ownerDisplayName(null, owner),
-                        size: 40,
-                      ),
-                      actionLabel: context.t('android_profile'),
-                      actionSelected: index == _profileBranch,
-                      onAction: () => _go(_profileBranch),
+                    return AppTabBar(
+                      index: index == _profileBranch ? -1 : index,
+                      onSelect: _go,
+                      chatsBadge: unread,
+                      tasksBadge: tasks,
+                      ownerName: owner == null
+                          ? ''
+                          : ownerDisplayName(null, owner),
+                      onProfile: () => _go(_profileBranch),
                     );
                   },
                 ),
@@ -171,9 +165,11 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
-    if (!drawerMode) return page;
+    if (!drawerMode) {
+      return GlassCompanionLayer(controller: _companion, child: page);
+    }
     registerChatsStrings();
-    return ChatDrawerScope(
+    final drawer = ChatDrawerScope(
       controller: _drawer,
       // The drawer's surface also shows beyond the card's rounded corners.
       child: ColoredBox(
@@ -193,6 +189,7 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     );
+    return GlassCompanionLayer(controller: _companion, child: drawer);
   }
 
   /// The Tasks tab's scope: an open chat with an agent other than the main one (the first in
@@ -208,4 +205,60 @@ class _HomeShellState extends State<HomeShell> {
 
   void _go(int branch) =>
       shell.goBranch(branch, initialLocation: branch == shell.currentIndex);
+}
+
+/// The app's bar: Chats · Tasks · Market, and the owner's profile circle beside it ([index] -1).
+/// Tests draw this same bar, so every screenshot shows the app's own.
+class AppTabBar extends StatelessWidget {
+  const AppTabBar({
+    super.key,
+    required this.index,
+    required this.ownerName,
+    this.onSelect,
+    this.onProfile,
+    this.chatsBadge = 0,
+    this.tasksBadge = 0,
+  });
+
+  final int index;
+  final String ownerName;
+  final ValueChanged<int>? onSelect;
+  final VoidCallback? onProfile;
+  final int chatsBadge;
+  final int tasksBadge;
+
+  @override
+  Widget build(BuildContext context) {
+    // Its words, wherever it is drawn (the shell and the screens' tests alike).
+    if (!context.l10n.has('android_market')) registerAppStrings();
+    registerTasksUiStrings(context.l10n);
+    return FloatingTabBar(
+      selectedIndex: index,
+      onSelect: onSelect ?? (_) {},
+      track: TabTrack.main,
+      items: [
+        LnTabItem(
+          icon: const LnGlyph(LnGlyphs.chats),
+          selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
+          label: context.t('sh_chats'),
+          badgeCount: chatsBadge > 0 ? chatsBadge : null,
+        ),
+        LnTabItem(
+          icon: const Icon(FIcons.listTodo),
+          selectedIcon: const Icon(FIcons.listTodo),
+          label: context.t('tku_tab'),
+          badgeCount: tasksBadge > 0 ? tasksBadge : null,
+        ),
+        LnTabItem(
+          icon: const LnGlyph(LnGlyphs.market),
+          selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
+          label: context.t('android_market'),
+        ),
+      ],
+      actionIcon: OwnerInitialAvatar(name: ownerName, size: 40),
+      actionLabel: context.t('android_profile'),
+      actionSelected: index == -1,
+      onAction: onProfile ?? () {},
+    );
+  }
 }

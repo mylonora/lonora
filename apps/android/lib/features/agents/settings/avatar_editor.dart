@@ -1,11 +1,11 @@
-// The avatar studio: Lonora's own avatar (lib/avatar) on a stacked-sheet page. Lonora's avatar is a
-// face and a shell colour only (`Agent.avatar`, `Agent.color`; lonora-api-contract §8.2): there is
-// no shape, so the page holds the live preview, a colour ring that opens the shell colours in a
-// popover, the face grid, and Reset. The header has the leading circle (✕, or › when the studio is
+// The avatar studio: Lonora's own avatar (lib/avatar) on a stacked-sheet page. Every agent is the
+// same glass ball, so the owner chooses its colour only (`Agent.color`; the stored `Agent.avatar`
+// face is kept as it is and no longer drawn differently): the page holds the live preview, a
+// colour ring that opens the shell colours in a popover, and Reset. The header has the leading circle (✕, or › when the studio is
 // the second page of a sheet), the title and the ✓ circle.
 //
-// From the profile and Agent Settings the studio is its own sheet: ✓ patches only the two fields
-// (apps/mobile/components/avatar-picker.tsx, «يحفظ الوجه واللون مباشرة»), and leaving with changes
+// From the profile and Agent Settings the studio is its own sheet: ✓ patches only the colour,
+// and leaving with changes
 // asks first. The create-agent sheet shows the same page and keeps the choice as a draft.
 import 'dart:math' as math;
 
@@ -53,7 +53,7 @@ Future<Agent?> showAvatarEditor(BuildContext context, Agent agent) {
 String agentColorHex(Agent agent) =>
     agent.color ?? resolveAvatarColor(agent.id, agent.color).hex;
 
-/// The studio sheet of an existing agent: ✓ saves the face and colour.
+/// The studio sheet of an existing agent: ✓ saves the colour.
 class AvatarEditor extends StatefulWidget {
   const AvatarEditor({super.key, required this.agent});
 
@@ -64,12 +64,10 @@ class AvatarEditor extends StatefulWidget {
 }
 
 class _AvatarEditorState extends State<AvatarEditor> {
-  late String _face = resolveAvatarFace(widget.agent.avatar);
   late String _color = agentColorHex(widget.agent);
   bool _busy = false;
 
   bool get _dirty =>
-      _face != resolveAvatarFace(widget.agent.avatar) ||
       _color.toLowerCase() != agentColorHex(widget.agent).toLowerCase();
 
   Future<void> _cancel() async {
@@ -86,10 +84,7 @@ class _AvatarEditorState extends State<AvatarEditor> {
     }
     setState(() => _busy = true);
     try {
-      final updated = await patchAgent(widget.agent.id, {
-        'avatar': _face,
-        'color': _color,
-      });
+      final updated = await patchAgent(widget.agent.id, {'color': _color});
       if (!mounted) return;
       context.dispatch(UpsertAgentAction(updated));
       LnToast.show(
@@ -114,17 +109,13 @@ class _AvatarEditorState extends State<AvatarEditor> {
     },
     child: AvatarStudio(
       agentId: widget.agent.id,
-      face: _face,
+      face: widget.agent.avatar,
       color: _color,
       busy: _busy,
       note: context.t('avatarStudioSaveHint'),
-      onFaceChanged: (face) => setState(() => _face = face),
       onColorChanged: (color) => setState(() => _color = color),
-      // Back to the default face and colour (apps/mobile avatar-picker.tsx «إعادة الضبط»);
-      // saved only by ✓.
-      onReset: () => setState(
-        () => (_face = avatarFaces.first.id, _color = defaultAvatarColor),
-      ),
+      // Back to the default colour; saved only by ✓.
+      onReset: () => setState(() => _color = defaultAvatarColor),
       onConfirm: _save,
       onLeave: _cancel,
     ),
@@ -140,15 +131,14 @@ enum AvatarStudioLeading {
   back,
 }
 
-/// The studio page: header (leading circle, title, ✓), live preview, colour ring, face grid,
-/// Reset. The caller keeps the draft [face] and [color] (a palette hex).
+/// The studio page: header (leading circle, title, ✓), live preview, colour ring, Reset. The
+/// caller keeps the draft [color] (a palette hex); [face] is the agent's stored face, shown as is.
 class AvatarStudio extends StatelessWidget {
   const AvatarStudio({
     super.key,
     required this.agentId,
-    required this.face,
+    this.face,
     required this.color,
-    required this.onFaceChanged,
     required this.onColorChanged,
     required this.onConfirm,
     required this.onLeave,
@@ -160,9 +150,8 @@ class AvatarStudio extends StatelessWidget {
 
   /// Seeds the avatars' personality.
   final String agentId;
-  final String face;
+  final String? face;
   final String color;
-  final ValueChanged<String> onFaceChanged;
   final ValueChanged<String> onColorChanged;
   final VoidCallback onConfirm;
   final VoidCallback onLeave;
@@ -178,19 +167,12 @@ class AvatarStudio extends StatelessWidget {
   /// Preview size.
   static const double previewSize = 90;
 
-  /// A face cell's avatar, and the selected cell's tile (radius 12).
-  static const double faceSize = 48;
-  static const double faceTile = 66;
-  static const double faceRowPitch = 74;
-
   @override
   Widget build(BuildContext context) {
     final ln = context.ln;
     final c = ln.colors;
     final l10n = context.l10n;
     final animate = !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
-    final selectedFace = resolveAvatarFace(face);
-    final locale = Localizations.maybeLocaleOf(context);
     final leave = leading == AvatarStudioLeading.close
         ? CircleIconButton(
             icon: const Icon(FIcons.x),
@@ -233,33 +215,6 @@ class AvatarStudio extends StatelessWidget {
       ),
     );
 
-    final grid = LayoutBuilder(
-      builder: (context, constraints) {
-        final cell = constraints.maxWidth / 5;
-        return Wrap(
-          children: [
-            for (final option in avatarFaces)
-              SizedBox(
-                width: cell,
-                height: faceRowPitch,
-                child: _FaceCell(
-                  agentId: agentId,
-                  face: option.id,
-                  color: color,
-                  label: option.label(locale),
-                  selected: option.id == selectedFace,
-                  enabled: !busy,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    onFaceChanged(option.id);
-                  },
-                ),
-              ),
-          ],
-        );
-      },
-    );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -280,7 +235,7 @@ class AvatarStudio extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: LonoraAvatar(
                       agentId: agentId,
-                      face: selectedFace,
+                      face: face,
                       color: color,
                       size: previewSize,
                       animate: animate,
@@ -299,7 +254,6 @@ class AvatarStudio extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: LnSpace.xl),
-                grid,
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, LnSpace.sm, 8, 0),
                   child: Container(height: 1, color: c.border),
@@ -352,63 +306,6 @@ class AvatarStudio extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// One face of the grid: the avatar in the draft colour; the selected face sits on a 66 dp tile
-/// (radius 12) one fill step above the page.
-class _FaceCell extends StatelessWidget {
-  const _FaceCell({
-    required this.agentId,
-    required this.face,
-    required this.color,
-    required this.label,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String agentId;
-  final String face;
-  final String color;
-  final String label;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ln.colors;
-    return MergeSemantics(
-      child: Semantics(
-        inMutuallyExclusiveGroup: true,
-        checked: selected,
-        child: LnTappable(
-          onTap: enabled ? onTap : null,
-          semanticLabel: label,
-          excludeChildSemantics: true,
-          child: Center(
-            child: AnimatedContainer(
-              duration: LnMotion.fast,
-              width: AvatarStudio.faceTile,
-              height: AvatarStudio.faceTile,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? c.fill3 : null,
-                borderRadius: const BorderRadius.all(Radius.circular(12)),
-              ),
-              child: LonoraAvatar(
-                agentId: agentId,
-                face: face,
-                color: color,
-                size: AvatarStudio.faceSize,
-                animate: false,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

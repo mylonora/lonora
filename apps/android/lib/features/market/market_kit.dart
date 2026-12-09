@@ -1,4 +1,4 @@
-// Shared pieces of the market, charts, attention and files screens (work package F): the
+// Shared pieces of the market, charts and files screens (work package F): the
 // strings registration, a pushed page with the Ø44 header circles and a centred title (the same
 // chrome as the settings pages), footnotes and number helpers. Composed from the kit; nothing
 // here restyles Material defaults.
@@ -10,7 +10,6 @@ import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
-import '../attention/attention_strings.dart';
 import '../charts/charts_strings.dart';
 import '../files/files_strings.dart';
 import '../settings/settings_common.dart' show ensureCoreSettingsStrings;
@@ -18,14 +17,13 @@ import 'market_strings.dart';
 
 L10n? _registered;
 
-/// Registers the labels of the market, charts, attention and files screens (once per catalog).
+/// Registers the labels of the market, charts and files screens (once per catalog).
 void ensureWpfStrings(BuildContext context) {
   final l10n = context.l10n;
   if (identical(l10n, _registered)) return;
   ensureCoreSettingsStrings(context);
   registerMarketStrings(l10n);
   registerChartsStrings(l10n);
-  registerAttentionStrings(l10n);
   registerFilesStrings(l10n);
   _registered = l10n;
 }
