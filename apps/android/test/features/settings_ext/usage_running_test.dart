@@ -18,7 +18,6 @@ import 'package:lonora/features/settings/integrations/ext_common.dart'
 import 'package:lonora/features/settings/running_screen.dart';
 import 'package:lonora/l10n/l10n.dart' show formatDate;
 import 'package:lonora/state/app_state.dart';
-import 'package:lonora/state/realtime.dart' show ApplyEventAction;
 
 import '../../design/harness.dart';
 import 'ext_harness.dart';
