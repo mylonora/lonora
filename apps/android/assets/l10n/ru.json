@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "Решено брокером",
   "pf_serverUpdating": "Сервер обновляется",
   "pf_serverUpdatingBody": "Lonora вернётся через несколько минут. Повторите попытку чуть позже.",
-  "pf_appOutdated": "Сервер больше не поддерживает эту версию Lonora. Обновите приложение, чтобы продолжить."
+  "pf_appOutdated": "Сервер больше не поддерживает эту версию Lonora. Обновите приложение, чтобы продолжить.",
+  "conv_agentInfo": "Об агенте",
+  "conv_infoMessage": "Написать",
+  "conv_infoCall": "Позвонить",
+  "conv_discussion": "Обсуждение между {0} и {1}",
+  "conv_viewOnly": "Только чтение",
+  "conv_discussionLive": "Обсуждают",
+  "conv_discussionWriting": "Пишет {0}…",
+  "conv_discussionOpen": "Открыть обсуждение",
+  "conv_discussionNote": "Обсуждение между агентами. Его можно читать, но нельзя ответить.",
+  "tku_evComment": "Комментарий",
+  "tku_evRetry": "Повторная попытка",
+  "tku_evApprovalAsked": "Запросил ваше одобрение",
+  "tku_evApproved": "Вы одобрили",
+  "tku_evDenied": "Отклонено"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Этот агент может анализировать и наблюдать, но не может торговать. Выберите более широкое разрешение, чтобы разрешить торговлю.",

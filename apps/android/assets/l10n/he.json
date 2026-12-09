@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "הוכרע על ידי הברוקר",
   "pf_serverUpdating": "השרת מתעדכן",
   "pf_serverUpdatingBody": "Lonora תחזור לפעול בעוד כמה דקות. נסו שוב בעוד רגע.",
-  "pf_appOutdated": "השרת כבר לא תומך בגרסה זו של Lonora. עדכנו את האפליקציה כדי להמשיך."
+  "pf_appOutdated": "השרת כבר לא תומך בגרסה זו של Lonora. עדכנו את האפליקציה כדי להמשיך.",
+  "conv_agentInfo": "פרטי הסוכן",
+  "conv_infoMessage": "הודעה",
+  "conv_infoCall": "שיחה",
+  "conv_discussion": "דיון בין {0} ל{1}",
+  "conv_viewOnly": "לקריאה בלבד",
+  "conv_discussionLive": "מתדיינים",
+  "conv_discussionWriting": "כותב אל {0}…",
+  "conv_discussionOpen": "פתיחת הדיון",
+  "conv_discussionNote": "דיון בין הסוכנים. אפשר לקרוא אותו, אבל לא להגיב.",
+  "tku_evComment": "תגובה",
+  "tku_evRetry": "ניסה שוב",
+  "tku_evApprovalAsked": "ביקש את אישורך",
+  "tku_evApproved": "אישרת",
+  "tku_evDenied": "נדחה"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "הסוכן הזה יכול לנתח ולעקוב, אבל לא לסחור. בחר הרשאה רחבה יותר כדי לאפשר מסחר.",

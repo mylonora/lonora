@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "브로커가 확정했습니다",
   "pf_serverUpdating": "서버를 업데이트하는 중입니다",
   "pf_serverUpdatingBody": "Lonora가 몇 분 뒤에 다시 시작됩니다. 잠시 후 다시 시도하세요.",
-  "pf_appOutdated": "서버가 더 이상 이 버전의 Lonora를 지원하지 않습니다. 계속하려면 앱을 업데이트하세요."
+  "pf_appOutdated": "서버가 더 이상 이 버전의 Lonora를 지원하지 않습니다. 계속하려면 앱을 업데이트하세요.",
+  "conv_agentInfo": "에이전트 정보",
+  "conv_infoMessage": "메시지",
+  "conv_infoCall": "통화",
+  "conv_discussion": "{0}와(과) {1}의 대화",
+  "conv_viewOnly": "읽기 전용",
+  "conv_discussionLive": "대화 중",
+  "conv_discussionWriting": "{0}에게 쓰는 중…",
+  "conv_discussionOpen": "대화 열기",
+  "conv_discussionNote": "에이전트 사이의 대화입니다. 읽을 수는 있지만 답장할 수는 없습니다.",
+  "tku_evComment": "댓글",
+  "tku_evRetry": "다시 시도함",
+  "tku_evApprovalAsked": "승인을 요청함",
+  "tku_evApproved": "승인함",
+  "tku_evDenied": "거절됨"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "이 에이전트는 분석과 감시는 할 수 있지만 거래는 할 수 없어요. 거래를 허용하려면 더 넓은 권한을 고르세요.",

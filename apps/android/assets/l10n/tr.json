@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "Komisyoncu tarafından sonuçlandırıldı",
   "pf_serverUpdating": "Sunucu güncelleniyor",
   "pf_serverUpdatingBody": "Lonora birkaç dakika içinde geri dönecek. Birazdan tekrar deneyin.",
-  "pf_appOutdated": "Sunucu artık Lonora’nın bu sürümünü desteklemiyor. Devam etmek için uygulamayı güncelleyin."
+  "pf_appOutdated": "Sunucu artık Lonora’nın bu sürümünü desteklemiyor. Devam etmek için uygulamayı güncelleyin.",
+  "conv_agentInfo": "Ajan bilgisi",
+  "conv_infoMessage": "Mesaj",
+  "conv_infoCall": "Ara",
+  "conv_discussion": "{0} ile {1} arasında tartışma",
+  "conv_viewOnly": "Yalnızca okuma",
+  "conv_discussionLive": "Tartışıyorlar",
+  "conv_discussionWriting": "{0} adlı ajana yazıyor…",
+  "conv_discussionOpen": "Tartışmayı aç",
+  "conv_discussionNote": "Ajanlar arasında bir tartışma. Okuyabilirsiniz ama yanıt veremezsiniz.",
+  "tku_evComment": "Yorum",
+  "tku_evRetry": "Yeniden denendi",
+  "tku_evApprovalAsked": "Onayınızı istedi",
+  "tku_evApproved": "Onayladınız",
+  "tku_evDenied": "Reddedildi"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Bu ajan analiz ve izleme yapabilir ama işlem yapamaz. İşleme izin vermek için daha geniş bir yetki seçin.",

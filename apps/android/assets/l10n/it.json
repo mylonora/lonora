@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "Risolto dal broker",
   "pf_serverUpdating": "Il server si sta aggiornando",
   "pf_serverUpdatingBody": "Lonora tornerà tra pochi minuti. Riprova tra poco.",
-  "pf_appOutdated": "Il server non supporta più questa versione di Lonora. Aggiorna l’app per continuare."
+  "pf_appOutdated": "Il server non supporta più questa versione di Lonora. Aggiorna l’app per continuare.",
+  "conv_agentInfo": "Info sull’agente",
+  "conv_infoMessage": "Messaggio",
+  "conv_infoCall": "Chiama",
+  "conv_discussion": "Discussione tra {0} e {1}",
+  "conv_viewOnly": "Sola lettura",
+  "conv_discussionLive": "In discussione",
+  "conv_discussionWriting": "Scrive a {0}…",
+  "conv_discussionOpen": "Apri la discussione",
+  "conv_discussionNote": "Una discussione tra gli agenti. Puoi leggerla, ma non rispondere.",
+  "tku_evComment": "Commento",
+  "tku_evRetry": "Nuovo tentativo",
+  "tku_evApprovalAsked": "Ha chiesto la tua approvazione",
+  "tku_evApproved": "Hai approvato",
+  "tku_evDenied": "Rifiutato"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Questo agente può analizzare e monitorare ma non può fare trading. Scegli un permesso più ampio per consentire il trading.",

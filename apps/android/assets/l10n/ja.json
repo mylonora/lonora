@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "ブローカーが確定しました",
   "pf_serverUpdating": "サーバーを更新しています",
   "pf_serverUpdatingBody": "Lonora は数分で再開します。しばらくしてからもう一度お試しください。",
-  "pf_appOutdated": "サーバーはこのバージョンの Lonora に対応しなくなりました。続けるにはアプリを更新してください。"
+  "pf_appOutdated": "サーバーはこのバージョンの Lonora に対応しなくなりました。続けるにはアプリを更新してください。",
+  "conv_agentInfo": "エージェント情報",
+  "conv_infoMessage": "メッセージ",
+  "conv_infoCall": "通話",
+  "conv_discussion": "{0}と{1}の話し合い",
+  "conv_viewOnly": "閲覧のみ",
+  "conv_discussionLive": "話し合い中",
+  "conv_discussionWriting": "{0}に書いています…",
+  "conv_discussionOpen": "話し合いを開く",
+  "conv_discussionNote": "エージェント同士の話し合いです。読むことはできますが、返信はできません。",
+  "tku_evComment": "コメント",
+  "tku_evRetry": "再試行しました",
+  "tku_evApprovalAsked": "承認を求めました",
+  "tku_evApproved": "承認しました",
+  "tku_evDenied": "拒否しました"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "このエージェントは分析と監視はできますが、取引はできません。取引を許可するには、より広い権限を選んでください。",

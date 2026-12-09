@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "Beslist door de broker",
   "pf_serverUpdating": "De server wordt bijgewerkt",
   "pf_serverUpdatingBody": "Lonora is over een paar minuten terug. Probeer het zo opnieuw.",
-  "pf_appOutdated": "De server ondersteunt deze versie van Lonora niet meer. Werk de app bij om door te gaan."
+  "pf_appOutdated": "De server ondersteunt deze versie van Lonora niet meer. Werk de app bij om door te gaan.",
+  "conv_agentInfo": "Agentinfo",
+  "conv_infoMessage": "Bericht",
+  "conv_infoCall": "Bellen",
+  "conv_discussion": "Overleg tussen {0} en {1}",
+  "conv_viewOnly": "Alleen lezen",
+  "conv_discussionLive": "In overleg",
+  "conv_discussionWriting": "Schrijft aan {0}…",
+  "conv_discussionOpen": "Overleg openen",
+  "conv_discussionNote": "Een overleg tussen de agents. Je kunt het lezen, maar niet reageren.",
+  "tku_evComment": "Opmerking",
+  "tku_evRetry": "Opnieuw geprobeerd",
+  "tku_evApprovalAsked": "Vroeg om je goedkeuring",
+  "tku_evApproved": "Je hebt goedgekeurd",
+  "tku_evDenied": "Geweigerd"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "Deze agent kan analyseren en bewaken, maar niet handelen. Kies een ruimere bevoegdheid om handelen toe te staan.",

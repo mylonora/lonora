@@ -263,7 +263,7 @@ void main() {
   });
 
   testWidgets(
-    'the avatar studio resets, asks before dropping, saves two fields',
+    'the avatar studio resets, asks before dropping, saves the colour only',
     (tester) async {
       scriptSettings();
       fakeApi.on(
@@ -285,7 +285,6 @@ void main() {
       // The sheet's ✓ (the page's own Save buttons lie under it).
       await tapAndSettle(tester, find.bySemanticsLabel('Save').last);
       expect(fakeApi.callsTo('PATCH', '/agents/a-gold').single.body, {
-        'avatar': 'orb',
         'color': '#8B5CF6',
       });
       await settleToasts(tester);

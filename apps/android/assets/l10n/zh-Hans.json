@@ -2078,7 +2078,21 @@
   "blk_settledByBroker": "已由经纪商确定",
   "pf_serverUpdating": "服务器正在更新",
   "pf_serverUpdatingBody": "Lonora 将在几分钟后恢复。请稍后再试。",
-  "pf_appOutdated": "服务器不再支持此版本的 Lonora。请更新应用后继续。"
+  "pf_appOutdated": "服务器不再支持此版本的 Lonora。请更新应用后继续。",
+  "conv_agentInfo": "智能体信息",
+  "conv_infoMessage": "发消息",
+  "conv_infoCall": "通话",
+  "conv_discussion": "{0} 与 {1} 的讨论",
+  "conv_viewOnly": "仅供查看",
+  "conv_discussionLive": "讨论中",
+  "conv_discussionWriting": "正在写给 {0}…",
+  "conv_discussionOpen": "打开讨论",
+  "conv_discussionNote": "智能体之间的讨论。你可以阅读，但不能回复。",
+  "tku_evComment": "评论",
+  "tku_evRetry": "已重试",
+  "tku_evApprovalAsked": "请求你的批准",
+  "tku_evApproved": "你已批准",
+  "tku_evDenied": "已拒绝"
  },
  "core": {
   "This agent can analyze and monitor but cannot trade. Choose a broader permission to allow trading.": "该智能体可以分析和监控，但不能交易。请选择更宽的权限以允许交易。",
