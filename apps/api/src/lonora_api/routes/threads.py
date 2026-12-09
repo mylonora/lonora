@@ -175,6 +175,8 @@ async def answer_ask(
     """Answer a v2 run's pending ask; approval cards take `allow`, `always` or `deny`. An answer
     with no run is the owner's answer on a Settle ask (11 §6.5): an attestation, no run resumes."""
     rt = runtime(request)
+    if rt.settings.engine != "v2":
+        raise LonoraError("run_not_found", 404)
     if body.run_id is None:
         async with rt.db.sessions() as session, session.begin():
             await owned_thread(session, owner.id, thread_id)
@@ -235,6 +237,8 @@ async def answer_secret_ask(
 ) -> dict[str, str]:
     """Save the value typed into a run's `request_secret` ask and resume the run."""
     rt = runtime(request)
+    if rt.settings.engine != "v2":
+        raise LonoraError("run_not_found", 404)
     key = rt.settings.encryption_key.get_secret_value()
     async with rt.db.sessions() as session:
         async with session.begin():

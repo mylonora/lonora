@@ -61,7 +61,8 @@ async def messages(
         )
         for item in items:
             item["consumed"] = consumed(item, started, steered)
-        await legacy_projection(session, items)
+        if runtime(request).settings.engine == "v2":
+            await legacy_projection(session, items)
         return items
 
 
@@ -125,12 +126,13 @@ async def send(
 ) -> dict[str, Any]:
     started = perf_counter()
     rt = runtime(request)
+    v2 = rt.settings.engine == "v2"
     started_runs: list[str] = []
     async with rt.db.sessions() as session:
         async with session.begin():
-            hold = await current_billing_hold(session)
-            result = await send_message(session, owner.id, thread_id, body, admit=False)
-            if not result["deduplicated"]:
+            hold = await current_billing_hold(session) if v2 else None
+            result = await send_message(session, owner.id, thread_id, body, admit=not v2)
+            if v2 and not result["deduplicated"]:
                 # A spoken turn keeps its call nonce, so the run knows it is on a call (11 §12.4).
                 spoken = body.client_nonce if call_id_of(body.client_nonce) else None
                 started_runs = await admit_v2(

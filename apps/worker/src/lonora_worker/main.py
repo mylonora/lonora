@@ -31,7 +31,7 @@ from lonora_agent.pages.revisions import PAGE_REVISE_JOB, PageReviser
 from lonora_agent.runs.assembly import RunAssembly
 from lonora_agent.runs.claim import Claim
 from lonora_agent.runs.host import create_run_host
-from lonora_agent.runs.jobs import JobRunner, PeriodicJob
+from lonora_agent.runs.jobs import JobRunner, PeriodicJob, run_periodic
 from lonora_agent.tools.mcp.connector import McpConnector
 from lonora_agent.tools.mcp.oauth import CALLBACK_PATH as MCP_CALLBACK_PATH
 from lonora_agent.tools.mcp.oauth import McpOAuthBroker
@@ -103,7 +103,18 @@ async def serve() -> None:
                 await asyncio.to_thread(cached_encoding, encoding)
             if settings.dev_billing_config is not None and settings.billing == "dev-unmetered":
                 await load_dev_config(db, str(settings.dev_billing_config))
-            await serve_v2(settings, db, gateway)
+            if settings.engine == "v2":
+                await serve_v2(settings, db, gateway)
+            elif settings.billing == "dev-unmetered":
+                await gateway.serve()
+            else:
+                # Billing state syncs in every engine mode, so it is ready at cut-over.
+                sync = asyncio.create_task(run_periodic(billing(db), gateway.stop))
+                try:
+                    await gateway.serve()
+                finally:
+                    sync.cancel()
+                    await asyncio.gather(sync, return_exceptions=True)
     finally:
         await db.close()
 
@@ -136,7 +147,7 @@ def billing_hold_check(db: Database) -> PeriodicJob:
 
 
 async def serve_v2(settings: Settings, db: Database, gateway: Gateway) -> None:
-    """Serve the run lanes and keyed jobs beside the Gateway's maintenance steps."""
+    """Serve the v2 run lanes and keyed jobs beside the v1 Gateway's maintenance steps."""
     # Market watches and broker events start v2 runs (08 §4.3, 10 §10.4); a confirmed or
     # uncertain operation posts its receipt or Settle ask (11 §3.5.1, §6.5).
     install_watch_checker(check_market_watches)

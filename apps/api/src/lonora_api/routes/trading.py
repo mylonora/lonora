@@ -221,7 +221,7 @@ async def attest(
             body,
             {"kind": "user", "user_id": owner.id, "via": "trading_screen"},
         )
-        if body.outcome != "unknown":
+        if body.outcome != "unknown" and runtime(request).settings.engine == "v2":
             # The same answer settles the ask in the conversation, in this transaction (11 §6.5).
             await settle_ask(session, row, body.outcome)
         return {"operation_id": row.operation_id, "status": row.status}

@@ -145,8 +145,6 @@ The only item still open to the owner is the `LICENSE` copyright line (15#1); it
 
 ## 6. Production continuity
 
-**Owner decision (2026-12-09):** there is no v1 or v2, only Lonora, which moves forward through updates. No v1 deployment exists (the only installations are new Lonora Cloud customers), so the `LONORA_ENGINE` setting is removed and its v2 behaviour is the only one; items 1, 2 and 4 below are history. The remaining v1-only code is deleted in the order of `12 §14.1` step 7.
-
 1. Build the new stack **in the same repository, side by side**, behind the deployment setting `LONORA_ENGINE=v2` (default `v1` until cut-over). Expand migrations only; old code keeps working against the expanded schema.
 2. Cut-over per deployment: (a) stop admitting new agent runs on v1 (`maintenance` drain), (b) **financial quiescence**: run reconciliation until no journal row is in `reserved/submitted/uncertain` mid-send state, withdraw pending trade-approval cards (no execution), (c) run data migrations (`14 Phase 9`) — the Lonora Cloud site release with the billing changes (`07 §5`) goes first, and every account active at cut-over receives an active subscription period so no running customer starts on hold, (d) switch `LONORA_ENGINE=v2`, (e) keep v1 code for one release (`compat-shim(after v0.3.0)`), (f) deferred drops in the next release.
 3. Never auto-transfer financial authorization (D5). Never replay a pending approval from the old system.

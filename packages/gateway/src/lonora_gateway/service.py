@@ -102,7 +102,7 @@ STEPS = (
     StepSpec("watchdog", 30, 120),
 )
 
-# The Worker runs only these steps, and none of the run workers below:
+# Under LONORA_ENGINE=v2 the Worker runs only these steps, and none of the run workers below:
 # the financial maintenance 10 §11 keeps, the broker, market and chart data it reads, and the
 # heartbeat and owner services that carry them (12 §7). Every other step is v1's: it raises v1
 # cards or attention items, wakes or resumes v1 runs, or repeats a job the v2 Worker already

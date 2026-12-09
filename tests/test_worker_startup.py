@@ -17,13 +17,13 @@ async def test_tokenizer_setup_finishes_before_the_gateway_accepts_work(
     def warm(name: str):
         warmed.append(name)
 
-    async def serve(*_args: object):
+    async def serve():
         # Starting foreground workers before either cold encoder is loaded
         # would move that work back onto the first owner's request.
         assert warmed == ["cl100k_base", "o200k_base"]
 
     db = SimpleNamespace(close=AsyncMock())
-    gateway = SimpleNamespace(request_stop=lambda: None, stop=asyncio.Event())
+    gateway = SimpleNamespace(serve=serve, request_stop=lambda: None, stop=asyncio.Event())
 
     def ignore(_value: object) -> None:
         return None
@@ -35,13 +35,12 @@ async def test_tokenizer_setup_finishes_before_the_gateway_accepts_work(
         main,
         "get_settings",
         lambda: SimpleNamespace(
-            log_level="WARNING", billing="credits", dev_billing_config=None, env=None
+            log_level="WARNING", engine="v1", billing="credits", dev_billing_config=None, env=None
         ),
     )
     monkeypatch.setattr(main, "configure_logging", ignore)
     monkeypatch.setattr(main, "install_signals", ignore)
     monkeypatch.setattr(main, "create_gateway", create)
     monkeypatch.setattr(main, "cached_encoding", warm)
-    monkeypatch.setattr(main, "serve_v2", serve)
     await main.serve()
     db.close.assert_awaited_once()

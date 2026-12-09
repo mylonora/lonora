@@ -78,7 +78,7 @@ class Model:
 class V2Fixture(Fixture):
     def __init__(self) -> None:
         super().__init__()
-        self.settings = test_settings()
+        self.settings = test_settings().model_copy(update={"engine": "v2"})
         self.app = create_app(self.settings)
         self.runtime = cast(ApiRuntime, self.app.state.runtime)
         self.client = httpx.AsyncClient(

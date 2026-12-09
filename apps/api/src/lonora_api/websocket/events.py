@@ -81,6 +81,8 @@ async def events(socket: WebSocket) -> None:
         protocol = auth.get("protocol", 1)
         if type(protocol) is not int or protocol not in (1, 2):
             raise LonoraError("websocket_protocol_invalid", 400)
+        if protocol == 2 and rt.settings.engine != "v2":
+            raise LonoraError("websocket_protocol_unavailable", 403)
         cursor = auth.get("cursor", 0)
         if not isinstance(cursor, int) or isinstance(cursor, bool) or not 0 <= cursor <= MAX_CURSOR:
             raise LonoraError("websocket_cursor_invalid", 400)

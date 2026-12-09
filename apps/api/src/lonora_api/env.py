@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     database_url: str
     encryption_key: SecretStr
     bootstrap_token: SecretStr = Field(min_length=24)
+    engine: Literal["v1", "v2"] = "v1"
     # dev-unmetered (development only, 07 §4.2.5): a config file instead of the site, no ledger.
     billing: Literal["credits", "dev-unmetered"] = "credits"
     dev_billing_config: Path | None = None

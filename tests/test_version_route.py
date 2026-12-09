@@ -18,7 +18,9 @@ async def test_version_reports_the_server_version():
             assert response.status_code == 200
             body = response.json()
             assert body["version"] == "0.2.0"
-            assert body["events_protocol"] == 2
+            assert body["events_protocol"] == (
+                2 if app.state.runtime.settings.engine == "v2" else 1
+            )
     finally:
         await app.state.runtime.close()
 
