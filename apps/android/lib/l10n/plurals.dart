@@ -39,14 +39,6 @@ const Map<String, Map<String, String>> pluralSources = {
     'one': '{count} message waiting',
     'other': '{count} messages waiting',
   },
-  'operationsAwaitingBroker': {
-    'one': '{count} operation awaiting broker confirmation',
-    'other': '{count} operations awaiting broker confirmation',
-  },
-  'onItsOwnAccounts': {
-    'one': 'Trades on its own on {count} account',
-    'other': 'Trades on its own on {count} accounts',
-  },
   'uncertainOperations': {
     'one': '{count} unconfirmed operation',
     'other': '{count} unconfirmed operations',

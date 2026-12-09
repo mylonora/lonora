@@ -184,23 +184,12 @@ void main() {
     ];
 
     final functions = <String, Object? Function(List<dynamic> a)>{
-      'ownerActionCard': (a) =>
-          ownerActionCard(_m(a[0]), a[1], DateTime.parse(a[2])).toJson(),
       'watchUntil': (a) => watchUntil(_m(a[0]), a[1], DateTime.parse(a[2])),
       'agentStatusLine': (a) =>
           agentStatusLine(_m(a[0]), a[1], DateTime.parse(a[2])),
       'sourceLine': (a) => sourceLine(_m(a[0]), a[1]),
       'serverLine': (a) => serverLine(_m(a[0]), a[1]),
       'readinessTime': (a) => readinessTime(a[0], a[1], DateTime.parse(a[2])),
-      'tradingReadinessLine': (a) {
-        final names = _m(a[3]);
-        return tradingReadinessLine(
-          _m(a[0]),
-          a[1],
-          DateTime.parse(a[2]),
-          (id) => names[id] as String?,
-        );
-      },
     };
 
     for (final MapEntry(key: fn, value: call) in functions.entries) {
@@ -223,35 +212,6 @@ void main() {
     }
 
     test('the lines read as pinned', () {
-      final card = ownerActionCard(
-        {
-          'id': 'card-1',
-          'kind': 'settle_operation',
-          'status': 'pending',
-          'facts': {
-            'several_accounts': false,
-            'operation': {
-              'operation_id': 'op1',
-              'action': 'buy',
-              'symbol': 'XAUUSD',
-              'volume': '0.10',
-              'has_ticket': false,
-              'status': 'ambiguous',
-              'submitted_at': '2026-11-27T09:05:00',
-              'by_agent_name': 'Atlas',
-              'by_owner': false,
-            },
-          },
-          'expires_at': '2026-11-27T16:30:00',
-        },
-        'ar',
-        now,
-      );
-      expect(
-        card.lines[1],
-        'شراء سوقي ${isolate('0.10')} ${isolate('XAUUSD')}$dotSeparatorفي '
-        '${isolate('٠٩:٠٥ ص')}$dotSeparatorمن ${isolate('Atlas')}',
-      );
       expect(
         watchUntil({'expires_at': '2026-11-25T21:40:00'}, 'ar', now),
         'حتى ${isolate('٢٥ نوفمبر، ٠٩:٤٠ م')}',
@@ -288,21 +248,6 @@ void main() {
           'last_used_at': '2026-11-25T21:40:00',
         }, 'ar'),
         endsWith('آخر استخدام ${isolate('٢٥ نوفمبر')}'),
-      );
-      expect(
-        tradingReadinessLine(
-          {
-            'state': 'on_its_own',
-            'params': {
-              'symbol_scope': 'account',
-              'valid_until': '2026-11-27T09:05:00',
-            },
-          },
-          'ar',
-          now,
-          (_) => null,
-        ),
-        endsWith('حتى ${isolate('٠٩:٠٥ ص')}'),
       );
     });
   });

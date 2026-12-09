@@ -10,7 +10,6 @@ void main() {
   final cases = (jsonDecode(
     File('test/l10n/fixtures/plurals.json').readAsStringSync(),
   ) as List).cast<Map<String, dynamic>>();
-  final now = DateTime.parse('2026-11-27T16:30:00');
   // Q12: English writes 2 in digits like every other count (the TS spells it out); Arabic keeps
   // its dual.
   const android = {
@@ -25,17 +24,6 @@ void main() {
     'networkWaitingText': (a) =>
         networkWaitingText(a[0] as String, a[1] as int),
     'uncertainLine': (a) => uncertainLine(a[0] as num, a[1] as String),
-    'modeChangeLine': (a) => modeChangeLine(
-      a[0] as String,
-      a[1] as String,
-      a[2] as num,
-      a[3] as String,
-    ),
-    'tradingReadinessLine': (a) => tradingReadinessLine(
-      (a[0] as Map).cast<String, Object?>(),
-      a[1] as String,
-      now,
-    ),
     'arCount': (a) => arCount(a[0] as num),
     'plural': (a) => plural(
       a[0] as num,

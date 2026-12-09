@@ -26,6 +26,14 @@ const _codes = [
   'voice_note_empty',
   'call_answered_elsewhere',
   'call_not_ringing',
+  'trusted_source_write_blocked',
+  'secret_value_too_short',
+  'mcp_url_invalid',
+  'integration_source_invalid',
+  'mcp_owner_trust_disabled',
+  'mcp_tools_changed',
+  'mcp_nothing_to_trust',
+  'news_feed_url_invalid',
 ];
 
 final _arabic = RegExp('[؀-ۿ]');

@@ -190,10 +190,6 @@ void main() {
         financialBoundaryError('broker_state_changed', 'ar'),
       );
       expect(
-        l10n.errorText('owner_action_not_found'),
-        ownerActionErrors['owner_action_not_found']!.ar,
-      );
-      expect(
         l10n.errorText('chatgpt_state_mismatch'),
         chatgptErrors['chatgpt_state_mismatch']!.ar,
       );
@@ -221,7 +217,6 @@ void main() {
       final tables = [
         'agent_analysis_only',
         'broker_state_changed',
-        'owner_action_not_found',
         'chatgpt_state_mismatch',
         'invalid_timezone',
       ];

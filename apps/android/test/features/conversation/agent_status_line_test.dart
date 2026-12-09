@@ -1,11 +1,9 @@
 // The agent's status line in a direct agent conversation: one line under the name capsule, from
-// the conversation's one `GET /agents/{id}/state` read that the pill shares; while a trading
-// agent's safety pill shows, the line gives way. With «حالة الوكيل التفصيلية» off (the default) it
+// the conversation's one `GET /agents/{id}/state` read. With «حالة الوكيل التفصيلية» off (the default) it
 // shows only for a problem, what waits for the owner and a running watch or task (not a device
 // authorization on its own); on, always. A failed read takes it away until a read succeeds. Text
 // only (no tone dot, no capsule), one line ellipsized, read by TalkBack as «الحالة: …» in a live
-// region. Every agent's conversation reads it, a non-trading agent's without the pill and without
-// its accounts; a group's and the inbox read nothing. The header's height, fade and loading
+// region. Every agent's conversation reads it; a group's and the inbox read nothing. The header's height, fade and loading
 // placeholders make room for it. It only reads. English (LTR) and Arabic (RTL), 130 % and 200 %
 // text, goldens of the line.
 import 'dart:async';
@@ -27,7 +25,6 @@ import 'package:lonora/features/conversation/conversation_composer.dart';
 import 'package:lonora/features/conversation/conversation_header.dart';
 import 'package:lonora/features/conversation/conversation_screen.dart';
 import 'package:lonora/features/conversation/conversation_strings.dart';
-import 'package:lonora/features/conversation/safety_pill.dart';
 import 'package:lonora/features/trading/trading_strings.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
@@ -41,23 +38,13 @@ late FakeApi fake;
 
 const _statePath = '/agents/$agentId/state';
 
-/// A research agent: no safety pill.
+/// A research agent.
 Agent _research() => Agent.fromJson({
   'id': agentId,
   'name': 'Atlas',
   'avatar': 'orb',
   'color': 'blue',
   'template': 'research',
-});
-
-/// A trading agent on account A that asks first: the pill's agent.
-Agent _trader() => Agent.fromJson({
-  'id': agentId,
-  'name': 'Atlas',
-  'avatar': 'orb',
-  'color': 'blue',
-  'trading_account_id': 'acc-a',
-  'trading_symbol': 'XAUUSD',
 });
 
 /// A watch on XAUUSD, until [expires] when given.
@@ -101,7 +88,7 @@ Json _monitoring({String? expires, int more = 0}) => _live(
   watchCount: 1 + more,
 );
 
-/// One unconfirmed buy: the pill shows.
+/// One unconfirmed buy.
 Json _uncertain() => _live(
   state: 'action_required',
   phase: 'uncertain',
@@ -190,12 +177,8 @@ Future<Store<AppState>> _pump(
 }
 
 Finder get _line => find.byKey(const ValueKey('agent-status-line'));
-Finder get _pill => find.byKey(const ValueKey('safety-pill'));
 
 int _stateReads() => fake.calls.where((c) => c.path == _statePath).length;
-
-int _accountReads() =>
-    fake.calls.where((c) => c.path == '/trading/connections').length;
 
 /// The line only reads: the one write is the conversation's own read mark.
 void _expectReadsOnly() {
@@ -349,56 +332,49 @@ void main() {
 
   group('line', () {
     for (final locale in ['en', 'ar']) {
-      testWidgets(
-        'a research agent: the line under the name, no pill, no accounts read '
-        '($locale)',
-        (tester) async {
-          final handle = tester.ensureSemantics();
-          final now = DateTime.now();
-          final expires = DateTime(now.year, now.month, now.day, 23, 59);
-          final live = _monitoring(expires: expires.toIso8601String());
-          await _pump(tester, live: () => live, locale: locale);
-          expect(_stateReads(), 1);
-          expect(_line, findsOneWidget);
-          final line = agentStatusLine(live, locale, DateTime.now());
-          expect(
-            line,
-            locale == 'en'
-                ? startsWith('Monitoring ${isolate('XAUUSD')} until ')
-                : startsWith('يراقب ${isolate('XAUUSD')} حتى '),
-          );
-          if (locale == 'ar') expect(line, contains('١١:٥٩'));
-          expect(_text(tester).data, line);
-          expect(_pill, findsNothing);
-          // Under the name capsule, centred, in the line's direction.
-          final capsule = tester.getRect(find.byType(TitleCapsule));
-          final rect = tester.getRect(_line);
-          expect(rect.top, greaterThanOrEqualTo(capsule.bottom));
-          expect(rect.center.dx, closeTo(capsule.center.dx, 1));
-          expect(
-            Directionality.of(tester.element(_line)),
-            locale == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-          );
-          // TalkBack: «الحالة: …», announced again when it changes; the text is not read twice.
-          final label = l10n.t('conv_status', [line]);
-          expect(label, locale == 'en' ? 'Status: $line' : 'الحالة: $line');
-          expect(
-            find.semantics.byLabel(label).evaluate().single.getSemanticsData(),
-            isSemantics(label: label, isLiveRegion: true),
-          );
-          expect(find.bySemanticsLabel(line), findsNothing);
-          await tester.pump(AgentReadiness.every);
-          expect(_stateReads(), 2);
-          expect(_accountReads(), 0, reason: 'no pill: no accounts');
-          _expectReadsOnly();
-          handle.dispose();
-        },
-      );
+      testWidgets('a research agent: the line under the name '
+          '($locale)', (tester) async {
+        final handle = tester.ensureSemantics();
+        final now = DateTime.now();
+        final expires = DateTime(now.year, now.month, now.day, 23, 59);
+        final live = _monitoring(expires: expires.toIso8601String());
+        await _pump(tester, live: () => live, locale: locale);
+        expect(_stateReads(), 1);
+        expect(_line, findsOneWidget);
+        final line = agentStatusLine(live, locale, DateTime.now());
+        expect(
+          line,
+          locale == 'en'
+              ? startsWith('Monitoring ${isolate('XAUUSD')} until ')
+              : startsWith('يراقب ${isolate('XAUUSD')} حتى '),
+        );
+        if (locale == 'ar') expect(line, contains('١١:٥٩'));
+        expect(_text(tester).data, line);
+        // Under the name capsule, centred, in the line's direction.
+        final capsule = tester.getRect(find.byType(TitleCapsule));
+        final rect = tester.getRect(_line);
+        expect(rect.top, greaterThanOrEqualTo(capsule.bottom));
+        expect(rect.center.dx, closeTo(capsule.center.dx, 1));
+        expect(
+          Directionality.of(tester.element(_line)),
+          locale == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        );
+        // TalkBack: «الحالة: …», announced again when it changes; the text is not read twice.
+        final label = l10n.t('conv_status', [line]);
+        expect(label, locale == 'en' ? 'Status: $line' : 'الحالة: $line');
+        expect(
+          find.semantics.byLabel(label).evaluate().single.getSemanticsData(),
+          isSemantics(label: label, isLiveRegion: true),
+        );
+        expect(find.bySemanticsLabel(line), findsNothing);
+        await tester.pump(AgentLiveState.every);
+        expect(_stateReads(), 2);
+        _expectReadsOnly();
+        handle.dispose();
+      });
     }
 
-    testWidgets('plain text as readable as the pill\'s: no dot, no capsule', (
-      tester,
-    ) async {
+    testWidgets('plain small text: no dot, no capsule', (tester) async {
       await _pump(tester, live: _monitoring);
       final style = _text(tester).style!;
       final c = tester.element(_line).ln.colors;
@@ -417,39 +393,6 @@ void main() {
       }
     });
 
-    testWidgets(
-      'a trading agent: while the pill shows the line gives way; once '
-      'it goes the line shows, from one read',
-      (tester) async {
-        var live = _uncertain;
-        await _pump(
-          tester,
-          state: _state(agent: _trader()),
-          live: () => live(),
-        );
-        expect(_pill, findsOneWidget);
-        expect(_line, findsNothing);
-        final context = tester.element(find.byType(ConversationScreen));
-        expect(
-          _listTop(tester),
-          conversationHeaderExtent(context, safety: true, status: false),
-        );
-        expect(_stateReads(), 1);
-        expect(_accountReads(), 1);
-        live = () => _monitoring();
-        await tester.pump(AgentReadiness.every);
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(_stateReads(), 2, reason: 'one read for the pill and the line');
-        expect(_pill, findsNothing);
-        expect(_line, findsOneWidget);
-        expect(
-          _listTop(tester),
-          conversationHeaderExtent(context, safety: false, status: true),
-        );
-        _expectReadsOnly();
-      },
-    );
-
     testWidgets('a failed read takes the line away until a read succeeds', (
       tester,
     ) async {
@@ -462,14 +405,14 @@ void main() {
       expect(_line, findsOneWidget);
 
       fail = true;
-      await tester.pump(AgentReadiness.every);
+      await tester.pump(AgentLiveState.every);
       await tester.pump();
       expect(_stateReads(), 2);
       expect(_line, findsNothing);
       expect(_listTop(tester), conversationHeaderExtent(context));
 
       fail = false;
-      await tester.pump(AgentReadiness.every);
+      await tester.pump(AgentLiveState.every);
       await tester.pump();
       expect(_stateReads(), 3);
       expect(_line, findsOneWidget);
@@ -487,14 +430,14 @@ void main() {
       expect(_listTop(tester), conversationHeaderExtent(context));
 
       live = _live(state: 'paused');
-      await tester.pump(AgentReadiness.every);
+      await tester.pump(AgentLiveState.every);
       await tester.pump();
       expect(_line, findsOneWidget);
       expect(_text(tester).data, agentStatusText('en').paused);
       expect(_listTop(tester), conversationHeaderExtent(context, status: true));
 
       live = _live();
-      await tester.pump(AgentReadiness.every);
+      await tester.pump(AgentLiveState.every);
       await tester.pump();
       expect(_line, findsNothing);
       expect(_listTop(tester), conversationHeaderExtent(context));
@@ -623,7 +566,7 @@ void main() {
             ),
       );
       await _pump(tester, state: inbox, live: _monitoring);
-      await tester.pump(AgentReadiness.every);
+      await tester.pump(AgentLiveState.every);
       expect(_line, findsNothing);
       expect(fake.calls.where((c) => c.path.endsWith('/state')), isEmpty);
     });

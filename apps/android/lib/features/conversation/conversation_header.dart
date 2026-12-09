@@ -4,9 +4,7 @@
 // call circle when the agent can take a call now. A tap on the capsule opens the conversation's
 // actions, Lonora's thread menu (apps/mobile/app/thread.tsx ActionMenu) led by the agent's
 // profile or the group's settings: charts, routines, files, chat experience, agent/group
-// settings. Under the capsule, a trading agent's safety pill (safety_pill.dart) while an
-// operation's broker result is unconfirmed, then an agent's status line
-// (agent_status_line.dart).
+// settings. Under the capsule, an agent's status line (agent_status_line.dart).
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
@@ -28,22 +26,16 @@ import '../voice/call_overlay.dart' show CallPresenter;
 import '../voice/voice_api.dart';
 import 'agent_status_line.dart' show AgentStatusLine;
 import 'conversation_strings.dart';
-import 'safety_pill.dart' show SafetyPill;
 
 /// Height from the screen top to the first message (22 dp under the capsule, or under the
-/// safety pill when [safety], or under the status line when [status]).
-double conversationHeaderExtent(
-  BuildContext context, {
-  bool safety = false,
-  bool status = false,
-}) =>
+/// status line when [status]).
+double conversationHeaderExtent(BuildContext context, {bool status = false}) =>
     MediaQuery.paddingOf(context).top +
     ScreenHeader.topGapDefault -
     2 +
     2 +
     TitleCapsule.height +
     22 +
-    (safety ? SafetyPill.extent(context) : 0) +
     (status ? AgentStatusLine.extent(context) : 0);
 
 /// The header circles' bottom: the canvas hides the transcript down to here.
@@ -53,13 +45,9 @@ double _circlesBottom(BuildContext context) =>
     LnSize.headerCircle;
 
 /// Where the header's fade ends: the transcript is fully visible ≈64 dp under the capsule (or
-/// under the safety pill when [safety], or under the status line when [status]).
-double conversationFadeExtent(
-  BuildContext context, {
-  bool safety = false,
-  bool status = false,
-}) =>
-    conversationHeaderExtent(context, safety: safety, status: status) - 22 + 64;
+/// under the status line when [status]).
+double conversationFadeExtent(BuildContext context, {bool status = false}) =>
+    conversationHeaderExtent(context, status: status) - 22 + 64;
 
 class ConversationHeader extends StatelessWidget {
   const ConversationHeader({
@@ -72,7 +60,6 @@ class ConversationHeader extends StatelessWidget {
     this.avatarState = LonoraAvatarState.idle,
     this.callable = false,
     this.home = false,
-    this.safety,
     this.status,
     this.providerUsage,
     this.onFind,
@@ -96,11 +83,7 @@ class ConversationHeader extends StatelessWidget {
   /// chat drawer instead of going back.
   final bool home;
 
-  /// The agent conversation's safety pill ([SafetyPill]), under the capsule while shown.
-  final Widget? safety;
-
-  /// The agent's status line ([AgentStatusLine]), under the capsule while shown (never with the
-  /// pill).
+  /// The agent's status line ([AgentStatusLine]), under the capsule while shown.
   final Widget? status;
   final Widget? providerUsage;
 
@@ -169,11 +152,7 @@ class ConversationHeader extends StatelessWidget {
         onTap: () => _back(context),
       );
     }
-    final fade = conversationFadeExtent(
-      context,
-      safety: safety != null,
-      status: status != null,
-    );
+    final fade = conversationFadeExtent(context, status: status != null);
     // The status line has no capsule of its own: the canvas hides the content behind it.
     final solid = status != null ? fade - 64 : _circlesBottom(context);
     return Stack(
@@ -181,7 +160,7 @@ class ConversationHeader extends StatelessWidget {
       children: [
         // Content scrolls beneath the transparent chrome: the canvas hides it down to the
         // circles' bottom (the status line's), then fades it in over the ≈64 dp under the
-        // capsule (or the pill, or the line).
+        // capsule (or the line).
         Positioned(
           left: 0,
           right: 0,
@@ -254,7 +233,6 @@ class ConversationHeader extends StatelessWidget {
                 ),
               ),
             ),
-            ?safety,
             ?status,
           ],
         ),

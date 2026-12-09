@@ -484,10 +484,6 @@
       "name": "Run rows",
       "description": "Run rows in the transcript, composed from the inline event row."
     },
-    "apps/android/lib/features/conversation/safety_pill.dart": {
-      "name": "Safety pill",
-      "description": "The safety pill of an agent's conversation and its sheet."
-    },
     "apps/android/lib/features/files/artifact_screen.dart": {
       "name": "Artifact screen",
       "description": "One file."
@@ -892,10 +888,6 @@
       "name": "Order line",
       "description": "Port of the text of packages/core/src/order-line.ts and trade-action-labels.ts."
     },
-    "apps/android/lib/l10n/core/owner_actions.dart": {
-      "name": "Owner actions",
-      "description": "Port of the text of packages/core/src/owner-actions.ts."
-    },
     "apps/android/lib/l10n/core/owner_profile.dart": {
       "name": "Owner profile",
       "description": "Port of packages/core/src/owner-profile.ts."
@@ -911,10 +903,6 @@
     "apps/android/lib/l10n/core/time_separators.dart": {
       "name": "Time separators",
       "description": "Port of packages/core/src/time-separators.ts."
-    },
-    "apps/android/lib/l10n/core/trading_readiness.dart": {
-      "name": "Trading readiness",
-      "description": "Port of packages/core/src/trading-readiness.ts."
     },
     "apps/android/lib/l10n/core/turn_activity.dart": {
       "name": "Turn activity",

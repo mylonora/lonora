@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-09T12:00:00Z",
+  "updatedAt": "2026-12-09T18:00:00Z",
   "tasks": [
+    {
+      "title": "The safety pill and the owner-action texts leave the Android app",
+      "request": "Stream L: remove the last Android delegation leftovers (removal map, phase 8): the safety pill, the owner-action texts and the trading readiness table.",
+      "summary": "The conversation header no longer shows the safety pill or its sheet (signed grants, mandate, operations awaiting the broker); the agent's live-state read now serves only the status line. The owner-action card texts, the trading readiness line and their tables, fixtures and translations are gone; the integration and MCP error texts that are still live moved to the server error texts.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/safety_pill.dart",
+          "change": "deleted",
+          "note": "Safety pill and sheet."
+        },
+        {
+          "ref": "apps/android/lib/l10n/core/owner_actions.dart",
+          "change": "deleted",
+          "note": "Owner-action card texts, Mandate card, modeChangeLine."
+        },
+        {
+          "ref": "apps/android/lib/l10n/core/trading_readiness.dart",
+          "change": "deleted",
+          "note": "Trading readiness and grant lines; readinessTime moved to agent_status.dart."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/agent_status_line.dart",
+          "change": "changed",
+          "note": "Holds AgentLiveState, the conversation's live-state read."
+        },
+        {
+          "ref": "apps/android/lib/l10n/errors.dart",
+          "change": "changed",
+          "note": "Live integration and MCP refusal texts."
+        }
+      ]
+    },
     {
       "title": "Attention and trading mode leave the Android app",
       "request": "Stream K: remove the Android leftovers of attention and the Full/Ask trading mode (removal map, phase 8).",

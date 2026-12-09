@@ -1,23 +1,127 @@
 // The agent's status line in a direct agent conversation (web AgentSheet.tsx `StatusLine`
 // :78-88, which ChatHeader.tsx shows under the name; apps/mobile components/agent-live-status.tsx):
 // one line under the name capsule from the agent's live state (`GET /agents/{id}/state`,
-// agentStatusLine); while a trading agent's safety pill shows, the pill says it and the line
-// gives way. The conversation's one [AgentReadiness] reads it, shared with that pill; once a
-// read fails the line goes until a read
-// succeeds, so it never shows an older state as the current one (the web hid it while the
+// agentStatusLine). The conversation's one [AgentLiveState] reads it; once a read fails the
+// line goes until a read succeeds, so it never shows an older state as the current one (the web hid it while the
 // network was not on). With «حالة الوكيل التفصيلية» on it always shows; off (the default) only
 // for a problem, what waits for the owner and a running watch or task (agent-live-status.tsx
 // `detailed`). A wait for a device authorization alone, which the owner cannot settle in this
-// app, never shows. Text only, with no tone dot and no capsule, so it never reads as the safety
-// pill; it carries no grant line, and no controls.
+// app, never shows. Text only, with no tone dot, no capsule and no controls.
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../../app/services.dart';
 import '../../core/json.dart';
+import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../settings/integrations/integrations_data.dart';
+import '../../state/realtime.dart';
 import '../settings/integrations/provider_usage_view.dart';
-import 'safety_pill.dart' show AgentReadiness;
+
+/// One read of an agent's live state for its conversation's status line: `GET /agents/{id}/state`
+/// now and every [every] while the conversation is on screen with the app in the front
+/// (apps/mobile lib/agent-live-state.ts), and again shortly after a trading, broker, agent, task
+/// or watch event. A failed read keeps the last state and marks it [stale].
+class AgentLiveState extends ChangeNotifier {
+  AgentLiveState(this.agentId, {@visibleForTesting this.events});
+
+  final String agentId;
+
+  /// The owner's event feed (the app's realtime feed by default).
+  final Stream<LonoraEvent>? events;
+
+  static const every = Duration(seconds: 15);
+
+  Json? _state;
+  bool _stale = false;
+  bool _active = false;
+  bool _disposed = false;
+  int _reads = 0;
+  Timer? _timer;
+  Timer? _soon;
+  StreamSubscription<LonoraEvent>? _feed;
+
+  /// The agent's live state (AgentLiveState JSON), or null until read.
+  Json? get state => _state;
+
+  /// The last read failed: [state] is what an earlier read said.
+  bool get stale => _stale;
+
+  /// Reads while true: the conversation is on screen, the app in the front, the owner signed in.
+  bool get active => _active;
+  set active(bool value) {
+    if (value == _active || _disposed) return;
+    _active = value;
+    if (value) {
+      try {
+        _feed = (events ?? realtime.events).listen(_onEvent);
+      } catch (_) {
+        // No live feed (previews, tests): the 15 s read keeps the line fresh.
+      }
+      unawaited(refresh());
+    } else {
+      _timer?.cancel();
+      _soon?.cancel();
+      unawaited(_feed?.cancel());
+      _feed = null;
+    }
+  }
+
+  void _onEvent(LonoraEvent e) {
+    final k = e.kind;
+    if (!(k.startsWith('trading.') ||
+        k.startsWith('broker.') ||
+        k == 'agent.updated' ||
+        k == 'agent.model.updated' ||
+        k.startsWith('task.') ||
+        k.startsWith('watch.') ||
+        k.startsWith('market_watches.'))) {
+      return;
+    }
+    _soon?.cancel();
+    _soon = Timer(
+      const Duration(milliseconds: 800),
+      () => unawaited(refresh()),
+    );
+  }
+
+  /// Reads the state now; the next read follows [every] later while [active].
+  Future<void> refresh() async {
+    if (_disposed || !_active) return;
+    _timer?.cancel();
+    final read = ++_reads;
+    try {
+      final next = asJson(
+        await api.get('/agents/${Uri.encodeComponent(agentId)}/state'),
+      );
+      // Never another agent's state.
+      if (!_disposed && read == _reads && next['agent_id'] == agentId) {
+        _state = next;
+        _stale = false;
+        notifyListeners();
+      }
+    } catch (_) {
+      // The status line goes until a read succeeds.
+      if (!_disposed && read == _reads && !_stale) {
+        _stale = true;
+        notifyListeners();
+      }
+    }
+    if (_disposed || !_active || read != _reads) return;
+    _timer = Timer(every, () => unawaited(refresh()));
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    _soon?.cancel();
+    unawaited(_feed?.cancel());
+    super.dispose();
+  }
+}
 
 /// Whether the line of [state] (AgentLiveState JSON) shows: never while the agent waits only
 /// for a device authorization; otherwise always when [detailed], else only for a paused or
@@ -62,12 +166,12 @@ const _strut = StrutStyle(
   forceStrutHeight: true,
 );
 
-/// The line: centred, one line ellipsized, in the pill's text size and ink. TalkBack reads
+/// The line: centred, one line ellipsized, in the small text size and ink. TalkBack reads
 /// «الحالة: …» (AgentSheet.tsx:88's label), again when it changes (a live region).
 class AgentStatusLine extends StatelessWidget {
   const AgentStatusLine({super.key, required this.controller});
 
-  final AgentReadiness controller;
+  final AgentLiveState controller;
 
   /// The gap under the name capsule.
   static const double _gap = 6;
