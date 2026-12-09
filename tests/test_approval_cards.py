@@ -165,3 +165,9 @@ def test_a_fetch_to_a_site_the_run_was_not_given_asks() -> None:
     assert fetch("https://news.example.org/b", found) == AskApproval(False)
     assert fetch(page, SiteTrust(hosts=frozenset({"news.example.org"}))) == "mode"
     assert fetch(page, mode="never") == "mode"
+
+
+def test_card_numbers_are_plain_decimals() -> None:
+    from lonora_agent.tools.builtin.trading.orders import _price
+
+    assert [_price(2000), _price(Decimal("10.0")), _price("1.2500")] == ["2000", "10", "1.25"]

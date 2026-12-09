@@ -286,7 +286,7 @@ async def connect_broker(
 
 
 def _price(value: Any) -> str:
-    return str(Decimal(str(value)).normalize())
+    return format(Decimal(str(value)).normalize(), "f")
 
 
 def _order_facts(request: TradeRequest, label: str, simulation: bool) -> TradeOrderFacts | None:
