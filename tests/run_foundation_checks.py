@@ -46,6 +46,7 @@ CHECKS = (
     "check_v2_agents.py",
     "check_v2_hold.py",
     "check_v2_trade_duplicates.py",
+    "check_v2_system_asks.py",
     "check_v2_event_stream.py",
     "check_v2_jobs.py",
     "check_v2_run_host.py",

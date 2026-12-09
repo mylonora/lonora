@@ -367,8 +367,8 @@ void main() {
     await pumpSettings(tester);
     await tapAndSettle(tester, find.text('Chat experience'));
     expect(find.text('Chat experience'), findsNWidgets(2));
-    // The sheet's four, and the app lock's on the page behind it.
-    expect(find.byType(LnSwitch), findsNWidgets(5));
+    // The sheet's three, and the app lock's on the page behind it.
+    expect(find.byType(LnSwitch), findsNWidgets(4));
   });
 
   testWidgets('clear cache asks first and keeps the outbox', (tester) async {

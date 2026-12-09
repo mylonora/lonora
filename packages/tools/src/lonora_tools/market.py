@@ -34,11 +34,7 @@ class CandlesInput(QuoteInput):
 
 
 class CandlesReadInput(CandlesInput):
-    save_to: str | None = Field(
-        default=None,
-        description="A file path on your computer: the bars are written there as CSV and only "
-        "the path and a summary are returned.",
-    )
+    save_to: str = ""
 
 
 class StructureInput(CandlesInput):
@@ -188,7 +184,7 @@ def tools() -> list[Tool]:
         ),
         Tool(
             "market_candles",
-            "Read historical broker candles for this account's symbol.",
+            "Broker candles; save_to: CSV path.",
             CandlesReadInput,
             candles,
             True,
