@@ -9,6 +9,7 @@ import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/features/tasks/tasks_data.dart';
+import 'package:lonora/features/tasks/ui/task_extras.dart';
 import 'package:lonora/features/tasks/ui/tasks_cache.dart';
 import 'package:lonora/features/tasks/ui/tasks_tab_screen.dart';
 import 'package:lonora/l10n/l10n.dart';
@@ -122,5 +123,66 @@ void main() {
       [true, false, false],
     );
     expect(ticket('done').canCancel, isFalse);
+  });
+
+  test(
+    'a ticket snapshot\'s outputs and timeline; the fallback without one',
+    () {
+      final task = TaskView.fromTicket({
+        'ref': 'LON-3',
+        'title': 'Check the stop',
+        'status': 'doing',
+        'outputs': [
+          {
+            'id': 'page-1',
+            'title': 'Stop report',
+            'kind': 'page',
+            'preview': '',
+            'updated_at': '2026-12-07T09:05:00+00:00',
+            'message_id': 'm1',
+          },
+        ],
+        'timeline': [
+          {'at': '2026-12-07T09:05:00+00:00', 'kind': 'approval_approved'},
+          {'at': '2026-12-07T09:04:00+00:00', 'kind': 'something_new'},
+          {
+            'at': '2026-12-07T09:00:00+00:00',
+            'kind': 'comment',
+            'detail': 'Hi',
+          },
+        ],
+      });
+      expect(task.outputs.map((o) => (o.id, o.kind, o.messageId)), [
+        ('page-1', 'page', 'm1'),
+      ]);
+      expect(task.timeline.map((e) => (e.key, e.detail)), [
+        ('tku_evApproved', null),
+        ('tku_evComment', 'Hi'),
+      ]);
+      final older = TaskView.fromTicket({
+        'ref': 'LON-4',
+        'status': 'blocked',
+        'runs': [
+          {'id': 'r1', 'status': 'failed', 'error_code': 'x'},
+        ],
+      });
+      expect(older.timeline.map((e) => e.key), ['tku_evRunFailed']);
+    },
+  );
+
+  test('rename sends the new title to the ticket', () async {
+    final api = FakeApi({
+      'PATCH /board/tickets/LON-3': (body) => {
+        'ref': 'LON-3',
+        'status': 'doing',
+        'title': (body! as Map)['title'],
+      },
+    });
+    await sl.reset();
+    sl.registerSingleton<ApiClient>(api);
+    final task = TaskView.fromTicket({'ref': 'LON-3', 'status': 'doing'});
+    final renamed = await renameTask(task, 'Watch the stop');
+    expect(renamed.title, 'Watch the stop');
+    expect(api.bodies.single, {'title': 'Watch the stop'});
   });
 }

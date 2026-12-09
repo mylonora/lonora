@@ -44,4 +44,8 @@ class FakeApi extends ApiClient {
   @override
   Future<dynamic> post(String path, [Object? body]) =>
       _answer('POST $path', body);
+
+  @override
+  Future<dynamic> patch(String path, [Object? body]) =>
+      _answer('PATCH $path', body);
 }

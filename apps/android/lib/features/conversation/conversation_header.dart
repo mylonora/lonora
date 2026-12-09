@@ -110,7 +110,7 @@ class ConversationHeader extends StatelessWidget {
   /// The find bar, drawn over the circles' row while the owner searches (the row stays, unseen).
   final Widget? find;
 
-  /// The companion (a direct chat inside a [GlassCompanionLayer]): the avatar is its 'top'
+  /// place, and the name pill rises into it while the avatar sits at the composer.
   /// place, and the name pill rises while it is elsewhere.
   final GlassCompanionController? companion;
 
@@ -270,7 +270,7 @@ class ConversationHeader extends StatelessWidget {
   }
 
   bool get _lifted =>
-      companion != null && agent != null && companion!.dock != 'top';
+      companion != null && agent != null && companion!.dock == 'composer';
 
   /// The capsule's hint and its menu's name: the agent's actions, or the group's.
   String _actionsLabel(L10n l10n) {

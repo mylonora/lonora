@@ -249,6 +249,92 @@ async def get_ticket(actor: Actor, ref: Any) -> tuple[Any, list[dict[str, Any]]]
         ]
 
 
+STORY_SIZE = 30
+# The ticket's runs: the one that added it, each wake (`_wake`'s nonce) and their retries.
+# shortcut: the wakes are found by nonce among the space's chat threads' runs; index a ticket
+# id on runs if that grows slow.
+_TICKET_RUNS = """WITH RECURSIVE runs AS (
+    SELECT r.id, r.thread_id, r.input_seq, r.status, r.error_code, r.started_at, r.finished_at,
+        r.retry_of_run_id, coalesce(r.id = :origin, false) AS origin
+    FROM ln_runs r
+    WHERE r.id = :origin OR (left(r.client_nonce, length(:nonce)) = :nonce AND r.thread_id IN (
+        SELECT id FROM ln_threads WHERE space_id = :space AND kind = 'chat'))
+    UNION
+    SELECT c.id, c.thread_id, c.input_seq, c.status, c.error_code, c.started_at, c.finished_at,
+        c.retry_of_run_id, false
+    FROM ln_runs c JOIN runs ON c.retry_of_run_id = runs.id
+)"""
+
+
+async def ticket_story(
+    actor: Actor, row: Any, comments: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """What the ticket's runs made (their page, file and chart blocks) and what happened to it
+    (comments, runs, retries, approvals), newest first, from the records that already exist."""
+    found = {"origin": row.origin_run_id, "nonce": f"ticket:{row.id}:", "space": actor.space_id}
+    async with actor.db.sessions() as session:
+        made = await session.execute(
+            text(f"""{_TICKET_RUNS}
+                SELECT m.id AS message_id, m.created_at, b.block, b.n
+                FROM runs r
+                JOIN ln_messages m
+                  ON m.thread_id = r.thread_id AND m.seq > r.input_seq AND m.run_id = r.id
+                CROSS JOIN LATERAL jsonb_array_elements(
+                    CASE WHEN jsonb_typeof(m.blocks) = 'array' THEN m.blocks ELSE '[]' END
+                ) WITH ORDINALITY AS b(block, n)
+                WHERE b.block ->> 'kind' IN ('page', 'file', 'chart')
+                ORDER BY m.created_at DESC, b.n DESC LIMIT :size"""),
+            {**found, "size": STORY_SIZE},
+        )
+        happened = await session.execute(
+            text(f"""{_TICKET_RUNS}
+                SELECT at, kind, detail FROM (
+                    SELECT started_at AS at, CASE WHEN retry_of_run_id IS NULL
+                        THEN 'run_started' ELSE 'retry' END AS kind, NULL AS detail
+                    FROM runs WHERE NOT origin AND started_at IS NOT NULL
+                    UNION ALL
+                    SELECT finished_at, CASE status WHEN 'completed' THEN 'run_done'
+                        WHEN 'cancelled' THEN 'run_stopped' ELSE 'run_failed' END, error_code
+                    FROM runs WHERE NOT origin AND finished_at IS NOT NULL
+                    UNION ALL
+                    SELECT e.created_at, 'approval_asked', e.tool
+                    FROM ln_external_effects e JOIN runs ON e.run_id = runs.id
+                    WHERE NOT runs.origin AND e.approval_message_id IS NOT NULL
+                    UNION ALL
+                    SELECT e.updated_at, CASE WHEN e.state = 'denied'
+                        THEN 'approval_denied' ELSE 'approval_approved' END, e.tool
+                    FROM ln_external_effects e JOIN runs ON e.run_id = runs.id
+                    WHERE NOT runs.origin AND e.approval_message_id IS NOT NULL
+                      AND (e.state = 'denied' OR e.approval_source = 'person')
+                ) story ORDER BY at DESC LIMIT :size"""),
+            {**found, "size": STORY_SIZE},
+        )
+    outputs: dict[str, dict[str, Any]] = {}
+    for message_id, created_at, block, n in made:
+        kind = block["kind"]
+        key = block.get("page_id") or block.get("artifact_id") or f"{message_id}:{n}"
+        outputs.setdefault(
+            key,
+            {
+                "id": key,
+                "title": block.get("title") or block.get("name") or "",
+                "kind": kind,
+                "preview": "",
+                "updated_at": created_at.isoformat(),
+                "message_id": message_id,
+            },
+        )
+    timeline = [
+        {"at": at.isoformat(), "kind": kind, "detail": detail} for at, kind, detail in happened
+    ]
+    timeline += [
+        {"at": comment["createdAt"], "kind": "comment", "detail": comment["body"][:200]}
+        for comment in comments
+    ]
+    timeline.sort(key=lambda event: event["at"], reverse=True)
+    return list(outputs.values()), timeline[:STORY_SIZE]
+
+
 async def create_ticket(
     actor: Actor,
     title: str,

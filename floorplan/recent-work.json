@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-08T12:00:00Z",
+  "updatedAt": "2026-12-09T12:00:00Z",
   "tasks": [
+    {
+      "title": "A task's outputs, timeline and rename",
+      "request": "Tasks UI package server gaps: rename a task, list what it made, a real timeline; and the name pill rises only at the composer.",
+      "summary": "A board ticket's snapshot now carries outputs (page, file and chart blocks its runs posted) and a timeline (comments, runs, retries, approvals), both derived from existing records. The app renames a task in place in its details sheet and reads the server timeline, keeping its fallback. Pins stay on the device.",
+      "items": [
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/autonomy/tickets.py",
+          "change": "modified",
+          "note": "ticket_story: outputs and timeline."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/board.py",
+          "change": "modified",
+          "note": "GET one ticket returns outputs and timeline."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_details_sheet.dart",
+          "change": "modified",
+          "note": "Inline rename."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_extras.dart",
+          "change": "modified",
+          "note": "Reads the server timeline."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_header.dart",
+          "change": "modified",
+          "note": "The pill rises only at the composer."
+        }
+      ]
+    },
     {
       "title": "The living companion avatar, pull up for agent info, a colour-only avatar studio",
       "request": "Tasks UI package sections 10, 13.1, 14 and 16.5-16.6: one glass avatar that travels between its places, the name pill rising into its place, the pull-up agent info, the call opening out of the avatar, and a studio that chooses the colour only.",

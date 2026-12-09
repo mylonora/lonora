@@ -1,9 +1,8 @@
 // Lonora · Tasks UI — what a task made: result cards (preview · updated time · pin · ›) and a
 // file card.
 //
-// SERVER GAP: Lonora has no per-task outputs list and no pin on an artifact. The cards read
-// [TaskExtras.outputs] (empty until the server sends `outputs`) and pins live on the device
-// (shared_preferences key `task_pins`) until the server stores them.
+// The cards read [TaskExtras.outputs] (the ticket snapshot's `outputs`). SERVER GAP: no pin
+// on an artifact, so pins live on the device (shared_preferences key `task_pins`).
 
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;

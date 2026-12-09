@@ -128,6 +128,10 @@ Future<TaskView> _changeTicket(String id, Json change) async =>
 Future<TaskView> controlTask(TaskView task, String action) =>
     _changeTicket(task.id, {'status': 'closed'});
 
+/// A new title for the task's ticket.
+Future<TaskView> renameTask(TaskView task, String title) =>
+    _changeTicket(task.id, {'title': title});
+
 /// «تحديد كمكتملة»: the work stops; nothing is approved or executed.
 Future<TaskView> completeTask(TaskView task) =>
     _changeTicket(task.id, {'status': 'done'});

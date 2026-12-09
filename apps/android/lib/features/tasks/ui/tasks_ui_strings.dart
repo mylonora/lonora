@@ -59,4 +59,9 @@ const Map<String, List<String>> _tasksUiStrings = {
   'tku_evRunStopped': ['أُوقفت جولة عمل', 'A run was stopped'],
   'tku_evWaiting': ['بانتظار ردّك', 'Waiting for you'],
   'tku_evFailed': ['توقفت المهمة بسبب خطأ', 'Stopped on an error'],
+  'tku_evComment': ['تعليق', 'Comment'],
+  'tku_evRetry': ['أُعيدت المحاولة', 'Tried again'],
+  'tku_evApprovalAsked': ['طُلبت موافقتك', 'Asked for your approval'],
+  'tku_evApproved': ['وافقتَ على الطلب', 'You approved'],
+  'tku_evDenied': ['رُفض الطلب', 'Declined'],
 };

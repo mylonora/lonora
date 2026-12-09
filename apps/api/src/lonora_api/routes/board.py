@@ -15,6 +15,7 @@ from lonora_agent.autonomy.tickets import (
     create_ticket,
     get_ticket,
     list_tickets,
+    ticket_story,
     ticket_view,
     update_ticket,
 )
@@ -111,11 +112,13 @@ async def add(
 async def read(
     request: Request, ref: str, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, Any]:
+    person = await _person(request, owner)
     try:
-        row, comments = await get_ticket(await _person(request, owner), ref)
+        row, comments = await get_ticket(person, ref)
     except TicketError as error:
         raise _refused(error) from None
-    return {**ticket_view(row), "comments": comments}
+    outputs, timeline = await ticket_story(person, row, comments)
+    return {**ticket_view(row), "comments": comments, "outputs": outputs, "timeline": timeline}
 
 
 @router.patch("/board/tickets/{ref}")
