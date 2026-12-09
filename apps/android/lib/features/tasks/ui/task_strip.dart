@@ -21,7 +21,7 @@ import 'task_extras.dart';
 import 'task_motion.dart';
 import 'task_page.dart';
 import 'task_page_route.dart';
-import 'task_row.dart' show taskStateWord;
+import 'task_row.dart' show taskInk, taskStateWord;
 import 'tasks_cache.dart';
 import 'tasks_ui_strings.dart';
 
@@ -102,7 +102,12 @@ class _TaskStripState extends State<TaskStrip> {
                           // The agent's own words: its voice, its mark (agent_words.dart).
                           if (next != null && !t.terminal) ...[
                             const TextSpan(text: '  '),
-                            agentWordsSpan(context, next, height: 10),
+                            agentWordsSpan(
+                              context,
+                              next,
+                              height: 10,
+                              ink: taskInk(context, t),
+                            ),
                           ],
                         ],
                       ),

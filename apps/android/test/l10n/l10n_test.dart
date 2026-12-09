@@ -28,7 +28,7 @@ void main() {
 
   group('load', () {
     test('reads both catalogs from the assets, Arabic first', () {
-      expect(l10n.keys.length, 810);
+      expect(l10n.keys.length, 807);
       expect(L10n.instance, same(l10n));
       expect(l10n.locale, const Locale('ar'));
       expect(l10n.isRtl, isTrue);

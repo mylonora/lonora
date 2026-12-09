@@ -55,7 +55,6 @@ void main() {
     expect(taskStatusKey('queued'), 'tk_inProgress');
     expect(taskStatusKey('waiting'), 'tk_awaitingReview');
     expect(taskStatusKey('failed'), 'tk_awaitingReview');
-    expect(taskStatusKey('paused'), 'tk_paused');
     expect(taskStatusKey('completed'), 'tk_completed');
     final now = DateTime(2026, 11, 27, 10);
     expect(dueFromTime(18, 0, now), DateTime(2026, 11, 27, 18));

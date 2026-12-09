@@ -1,6 +1,6 @@
 // Lonora · Tasks UI — the details sheet, opened from the task page's title or ⋮.
 //
-//   Track gold until it crosses 2,400          ↻   ⋮   ✕
+//   Track gold until it crosses 2,400          ↻   ⋮
 //   ◌ Working · 2 of 4 steps
 //   ── Steps ───────────────────────────────────────
 //   ● Read the price feed            ✓
@@ -26,7 +26,7 @@ import '../../settings/settings_common.dart' show showErrorToast;
 import '../tasks_data.dart';
 import 'task_extras.dart';
 import 'task_motion.dart';
-import 'task_row.dart' show taskStateWord;
+import 'task_row.dart' show taskInk, taskStateWord;
 import 'tasks_cache.dart';
 
 /// Returns the task as it stands when the sheet closes (null if nothing changed).
@@ -178,7 +178,7 @@ class _DetailsSheetState extends State<_DetailsSheet>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header: title · refresh · ⋮ · ✕
+                // Header: title · refresh · ⋮ (no ✕: the handle, a drag down and back close it).
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -215,11 +215,6 @@ class _DetailsSheetState extends State<_DetailsSheet>
                         _confirmStop = false;
                       }),
                       child: const Icon(FIcons.ellipsisVertical, size: 18),
-                    ),
-                    _HeaderButton(
-                      label: context.t('close'),
-                      onTap: _close,
-                      child: const Icon(FIcons.x, size: 18),
                     ),
                   ],
                 ),
@@ -270,7 +265,11 @@ class _DetailsSheetState extends State<_DetailsSheet>
                 if (t.description.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   // The agent's description of its task, in its voice.
-                  AgentWords(t.description, style: ln.text.body),
+                  AgentWords(
+                    t.description,
+                    ink: taskInk(context, t),
+                    style: ln.text.body,
+                  ),
                 ],
 
                 if (steps.isNotEmpty) ...[
@@ -281,7 +280,11 @@ class _DetailsSheetState extends State<_DetailsSheet>
                 if (events.isNotEmpty) ...[
                   _SectionLabel(context.t('tku_happened')),
                   for (var i = 0; i < events.length; i++)
-                    _EventLine(event: events[i], last: i == events.length - 1),
+                    _EventLine(
+                      event: events[i],
+                      last: i == events.length - 1,
+                      ink: taskInk(context, t),
+                    ),
                 ],
 
                 if (outputs.isNotEmpty) ...[
@@ -305,7 +308,7 @@ class _DetailsSheetState extends State<_DetailsSheet>
           // ⋮ menu, popping from its corner.
           PositionedDirectional(
             top: 44,
-            end: 52,
+            end: 12,
             child: IgnorePointer(
               ignoring: !_menu,
               child: AnimatedScale(
@@ -426,9 +429,10 @@ class _StepLine extends StatelessWidget {
 }
 
 class _EventLine extends StatelessWidget {
-  const _EventLine({required this.event, required this.last});
+  const _EventLine({required this.event, required this.last, this.ink});
   final TaskEvent event;
   final bool last;
+  final Color? ink;
 
   @override
   Widget build(BuildContext context) {
@@ -474,7 +478,11 @@ class _EventLine extends StatelessWidget {
                   if (event.detail != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: AgentWords(event.detail!, style: ln.text.small),
+                      child: AgentWords(
+                        event.detail!,
+                        ink: ink,
+                        style: ln.text.small,
+                      ),
                     ),
                 ],
               ),

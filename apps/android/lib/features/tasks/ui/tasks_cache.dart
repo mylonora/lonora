@@ -1,9 +1,8 @@
 // Lonora · Tasks UI — one in-memory list of the owner's tasks, shared by the Tasks tab, its
 // badge, and the strips under agent messages.
 //
-// Kept outside AppState on purpose: it is a read cache of GET /tasks, refreshed when the tab
-// opens, on pull to refresh, and when a strip's task page closes. If the app later streams task
-// events, move this into the store and keep the same getters.
+// Kept outside AppState on purpose: it is a read cache of GET /board/tickets, re-read on the
+// board's `tickets` signal, on reconnect, on pull to refresh and when a task page closes.
 
 import 'dart:async';
 
@@ -94,12 +93,8 @@ class TasksCache extends ValueNotifier<List<TaskView>> {
   /// Open tasks (anything not completed, cancelled or failed).
   int get openCount => value.where((t) => !t.terminal).length;
 
-  /// Tasks born in this conversation, newest first.
-  ///
-  /// SERVER GAP: a message has no task id, so a strip can't know exactly which reply started
-  /// which task. Until the server adds `task_id` on the agent's message (or `origin_message_id`
-  /// on the task), the strip goes under the conversation's last agent reply for each task whose
-  /// originThreadId is this conversation.
+  /// Tasks born in this conversation, newest first; [stripAnchors] puts each under the reply
+  /// of the run that added it.
   List<TaskView> forThread(String threadId) =>
       value.where((t) => t.originThreadId == threadId).toList();
 

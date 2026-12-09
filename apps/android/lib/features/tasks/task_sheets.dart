@@ -117,7 +117,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
     final criterion = task.completionCriteria.trim();
     final kind = switch (task.status) {
       'completed' => StatusChipKind.success,
-      'cancelled' || 'paused' => StatusChipKind.neutral,
+      'cancelled' => StatusChipKind.neutral,
       'failed' || 'waiting' => StatusChipKind.waiting,
       _ => StatusChipKind.running,
     };

@@ -16,7 +16,6 @@ const Map<String, List<String>> _tasksStrings = {
   'tk_runs': ['التشغيلات الأخيرة', 'Recent runs'],
   'tk_inProgress': ['قيد التنفيذ', 'In progress'],
   'tk_awaitingReview': ['بانتظار المراجعة', 'Awaiting review'],
-  'tk_paused': ['متوقفة مؤقتًا', 'Paused'],
   'tk_completed': ['مكتملة', 'Completed'],
   'tk_cancelled': ['ملغاة', 'Cancelled'],
   'tk_none': ['لا توجد مهام.', 'No tasks.'],

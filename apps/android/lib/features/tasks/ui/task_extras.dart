@@ -135,7 +135,7 @@ extension TaskExtras on TaskView {
 
   DateTime? get lastCheckpointAt => asDate(raw['last_checkpoint_at']);
 
-  /// The newest thing that happened to the task (server gap: no updated_at yet).
+  /// The newest thing that happened to the task: its `updated_at`, or a newer run or checkpoint.
   DateTime? get lastUpdate {
     DateTime? best = asDate(raw['updated_at']);
     for (final r in runs) {

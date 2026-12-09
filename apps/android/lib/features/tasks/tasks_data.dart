@@ -55,7 +55,7 @@ class TaskView {
   final String agentId;
   final String title;
 
-  /// queued · running · waiting · paused · completed · failed · cancelled.
+  /// queued · running · waiting · completed · failed · cancelled.
   final String status;
   final int version;
   final String description;
@@ -84,7 +84,6 @@ class TaskView {
 String taskStatusKey(String status) => switch (status) {
   'completed' => 'tk_completed',
   'cancelled' => 'tk_cancelled',
-  'paused' => 'tk_paused',
   'failed' || 'waiting' => 'tk_awaitingReview',
   _ => 'tk_inProgress',
 };

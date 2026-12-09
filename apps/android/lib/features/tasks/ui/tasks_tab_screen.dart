@@ -194,8 +194,7 @@ class _TasksTabScreenState extends State<TasksTabScreen> {
       int rank(TaskView t) => switch (t.status) {
         'waiting' => 0,
         'running' || 'queued' => 1,
-        'paused' => 2,
-        _ => 3,
+        _ => 2,
       };
       final r = rank(a).compareTo(rank(b));
       if (r != 0) return r;

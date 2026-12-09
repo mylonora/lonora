@@ -28,7 +28,6 @@ const Map<String, List<String>> _tasksUiStrings = {
   'tku_running': ['قيد التنفيذ', 'Working'],
   'tku_queued': ['في الانتظار', 'Queued'],
   'tku_waiting': ['بانتظار ردّك', 'Needs you'],
-  'tku_paused': ['متوقفة مؤقتًا', 'Paused'],
   'tku_done': ['مكتملة', 'Done'],
   'tku_failed': ['فشلت', 'Failed'],
   'tku_stopped': ['ملغاة', 'Stopped'],

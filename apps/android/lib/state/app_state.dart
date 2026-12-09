@@ -374,38 +374,24 @@ class ChatPrefs {
   const ChatPrefs({
     this.steps = true,
     this.stepsOpen = false,
-    this.detailedStatus = false,
     this.assist = true,
   });
 
   final bool steps;
   final bool stepsOpen;
-  final bool detailedStatus;
   final bool assist;
 
-  ChatPrefs copyWith({
-    bool? steps,
-    bool? stepsOpen,
-    bool? detailedStatus,
-    bool? assist,
-  }) => ChatPrefs(
+  ChatPrefs copyWith({bool? steps, bool? stepsOpen, bool? assist}) => ChatPrefs(
     steps: steps ?? this.steps,
     stepsOpen: stepsOpen ?? this.stepsOpen,
-    detailedStatus: detailedStatus ?? this.detailedStatus,
     assist: assist ?? this.assist,
   );
 
-  Json toJson() => {
-    'steps': steps,
-    'steps_open': stepsOpen,
-    'detailed_status': detailedStatus,
-    'assist': assist,
-  };
+  Json toJson() => {'steps': steps, 'steps_open': stepsOpen, 'assist': assist};
 
   static ChatPrefs fromJson(Json j) => ChatPrefs(
     steps: asBool(j['steps'], true),
     stepsOpen: asBool(j['steps_open']),
-    detailedStatus: asBool(j['detailed_status']),
     assist: asBool(j['assist'], true),
   );
 }

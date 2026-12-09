@@ -99,7 +99,6 @@ void registerConversationStrings([L10n? l10n]) {
     'conv_skillsOf': ['مهارات {0}', "{0}'s skills"],
     // The agent's status line under the header, as TalkBack reads it (Web's wording,
     // AgentSheet.tsx `StatusLine`): «الحالة: يراقب XAUUSD».
-    'conv_status': ['الحالة: {0}', 'Status: {0}'],
     // Agents talking among themselves: the folded row in the chat and its read-only page.
     'conv_discussion': ['نقاش بين {0} و{1}', 'Discussion between {0} and {1}'],
     'conv_viewOnly': ['للاطّلاع فقط', 'View only'],

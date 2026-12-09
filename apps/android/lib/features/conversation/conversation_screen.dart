@@ -31,16 +31,12 @@ import '../../state/actions/thread_actions.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
 import '../../core/models/message_parts.dart' show callPartOf;
-import '../settings/integrations/integrations_data.dart'
-    show legacyProviderAccount;
 import '../pages/page_card.dart' show newestPageCards;
-import '../settings/integrations/provider_usage_view.dart';
 import '../tasks/ui/task_strip.dart';
 import '../tasks/ui/tasks_cache.dart';
 import '../voice/voice_api.dart';
 import 'agent_discussion.dart';
 import 'agent_info_sheet.dart';
-import 'agent_status_line.dart';
 import 'conversation_actions.dart';
 import 'conversation_composer.dart';
 import 'conversation_header.dart';
@@ -181,11 +177,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   final Map<String, DateTime> _retryAt = {};
   bool _stopping = false;
 
-  /// An agent conversation's live state (its status line); none in a group or the inbox.
-  AgentLiveState? _live;
-  bool _statusShown = false;
-  bool _liveSignedIn = false;
-
   String get _threadId => widget.threadId;
 
   @override
@@ -260,7 +251,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     _flashTimer?.cancel();
     _backTimer?.cancel();
     _hide();
-    _live?.dispose();
     for (final feed in _discussionFeeds.values) {
       feed.dispose();
     }
@@ -273,15 +263,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) {
-      _updateLive();
-      return;
-    }
-    // Back in front: the lock may have closed on the way (its observer runs first), and only
-    // the next frame takes this conversation off screen behind the keypad.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateLive();
-    });
   }
 
   bool get _signedIn => _store?.state.session.signedIn ?? false;
@@ -308,13 +289,11 @@ class _ConversationScreenState extends State<ConversationScreen>
       ..add(this);
     _setOpenThread(_threadId);
     if (mounted) setState(() {});
-    _updateLive();
   }
 
   /// Off screen (another tab, a page over it, closed): the open thread is the conversation
   /// still on screen, if any.
   void _hide() {
-    _live?.active = false;
     if (!_shown.remove(this)) return;
     _setOpenThread(_shown.isEmpty ? null : _shown.last._threadId);
   }
@@ -323,46 +302,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     final store = _store;
     if (store != null && store.state.openThreadId != id) {
       store.dispatch(SetOpenThreadAction(id));
-    }
-  }
-
-  /// The live state of [agentId]'s conversation (null: a group or the inbox), read while the
-  /// conversation is on screen, the app in the front and the owner signed in.
-  void _syncLive(String? agentId, bool signedIn) {
-    if (_live?.agentId != agentId) {
-      _live?.dispose();
-      _live = agentId == null
-          ? null
-          : (AgentLiveState(agentId)..addListener(_onLive));
-      _statusShown = false;
-    }
-    _liveSignedIn = signedIn;
-    if (_live != null && _live!.active != _liveWanted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _updateLive();
-      });
-    }
-  }
-
-  bool get _liveWanted => _liveSignedIn && _foreground && (_visible ?? true);
-
-  void _updateLive() => _live?.active = _liveWanted;
-
-  /// Whether the status line shows, with «حالة الوكيل التفصيلية» [detailed] or off: never an
-  /// older state after a failed read.
-  bool _statusLine(bool detailed) {
-    final state = _live?.state;
-    return state != null &&
-        !_live!.stale &&
-        agentStatusShown(state, detailed: detailed);
-  }
-
-  void _onLive() {
-    final status = _statusLine(
-      _store?.state.prefs.chatPrefs.detailedStatus ?? false,
-    );
-    if (mounted && status != _statusShown) {
-      setState(() => _statusShown = status);
     }
   }
 
@@ -819,9 +758,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     final agent = agentId == null ? null : view.agents[agentId];
     // The Tasks tab follows this conversation (null for a group).
     OpenChat.instance.show(this, agentId);
-    _syncLive(agent?.id, view.signedIn);
-    _statusShown = _statusLine(view.chatPrefs.detailedStatus);
-    final live = _live;
     final members = [
       for (final id in group?.memberIds ?? const <String>[]) ?view.agents[id],
     ];
@@ -925,7 +861,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                   retryLabel: l10n.t('retry'),
                   onRetry: _load,
                 )
-              : _ConversationSkeleton(status: _statusShown))
+              : const _ConversationSkeleton())
         : rows.isEmpty
         ? _empty(context, agent, group, members)
         : _list(context, view, t, rows, agent, group, members);
@@ -1052,42 +988,6 @@ class _ConversationScreenState extends State<ConversationScreen>
                                       onStep: _findStep,
                                       onClose: _closeFind,
                                     ),
-                              providerUsage: live != null
-                                  ? ListenableBuilder(
-                                      listenable: live,
-                                      builder: (context, _) {
-                                        final state = live.state;
-                                        final limit = asJson(
-                                          state?['provider_limit'],
-                                        );
-                                        final model = limit.isEmpty
-                                            ? asJson(state?['current_model'])
-                                            : limit;
-                                        final provider = asStr(
-                                          model['provider'],
-                                        );
-                                        final account =
-                                            asString(model['account_id']) ??
-                                            (provider == chatgptProvider
-                                                ? legacyProviderAccount
-                                                : null);
-                                        if (account == null) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        final backup = asJson(limit['using']);
-                                        return AccountUsageView(
-                                          provider: provider,
-                                          account: account,
-                                          agentId: agent?.id,
-                                          backup: asString(backup['model']),
-                                          ring: true,
-                                        );
-                                      },
-                                    )
-                                  : null,
-                              status: live != null && _statusShown
-                                  ? AgentStatusLine(controller: live)
-                                  : null,
                             ),
                           ),
                         ),
@@ -1592,7 +1492,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           fadeDuration: LnMotion.medium,
           timeToFade: const Duration(milliseconds: 900),
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(context, status: _statusShown),
+            top: conversationHeaderExtent(context),
             bottom: LnSpace.md,
           ),
           child: ListView.builder(
@@ -1602,7 +1502,7 @@ class _ConversationScreenState extends State<ConversationScreen>
             physics: const AlwaysScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: EdgeInsets.only(
-              top: conversationHeaderExtent(context, status: _statusShown),
+              top: conversationHeaderExtent(context),
               bottom: LnSpace.md,
               left: LnSpace.pageGutter,
               right: LnSpace.pageGutter,
@@ -1955,9 +1855,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     final l10n = context.l10n;
     final a = agent;
     return Padding(
-      padding: EdgeInsets.only(
-        top: conversationHeaderExtent(context, status: _statusShown),
-      ),
+      padding: EdgeInsets.only(top: conversationHeaderExtent(context)),
       child: EmptyState(
         illustration: a != null
             ? GlassAnchor(
@@ -1982,9 +1880,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   Widget _unavailable(BuildContext context) {
     final l10n = context.l10n;
     return Padding(
-      padding: EdgeInsets.only(
-        top: conversationHeaderExtent(context, status: _statusShown),
-      ),
+      padding: EdgeInsets.only(top: conversationHeaderExtent(context)),
       child: EmptyState(
         icon: FIcons.messageCircleOff,
         title: l10n.t('conv_unavailable'),
@@ -2147,10 +2043,7 @@ class _Notice extends StatelessWidget {
 
 /// Bubble-shaped placeholders while the first snapshot loads (shimmer, as the list skeleton).
 class _ConversationSkeleton extends StatelessWidget {
-  const _ConversationSkeleton({required this.status});
-
-  /// The status line shows under the header: the placeholders start under it.
-  final bool status;
+  const _ConversationSkeleton();
 
   @override
   Widget build(BuildContext context) {
@@ -2201,7 +2094,7 @@ class _ConversationSkeleton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Padding(
           padding: EdgeInsets.only(
-            top: conversationHeaderExtent(context, status: status),
+            top: conversationHeaderExtent(context),
             left: LnSpace.pageGutter,
             right: LnSpace.pageGutter,
           ),

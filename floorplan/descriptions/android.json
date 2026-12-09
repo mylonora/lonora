@@ -428,10 +428,6 @@
       "name": "Search screen",
       "description": "Search (a field in the header slot over list rows)."
     },
-    "apps/android/lib/features/conversation/agent_status_line.dart": {
-      "name": "Agent status line",
-      "description": "The agent's status line in a direct agent conversation."
-    },
     "apps/android/lib/features/conversation/assist_list.dart": {
       "name": "Assist list",
       "description": "The composer's @ and «/» lists."

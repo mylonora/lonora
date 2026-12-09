@@ -5,6 +5,7 @@
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lonora/app/open_chat.dart';
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/models/models.dart';
@@ -83,6 +84,41 @@ void main() {
       });
     });
   }
+
+  testWidgets(
+    'tasks follow the open chat: one agent alone, the main one shows everyone',
+    (tester) async {
+      final chat = Object();
+      addTearDown(() => OpenChat.instance.hide(chat));
+      await tester.pumpWidget(
+        richTestApp(
+          l10n: l10n,
+          store: store(),
+          locale: 'en',
+          child: const TasksTabScreen(),
+        ),
+      );
+      await settle(tester);
+      // No chat open: everyone's tasks, each with its agent's name.
+      expect(find.text('Watch gold before the Fed'), findsOneWidget);
+      expect(find.text('Summarize this week\'s trades'), findsOneWidget);
+      expect(find.text('Add a task…'), findsOneWidget);
+
+      // Nora's chat (not the first in the order): only her tasks, and new ones go to her.
+      OpenChat.instance.show(chat, 'a2');
+      await settle(tester);
+      expect(find.text('Watch gold before the Fed'), findsNothing);
+      expect(find.text('Summarize this week\'s trades'), findsOneWidget);
+      expect(find.text('Add a task for Nora…'), findsOneWidget);
+      expect(TasksCache.instance.badgeCountFor('a2'), 1);
+
+      // The main agent's chat: everyone again.
+      OpenChat.instance.show(chat, 'a1');
+      await settle(tester);
+      expect(find.text('Watch gold before the Fed'), findsOneWidget);
+      expect(find.text('Add a task…'), findsOneWidget);
+    },
+  );
 
   test('board tickets read as tasks: ref, status words, cancel only', () {
     TaskView ticket(String status) => TaskView.fromTicket({

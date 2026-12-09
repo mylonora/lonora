@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-09T18:00:00Z",
+  "updatedAt": "2026-12-09",
   "tasks": [
+    {
+      "title": "Tasks complete against the owner's package",
+      "request": "Stream M: audit the tasks UI against the owner's tasks package and fix every partial or missing item; drop the status line under the agent's name.",
+      "summary": "The status line under the agent's name is gone (the owner dropped it), with its «detailed agent status» setting, its strings, tests and goldens, and the conversation's read of the agent's live state (which also fed the header's provider-usage ring). The task's details sheet drags, so its title row loses the close button and the ⋮ menu pops from under ⋮; a test checks Cancel asks inside the menu. The mark on the agent's words in a task row, strip, page title and details sheet takes the task's agent's colour (taskInk), as PATCHES §8b asks, instead of the brand fallback. An open task page re-reads its ticket when the board signal brings a newer version, so its title, state and results never go stale while it is open. A result card lands on the message that made it (the output's message_id) when that message is loaded. A board ticket is never paused: the dead paused word, colour, sort rank, icon and the tk_paused/tku_paused strings go, and stale server-gap notes in the tasks cache are corrected.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/agent_status_line.dart",
+          "change": "deleted",
+          "note": "The status line under the agent's name is gone (the owner dropped it), with its «detailed agent status» setting, its strings, tests and goldens, and the conversation's read of the agent's live state (which also fed the header's provider-usage ring)."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_details_sheet.dart",
+          "change": "changed",
+          "note": "The task's details sheet drags, so its title row loses the close button and the ⋮ menu pops from under ⋮; a test checks Cancel asks inside the menu."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_row.dart",
+          "change": "changed",
+          "note": "The mark on the agent's words in a task row, strip, page title and details sheet takes the task's agent's colour (taskInk), as PATCHES §8b asks, instead of the brand fallback."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/ui/task_page.dart",
+          "change": "changed",
+          "note": "An open task page re-reads its ticket when the board signal brings a newer version, so its title, state and results never go stale while it is open. A result card lands on the message that made it (the output's message_id) when that message is loaded."
+        },
+        {
+          "ref": "apps/android/lib/features/tasks/tasks_data.dart",
+          "change": "changed",
+          "note": "A board ticket is never paused: the dead paused word, colour, sort rank, icon and the tk_paused/tku_paused strings go, and stale server-gap notes in the tasks cache are corrected."
+        }
+      ]
+    },
     {
       "title": "The safety pill and the owner-action texts leave the Android app",
       "request": "Stream L: remove the last Android delegation leftovers (removal map, phase 8): the safety pill, the owner-action texts and the trading readiness table.",
