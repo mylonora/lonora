@@ -155,9 +155,8 @@ async def test_quiet_native_stream_pings_on_schedule_without_a_cursor(
 
 
 @pytest.mark.asyncio
-async def test_protocol_two_streams_v2_frames_on_the_v2_engine(monkeypatch: pytest.MonkeyPatch):
+async def test_protocol_two_streams_v2_frames(monkeypatch: pytest.MonkeyPatch):
     socket = Socket({"protocol": 2, "token": "test-session", "cursor": 0, "live": True})
-    socket.app.state.runtime.settings.engine = "v2"
     socket.app.state.runtime.signals = "signals"
 
     async def authorize(_session: Any, _token: str | None):
@@ -191,13 +190,8 @@ async def test_protocol_two_streams_v2_frames_on_the_v2_engine(monkeypatch: pyte
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "protocol,engine", [(2, "v1"), (3, "v2"), ("2", "v2"), (True, "v2"), (None, "v2")]
-)
-async def test_unavailable_or_invalid_protocol_closes_before_subscription(
-    protocol: Any, engine: str
-):
+@pytest.mark.parametrize("protocol", [3, "2", True, None])
+async def test_invalid_protocol_closes_before_subscription(protocol: Any):
     socket = Socket({"protocol": protocol, "token": "test-session", "cursor": 0})
-    socket.app.state.runtime.settings.engine = engine
     await events.events(cast(WebSocket, socket))
     assert socket.closed == [1008] and socket.sent == []

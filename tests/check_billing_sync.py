@@ -261,16 +261,12 @@ def check_dev_unmetered() -> None:
 
 
 async def check_routes() -> None:
-    # Under v2 billing replaces the provider, model and old usage screens (07 §4.15).
-    for engine, present, absent in (
-        ("v2", "/api/billing", "/api/providers"),
-        ("v1", "/api/providers", "/api/billing"),
-    ):
-        app = create_app(test_settings().model_copy(update={"engine": engine}))
-        paths = set(app.openapi()["paths"])
-        await cast(ApiRuntime, app.state.runtime).close()
-        assert present in paths and absent not in paths, engine
-        assert ("/api/usage/summary" in paths) == (engine == "v1")
+    # Billing replaces the provider, model and old usage screens (07 §4.15).
+    app = create_app(test_settings())
+    paths = set(app.openapi()["paths"])
+    await cast(ApiRuntime, app.state.runtime).close()
+    assert "/api/billing" in paths and "/api/providers" not in paths
+    assert "/api/usage/summary" not in paths
 
 
 async def main() -> None:

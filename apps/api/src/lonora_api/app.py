@@ -28,7 +28,6 @@ ROUTES = (
     "app_opens",
     "account_authority",
     "agent_permissions",
-    "agent_models",
     "onboarding",
     "agent_delivery",
     "agents",
@@ -61,11 +60,6 @@ ROUTES = (
     "telegram_account",
     "trusted_sources",
     "capabilities",
-    "providers",
-    "model_router",
-    "usage",
-    "voice",
-    "incoming_calls",
     "market",
     "charts",
     "trading",
@@ -73,27 +67,17 @@ ROUTES = (
     "opportunities",
     "owner_actions",
     "secret_cards",
-    "chatgpt_sign_in",
     "tasks",
     "collaboration",
     "watches",
     "webhook",
     "events",
+    "billing",
+    "board",
+    "mcp_servers",
+    "pages",
+    "voice_calls",
 )
-# Customers connect no provider and pick no model under v2: billing replaces these (07 §4.15).
-# Nor does v2 open a realtime voice session or poll for incoming calls (11 §12).
-V1_ONLY_ROUTES = frozenset(
-    {
-        "agent_models",
-        "providers",
-        "model_router",
-        "usage",
-        "chatgpt_sign_in",
-        "voice",
-        "incoming_calls",
-    }
-)
-V2_ROUTES = ("billing", "board", "mcp_servers", "pages", "voice_calls")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -107,9 +91,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         from lonora_db.owner import get_owner
         from lonora_db.personal_agent import ensure_personal_agent
 
-        if configuration.engine == "v2":
-            # The owner's own orders and answers post their messages from this process.
-            install_system_messages()
+        # The owner's own orders and answers post their messages from this process.
+        install_system_messages()
         async with rt.db.sessions() as session, session.begin():
             owner = await get_owner(session)
             if owner:
@@ -146,21 +129,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     install_errors(app)
     app.include_router(health_router)
-    v2 = configuration.engine == "v2"
     # The retired table goes first: FastAPI matches routes in declaration order.
-    names = (
-        (["retired"] if v2 else [])
-        + [n for n in ROUTES if not (v2 and n in V1_ONLY_ROUTES)]
-        + list(V2_ROUTES if v2 else ())
-    )
-    for name in names:
+    for name in ["retired", *ROUTES]:
         module = importlib.import_module("lonora_api.routes." + name)
         app.include_router(module.router, prefix="/api")
-    if v2:
-        from .routes.pages import public_router as page_links
+    from .routes.pages import public_router as page_links
 
-        app.include_router(page_links)
-    for name in ["events", "market"] + ([] if v2 else ["voice"]):
+    app.include_router(page_links)
+    for name in ["events", "market"]:
         module = importlib.import_module("lonora_api.websocket." + name)
         app.include_router(module.router, prefix="/api")
 

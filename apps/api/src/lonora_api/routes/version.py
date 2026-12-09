@@ -5,9 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Request
-
-from ..middleware.auth import runtime
+from fastapi import APIRouter
 
 router = APIRouter(prefix="/version")
 
@@ -24,9 +22,9 @@ def min_client_version(manifest: Path = RELEASE_MANIFEST) -> str | None:
 
 
 @router.get("")
-async def version(request: Request) -> dict[str, Any]:
+async def version() -> dict[str, Any]:
     return {
         "version": APP_VERSION,
         "min_client_version": min_client_version(),
-        "events_protocol": 2 if runtime(request).settings.engine == "v2" else 1,
+        "events_protocol": 2,
     }

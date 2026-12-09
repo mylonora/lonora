@@ -491,7 +491,7 @@ Every route that the shipped APK calls is **compat** until the compatibility fil
 
 | Module | Verdict | Replacement | Reason | Phase |
 |---|---|---|---|---|
-| `app.py`, `server.py`, `runtime.py`, `env.py` | **KEPT** (`maximum_tool_rounds` removed; `LONORA_ENGINE` added) | — | D1, 00 §6 | 2, 3 |
+| `app.py`, `server.py`, `runtime.py`, `env.py` | **KEPT** (`maximum_tool_rounds` removed; `LONORA_ENGINE` added, then removed 2026-12-09 by the 00 §6 owner decision) | — | D1, 00 §6 | 2, 3 |
 | `errors.py`, `health.py`, `http_body.py`, `middleware/{auth,rate_limit,request_id}.py`, `device_metadata.py`, `pdf_layers.py`, `sign_in_ways.py` | **KEPT** | — | — | — |
 | `chart_renderer.py` | **KEPT** | — | D17 | — |
 | `websocket/events.py` | **SIMPLIFIED** | `{cursor}` frames only (Rakazo semantics) | D14 | 8 |
