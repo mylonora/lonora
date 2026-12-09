@@ -2,6 +2,78 @@
   "updatedAt": "2026-12-09",
   "tasks": [
     {
+      "title": "Web demo of the Android app",
+      "request": "Stream O: a web demo of the real Android app, backed by an in-memory demo backend with no server, to publish as a link the owner can try in a browser.",
+      "summary": "lib/main_demo.dart starts the real app signed in to an in-memory demo world in Arabic: a demo API answers every request and applies the owner's changes, a scripted feed plays agent runs over protocol 2, and storage stays in memory. Production gains one seam: the event stream can take an in-memory socket. tool/build_demo_web.sh builds a self-contained web build (bundled CanvasKit, local fonts, no service worker).",
+      "items": [
+        {
+          "ref": "apps/android/lib/main_demo.dart",
+          "change": "added",
+          "note": "Starts the app signed in to an in-memory demo world (lib/demo), with no browser URL; the web demo build only, never the Android app."
+        },
+        {
+          "ref": "apps/android/lib/demo/demo.dart",
+          "change": "added",
+          "note": "Boots the web demo: in-memory storage, the demo API and feed, Arabic, the last chat; no push, notifications, updates or server gate."
+        },
+        {
+          "ref": "apps/android/lib/demo/demo_api.dart",
+          "change": "added",
+          "note": "An ApiClient that answers every request from the demo world and applies the owner's changes; an unknown request is recorded, asserts in debug and gets an empty answer."
+        },
+        {
+          "ref": "apps/android/lib/demo/demo_agents.dart",
+          "change": "added",
+          "note": "Scripted agent runs for the web demo: a message starts a run that thinks, streams its reply and then asks, creates a task or finishes with a result card."
+        },
+        {
+          "ref": "apps/android/lib/demo/demo_feed.dart",
+          "change": "added",
+          "note": "A protocol 2 socket in memory: the app's real event stream reads the demo's ready, event and change frames from it."
+        },
+        {
+          "ref": "apps/android/lib/demo/demo_world.dart",
+          "change": "added",
+          "note": "The demo's sample data in Arabic: the owner, four agents, a group, chats with every block kind, tasks, the market and settings."
+        },
+        {
+          "ref": "apps/android/lib/demo/demo_storage.dart",
+          "change": "added",
+          "note": "In-memory secure storage, local store and preferences, since the browser frame may refuse localStorage."
+        },
+        {
+          "ref": "apps/android/lib/demo/demo_png.dart",
+          "change": "added",
+          "note": "Draws small candle-chart PNGs in pure Dart for the demo's attachments and thumbnails, so no image is fetched."
+        },
+        {
+          "ref": "apps/android/tool/build_demo_web.sh",
+          "change": "added",
+          "note": "Builds the web demo with everything served from its own files: bundled CanvasKit, local fallback fonts, no service worker."
+        },
+        {
+          "ref": "apps/android/web/index.html",
+          "change": "added",
+          "note": "The web demo's page: Arabic, a phone frame on wide screens, full screen on a phone."
+        },
+        {
+          "ref": "apps/android/web/flutter_bootstrap.js",
+          "change": "added",
+          "note": "Loads the web demo into the phone frame with fonts from its own folder and no service worker."
+        },
+        {
+          "ref": "apps/android/lib/core/realtime/event_stream.dart",
+          "change": "changed",
+          "note": "Takes an optional socket opener (SocketConnect); unset it is WebSocket.connect, so the app is unchanged."
+        },
+        {
+          "ref": "apps/android/lib/state/realtime.dart",
+          "change": "changed",
+          "note": "Passes the optional socket opener to the event stream."
+        }
+      ]
+    },
+    {
       "title": "Tasks complete against the owner's package",
       "request": "Stream M: audit the tasks UI against the owner's tasks package and fix every partial or missing item; drop the status line under the agent's name.",
       "summary": "The status line under the agent's name is gone (the owner dropped it), with its «detailed agent status» setting, its strings, tests and goldens, and the conversation's read of the agent's live state (which also fed the header's provider-usage ring). The task's details sheet drags, so its title row loses the close button and the ⋮ menu pops from under ⋮; a test checks Cancel asks inside the menu. The mark on the agent's words in a task row, strip, page title and details sheet takes the task's agent's colour (taskInk), as PATCHES §8b asks, instead of the brand fallback. An open task page re-reads its ticket when the board signal brings a newer version, so its title, state and results never go stale while it is open. A result card lands on the message that made it (the output's message_id) when that message is loaded. A board ticket is never paused: the dead paused word, colour, sort rank, icon and the tk_paused/tku_paused strings go, and stale server-gap notes in the tasks cache are corrected.",

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <!-- Everything loads from this folder: the demo is hosted where other hosts are blocked. -->
+  <base href="./">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lonora — نسخة تجريبية</title>
+  <meta name="claude:search" content="A demo of the Lonora mobile app, Arabic first, running in the browser. AI agents chat with the owner, work on tasks, watch the markets and prepare trades that wait for the owner's approval. All data is sample data; there is no server and no personal data.">
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; background: #ffffff; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0f1014; } }
+    #app { position: fixed; inset: 0; }
+    /* A wide screen shows the app in a phone-sized frame; a phone shows it full screen. */
+    @media (min-width: 600px) and (min-height: 700px) {
+      html, body { background: #e6e7ec; }
+      body { display: flex; align-items: center; justify-content: center; }
+      #app {
+        position: relative;
+        width: 390px;
+        height: min(844px, calc(100vh - 48px));
+        border-radius: 44px;
+        overflow: hidden;
+        background: #ffffff;
+        box-shadow: 0 0 0 10px #15161a, 0 0 0 11px #3a3b42, 0 28px 70px rgba(0, 0, 0, 0.28);
+      }
+    }
+    @media (min-width: 600px) and (min-height: 700px) and (prefers-color-scheme: dark) {
+      html, body { background: #1b1c21; }
+      #app { background: #0f1014; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

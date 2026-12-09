@@ -8,6 +8,9 @@ import 'package:flutter/foundation.dart';
 import '../json.dart';
 import 'lonora_event.dart';
 
+/// Opens the feed's socket: `WebSocket.connect` unless the web demo (`lib/demo`) answers it.
+typedef SocketConnect = Future<WebSocket> Function(String url);
+
 /// The owner's live event feed over `wss://<server>/api/ws/events`, protocol 2
 /// (docs/transformation/11_COMMUNICATION_AND_MOBILE.md §2, §11.4):
 /// - send `{token, cursor, protocol: 2, live}` within 10 s; first connect uses `live: true,
@@ -27,7 +30,8 @@ class EventStream {
     required this.onReady,
     this.onRejected,
     this.onChange,
-  });
+    SocketConnect? connect,
+  }) : _open = connect ?? WebSocket.connect;
 
   /// Handles one event; the cursor advances only after it returns.
   final FutureOr<void> Function(LonoraEvent event) onEvent;
@@ -40,6 +44,8 @@ class EventStream {
 
   /// A `change` frame: the kind whose data changed (`pages`, `billing`, …).
   final void Function(String kind)? onChange;
+
+  final SocketConnect _open;
 
   final ValueNotifier<StreamStatus> status = ValueNotifier(StreamStatus.idle);
 
@@ -112,8 +118,7 @@ class EventStream {
         ? StreamStatus.reconnecting
         : StreamStatus.connecting;
     try {
-      final socket = await WebSocket.connect(uri.toString())
-          .timeout(readyTimeout);
+      final socket = await _open(uri.toString()).timeout(readyTimeout);
       if (epoch != _epoch || !_running) {
         unawaited(socket.close(1000));
         return;

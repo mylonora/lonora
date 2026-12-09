@@ -94,7 +94,7 @@
     },
     "apps/android/lib/core/realtime/event_stream.dart": {
       "name": "Event stream",
-      "description": "The owner's live event feed over `wss://<server>/api/ws/events`, protocol 2 only (ready, event and change frames)."
+      "description": "The owner's live event feed over `wss://<server>/api/ws/events`, protocol 2 only (ready, event and change frames); the web demo can hand it an in-memory socket."
     },
     "apps/android/lib/core/realtime/lonora_event.dart": {
       "name": "Lonora event",
@@ -1335,6 +1335,50 @@
     "apps/android/lib/features/conversation/companion_face.dart": {
       "name": "Companion face",
       "description": "The companion's place on Market's header and Profile's Agents row: the open chat's agent, else the personal agent, in a GlassAnchor."
+    },
+    "apps/android/lib/main_demo.dart": {
+      "name": "Web demo entry",
+      "description": "Starts the app signed in to an in-memory demo world (lib/demo), with no browser URL; the web demo build only, never the Android app."
+    },
+    "apps/android/lib/demo/demo.dart": {
+      "name": "Demo boot",
+      "description": "Boots the web demo: in-memory storage, the demo API and feed, Arabic, the last chat; no push, notifications, updates or server gate."
+    },
+    "apps/android/lib/demo/demo_api.dart": {
+      "name": "Demo API",
+      "description": "An ApiClient that answers every request from the demo world and applies the owner's changes; an unknown request is recorded, asserts in debug and gets an empty answer."
+    },
+    "apps/android/lib/demo/demo_agents.dart": {
+      "name": "Demo agents",
+      "description": "Scripted agent runs for the web demo: a message starts a run that thinks, streams its reply and then asks, creates a task or finishes with a result card."
+    },
+    "apps/android/lib/demo/demo_feed.dart": {
+      "name": "Demo feed",
+      "description": "A protocol 2 socket in memory: the app's real event stream reads the demo's ready, event and change frames from it."
+    },
+    "apps/android/lib/demo/demo_world.dart": {
+      "name": "Demo world",
+      "description": "The demo's sample data in Arabic: the owner, four agents, a group, chats with every block kind, tasks, the market and settings."
+    },
+    "apps/android/lib/demo/demo_storage.dart": {
+      "name": "Demo storage",
+      "description": "In-memory secure storage, local store and preferences, since the browser frame may refuse localStorage."
+    },
+    "apps/android/lib/demo/demo_png.dart": {
+      "name": "Demo images",
+      "description": "Draws small candle-chart PNGs in pure Dart for the demo's attachments and thumbnails, so no image is fetched."
+    },
+    "apps/android/tool/build_demo_web.sh": {
+      "name": "Demo web build",
+      "description": "Builds the web demo with everything served from its own files: bundled CanvasKit, local fallback fonts, no service worker."
+    },
+    "apps/android/web/index.html": {
+      "name": "Demo page",
+      "description": "The web demo's page: Arabic, a phone frame on wide screens, full screen on a phone."
+    },
+    "apps/android/web/flutter_bootstrap.js": {
+      "name": "Demo loader",
+      "description": "Loads the web demo into the phone frame with fonts from its own folder and no service worker."
     }
   }
 }

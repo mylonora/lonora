@@ -22,8 +22,9 @@ late RealtimeController realtime;
 ///
 /// Clients never poll: a reconnect (`ready`) and coming to the front are the catch-up.
 class RealtimeController {
-  RealtimeController(this.store) {
+  RealtimeController(this.store, {SocketConnect? connect}) {
     _stream = EventStream(
+      connect: connect,
       onEvent: (event) async {
         store.dispatch(ApplyEventAction(event));
         _events.add(event);
