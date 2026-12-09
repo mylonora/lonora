@@ -15,6 +15,9 @@ x-lonora: &lonora
   security_opt: ["no-new-privileges:true"]
   cap_drop: ["ALL"]
 x-runtime: &runtime
+  # Every customer runs Lonora's current engine (00 §6 owner decision, 2026-12-09); the setting
+  # itself goes once broker_connect asks for the password in v2 and the financial tests follow.
+  LONORA_ENGINE: v2
   LONORA_COOKIE_SECURE: "true"
   LONORA_CHART_BROWSER_EXECUTABLE: /usr/bin/chromium
   LONORA_CHART_BROWSER_SANDBOX: "false"
