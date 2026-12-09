@@ -168,6 +168,6 @@ def test_a_fetch_to_a_site_the_run_was_not_given_asks() -> None:
 
 
 def test_card_numbers_are_plain_decimals() -> None:
-    from lonora_agent.tools.builtin.trading.orders import _price
+    from lonora_agent.tools.builtin.trading.orders import _price  # pyright: ignore[reportPrivateUsage]
 
     assert [_price(2000), _price(Decimal("10.0")), _price("1.2500")] == ["2000", "10", "1.25"]

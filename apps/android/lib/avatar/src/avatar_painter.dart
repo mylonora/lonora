@@ -118,8 +118,7 @@ class AvatarBrushes {
 
 /// Draws what [motion] last sampled.
 class AvatarPainter extends CustomPainter {
-  AvatarPainter(this.motion, this.brushes)
-    : super(repaint: motion);
+  AvatarPainter(this.motion, this.brushes) : super(repaint: motion);
 
   final AvatarMotion motion;
   final AvatarBrushes brushes;
