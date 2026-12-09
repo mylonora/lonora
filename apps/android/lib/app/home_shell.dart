@@ -12,6 +12,7 @@ import '../features/chats/face_flight.dart' show FaceFlight;
 import '../features/me/me_data.dart';
 import '../features/me/me_screen.dart' show OwnerInitialAvatar;
 import '../features/tasks/ui/tasks_cache.dart';
+import 'app_strings.dart' show registerAppStrings;
 import '../features/tasks/ui/tasks_ui_strings.dart';
 import '../l10n/l10n.dart';
 import '../state/actions/base.dart';
@@ -227,32 +228,37 @@ class AppTabBar extends StatelessWidget {
   final int tasksBadge;
 
   @override
-  Widget build(BuildContext context) => FloatingTabBar(
-    selectedIndex: index,
-    onSelect: onSelect ?? (_) {},
-    track: TabTrack.main,
-    items: [
-      LnTabItem(
-        icon: const LnGlyph(LnGlyphs.chats),
-        selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
-        label: context.t('sh_chats'),
-        badgeCount: chatsBadge > 0 ? chatsBadge : null,
-      ),
-      LnTabItem(
-        icon: const Icon(FIcons.listTodo),
-        selectedIcon: const Icon(FIcons.listTodo),
-        label: context.t('tku_tab'),
-        badgeCount: tasksBadge > 0 ? tasksBadge : null,
-      ),
-      LnTabItem(
-        icon: const LnGlyph(LnGlyphs.market),
-        selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
-        label: context.t('android_market'),
-      ),
-    ],
-    actionIcon: OwnerInitialAvatar(name: ownerName, size: 40),
-    actionLabel: context.t('android_profile'),
-    actionSelected: index == -1,
-    onAction: onProfile ?? () {},
-  );
+  Widget build(BuildContext context) {
+    // Its words, wherever it is drawn (the shell and the screens' tests alike).
+    if (!context.l10n.has('android_market')) registerAppStrings();
+    registerTasksUiStrings(context.l10n);
+    return FloatingTabBar(
+      selectedIndex: index,
+      onSelect: onSelect ?? (_) {},
+      track: TabTrack.main,
+      items: [
+        LnTabItem(
+          icon: const LnGlyph(LnGlyphs.chats),
+          selectedIcon: const LnGlyph(LnGlyphs.chatsFilled),
+          label: context.t('sh_chats'),
+          badgeCount: chatsBadge > 0 ? chatsBadge : null,
+        ),
+        LnTabItem(
+          icon: const Icon(FIcons.listTodo),
+          selectedIcon: const Icon(FIcons.listTodo),
+          label: context.t('tku_tab'),
+          badgeCount: tasksBadge > 0 ? tasksBadge : null,
+        ),
+        LnTabItem(
+          icon: const LnGlyph(LnGlyphs.market),
+          selectedIcon: const LnGlyph(LnGlyphs.marketFilled),
+          label: context.t('android_market'),
+        ),
+      ],
+      actionIcon: OwnerInitialAvatar(name: ownerName, size: 40),
+      actionLabel: context.t('android_profile'),
+      actionSelected: index == -1,
+      onAction: onProfile ?? () {},
+    );
+  }
 }

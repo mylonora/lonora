@@ -129,8 +129,13 @@ void main() {
       'Settings',
     ];
     for (final title in titles) {
-      await scrollTo(tester, find.text(title));
-      expect(find.text(title), findsOneWidget, reason: title);
+      // The bar's Tasks tab shares a word with a row: look in the page.
+      final row = find.descendant(
+        of: find.byType(Scrollable).first,
+        matching: find.text(title),
+      );
+      await scrollTo(tester, row);
+      expect(row, findsOneWidget, reason: title);
     }
     // The phone's preferences and sign-out are no longer rows of Me.
     for (final gone in [
