@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 
 import '../app/services.dart';
 import '../core/api/api_client.dart' show serverAllowed;
@@ -21,13 +20,7 @@ late RealtimeController realtime;
 /// Owns the owner event feed for the signed-in session and turns events into actions.
 /// Feature modules can listen to [events] for kinds they own (e.g. charts, voice calls).
 ///
-/// While the app is in front and signed in but the feed is not connected (a Wi-Fi, VPN or
-/// proxy that breaks WebSockets and lets HTTPS through), the chat lists and the open
-/// conversation are read over HTTP every [fallbackPollEvery]. Expo's shell read them every
-/// 5 s whatever the feed did (apps/mobile/lib/shell-data.tsx); here only while the feed is
-/// down. One read at a time: a tick is skipped while the last one still runs. The reads stop
-/// on connect, in the background and on sign-out. An open conversation landed around a
-/// searched message, or one the server does not know, is not read.
+/// Clients never poll: a reconnect (`ready`) and coming to the front are the catch-up.
 class RealtimeController {
   RealtimeController(this.store) {
     _stream = EventStream(
@@ -43,18 +36,13 @@ class RealtimeController {
     );
     _stream.status.addListener(() {
       store.dispatch(_ConnectionAction(_stream.status.value));
-      _syncFallbackPoll();
     });
   }
-
-  static const fallbackPollEvery = Duration(seconds: 15);
 
   final Store<AppState> store;
   late final EventStream _stream;
   final StreamController<LonoraEvent> _events = StreamController.broadcast();
   final StreamController<String> _changes = StreamController.broadcast();
-  Timer? _fallbackPoll;
-  bool _polling = false;
 
   Stream<LonoraEvent> get events => _events.stream;
 
@@ -78,8 +66,6 @@ class RealtimeController {
   void pause() => _stream.pause();
   void resume() {
     if (store.state.session.signedIn) _stream.resume();
-    // Back in front with the feed still failing: its status did not change.
-    _syncFallbackPoll();
   }
 
   void stop() => _stream.stop();
@@ -87,60 +73,6 @@ class RealtimeController {
   /// Sets the feed's status as its socket would (tests: a connected feed needs a server).
   @visibleForTesting
   set debugStatus(StreamStatus value) => _stream.status.value = value;
-
-  /// In front: resumed or inactive (a shade or a dialog over the app). A network change also
-  /// resumes the feed in the background (app.dart), where nothing is polled.
-  static bool get _inFront {
-    try {
-      final state = WidgetsBinding.instance.lifecycleState;
-      return state == null ||
-          state == AppLifecycleState.resumed ||
-          state == AppLifecycleState.inactive;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Idle is a feed paused (background) or stopped (signed out), or not started yet.
-  bool get _wantsFallbackPoll =>
-      status != StreamStatus.idle &&
-      status != StreamStatus.connected &&
-      _inFront &&
-      store.state.session.signedIn;
-
-  void _syncFallbackPoll() {
-    if (!_wantsFallbackPoll) {
-      _fallbackPoll?.cancel();
-      _fallbackPoll = null;
-    } else {
-      _fallbackPoll ??= Timer.periodic(
-        fallbackPollEvery,
-        (_) => unawaited(_fallbackTick()),
-      );
-    }
-  }
-
-  Future<void> _fallbackTick() async {
-    if (_polling) return;
-    _polling = true;
-    try {
-      final open = store.state.openThreadId;
-      final t = open == null ? null : store.state.threads[open];
-      await Future.wait([
-        store.dispatchAndWait(RefreshShellAction()),
-        // A window landed around a searched message (focusSeq, set while its page loads too)
-        // keeps its place: the newest page would clear the landing and join the window with
-        // the messages between them missing («Jump to latest» reads it). A conversation the
-        // server does not know is not read again.
-        if (open != null &&
-            t?.focusSeq == null &&
-            t?.error != 'thread_not_found')
-          store.dispatchAndWait(LoadThreadAction(open)),
-      ]);
-    } finally {
-      _polling = false;
-    }
-  }
 
   Future<void> _checkSession() async {
     try {
