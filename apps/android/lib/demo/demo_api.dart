@@ -67,32 +67,15 @@ class DemoApi extends ApiClient {
   }
 
   @override
-  Future<dynamic> get(
+  Future<dynamic> sendRequest(
+    String method,
     String path, {
     Map<String, Object?>? query,
+    Object? body,
     Duration? timeout,
-  }) => _answer('GET', path, query: query);
-  @override
-  Future<dynamic> getWith(String path, Map<String, String> headers) =>
-      _answer('GET', path);
-  @override
-  Future<dynamic> post(String path, [Object? body]) =>
-      _answer('POST', path, body: body);
-  @override
-  Future<dynamic> postWithin(String path, Object body, Duration timeout) =>
-      _answer('POST', path, body: body);
-  @override
-  Future<dynamic> postProviderOperation(String path, Object body) =>
-      _answer('POST', path, body: body);
-  @override
-  Future<dynamic> put(String path, [Object? body]) =>
-      _answer('PUT', path, body: body);
-  @override
-  Future<dynamic> patch(String path, [Object? body]) =>
-      _answer('PATCH', path, body: body);
-  @override
-  Future<dynamic> delete(String path, {Map<String, Object?>? query}) =>
-      _answer('DELETE', path, query: query);
+    Map<String, String> headers = const {},
+  }) => _answer(method, path, body: body, query: query);
+
   @override
   Future<dynamic> probe(
     String server,

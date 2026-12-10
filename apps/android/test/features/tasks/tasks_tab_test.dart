@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/app/open_chat.dart';
 import 'package:lonora/app/services.dart';
+import 'package:lonora/avatar/src/avatar_painter.dart';
 import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/models/models.dart';
 import 'package:lonora/features/tasks/tasks_data.dart';
@@ -77,6 +78,14 @@ void main() {
           ),
         );
         await settle(tester);
+        // Capture the waiting expression at rest so the golden does not depend on the head spring.
+        final avatar = tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .map((paint) => paint.painter)
+            .whereType<AvatarPainter>()
+            .single;
+        avatar.motion.poster();
+        await tester.pump();
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/tasks_tab_$v.png'),
