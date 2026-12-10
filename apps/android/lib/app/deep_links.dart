@@ -86,6 +86,8 @@ class DeepLinks {
 
   void start() {
     _linkSub = _appLinks.uriLinkStream.listen(open, onError: (Object _) {});
+    // The share intake is Android's; the web demo has no such channel.
+    if (kIsWeb) return;
     _shareSub = _shares.receiveBroadcastStream().listen(
       (value) => _onShare(value),
       onError: (Object _) {},

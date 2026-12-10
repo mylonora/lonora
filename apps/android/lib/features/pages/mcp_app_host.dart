@@ -38,7 +38,7 @@ class McpAppHost extends ChangeNotifier {
     required this.block,
     PageSurface Function()? surface,
     this.startTimeout = mcpAppStartTimeout,
-  }) : _create = surface ?? (() => WebViewPageSurface(appShell: true));
+  }) : _create = surface ?? (() => newPageSurface(appShell: true));
 
   final AppBlock block;
   final PageSurface Function() _create;

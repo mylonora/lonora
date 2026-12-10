@@ -57,6 +57,9 @@ abstract class ChartSurface {
   Widget build(BuildContext context, {required bool allTouches});
 }
 
+/// Makes the chart's surface: the WebView; the web demo (lib/demo) draws the chart in a frame.
+ChartSurface Function() newChartSurface = WebViewChartSurface.new;
+
 /// The chart page in a webview_flutter WebView, locked to the page.
 class WebViewChartSurface implements ChartSurface {
   // The page asks for no camera, microphone or other device; were it to, the answer is no.
@@ -132,7 +135,7 @@ class ChartPageController extends ChangeNotifier {
   ChartPageController({
     ChartSurface Function()? surface,
     this.readyTimeout = const Duration(seconds: 15),
-  }) : _create = surface ?? WebViewChartSurface.new;
+  }) : _create = surface ?? newChartSurface;
 
   final ChartSurface Function() _create;
 

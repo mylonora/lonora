@@ -36,7 +36,7 @@ class PageHost extends ChangeNotifier {
     this.review = false,
     PageSurface Function()? surface,
     this.stateDelay = const Duration(milliseconds: 600),
-  }) : _create = surface ?? WebViewPageSurface.new;
+  }) : _create = surface ?? newPageSurface;
 
   final String pageId;
 

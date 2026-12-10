@@ -38,6 +38,9 @@ abstract class PageSurface {
   Future<void> dispose();
 }
 
+/// Makes a page's surface: the WebView; the web demo (lib/demo) draws pages in a frame instead.
+PageSurface Function({bool appShell}) newPageSurface = WebViewPageSurface.new;
+
 class WebViewPageSurface implements PageSurface {
   WebViewPageSurface({this.appShell = false});
 
