@@ -128,13 +128,18 @@ def hosted_mode(service: FakeService) -> Generator[None]:
 
 
 async def clean(fixture: Any) -> None:
-    from lonora_db.schema import SecretRow
+    from lonora_db.schema import AttentionRow, SecretRow
     from lonora_db.secrets import METAAPI_TOKEN_LEASE
     from sqlalchemy import delete
 
     await remove_token(fixture)
     async with fixture.runtime.db.sessions() as session, session.begin():
         await session.execute(delete(SecretRow).where(SecretRow.name == METAAPI_TOKEN_LEASE))
+        # The broker-token-expiring item lives in this file alone; a previous run can leave a
+        # suppressed one that the next run's first look-up still sees.
+        await session.execute(
+            delete(AttentionRow).where(AttentionRow.code == "broker_token_expiring")
+        )
 
 
 async def broker_value(fixture: Any, name: str) -> str | None:
