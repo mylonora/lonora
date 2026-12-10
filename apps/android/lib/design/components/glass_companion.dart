@@ -5,17 +5,24 @@
 // short arc (the design's hop: 0.34–0.7 s by distance, easeInOutCubic, lifted up to 70 dp), the
 // anchors staying empty until it lands. Dock 'none' fades it out (the chat lists).
 //
+// Every place and the hop draw one engine per agent ([GlassCompanionController.motions], under
+// an [AvatarMotionScope]), so a hop neither restarts the state nor cuts a reaction. At take-off
+// the head gets a small kick and the eyes look at the destination; on landing a full kick and
+// the eyes come back (the design's `place`).
+//
 // The conversation's places are 'top' (the header), 'composer', 'pull' (the pull-up ring),
 // 'working' (the working line), 'reply' (the reply being written) and 'empty' (an empty chat); a
 // page over the chat borrows it at 'task' while open ([GlassCompanionController.visit]). Any other
-// anchor id (market, me) is a place on a surface of its own and holds the companion whenever that
-// surface is on screen. The hop is drawn on the root overlay, so it also flies over pages pushed
-// above the shell.
+// anchor id (market, me, tasks) is a place on a surface of its own and holds the companion
+// whenever that surface is on screen. The hop is drawn on the root overlay, so it also flies over
+// pages pushed above the shell.
 
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../../avatar/src/avatar_motion.dart' show AvatarMotionPool;
+import '../../avatar/src/lonora_avatar.dart' show AvatarMotionScope;
 import '../tokens.dart';
 
 class GlassCompanionController extends ChangeNotifier {
@@ -23,6 +30,9 @@ class GlassCompanionController extends ChangeNotifier {
   String? _visit;
   bool _away = false;
   bool _disposed = false;
+
+  /// The companion's engines, one per agent, shared by every place and the hop.
+  final AvatarMotionPool motions = AvatarMotionPool();
 
   /// Where the companion is: 'top', 'composer', 'none' or a named anchor.
   String get dock => _away ? 'none' : _visit ?? _place;
@@ -47,11 +57,19 @@ class GlassCompanionController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    motions.dispose();
     super.dispose();
   }
 
   /// Back from the lists to the conversation's place.
   void back() => dockTo(_place);
+
+  /// A chat row's face landed in the header: back, with a kick and a wink.
+  void land() {
+    if (_disposed) return;
+    back();
+    motions.active?.greet();
+  }
 
   /// The conversation sets its place; while away or visiting the companion stays where it is.
   void rest(String id) {
@@ -121,6 +139,13 @@ class GlassCompanionLayer extends StatefulWidget {
     return layer?._anchor(id)?.rect != null;
   }
 
+  /// Where the place [id] is on the screen, if it is laid out.
+  static Rect? placeRect(BuildContext context, String id) => context
+      .getInheritedWidgetOfExactType<_GlassScope>()
+      ?.layer
+      ._anchor(id)
+      ?.rect;
+
   /// Where the companion sits on the screen now, if it is laid out there.
   static Rect? companionRect(BuildContext context) {
     final layer = context.getInheritedWidgetOfExactType<_GlassScope>()?.layer;
@@ -144,6 +169,7 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) {
         flying.value = false;
+        widget.controller.motions.active?.land();
         _entry?.remove();
         _entry = null;
         setState(() => _flight = null);
@@ -197,12 +223,19 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
         ((overlay?.context ?? context).findRenderObject() as RenderBox?)
             ?.localToGlobal(Offset.zero);
     if (origin == null) return;
+    final duration = GlassCompanionLayer.hopDuration(
+      (b.center - a.center).distance,
+    );
     _hop
-      ..duration = GlassCompanionLayer.hopDuration(
-        (b.center - a.center).distance,
-      )
+      ..duration = duration
       ..forward(from: 0);
     flying.value = true;
+    final towards = b.center - a.center;
+    widget.controller.motions.active?.takeOff(
+      (towards.dx / 150).clamp(-1.0, 1.0),
+      (towards.dy / 150).clamp(-1.0, 1.0),
+      duration.inMicroseconds / 1e6,
+    );
     final flight = (
       from: a.shift(-origin),
       to: b.shift(-origin),
@@ -252,7 +285,10 @@ class _GlassCompanionLayerState extends State<GlassCompanionLayer>
                 child: FittedBox(
                   child: SizedBox.fromSize(
                     size: flight.from.size,
-                    child: flight.face,
+                    child: AvatarMotionScope(
+                      pool: widget.controller.motions,
+                      child: flight.face,
+                    ),
                   ),
                 ),
               ),
@@ -274,7 +310,8 @@ class _GlassScope extends InheritedWidget {
 }
 
 /// A place the companion can sit: a [size] box that draws [child] (the avatar, at [size]) while
-/// the companion is here. Without a [GlassCompanionLayer] above it, it always draws [child].
+/// the companion is here, with the companion's shared engine. Without a [GlassCompanionLayer]
+/// above it, it always draws [child].
 class GlassAnchor extends StatefulWidget {
   const GlassAnchor({
     super.key,
@@ -352,7 +389,9 @@ class _GlassAnchorState extends State<GlassAnchor> {
             ignoring: !here,
             child: SizedBox.square(
               dimension: widget.size,
-              child: here || c._left(widget.id) ? widget.child : null,
+              child: here || c._left(widget.id)
+                  ? AvatarMotionScope(pool: c.motions, child: widget.child)
+                  : null,
             ),
           ),
         );

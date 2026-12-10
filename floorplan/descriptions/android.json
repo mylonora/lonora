@@ -50,15 +50,15 @@
     },
     "apps/android/lib/avatar/src/avatar_motion.dart": {
       "name": "Avatar motion",
-      "description": "Director and head spring: app state to engine state (one table), tap reactions, glances."
+      "description": "Director and head spring: app state to engine state (one table), tap reactions, glances, the hop's kicks and look-ahead, the caret look; AvatarMotionPool keeps the companion's one engine per agent."
     },
     "apps/android/lib/avatar/src/avatar_painter.dart": {
       "name": "Avatar painter",
-      "description": "CustomPainter drawing the glass ball, visor, eyes, glow and trails; ring and crown."
+      "description": "CustomPainter drawing the glass ball, visor, eyes, glow and trails; nothing is drawn on the ball."
     },
     "apps/android/lib/avatar/src/avatar_state.dart": {
       "name": "Avatar state",
-      "description": "Avatar state ids and their derivation from observed activity."
+      "description": "Avatar state ids (the wire's twenty and the app's own moments) and their derivation from observed activity."
     },
     "apps/android/lib/avatar/src/avatar_studio.dart": {
       "name": "Avatar studio",
@@ -70,7 +70,7 @@
     },
     "apps/android/lib/avatar/src/lonora_avatar.dart": {
       "name": "Lonora avatar",
-      "description": "The Lonora agent avatar widget."
+      "description": "The Lonora agent avatar widget: a real tap reacts with a tick; under an AvatarMotionScope it draws the companion's shared engine."
     },
     "apps/android/lib/core/api/api_client.dart": {
       "name": "Api client",
@@ -1326,7 +1326,7 @@
     },
     "apps/android/lib/design/components/glass_companion.dart": {
       "name": "Glass companion",
-      "description": "The one living avatar: GlassCompanionController holds its dock ('top', 'composer', 'pull', 'none' or a surface's own place), GlassAnchor marks each place and draws the avatar while it sits there, and GlassCompanionLayer (in the home shell) flies it between places on the design's short arc and fades it off the lists."
+      "description": "The one living avatar: GlassCompanionController holds its dock ('top', 'composer', 'pull', 'none' or a surface's own place) and its engines (one per agent), GlassAnchor marks each place and draws the avatar with the shared engine while it sits there, and GlassCompanionLayer (in the home shell) flies it between places on the design's short arc, kicking at take-off and landing, and fades it off the lists."
     },
     "apps/android/lib/features/conversation/agent_info_sheet.dart": {
       "name": "Agent info sheet",

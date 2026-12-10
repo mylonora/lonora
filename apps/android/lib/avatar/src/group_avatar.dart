@@ -16,14 +16,12 @@ class LonoraAvatarMember {
     required this.agentId,
     this.face,
     this.color,
-    this.tradesOnItsOwn = false,
     this.state = LonoraAvatarState.idle,
   });
 
   final String agentId;
   final String? face;
   final String? color;
-  final bool tradesOnItsOwn;
   final LonoraAvatarState state;
 }
 
@@ -131,7 +129,6 @@ class LonoraGroupAvatar extends StatelessWidget {
     face: member.face,
     color: member.color,
     state: member.state,
-    tradesOnItsOwn: member.tradesOnItsOwn,
     size: dimension,
     animate: animate,
   );

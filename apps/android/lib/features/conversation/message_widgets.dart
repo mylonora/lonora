@@ -394,7 +394,6 @@ class SenderRow extends StatelessWidget {
               agentId: a.id,
               face: a.avatar,
               color: a.color,
-              tradesOnItsOwn: a.tradesOnItsOwn,
               size: 16,
               animate: false,
             ),

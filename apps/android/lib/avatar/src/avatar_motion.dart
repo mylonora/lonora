@@ -2,9 +2,10 @@
 // plays the next reaction, the eyes glance about while it rests, and the head leans on a spring.
 //
 // Ported from the driver of the owner's design (Lonora_Chat_Today_12.html): `M`, `head`, `kick`,
-// `updateHead`, `GLANCES`, `goState`, `play` and `react`. The engine it drives is derived from bloub
-// (MIT, Copyright (c) 2026 Jérémy Perret, https://github.com/jeremy-prt/bloub); the full notice
-// is in bloub_engine.dart and THIRD_PARTY_NOTICES.md.
+// `updateHead`, `GLANCES`, `goState`, `play`, `react`, the hop's kicks and look-ahead in `place`
+// and the caret look in `aim`. The engine it drives is derived from bloub (MIT, Copyright (c)
+// 2026 Jérémy Perret, https://github.com/jeremy-prt/bloub); the full notice is in
+// bloub_engine.dart and THIRD_PARTY_NOTICES.md.
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
@@ -18,7 +19,7 @@ import 'bloub_engine.dart';
 enum AvatarPlay { hold, once, loop }
 
 /// What each app state shows in the engine. The one table where the two vocabularies meet;
-/// `follow`, `play` and `exclaim` of the engine have no app state (taps reach `wide`, `spin`).
+/// `play` and `exclaim` of the engine have no app state (taps reach `wide`, `spin`).
 const Map<LonoraAvatarState, ({BloubState show, AvatarPlay play})>
 avatarShows = {
   LonoraAvatarState.waiting: (show: BloubState.idle, play: AvatarPlay.hold),
@@ -56,6 +57,13 @@ avatarShows = {
     show: BloubState.burst,
     play: AvatarPlay.once,
   ),
+  LonoraAvatarState.typing: (show: BloubState.follow, play: AvatarPlay.hold),
+  LonoraAvatarState.acknowledging: (
+    show: BloubState.nod,
+    play: AvatarPlay.hold,
+  ),
+  LonoraAvatarState.surprised: (show: BloubState.wide, play: AvatarPlay.hold),
+  LonoraAvatarState.notifying: (show: BloubState.notify, play: AvatarPlay.once),
 };
 
 /// What a tap plays, in turn (the design's `REACTIONS`).
@@ -85,6 +93,10 @@ const List<(double, double, double)?> _glances = [
 ];
 
 const double _glanceRate = 1.8;
+
+/// The design's `lookAt`: a direction -1..1 either way (x to the right, y down) as a look.
+Look _lookAt(double x, double y, double wander) =>
+    Look(x * 24, -y * 20, wander: wander);
 
 /// The head's lively motion (the design's `M` and `updateHead`): it leans after where the
 /// eyes look, squashes with its speed and pops when kicked. [dx] and [dy] move the ball in
@@ -145,13 +157,17 @@ class HeadSpring {
   }
 }
 
+/// Frames closer than this are skipped: 30 fps on 60/90/120 Hz displays.
+const Duration avatarFrameInterval = Duration(milliseconds: 30);
+
 /// One avatar's engine, its head and the director around them. Notifies after every [tick]
 /// and [poster], so a painter can repaint from it.
 class AvatarMotion extends ChangeNotifier {
   /// [identity] sets where on the shared blink schedule this avatar starts, so a row of
   /// them does not blink together.
   AvatarMotion(String identity, LonoraAvatarState state)
-    : _clock = (identityHash(identity) % blinkLoop).toDouble() {
+    : _clock = (identityHash(identity) % blinkLoop).toDouble(),
+      _app = state {
     _apply(state);
     engine.reset(_want, _clock);
     engine.sample(_clock);
@@ -161,6 +177,7 @@ class AvatarMotion extends ChangeNotifier {
   final HeadSpring head = HeadSpring();
 
   double _clock;
+  LonoraAvatarState _app;
   BloubState _base = BloubState.idle;
   BloubState? _once;
   double _onceUntil = 0;
@@ -169,19 +186,30 @@ class AvatarMotion extends ChangeNotifier {
   int _glance = 0;
   double _glanceAt = 0.8;
   double _aimUntil = 0;
+  bool _hopping = false;
+  (double, double)? _caret;
+  Duration? _stamp;
 
   BloubFrame get frame => engine.frame;
   BloubState get _want => _once ?? _base;
 
-  /// Shows [state] from now on, from wherever the pose is.
+  /// The app state it shows now.
+  LonoraAvatarState get state => _app;
+
+  /// The frame time it last advanced to, or null before the first.
+  Duration? get advancedAt => _stamp;
+
+  /// Shows [state] from now on, from wherever the pose is. A reaction that is playing
+  /// finishes first unless [state] is itself a moment.
   void setState(LonoraAvatarState state) {
+    if (state == _app) return;
+    _app = state;
     _apply(state);
     _sync();
   }
 
   void _apply(LonoraAvatarState state) {
     final show = avatarShows[state]!;
-    _once = null;
     _loopAt = double.infinity;
     if (show.play == AvatarPlay.once) {
       _base = BloubState.idle;
@@ -217,11 +245,58 @@ class AvatarMotion extends ChangeNotifier {
     _sync();
   }
 
+  /// Landing in the header from a chat row: a kick, then a wink (the face flight's `land`).
+  void greet() {
+    head.kick(0.9);
+    _play(BloubState.wink);
+    _sync();
+  }
+
+  /// A hop starts towards a place [x], [y] away (-1..1 either way, x to the right, y down)
+  /// and lasts [seconds]: a small kick and the eyes on the destination until it lands.
+  void takeOff(double x, double y, double seconds) {
+    _hopping = true;
+    head.kick(0.5);
+    engine.setLook(_lookAt(x, y, 0.1), _clock, 0.18);
+    _aimUntil = _clock + seconds;
+  }
+
+  /// The hop lands: a full kick and the eyes back to the front.
+  void land() {
+    _hopping = false;
+    head.kick();
+    engine.setLook(null, _clock, 0.3);
+    _aimUntil = 0;
+    _glanceAt = _clock + 0.9;
+  }
+
+  /// While it follows ([LonoraAvatarState.typing]) the eyes rest on the caret, [x] and [y]
+  /// away (-1..1 across, -0.2..1 down); every frame looks there again, as the caret moves.
+  void follow(double x, double y) =>
+      _caret = (clamp(x, -1, 1), clamp(y, -0.2, 1));
+
   /// While it rests the eyes follow a touch for a moment: [x] and [y] run -1..1 across it.
   void aim(double x, double y) {
-    if (engine.state != BloubState.idle) return;
-    engine.setLook(Look(x * 24, -y * 20, wander: 0.25), _clock);
+    if (_hopping || engine.state != BloubState.idle) return;
+    engine.setLook(_lookAt(x, y, 0.25), _clock);
     _aimUntil = _clock + 1.15;
+  }
+
+  /// Whether a frame at [stamp] would advance it (at most ~30 fps, once per frame however
+  /// many widgets draw it).
+  bool due(Duration stamp) {
+    final last = _stamp;
+    return last == null || stamp - last >= avatarFrameInterval;
+  }
+
+  /// Advances to the frame at [stamp] (the scheduler's frame time) when [due].
+  void advance(Duration stamp) {
+    if (!due(stamp)) return;
+    final last = _stamp;
+    _stamp = stamp;
+    tick(
+      last == null ? 0 : math.min((stamp - last).inMicroseconds / 1e6, 0.064),
+    );
   }
 
   /// Advances the clock by [dt] seconds and samples the frame.
@@ -233,7 +308,14 @@ class AvatarMotion extends ChangeNotifier {
       engine.setState(_base, _clock);
     }
     _sync();
-    if (engine.state == BloubState.idle) _glanceAbout();
+    final caret = _caret;
+    if (engine.state == BloubState.idle && !_hopping) {
+      _glanceAbout();
+    } else if (engine.state == BloubState.follow &&
+        !_hopping &&
+        caret != null) {
+      engine.setLook(_lookAt(caret.$1, caret.$2, 0.08), _clock, 0.15);
+    }
     engine.sample(_clock);
     head.update(dt, frame.headX, frame.headY);
     notifyListeners();
@@ -263,5 +345,35 @@ class AvatarMotion extends ChangeNotifier {
     engine.sample(stateDef(_want).poster, blink: false, wander: false);
     head.rest();
     notifyListeners();
+  }
+}
+
+/// The companion's engines, one per agent: every place it sits and the hop between them draw
+/// the same [AvatarMotion], so a move neither restarts its state nor cuts a reaction (the
+/// design keeps one engine for the whole screen).
+class AvatarMotionPool {
+  final Map<String, AvatarMotion> _motions = {};
+
+  /// The engine of [agentId]'s companion.
+  AvatarMotion of(String agentId, LonoraAvatarState state) =>
+      _motions.putIfAbsent(agentId, () => AvatarMotion(agentId, state));
+
+  /// The engine that drew the latest frame: the companion on the screen now.
+  AvatarMotion? get active {
+    AvatarMotion? best;
+    for (final m in _motions.values) {
+      final at = m.advancedAt;
+      if (at == null) continue;
+      final bestAt = best?.advancedAt;
+      if (bestAt == null || at > bestAt) best = m;
+    }
+    return best;
+  }
+
+  void dispose() {
+    for (final m in _motions.values) {
+      m.dispose();
+    }
+    _motions.clear();
   }
 }

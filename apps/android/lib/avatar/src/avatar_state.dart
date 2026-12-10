@@ -4,7 +4,8 @@
 // packages/core/src/turn-activity.ts:134-150 and liveAvatarState from
 // packages/core/src/agent-status.ts:206-217.
 
-/// The twenty glyph states of the avatar (`STATE_IDS`, trading-avatar-motion.js:40-61).
+/// The states of the avatar: the twenty glyph states of the wire (`STATE_IDS`,
+/// trading-avatar-motion.js:40-61, [wire]), then the moments only the app drives.
 ///
 /// [waiting] is the resting identity (four signal bars, or the chosen face). It is also
 /// reachable as [idle].
@@ -28,17 +29,32 @@ enum LonoraAvatarState {
   learning,
   sleeping,
   celebrating,
-  connecting;
+  connecting,
+
+  /// The owner types: its eyes follow the caret.
+  typing,
+
+  /// The owner's message is on its way.
+  acknowledging,
+
+  /// The pull-up at the end of a chat is full.
+  surprised,
+
+  /// A message the agent wrote by itself (a routine or a watch) arrived.
+  notifying;
 
   /// The resting state (the wire id is `waiting`).
   static const LonoraAvatarState idle = waiting;
+
+  /// The states a server or a stored row may name, in the wire order.
+  static final List<LonoraAvatarState> wire = values.sublist(0, 20);
 
   /// Wire id, identical to the JavaScript `AvatarStateId`.
   String get id => name;
 
   /// Unknown or missing ids rest ([waiting]), as the web controller does.
   static LonoraAvatarState fromId(String? id) {
-    for (final state in values) {
+    for (final state in wire) {
       if (state.name == id) return state;
     }
     return waiting;

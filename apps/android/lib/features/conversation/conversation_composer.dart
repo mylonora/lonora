@@ -419,6 +419,20 @@ class ConversationComposerState extends State<ConversationComposer>
     super.dispose();
   }
 
+  /// Where the caret is on the screen (the companion's eyes follow it), or null while the
+  /// field is not laid out.
+  Rect? caretRect() {
+    final field = focusNode.context
+        ?.findAncestorStateOfType<EditableTextState>()
+        ?.renderEditable;
+    final selection = controller.selection;
+    if (field == null || !field.attached || !selection.isValid) return null;
+    return MatrixUtils.transformRect(
+      field.getTransformTo(null),
+      field.getLocalRectForCaret(selection.extent),
+    );
+  }
+
   /// Quotes [message] in the next send.
   void reply(Message message, String author) {
     setState(() {

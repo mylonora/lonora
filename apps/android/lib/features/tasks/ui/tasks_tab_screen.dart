@@ -33,6 +33,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/open_chat.dart';
 import '../../../app/routes.dart';
+import '../../../avatar/avatar.dart' show LonoraAvatarState;
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/actions/base.dart';
@@ -295,10 +296,19 @@ class _TasksTabScreenState extends State<TasksTabScreen> {
                       onTap: () => context.push(Routes.tasks),
                     ),
                     // The companion's place on Tasks (glass_companion.dart).
-                    trailing: const CompanionFace(
+                    // It calls for the owner while a task in scope waits on them.
+                    trailing: CompanionFace(
                       anchor: 'tasks',
                       size: 44,
-                      fallback: SizedBox.shrink(),
+                      fallback: const SizedBox.shrink(),
+                      state:
+                          all.any(
+                            (t) =>
+                                t.status == 'waiting' &&
+                                (scope == null || t.agentId == scope),
+                          )
+                          ? LonoraAvatarState.reviewing
+                          : null,
                     ),
                   ),
                   AnimatedSize(

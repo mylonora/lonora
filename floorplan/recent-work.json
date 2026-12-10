@@ -1,6 +1,38 @@
 {
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "tasks": [
+    {
+      "title": "The avatar's life (UI plan stage 1)",
+      "request": "Stage 1 of docs/android/UI_PLAN.md: the companion's tap, hops, states, placement during a run, face-flight landing, Tasks states, a live Me face, and nothing drawn on the avatar.",
+      "summary": "One engine per agent across the companion's places and its hop (AvatarMotionPool under AvatarMotionScope), with the design's take-off and landing kicks; a reaction only on a real tap, with a tick; nod, follow (eyes on the caret), search, wide, wink with 1.8 s at the reply and notify with 2.2 s and a 10-60-10 ms buzz on an automated message; the companion stays in the header while the run's line is out of view; the face flight lands with a kick and a wink; Tasks header and task page show notify and thinking; the Me row's face is live; the crown and ring are gone.",
+      "items": [
+        {
+          "ref": "apps/android/lib/avatar/src/avatar_motion.dart",
+          "change": "modified",
+          "note": "Hop kicks and look-ahead, caret look, frame-shared advance, AvatarMotionPool."
+        },
+        {
+          "ref": "apps/android/lib/avatar/src/lonora_avatar.dart",
+          "change": "modified",
+          "note": "Real-tap reactions with a tick, shared engine under AvatarMotionScope, no crown or ring."
+        },
+        {
+          "ref": "apps/android/lib/design/components/glass_companion.dart",
+          "change": "modified",
+          "note": "The controller owns the engines; anchors and the hop draw them; land() winks after a face flight."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/conversation_screen.dart",
+          "change": "modified",
+          "note": "The companion's states and placement: nod, follow, search, wide, wink and notify moments, header while the run is out of view."
+        },
+        {
+          "ref": "apps/android/test/avatar/goldens/trades_ring.png",
+          "change": "deleted",
+          "note": "The crown and ring are gone."
+        }
+      ]
+    },
     {
       "title": "Web demo of the Android app",
       "request": "Stream O: a web demo of the real Android app, backed by an in-memory demo backend with no server, to publish as a link the owner can try in a browser.",

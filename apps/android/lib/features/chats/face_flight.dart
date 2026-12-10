@@ -1,8 +1,9 @@
 // Lonora: the face that flies from a chat row into the conversation header.
 //
 // When a row in the side drawer or «كل المحادثات» is tapped, its face grows and flies up on a
-// short arc to the conversation header's avatar, a light tick marks the landing, and the flying
-// face fades over the header's own.
+// short arc to the conversation header's avatar, a light tick marks the landing (the companion
+// there kicks and winks: GlassCompanionController.land), and the flying face fades over the
+// header's own.
 //
 // The header marks its avatar with [FaceFlightSlot]. The newest slot built is the target, read
 // once the new conversation has laid out, so the face lands where the avatar really is.

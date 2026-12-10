@@ -90,7 +90,6 @@ class AgentHero extends StatelessWidget {
         color: agent.color,
         state: avatarState,
         size: avatarSize,
-        tradesOnItsOwn: agent.tradesOnItsOwn,
         animate: animate,
       ),
     );

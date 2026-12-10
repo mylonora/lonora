@@ -88,6 +88,10 @@ void main() {
       shell: shell,
     );
     setFeatureViewport(tester);
+    // The «Agents» row's face is live and never settles: with reduced motion it is a poster.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     router = testRouter(const _MeInShell());
     await tester.pumpWidget(featureApp(store, router));
     await tester.pumpAndSettle();

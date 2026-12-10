@@ -183,7 +183,6 @@ class _AgentDiscussionPageState extends State<AgentDiscussionPage> {
         agentId: id,
         face: a?.avatar,
         color: a?.color,
-        tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
         state: answering == id
             ? LonoraAvatarState.working
             : LonoraAvatarState.idle,

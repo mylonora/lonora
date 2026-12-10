@@ -40,7 +40,7 @@ const _colors = <(String, String?, String, String, String, String)>[
 
 void main() {
   test('state ids, faces and palette', () {
-    expect(LonoraAvatarState.values.map((s) => s.id), [
+    expect(LonoraAvatarState.wire.map((s) => s.id), [
       'thinking',
       'executing',
       'inspecting',
@@ -64,6 +64,8 @@ void main() {
     ]);
     expect(LonoraAvatarState.idle, LonoraAvatarState.waiting);
     expect(LonoraAvatarState.fromId('nope'), LonoraAvatarState.waiting);
+    // The app's own moments never come from the wire.
+    expect(LonoraAvatarState.fromId('typing'), LonoraAvatarState.waiting);
     expect(avatarFaces, hasLength(16));
     expect(resolveAvatarFace('face-wink'), 'face-wink');
     expect(resolveAvatarFace('robot'), 'orb');
@@ -100,6 +102,63 @@ void main() {
     expect(show(LonoraAvatarState.connecting), BloubState.orbit);
     expect(show(LonoraAvatarState.waiting), BloubState.idle);
     expect(avatarShows[LonoraAvatarState.connecting]!.play, AvatarPlay.loop);
+    expect(show(LonoraAvatarState.typing), BloubState.follow);
+    expect(show(LonoraAvatarState.acknowledging), BloubState.nod);
+    expect(show(LonoraAvatarState.surprised), BloubState.wide);
+    expect(show(LonoraAvatarState.notifying), BloubState.notify);
+    expect(avatarShows[LonoraAvatarState.notifying]!.play, AvatarPlay.once);
+    expect(show(LonoraAvatarState.success), BloubState.wink);
+  });
+
+  test('a new state lets a playing reaction finish; the same state changes nothing', () {
+    final motion = AvatarMotion('agent-1', LonoraAvatarState.idle);
+    motion.react();
+    expect(motion.engine.state, BloubState.wink);
+    motion.setState(LonoraAvatarState.thinking);
+    motion.tick(1 / 30);
+    expect(motion.engine.state, BloubState.wink);
+    for (var i = 0; i < 120; i++) {
+      motion.tick(1 / 30);
+    }
+    expect(motion.engine.state, BloubState.thinking);
+    motion.setState(LonoraAvatarState.success);
+    expect(motion.engine.state, BloubState.wink);
+    for (var i = 0; i < 120; i++) {
+      motion.tick(1 / 30);
+    }
+    motion.setState(LonoraAvatarState.success);
+    expect(motion.engine.state, BloubState.idle);
+  });
+
+  test('a hop and a landing keep the state; frames advance once', () {
+    final motion = AvatarMotion('agent-1', LonoraAvatarState.writing);
+    motion.advance(Duration.zero);
+    motion.takeOff(1, -0.5, 0.4);
+    for (var i = 1; i <= 12; i++) {
+      motion.advance(Duration(milliseconds: 33 * i));
+    }
+    motion.land();
+    motion.advance(const Duration(milliseconds: 500));
+    expect(motion.engine.state, BloubState.write);
+    expect(motion.advancedAt, const Duration(milliseconds: 500));
+    // A second widget drawing the same engine in the same frame does not advance it.
+    expect(motion.due(const Duration(milliseconds: 500)), isFalse);
+    expect(motion.due(const Duration(milliseconds: 510)), isFalse);
+    expect(motion.due(const Duration(milliseconds: 530)), isTrue);
+  });
+
+  test('one engine per agent in the companion pool', () {
+    final pool = AvatarMotionPool();
+    final a = pool.of('a', LonoraAvatarState.idle);
+    expect(pool.of('a', LonoraAvatarState.thinking), same(a));
+    final b = pool.of('b', LonoraAvatarState.idle);
+    expect(pool.active, isNull);
+    a.advance(const Duration(milliseconds: 40));
+    b.advance(const Duration(milliseconds: 80));
+    expect(pool.active, same(b));
+    a.advance(const Duration(milliseconds: 120));
+    expect(pool.active, same(a));
+    pool.dispose();
   });
 
   test('moments play once and then rest; held states stay', () {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lonora/avatar/avatar.dart';
@@ -192,6 +193,86 @@ void main() {
       await tester.pump(const Duration(milliseconds: 33));
     }
     expect(motion.engine.state, BloubState.idle);
+  });
+
+  testWidgets('only a real tap reacts, with a light tick', (tester) async {
+    final haptics = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add('${call.arguments}');
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _app(
+      tester,
+      const Center(child: LonoraAvatar(agentId: 'agent-1', size: 96)),
+    );
+    await tester.pump(_frame60);
+    final motion = _scene(tester);
+    final ball = find.byType(LonoraAvatar);
+    final centre = tester.getCenter(ball);
+
+    // A drag that starts on it.
+    await tester.dragFrom(centre, const Offset(0, 80));
+    await tester.pump(_frame60);
+    expect(motion.engine.state, BloubState.idle);
+
+    // A long press.
+    final hold = await tester.startGesture(centre);
+    await tester.pump(const Duration(milliseconds: 450));
+    await hold.up();
+    await tester.pump(_frame60);
+    expect(motion.engine.state, BloubState.idle);
+
+    // A tap at the corner, outside the ball.
+    await tester.tapAt(tester.getTopLeft(ball) + const Offset(2, 2));
+    await tester.pump(_frame60);
+    expect(motion.engine.state, BloubState.idle);
+    expect(haptics, isEmpty);
+
+    await tester.tapAt(centre);
+    expect(motion.engine.state, BloubState.wink);
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+  });
+
+  testWidgets('avatars under one scope draw one engine per agent', (
+    tester,
+  ) async {
+    final pool = AvatarMotionPool();
+    addTearDown(pool.dispose);
+    await _app(
+      tester,
+      AvatarMotionScope(
+        pool: pool,
+        child: const Row(
+          children: [
+            LonoraAvatar(agentId: 'agent-1'),
+            LonoraAvatar(agentId: 'agent-1', state: LonoraAvatarState.writing),
+            LonoraAvatar(agentId: 'bot_42'),
+          ],
+        ),
+      ),
+    );
+    await tester.pump(_frame60);
+    expect(_scene(tester, 0), same(_scene(tester, 1)));
+    expect(_scene(tester, 0), isNot(same(_scene(tester, 2))));
+    // Both widgets tick it, yet it advances once a frame.
+    final before = _scene(tester).advancedAt;
+    await tester.pump(const Duration(milliseconds: 33));
+    final after = _scene(tester).advancedAt!;
+    expect(after - before!, const Duration(milliseconds: 33));
+    // The engine survives the widgets that drew it.
+    await _app(tester, const SizedBox());
+    expect(pool.of('agent-1', LonoraAvatarState.idle).engine.state, isNotNull);
   });
 
   testWidgets('state and face changes rebuild without errors', (tester) async {

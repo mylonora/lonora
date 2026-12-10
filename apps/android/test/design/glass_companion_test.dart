@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lonora/avatar/avatar.dart';
+import 'package:lonora/avatar/src/bloub_engine.dart' show BloubState;
 import 'package:lonora/design/design.dart';
 
 import 'harness.dart';
@@ -119,6 +121,62 @@ void main() {
       c.dockTo('none');
       await tester.pumpAndSettle();
       expect(opacityOf(tester, 'composer'), 0.0);
+    });
+
+    testWidgets('one engine across a hop: the state carries on and a reaction '
+        'is not cut', (tester) async {
+      final c = GlassCompanionController();
+      addTearDown(c.dispose);
+      Widget face(LonoraAvatarState state) =>
+          LonoraAvatar(agentId: 'agent-1', state: state, size: 36);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: GlassCompanionLayer(
+            controller: c,
+            child: Stack(
+              children: [
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  child: GlassAnchor(
+                    id: 'top',
+                    size: 48,
+                    child: face(LonoraAvatarState.writing),
+                  ),
+                ),
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: GlassAnchor(
+                    id: 'composer',
+                    size: 36,
+                    child: face(LonoraAvatarState.writing),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 40));
+      final motion = c.motions.active!;
+      motion.react();
+      expect(motion.engine.state, BloubState.wink);
+      c.rest('composer');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      // On the way the flying face draws the same engine, still winking.
+      expect(c.motions.active, same(motion));
+      expect(motion.engine.state, BloubState.wink);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.byType(FittedBox), findsNothing);
+      expect(c.motions.active, same(motion));
+      // The reaction ended in its own time, back to what the place shows.
+      for (var i = 0; i < 90; i++) {
+        await tester.pump(const Duration(milliseconds: 33));
+      }
+      expect(motion.engine.state, BloubState.write);
     });
 
     test('the hop takes 0.34–0.7 s by distance', () {

@@ -11,6 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -96,6 +99,11 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 // The app lock's time away: counts deep sleep, and no clock setting moves it.
                 "elapsedRealtime" -> result.success(SystemClock.elapsedRealtime())
+                // A short pattern: buzz, pause, buzz, ... in milliseconds.
+                "vibrate" -> {
+                    vibrate(call.argument<List<Int>>("pattern").orEmpty())
+                    result.success(null)
+                }
                 // The app lock's fingerprint key (LockKey.kt).
                 "biometricKeyCreate" -> {
                     LockKey.create()
@@ -173,6 +181,19 @@ class MainActivity : FlutterFragmentActivity() {
         } catch (_: Exception) {
             null
         }
+
+    private fun vibrate(pattern: List<Int>) {
+        if (pattern.isEmpty()) return
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        } ?: return
+        if (!vibrator.hasVibrator()) return
+        val timings = longArrayOf(0L) + pattern.map { it.toLong() }.toLongArray()
+        vibrator.vibrate(VibrationEffect.createWaveform(timings, -1))
+    }
 
     private fun setSpeakerphone(on: Boolean) {
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager

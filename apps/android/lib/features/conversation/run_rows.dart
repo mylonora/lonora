@@ -69,7 +69,6 @@ class WorkingRow extends StatelessWidget {
       agentId: a?.id ?? agentId,
       face: a?.avatar,
       color: a?.color,
-      tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
       state: state,
       size: avatar,
     );

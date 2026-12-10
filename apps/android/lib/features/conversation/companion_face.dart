@@ -16,6 +16,7 @@ class CompanionFace extends StatelessWidget {
     required this.size,
     required this.fallback,
     this.animate = true,
+    this.state,
   });
 
   /// The [GlassAnchor] id of this place.
@@ -25,6 +26,9 @@ class CompanionFace extends StatelessWidget {
 
   /// Shown before the owner has an agent.
   final Widget fallback;
+
+  /// What the place shows; null rests (asleep while the agent is paused).
+  final LonoraAvatarState? state;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String?>(
@@ -44,10 +48,11 @@ class CompanionFace extends StatelessWidget {
           agentId: agent.id,
           face: agent.avatar,
           color: agent.color,
-          tradesOnItsOwn: agent.tradesOnItsOwn,
-          state: agent.paused
-              ? LonoraAvatarState.sleeping
-              : LonoraAvatarState.idle,
+          state:
+              state ??
+              (agent.paused
+                  ? LonoraAvatarState.sleeping
+                  : LonoraAvatarState.idle),
           size: size,
           animate: animate,
         ),

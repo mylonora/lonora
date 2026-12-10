@@ -62,7 +62,6 @@ Future<void> showAgentInfoSheet(
               agentId: agent.id,
               face: agent.avatar,
               color: agent.color,
-              tradesOnItsOwn: agent.tradesOnItsOwn,
               state: state,
               size: 88,
             ),

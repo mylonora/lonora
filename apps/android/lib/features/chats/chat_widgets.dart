@@ -26,7 +26,6 @@ LonoraAvatarMember _member(Agent agent) => LonoraAvatarMember(
   agentId: agent.id,
   face: agent.avatar,
   color: agent.color,
-  tradesOnItsOwn: agent.tradesOnItsOwn,
 );
 
 /// A row's avatar in the 44 dp slot: the agent's own avatar, whose face alone shows its state
@@ -61,7 +60,6 @@ class ChatRowAvatar extends StatelessWidget {
         agentId: agent.id,
         face: agent.avatar,
         color: agent.color,
-        tradesOnItsOwn: agent.tradesOnItsOwn,
         state: row.paused
             ? LonoraAvatarState.sleeping
             : working || needsOwner
@@ -257,7 +255,7 @@ class _ChatRowTileState extends State<ChatRowTile>
           FaceFlight.flyFrom(
             _face.currentContext,
             face,
-            onLand: GlassCompanionLayer.maybeOf(context)?.back,
+            onLand: GlassCompanionLayer.maybeOf(context)?.land,
           );
         }
         widget.onTap?.call();

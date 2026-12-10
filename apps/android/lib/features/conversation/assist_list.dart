@@ -318,7 +318,6 @@ class MentionList extends StatelessWidget {
                 agentId: agent.id,
                 face: agent.avatar,
                 color: agent.color,
-                tradesOnItsOwn: agent.tradesOnItsOwn,
                 size: 24,
                 animate: false,
               ),

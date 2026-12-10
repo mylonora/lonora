@@ -91,7 +91,7 @@ class _ChatDrawerState extends State<ChatDrawer> {
               context,
               from: from,
               face: avatar,
-              onLand: GlassCompanionLayer.maybeOf(context)?.back,
+              onLand: GlassCompanionLayer.maybeOf(context)?.land,
             );
           }
           _close();

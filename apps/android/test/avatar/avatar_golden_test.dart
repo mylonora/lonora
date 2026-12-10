@@ -151,7 +151,7 @@ void main() {
       tester,
       _grid(
         [
-          for (final state in LonoraAvatarState.values)
+          for (final state in LonoraAvatarState.wire)
             LonoraAvatar(
               agentId: 'agent-1',
               color: '#3B82F6',
@@ -172,7 +172,7 @@ void main() {
       tester,
       _grid(
         [
-          for (final state in LonoraAvatarState.values)
+          for (final state in LonoraAvatarState.wire)
             LonoraAvatar(
               agentId: 'agent-1',
               color: '#10B981',
@@ -187,44 +187,6 @@ void main() {
       brightness: Brightness.light,
     );
     await expectLater(_golden, matchesGoldenFile('goldens/states_44.png'));
-  });
-
-  testWidgets('trades on its own: ring and crown, light and dark', (
-    tester,
-  ) async {
-    Widget row(Brightness brightness, Color background) => Theme(
-      data: ThemeData(brightness: brightness),
-      child: ColoredBox(
-        color: background,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final size in [28.0, 44.0, 64.0, 96.0])
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: LonoraAvatar(
-                    agentId: 'agent-1',
-                    size: size,
-                    tradesOnItsOwn: true,
-                    animate: false,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    await _show(
-      tester,
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [row(Brightness.light, _light), row(Brightness.dark, _dark)],
-      ),
-    );
-    await expectLater(_golden, matchesGoldenFile('goldens/trades_ring.png'));
   });
 
   testWidgets('group avatars: cluster and pair', (tester) async {

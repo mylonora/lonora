@@ -1,21 +1,19 @@
 // The Lonora agent avatar widget: the owner's Glass Bloub ball.
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' show FlutterView;
 
 import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 
-import '../../design/tokens.dart';
 import 'avatar_colors.dart';
-import 'avatar_faces.dart';
 import 'avatar_motion.dart';
 import 'avatar_painter.dart';
 import 'avatar_state.dart';
 
 /// The agent's own avatar: a glass ball in the agent colour with a dark visor and two eyes,
-/// whose state shows in the eyes, the motion and the light round it.
+/// whose state shows in the eyes, the motion and the light round it. Nothing is drawn on it.
 ///
 /// * [agentId] sets where it starts on the blink schedule and, when [color] is empty or
 ///   unknown, the shell colour.
@@ -25,9 +23,13 @@ import 'avatar_state.dart';
 /// * [animate] runs a ≤ 30 fps ticker only while visible, foregrounded, inside an enabled
 ///   [TickerMode] and with animations allowed; otherwise a still poster of the state is drawn
 ///   (use `animate: false` in long lists).
-/// * A touch plays the next reaction and, at rest, the eyes follow it. It never claims the
-///   gesture, so a surrounding row still receives its tap. [onTap] is optional and, when set,
-///   makes the avatar itself tappable.
+/// * Under an [AvatarMotionScope] (a place of the companion) an animated avatar draws the
+///   scope's engine for [agentId], shared with the companion's other places.
+/// * A real tap on the ball (down within 0.55 × [size] of its centre, moved at most 12 dp,
+///   up within 380 ms) plays the next reaction with a light tick; a drag or a scroll that
+///   starts on it does nothing. At rest the eyes follow a touch. It never claims the gesture,
+///   so a surrounding row still receives its tap. [onTap] is optional and, when set, makes
+///   the avatar itself tappable.
 class LonoraAvatar extends StatefulWidget {
   const LonoraAvatar({
     super.key,
@@ -36,7 +38,6 @@ class LonoraAvatar extends StatefulWidget {
     this.color,
     this.state = LonoraAvatarState.idle,
     this.size = 44,
-    this.tradesOnItsOwn = false,
     this.animate = true,
     this.onTap,
   });
@@ -46,7 +47,6 @@ class LonoraAvatar extends StatefulWidget {
   final String? color;
   final LonoraAvatarState state;
   final double size;
-  final bool tradesOnItsOwn;
   final bool animate;
   final VoidCallback? onTap;
 
@@ -54,13 +54,34 @@ class LonoraAvatar extends StatefulWidget {
   State<LonoraAvatar> createState() => _LonoraAvatarWidgetState();
 }
 
-/// Frames closer than this are skipped: 30 fps on 60/90/120 Hz displays.
-const Duration _frameInterval = Duration(milliseconds: 30);
+/// Gives the avatars below it the engines of [pool]: the companion's places.
+class AvatarMotionScope extends InheritedWidget {
+  const AvatarMotionScope({
+    super.key,
+    required this.pool,
+    required super.child,
+  });
+
+  final AvatarMotionPool pool;
+
+  static AvatarMotionPool? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AvatarMotionScope>()?.pool;
+
+  @override
+  bool updateShouldNotify(AvatarMotionScope old) => old.pool != pool;
+}
+
+/// What counts as a tap on the ball (the design's press: 0.55 × size, 12 px, 380 ms).
+const double _tapReach = 0.55;
+const double _tapSlop = 12;
+const Duration _tapTime = Duration(milliseconds: 380);
 const Duration _offscreenPoll = Duration(milliseconds: 500);
 
 class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     with SingleTickerProviderStateMixin {
-  late final AvatarMotion _motion;
+  /// The engine drawn: its own, or the companion's shared one.
+  late AvatarMotion _motion;
+  AvatarMotion? _own;
   late final Ticker _ticker;
   late final AppLifecycleListener _lifecycle;
   late AvatarBrushes _brushes;
@@ -69,14 +90,18 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
   bool _reduced = false;
   bool _started = false;
   FlutterView? _view;
-  Duration? _previous;
+  AvatarMotionPool? _pool;
+
+  /// The press that may become a tap: its pointer and where it went down; it lapses after
+  /// [_tapTime].
+  ({int pointer, Offset at})? _press;
+  Timer? _pressLapse;
 
   bool get _animating => widget.animate && !_reduced;
 
   @override
   void initState() {
     super.initState();
-    _motion = AvatarMotion(widget.agentId, widget.state);
     _ticker = createTicker(_tick);
     final lifecycle = SchedulerBinding.instance.lifecycleState;
     _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
@@ -90,15 +115,31 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     );
   }
 
+  /// Draws the shared engine when animated under a scope, else one of its own.
+  void _bind() {
+    final pool = _animating ? _pool : null;
+    if (pool != null) {
+      _own?.dispose();
+      _own = null;
+      _motion = pool.of(widget.agentId, widget.state);
+    } else {
+      _motion = _own ??= AvatarMotion(widget.agentId, widget.state);
+    }
+    _motion.setState(widget.state);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _view = View.maybeOf(context);
     _resolveBrushes();
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (!_started || reduced != _reduced) {
-      _started = true;
+    final pool = AvatarMotionScope.maybeOf(context);
+    if (!_started || reduced != _reduced || pool != _pool) {
       _reduced = reduced;
+      _pool = pool;
+      _bind();
+      _started = true;
       _restart();
     }
   }
@@ -107,16 +148,29 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
   void didUpdateWidget(LonoraAvatar old) {
     super.didUpdateWidget(old);
     _resolveBrushes();
-    if (old.state != widget.state) _motion.setState(widget.state);
-    if (old.state != widget.state || old.animate != widget.animate) _restart();
+    if (old.agentId != widget.agentId) {
+      _own?.dispose();
+      _own = null;
+      _bind();
+    } else if (old.animate != widget.animate) {
+      _bind();
+    } else if (old.state != widget.state) {
+      _motion.setState(widget.state);
+    }
+    if (old.state != widget.state ||
+        old.animate != widget.animate ||
+        old.agentId != widget.agentId) {
+      _restart();
+    }
   }
 
   @override
   void dispose() {
     _offscreen?.cancel();
+    _pressLapse?.cancel();
     _lifecycle.dispose();
     _ticker.dispose();
-    _motion.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
@@ -134,7 +188,6 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
   void _syncTicker() {
     final run = _animating && _foreground;
     if (run && !_ticker.isActive && _offscreen == null) {
-      _previous = null;
       _ticker.start();
     } else if (!run) {
       _offscreen?.cancel();
@@ -170,18 +223,17 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     });
   }
 
-  void _tick(Duration now) {
-    final previous = _previous;
-    if (previous != null && now - previous < _frameInterval) return;
+  void _tick(Duration _) {
+    final stamp = SchedulerBinding.instance.currentFrameTimeStamp;
+    if (!_motion.due(stamp)) return;
     if (!_onScreen()) {
       _pauseOffscreen();
       return;
     }
-    final dt = previous == null
-        ? 0.0
-        : math.min((now - previous).inMicroseconds / 1e6, 0.064);
-    _previous = now;
-    _motion.tick(dt);
+    // A shared engine shows the state of the place on the screen now.
+    _motion
+      ..setState(widget.state)
+      ..advance(stamp);
   }
 
   void _aim(Offset local) {
@@ -193,45 +245,65 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
     );
   }
 
+  void _down(PointerDownEvent event) {
+    _press = null;
+    if (!_animating) return;
+    final size = widget.size;
+    final centre = Offset(size / 2, size / 2);
+    if ((event.localPosition - centre).distance > size * _tapReach) return;
+    _aim(event.localPosition);
+    _press = (pointer: event.pointer, at: event.position);
+    _pressLapse?.cancel();
+    _pressLapse = Timer(_tapTime, () => _press = null);
+  }
+
+  void _move(PointerMoveEvent event) {
+    final press = _press;
+    if (press == null || press.pointer != event.pointer) return;
+    if ((event.position - press.at).distance > _tapSlop) {
+      _press = null;
+      return;
+    }
+    _aim(event.localPosition);
+  }
+
+  void _up(PointerUpEvent event) {
+    final press = _press;
+    _press = null;
+    if (press == null || press.pointer != event.pointer || !_animating) return;
+    _pressLapse?.cancel();
+    if ((event.position - press.at).distance > _tapSlop) return;
+    HapticFeedback.selectionClick();
+    _motion.react();
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
     final box = size * avatarBoxScale, inset = (box - size) / 2;
-    Widget avatar = Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned(
-          left: -inset,
-          top: -inset,
-          width: box,
-          height: box,
-          child: RepaintBoundary(
-            child: CustomPaint(painter: AvatarPainter(_motion, _brushes)),
-          ),
-        ),
-        if (widget.tradesOnItsOwn) ...[
-          const Positioned(
-            left: -3,
-            top: -3,
-            right: -3,
-            bottom: -3,
-            child: IgnorePointer(
-              child: CustomPaint(painter: AvatarRingPainter()),
-            ),
-          ),
-          _crown(context, math.max(12.0, size * 0.34)),
-        ],
-      ],
-    );
-    avatar = Listener(
+    Widget avatar = Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) {
-        if (!_animating) return;
-        _aim(event.localPosition);
-        _motion.react();
-      },
-      onPointerMove: (event) => _aim(event.localPosition),
-      child: SizedBox.square(dimension: size, child: avatar),
+      onPointerDown: _down,
+      onPointerMove: _move,
+      onPointerUp: _up,
+      onPointerCancel: (_) => _press = null,
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: -inset,
+              top: -inset,
+              width: box,
+              height: box,
+              child: RepaintBoundary(
+                child: CustomPaint(painter: AvatarPainter(_motion, _brushes)),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
     if (widget.onTap != null) {
       avatar = GestureDetector(
@@ -241,26 +313,5 @@ class _LonoraAvatarWidgetState extends State<LonoraAvatar>
       );
     }
     return avatar;
-  }
-
-  /// Crown at right −3 / top −4 of the ring box, which itself is inset −3.
-  Widget _crown(BuildContext context, double crownSize) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Positioned(
-      right: -6,
-      top: -7,
-      width: crownSize,
-      height: crownSize,
-      child: Semantics(
-        label: avatarWord(context, 'onItsOwn'),
-        child: IgnorePointer(
-          child: CustomPaint(
-            painter: AvatarCrownPainter(
-              dark ? LnPalette.dark.bg : LnPalette.light.bg,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

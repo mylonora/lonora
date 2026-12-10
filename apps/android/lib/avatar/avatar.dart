@@ -26,4 +26,4 @@ export 'src/avatar_state.dart'
 export 'src/avatar_studio.dart' show AvatarStudioGrid;
 export 'src/group_avatar.dart'
     show LonoraGroupAvatar, LonoraGroupAvatarLayout, LonoraAvatarMember;
-export 'src/lonora_avatar.dart' show LonoraAvatar;
+export 'src/lonora_avatar.dart' show LonoraAvatar, AvatarMotionScope;

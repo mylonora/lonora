@@ -203,7 +203,8 @@ class _TaskPageState extends State<TaskPage> {
   }
 }
 
-/// The companion's place on the page: the task's agent, at work while the task runs.
+/// The companion's place on the page: the task's agent, thinking while the task runs and
+/// calling for the owner while it waits on them.
 class _Face extends StatelessWidget {
   const _Face({required this.task});
   final TaskView task;
@@ -218,10 +219,11 @@ class _Face extends StatelessWidget {
         agentId: task.agentId,
         face: a?.avatar,
         color: a?.color,
-        tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
-        state: task.status == 'running'
-            ? LonoraAvatarState.working
-            : LonoraAvatarState.idle,
+        state: switch (task.status) {
+          'running' => LonoraAvatarState.thinking,
+          'waiting' => LonoraAvatarState.reviewing,
+          _ => LonoraAvatarState.idle,
+        },
         size: 44,
       ),
     );

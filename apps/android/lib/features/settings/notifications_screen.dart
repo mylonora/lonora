@@ -444,7 +444,6 @@ class _AgentRulesTile extends StatelessWidget with FTileMixin {
       agentId: agent.id,
       face: agent.avatar,
       color: agent.color,
-      tradesOnItsOwn: agent.tradesOnItsOwn,
       size: LnSize.avatarGroup,
       animate: false,
     ),

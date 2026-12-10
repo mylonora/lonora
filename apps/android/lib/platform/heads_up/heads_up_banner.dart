@@ -199,7 +199,6 @@ class HeadsUpAvatar extends StatelessWidget {
         agentId: a.id,
         face: a.avatar,
         color: a.color,
-        tradesOnItsOwn: a.tradesOnItsOwn,
         size: 40,
         animate: false,
       );
@@ -207,12 +206,7 @@ class HeadsUpAvatar extends StatelessWidget {
     final members = [
       for (final id in group?.memberIds ?? const <String>[])
         if (agents?[id] case final Agent m)
-          LonoraAvatarMember(
-            agentId: m.id,
-            face: m.avatar,
-            color: m.color,
-            tradesOnItsOwn: m.tradesOnItsOwn,
-          ),
+          LonoraAvatarMember(agentId: m.id, face: m.avatar, color: m.color),
     ];
     return LonoraGroupAvatar(members: members, size: 40, animate: false);
   }

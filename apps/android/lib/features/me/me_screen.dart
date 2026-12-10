@@ -104,7 +104,6 @@ class _MeScreenState extends State<MeScreen> {
                   leading: const CompanionFace(
                     anchor: 'me',
                     size: 26,
-                    animate: false,
                     fallback: Icon(FIcons.bot),
                   ),
                   title: context.t('agents'),

@@ -365,7 +365,6 @@ class _RunTile extends StatelessWidget with FTileMixin {
               agentId: a.id,
               face: a.avatar,
               color: a.color,
-              tradesOnItsOwn: a.tradesOnItsOwn,
               state: run.waiting
                   ? LonoraAvatarState.waiting
                   : LonoraAvatarState.working,

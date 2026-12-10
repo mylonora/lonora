@@ -28,6 +28,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
 import '../../state/actions/thread_actions.dart';
+import '../../platform/platform_bridge.dart';
 import '../../state/app_state.dart';
 import '../../state/realtime.dart';
 import '../../core/models/message_parts.dart' show callPartOf;
@@ -130,6 +131,23 @@ class _ConversationScreenState extends State<ConversationScreen>
   final _pull = ValueNotifier<double>(0);
   bool _companionRunning = false;
   bool _companionTyping = false;
+
+  /// The owner's message is on its way (the companion nods).
+  bool _ownSending = false;
+
+  /// A moment the companion holds at a message for a while: a wink at a finished reply,
+  /// a call for the owner at a message the agent wrote by itself.
+  ({LonoraAvatarState state, String messageId})? _glow;
+  Timer? _glowTimer;
+
+  /// What the last build saw (null before the first loaded one): whether this chat ran, and
+  /// its newest message.
+  bool? _ranBefore;
+  int _seqBefore = 0;
+
+  /// The composer whose caret the companion's eyes follow, and whose focus and text say the
+  /// owner types.
+  ConversationComposerState? _caretSource;
   Timer? _sideTimer;
   Timer? _filesTimer;
   Timer? _flashTimer;
@@ -250,6 +268,8 @@ class _ConversationScreenState extends State<ConversationScreen>
     _filesTimer?.cancel();
     _flashTimer?.cancel();
     _backTimer?.cancel();
+    _glowTimer?.cancel();
+    _unwatchComposer();
     _hide();
     for (final feed in _discussionFeeds.values) {
       feed.dispose();
@@ -371,6 +391,10 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (near != _following) setState(() => _following = near);
     if (p.maxScrollExtent > 0 && p.pixels >= p.maxScrollExtent - 600) {
       unawaited(_loadOlder());
+    }
+    // The run's line or reply scrolls in or out of view: the companion follows it.
+    if (_companion != null && (_companionRunning || _glow != null)) {
+      _placeCompanion();
     }
   }
 
@@ -774,8 +798,12 @@ class _ConversationScreenState extends State<ConversationScreen>
     // chat's slot, else in the header.
     _companion = agent == null ? null : GlassCompanionLayer.maybeOf(context);
     _companionRunning = running;
-    _companionTyping = MediaQuery.viewInsetsOf(context).bottom > 0;
+    _companionTyping = _typing();
+    _ownSending = view.outbox.any(
+      (o) => o.threadId == _threadId && o.delivery == Delivery.sending,
+    );
     if (_companion != null) {
+      _watchMoments(view, threadRuns, running);
       WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
     }
     final unavailable = view.error == 'thread_not_found';
@@ -1096,26 +1124,129 @@ class _ConversationScreenState extends State<ConversationScreen>
     return suggested;
   }
 
-  /// The companion's place in this chat (only the chat on top sets it).
+  /// The companion's place in this chat (only the chat on top sets it). The run's line and
+  /// reply hold it only while they are in view; otherwise it stays in the header, and goes to
+  /// the composer only while the owner types.
   void _placeCompanion() {
     final c = _companion;
     if (!mounted || c == null || !(ModalRoute.isCurrentOf(context) ?? true)) {
       return;
     }
-    bool laid(String id) => GlassCompanionLayer.placed(context, id);
+    final height = MediaQuery.sizeOf(context).height;
+    // The design's `inView`: below the header and above the composer.
+    bool seen(String id) {
+      final r = GlassCompanionLayer.placeRect(context, id);
+      return r != null && r.center.dy > 108 && r.center.dy < height - 150;
+    }
+
     c.rest(
       _pull.value > 12
           ? 'pull'
-          : _companionRunning && laid('reply')
+          : (_glow != null || _companionRunning) && seen('reply')
           ? 'reply'
-          : _companionRunning && laid('working')
+          : _companionRunning && seen('working')
           ? 'working'
-          : _companionTyping || _companionRunning
+          : _companionTyping
           ? 'composer'
-          : laid('empty')
+          : GlassCompanionLayer.placed(context, 'empty')
           ? 'empty'
           : 'top',
     );
+    _followCaret();
+  }
+
+  /// While the companion sits on the composer its eyes rest on the caret (the design's
+  /// `caretPoint`).
+  void _followCaret() {
+    final c = _companion;
+    final composer = _composer.currentState;
+    if (!mounted || c == null || composer == null) return;
+    if (_caretSource != composer) {
+      _unwatchComposer();
+      _caretSource = composer;
+      composer.controller.addListener(_composerChanged);
+      composer.focusNode.addListener(_composerChanged);
+    }
+    if (c.dock != 'composer') return;
+    final at = GlassCompanionLayer.companionRect(context);
+    final caret = composer.caretRect();
+    if (at == null || caret == null) return;
+    c.motions.active?.follow(
+      (caret.center.dx - at.center.dx) / 140,
+      (caret.center.dy - at.center.dy) / 60,
+    );
+  }
+
+  /// The owner types: the composer has the focus or holds words (the design's
+  /// `typing || input.value.trim()`; a browser has no keyboard inset to tell).
+  bool _typing() {
+    final composer = _composer.currentState;
+    if (composer == null) return MediaQuery.viewInsetsOf(context).bottom > 0;
+    return composer.focusNode.hasFocus ||
+        composer.controller.text.trim().isNotEmpty;
+  }
+
+  void _composerChanged() {
+    if (!mounted) return;
+    if (_typing() != _companionTyping) {
+      setState(() {});
+    } else {
+      _followCaret();
+    }
+  }
+
+  void _unwatchComposer() {
+    final composer = _caretSource;
+    if (composer == null) return;
+    // The composer may have gone first: its controller and focus are disposed then.
+    if (composer.mounted) {
+      composer.controller.removeListener(_composerChanged);
+      composer.focusNode.removeListener(_composerChanged);
+    }
+    _caretSource = null;
+  }
+
+  /// A reply finished (a wink, held 1.8 s at it) or the agent wrote by itself (a call for
+  /// the owner, held 2.2 s, with a double buzz): read from what changed since the last build.
+  void _watchMoments(_View view, List<Run> runs, bool running) {
+    if (!view.loaded) return;
+    final newest = view.messages.isEmpty ? 0 : view.messages.last.seq;
+    final ran = _ranBefore, seqBefore = _seqBefore;
+    _ranBefore = running;
+    _seqBefore = math.max(seqBefore, newest);
+    if (ran == null) return;
+    final fresh = view.messages.reversed
+        .takeWhile((m) => m.seq > seqBefore)
+        .where((m) => m.fromAgent)
+        .firstOrNull;
+    if (fresh != null && fresh.automated) {
+      _hold(LonoraAvatarState.notifying, fresh.id, 2200);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => PlatformBridge.vibrate(const [10, 60, 10]),
+      );
+      return;
+    }
+    if (!ran || running) return;
+    final last = runs.fold<Run?>(
+      null,
+      (a, r) =>
+          a == null ||
+              (r.createdAt ?? DateTime(0)).isAfter(a.createdAt ?? DateTime(0))
+          ? r
+          : a,
+    );
+    final reply = view.messages.where((m) => m.fromAgent).lastOrNull;
+    if (last?.status == 'completed' && reply != null) {
+      _hold(LonoraAvatarState.success, reply.id, 1800);
+    }
+  }
+
+  void _hold(LonoraAvatarState state, String messageId, int ms) {
+    _glow = (state: state, messageId: messageId);
+    _glowTimer?.cancel();
+    _glowTimer = Timer(Duration(milliseconds: ms), () {
+      if (mounted) setState(() => _glow = null);
+    });
   }
 
   /// The companion's face at [size], in the agent's live state.
@@ -1131,7 +1262,6 @@ class _ConversationScreenState extends State<ConversationScreen>
       agentId: agent.id,
       face: agent.avatar,
       color: agent.color,
-      tradesOnItsOwn: agent.tradesOnItsOwn,
       state: _avatarState(agent, runs, t, connection, events),
       size: size,
     ),
@@ -1177,6 +1307,10 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (before < agentInfoPullFull && _pull.value >= agentInfoPullFull) {
       HapticFeedback.selectionClick();
     }
+    // Full or not: its eyes widen at a full pull.
+    if ((before >= agentInfoPullFull) != (_pull.value >= agentInfoPullFull)) {
+      setState(() {});
+    }
     if ((before > 12) != (_pull.value > 12)) _placeCompanion();
     return false;
   }
@@ -1193,6 +1327,10 @@ class _ConversationScreenState extends State<ConversationScreen>
         (a, b) =>
             (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
       );
+    if (_pull.value >= agentInfoPullFull) return LonoraAvatarState.surprised;
+    final glow = _glow;
+    if (glow != null) return glow.state;
+    if (_ownSending) return LonoraAvatarState.acknowledging;
     if (active.isNotEmpty) {
       if (connection != StreamStatus.connected &&
           connection != StreamStatus.idle) {
@@ -1205,6 +1343,8 @@ class _ConversationScreenState extends State<ConversationScreen>
       ).phase;
       return activityPhaseAvatar[phase] ?? LonoraAvatarState.working;
     }
+    if (_companionTyping) return LonoraAvatarState.typing;
+    if (_find != null) return LonoraAvatarState.searching;
     if (agent?.paused ?? false) return LonoraAvatarState.sleeping;
     return LonoraAvatarState.idle;
   }
@@ -1637,7 +1777,36 @@ class _ConversationScreenState extends State<ConversationScreen>
             onRemoveOwn: () => _react(message, null),
           ),
         );
-    return tile(bubbleKey: _bubbleKey('m:${message.id}'));
+    final held = _glow;
+    final a = view.agents[message.agentId];
+    if (held == null ||
+        held.messageId != message.id ||
+        _companion == null ||
+        a == null) {
+      return tile(bubbleKey: _bubbleKey('m:${message.id}'));
+    }
+    // The companion stays at this message a moment (the live reply's place).
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        tile(bubbleKey: _bubbleKey('m:${message.id}')),
+        PositionedDirectional(
+          start: -6,
+          top: -18,
+          child: GlassAnchor(
+            id: 'reply',
+            size: 28,
+            child: LonoraAvatar(
+              agentId: a.id,
+              face: a.avatar,
+              color: a.color,
+              state: held.state,
+              size: 28,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   /// A reply being written: the live row's words (replaced by the canonical message once it
@@ -1706,7 +1875,6 @@ class _ConversationScreenState extends State<ConversationScreen>
                   agentId: run.agentId,
                   face: a?.avatar,
                   color: a?.color,
-                  tradesOnItsOwn: a?.tradesOnItsOwn ?? false,
                   state: LonoraAvatarState.writing,
                   size: 28,
                 ),
@@ -1865,7 +2033,6 @@ class _ConversationScreenState extends State<ConversationScreen>
                   agentId: a.id,
                   face: a.avatar,
                   color: a.color,
-                  tradesOnItsOwn: a.tradesOnItsOwn,
                   size: 72,
                 ),
               )

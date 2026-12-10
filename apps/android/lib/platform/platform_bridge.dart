@@ -25,6 +25,10 @@ abstract final class PlatformBridge {
   static Future<void> speakerphone(bool on) =>
       _call<void>('speakerphone', {'on': on});
 
+  /// Buzzes in [pattern]: on, off, on, ... in milliseconds (the design's `vibrate([10, 60, 10])`).
+  static Future<void> vibrate(List<int> pattern) =>
+      _call<void>('vibrate', {'pattern': pattern});
+
   /// The package that installed this app (`com.android.vending` for Google Play), or null
   /// for a sideloaded/adb install.
   static Future<String?> installerPackage() =>

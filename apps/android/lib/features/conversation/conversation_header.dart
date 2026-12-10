@@ -99,7 +99,6 @@ class ConversationHeader extends StatelessWidget {
         agentId: a.id,
         face: a.avatar,
         color: a.color,
-        tradesOnItsOwn: a.tradesOnItsOwn,
         state: avatarState,
         size: LnSize.avatarHeader,
       );
@@ -107,12 +106,7 @@ class ConversationHeader extends StatelessWidget {
       avatar = LonoraGroupAvatar(
         members: [
           for (final m in members)
-            LonoraAvatarMember(
-              agentId: m.id,
-              face: m.avatar,
-              color: m.color,
-              tradesOnItsOwn: m.tradesOnItsOwn,
-            ),
+            LonoraAvatarMember(agentId: m.id, face: m.avatar, color: m.color),
         ],
         size: LnSize.avatarHeader,
       );

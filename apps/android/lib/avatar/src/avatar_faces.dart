@@ -23,7 +23,6 @@ class AvatarFace {
 const Map<String, CoreText> avatarWords = {
   'color': CoreText(en: 'Color', ar: 'اللون'),
   'face': CoreText(en: 'Face', ar: 'الوجه'),
-  'onItsOwn': CoreText(en: 'Trades on its own', ar: 'يتداول بنفسه'),
 };
 
 /// [key]'s word in the nearest [Localizations] locale's language.
