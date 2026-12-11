@@ -172,7 +172,10 @@ class _ShareTargetPickerState extends State<ShareTargetPicker> {
     final shell = context.select((AppState s) => s.shell);
     final all = chatRows(shell.orderedAgents, shell.groups.values, shell.inbox);
     // The list's order, the archived chats after the others.
-    final rows = [...filterRows(all, 'all'), ...archivedRows(all)];
+    final rows = [
+      ...all.where((row) => !isArchived(row)),
+      ...archivedRows(all),
+    ];
     String sub(ChatRow row) =>
         row.agent != null ? agentRole(l10n, row.agent!) : row.subtitle;
     final q = foldSearch(_query.text);

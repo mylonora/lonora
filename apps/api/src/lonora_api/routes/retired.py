@@ -33,8 +33,6 @@ RETIRED = (
     "/voice/incoming/{rest:path}",
     "/agents/notifications",
     "/agents/{agent_id}/notifications",
-    "/chat-lists",
-    "/chat-lists/{rest:path}",
     "/agent-goals",
     "/agent-goals/{rest:path}",
     "/tasks",

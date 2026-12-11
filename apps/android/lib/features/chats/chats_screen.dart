@@ -10,6 +10,7 @@ import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/routes.dart';
+import '../../core/json.dart';
 import '../../core/models/models.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
@@ -19,6 +20,7 @@ import '../../state/app_state.dart';
 import '../agents/create_agent_sheet.dart';
 import '../billing/hold_banner.dart';
 import '../groups/create_group_sheet.dart';
+import '../settings/integrations/integrations_data.dart';
 import 'chat_commands.dart';
 import 'chat_rows.dart';
 import 'chat_widgets.dart';
@@ -145,10 +147,28 @@ class _ChatsScreenState extends State<ChatsScreen>
         ? 'all'
         : _filter;
     final visible = filterRows(rows, filter, shell.chatLists);
+    final sections = <String, List<ChatRow>>{};
+    if (filter == 'all') {
+      final assigned = <String>{};
+      for (final section in shell.chatLists) {
+        final members = listMemberRows(
+          visible,
+          section,
+        ).where((row) => assigned.add(row.key)).toList();
+        if (members.isNotEmpty) sections[section.name] = members;
+      }
+    }
+    final sectionRows = sections.values.expand((rows) => rows).toSet();
+    final items = <Object>[
+      ...visible.where((row) => !sectionRows.contains(row)),
+      for (final entry in sections.entries) ...[entry.key, ...entry.value],
+    ];
     final indexOfKey = {
-      for (var i = 0; i < visible.length; i++) visible[i].key: i,
+      for (final (index, item) in items.indexed)
+        if (item is ChatRow) item.key: index,
     };
     final archived = archivedSummary(rows);
+    final snoozed = rows.where((r) => r.entry?.snoozed == true).length;
     final selected = _selected;
     final picked = selected == null
         ? const <ChatRow>[]
@@ -231,8 +251,7 @@ class _ChatsScreenState extends State<ChatsScreen>
     final list = LayoutBuilder(
       builder: (context, box) {
         final viewport = box.maxHeight;
-        final showArchive =
-            filter == 'all' && archived.count > 0 && state == null;
+        final showFooter = filter == 'all' && !loading && !failed;
         // The state sits a little above the middle of the free area.
         final stateHeight = ((viewport - _listTopGap - bottom) * 0.8).clamp(
           240.0,
@@ -241,8 +260,13 @@ class _ChatsScreenState extends State<ChatsScreen>
         final content =
             chatFilterExtent +
             _listTopGap +
-            (showArchive ? ArchivedRow.height : 0) +
-            (state == null ? visible.length * LnSize.listRow : stateHeight) +
+            (showFooter
+                ? LnSize.tileRow * (snoozed > 0 ? 3 : 2) + LnSpace.md
+                : 0) +
+            (state == null
+                ? visible.length * LnSize.listRow +
+                      sections.length * LnSpace.xxl
+                : stateHeight) +
             bottom;
         // Always room to scroll the filter bar out of view (chat-list.tsx:236 minHeight).
         final filler = (viewport + chatFilterExtent - content).clamp(
@@ -288,28 +312,55 @@ class _ChatsScreenState extends State<ChatsScreen>
                   ),
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: _listTopGap)),
-                if (showArchive)
-                  SliverToBoxAdapter(
-                    child: ArchivedRow(
-                      count: archived.count,
-                      unread: archived.unread,
-                      onTap: () => context.push(Routes.archived),
-                    ),
-                  ),
                 if (state != null)
                   SliverToBoxAdapter(
                     child: SizedBox(height: stateHeight, child: state),
                   )
                 else
-                  SliverFixedExtentList(
-                    itemExtent: LnSize.listRow,
+                  SliverList(
                     delegate: SliverChildBuilderDelegate(
-                      (context, i) => rowTile(visible[i]),
-                      childCount: visible.length,
+                      (context, i) => switch (items[i]) {
+                        final ChatRow row => rowTile(row),
+                        final String name => Semantics(
+                          header: true,
+                          child: SizedBox(
+                            height: LnSpace.xxl,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.symmetric(
+                                horizontal: LnSpace.listInset,
+                              ),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ln.text.footnoteStrong.copyWith(
+                                    color: ln.colors.fgMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        _ => null,
+                      },
+                      childCount: items.length,
                       // Rows keep their state (an open menu) when the order changes.
                       findChildIndexCallback: (key) => key is ValueKey<String>
                           ? indexOfKey[key.value]
                           : null,
+                    ),
+                  ),
+                if (showFooter)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: LnSpace.md),
+                      child: _ChatListFooter(
+                        archived: archived.count,
+                        unread: archived.unread,
+                        snoozed: snoozed,
+                      ),
                     ),
                   ),
                 SliverToBoxAdapter(child: SizedBox(height: filler + bottom)),
@@ -559,4 +610,65 @@ class _FilterBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ChatListFooter extends StatefulWidget {
+  const _ChatListFooter({
+    required this.archived,
+    required this.unread,
+    required this.snoozed,
+  });
+  final int archived;
+  final int unread;
+  final int snoozed;
+
+  @override
+  State<_ChatListFooter> createState() => _ChatListFooterState();
+}
+
+class _ChatListFooterState extends State<_ChatListFooter> {
+  late final _report = fetchCapabilities();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<CapabilityReport>(
+    future: _report,
+    builder: (context, snapshot) {
+      final report = snapshot.data;
+      final lang = context.l10n.lang;
+      final names = <String>{
+        for (final app in [...?report?.integrations, ...?report?.mcpServers])
+          if (asBool(app['enabled']) && app['configured'] != false)
+            asStr(app['name']).isNotEmpty
+                ? asStr(app['name'])
+                : capabilityText(lang)[asStr(app['type'])] ?? '',
+      }..remove('');
+      return LnSection(
+        radius: LnRadius.chatFooter,
+        children: [
+          if (widget.snoozed > 0)
+            LnListTile(
+              title: context.t('chats_snoozed'),
+              value: '${widget.snoozed}',
+              icon: FIcons.clock,
+              onTap: () => context.push(Routes.snoozed),
+            ),
+          ArchivedRow(
+            count: widget.archived,
+            unread: widget.unread,
+            onTap: () => context.push(Routes.archived),
+          ),
+          LnListTile(
+            title: context.t('chats_connectApps'),
+            subtitle: report == null
+                ? null
+                : names.isEmpty
+                ? context.t('chats_noApps')
+                : names.map(isolate).join(listSeparator(lang)),
+            icon: FIcons.blocks,
+            onTap: () => context.push(Routes.integrations),
+          ),
+        ],
+      );
+    },
+  );
 }

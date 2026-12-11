@@ -179,15 +179,32 @@ async def main() -> None:
             "SELECT snoozed_until IS NOT NULL FROM ln_thread_reads WHERE thread_id = :t",
             t=tid,
         )
+        inbox = (await client.get("/api/threads/inbox", headers=V2)).json()
+        assert next(row for row in inbox if row["thread_id"] == tid)["snoozed_until"].startswith(
+            "2030-01-01T00:00:00"
+        )
         await fixture.request("POST", f"/threads/{tid}/snooze", {"until": None})
         assert await scalar(
             fixture, "SELECT snoozed_until IS NULL FROM ln_thread_reads WHERE thread_id = :t", t=tid
         )
 
+        first = await fixture.request("POST", "/chat-lists", {"name": "Markets"})
+        second = await fixture.request("POST", "/chat-lists", {"name": "Reports"})
+        section = f"/chat-lists/sections/{tid}"
+        await fixture.request("PUT", section, {"list_id": first["id"]})
+        moved = await client.put(f"/api{section}", json={"list_id": second["id"]})
+        assert moved.is_success, moved.text
+        members = {row["id"]: row["thread_ids"] for row in moved.json()}
+        assert members[first["id"]] == []
+        assert members[second["id"]] == [tid]
+        cleared = await client.put(f"/api{section}", json={"list_id": None})
+        assert cleared.is_success, cleared.text
+        assert all(tid not in row["thread_ids"] for row in cleared.json())
+
         # test_retired: the shipped app's home screens load; other retired paths answer 410.
         for path in ("/api/attention", "/api/owner-actions"):
             assert (await client.get(path)).json() == []
-        for method, path in (("POST", "/api/attention/seen"), ("GET", "/api/chat-lists")):
+        for method, path in (("POST", "/api/attention/seen"), ("GET", "/api/app-opens")):
             gone = await client.request(method, path)
             assert gone.status_code == 410 and gone.json()["code"] == "endpoint_retired", gone.text
         assert (await client.get("/api/version")).json()["events_protocol"] == 2

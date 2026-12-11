@@ -73,7 +73,7 @@ class TabSlideStack extends StatefulWidget {
   static const flingVelocity = 420.0;
 
   /// No swipe starts this close to a side, where the system's back gesture lives.
-  static const edge = 20.0;
+  static const edge = 18.0;
 
   @override
   State<TabSlideStack> createState() => _TabSlideStackState();
@@ -265,7 +265,9 @@ class _TabSlideStackState extends State<TabSlideStack>
         p > 0.03;
     if (p > TabSlideStack.commitFraction || flick) {
       final left = (1 - p) * _width;
-      final ms = flick ? left / (v.abs() * 1.6) * 1000 : 120 + (1 - p) * 180;
+      final ms = flick
+          ? left / math.max(v.abs() * 0.0016, 1.2)
+          : 120 + (1 - p) * 180;
       _swipedTo = _to;
       HapticFeedback.selectionClick();
       widget.onSwipe?.call(_to);

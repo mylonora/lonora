@@ -50,7 +50,7 @@ Future<void> openMenu(WidgetTester tester, String row) async {
 
 /// Pulls the filters into view and scrolls them to their end (the lists and «+»).
 Future<void> revealFilters(WidgetTester tester) async {
-  await tester.drag(find.byType(CustomScrollView), const Offset(0, 80));
+  await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 80));
   await tester.pumpAndSettle();
   await tester.drag(find.text('All'), const Offset(-600, 0));
   await tester.pumpAndSettle();
@@ -252,7 +252,11 @@ void main() {
       ],
     );
     await pumpChats(tester, state: state);
-    await tester.scrollUntilVisible(find.text('Bare group'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Bare group'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await openMenu(tester, 'Bare group');
     await tester.tap(find.text('Mute notifications'));
     await tester.pumpAndSettle();
@@ -304,7 +308,7 @@ void main() {
     await settleToasts(tester);
 
     // The list is the filter now; its menu's «The chats» shows the chats only.
-    await tester.longPress(find.text('Metals'));
+    await tester.longPress(find.text('Metals').first);
     await tester.pumpAndSettle();
     // The menu's title keeps its dot with the name (Q11).
     expect(find.text('Metals${dotSeparator}one chat'), findsOneWidget);
@@ -325,7 +329,7 @@ void main() {
     await settleToasts(tester);
 
     // Delete asks first; «تراجع» recreates it with its chats at its place.
-    await tester.longPress(find.text('Metals'));
+    await tester.longPress(find.text('Metals').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete the list'));
     await tester.pumpAndSettle();
@@ -381,7 +385,7 @@ void main() {
       ),
     );
     await revealFilters(tester);
-    await tester.longPress(find.text('Metals'));
+    await tester.longPress(find.text('Metals').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete the list'));
     await tester.pumpAndSettle();

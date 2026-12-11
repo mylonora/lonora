@@ -412,6 +412,10 @@
       "name": "Chats strings",
       "description": "Android-only labels of the chats, search, agents list, groups and share picker screens."
     },
+    "apps/android/lib/features/chats/snoozed_screen.dart": {
+      "name": "Snoozed screen",
+      "description": "Lists snoozed conversations in wake-time order and lets the owner restore one immediately. Goldens cover Arabic and English in both themes."
+    },
     "apps/android/lib/features/chats/list_sheets.dart": {
       "name": "List sheets",
       "description": "Custom lists."

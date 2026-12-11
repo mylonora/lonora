@@ -1,6 +1,33 @@
 {
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-11",
   "tasks": [
+    {
+      "title": "The shell and chat list (UI plan stage 2)",
+      "request": "Show the tabs as icons, organise the chat list in sections and snooze conversations.",
+      "summary": "The inbox exposes snoozes and signals changes after the transaction commits. The shell uses one local wake timer. Existing chat lists form sections and the list footer opens snoozed, archived and connected-app settings.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/chats/snoozed_screen.dart",
+          "change": "added",
+          "note": "Snoozed conversations and Show now."
+        },
+        {
+          "ref": "apps/android/lib/features/chats/chats_screen.dart",
+          "change": "modified",
+          "note": "Section headings and the grouped footer."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/threads.py",
+          "change": "modified",
+          "note": "Snooze writes signal the inbox after commit."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/chat_lists.py",
+          "change": "modified",
+          "note": "Moves conversations atomically between the owner’s existing sections."
+        }
+      ]
+    },
     {
       "title": "The avatar's life (UI plan stage 1)",
       "request": "Stage 1 of docs/android/UI_PLAN.md: the companion's tap, hops, states, placement during a run, face-flight landing, Tasks states, a live Me face, and nothing drawn on the avatar.",

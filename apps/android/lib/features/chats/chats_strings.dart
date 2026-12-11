@@ -13,6 +13,21 @@ void registerChatsStrings() {
     // Protocol 2: the chats where a question or approval waits on the owner.
     'chats_fNeedsYou': ['يحتاج ردك', 'Needs you'],
     'chats_noNeedsYou': ['لا شيء ينتظر ردك', 'Nothing is waiting on you'],
+    'chats_waiting': ['بانتظارك', 'Waiting for you'],
+    'chats_snooze': ['تأجيل', 'Snooze'],
+    'chats_snoozed': ['المؤجلة', 'Snoozed'],
+    'chats_unsnooze': ['إظهار الآن', 'Show now'],
+    'chats_snoozeHour': ['ساعة', 'One hour'],
+    'chats_snoozeThreeHours': ['٣ ساعات', 'Three hours'],
+    'chats_snoozeTomorrow': ['غدًا ٩:٠٠', 'Tomorrow at 9:00'],
+    'chats_snoozeNextWeek': ['الأسبوع القادم', 'Next week'],
+    'chats_snoozeReturns': ['تعود {0}', 'Returns {0}'],
+    'chats_noSnoozed': ['لا محادثات مؤجلة', 'No snoozed chats'],
+    'chats_moveSection': ['نقل إلى قسم', 'Move to section'],
+    'chats_newSection': ['قسم جديد', 'New section'],
+    'chats_noSection': ['بلا قسم', 'No section'],
+    'chats_connectApps': ['ربط التطبيقات', 'Connect apps'],
+    'chats_noApps': ['لا تطبيقات متصلة', 'No connected apps'],
     // The chat drawer of the last-conversation home: its button, its close action and the row
     // that opens the full list.
     'chats_drawer': ['قائمة المحادثات', 'Chat list'],

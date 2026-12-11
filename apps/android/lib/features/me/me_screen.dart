@@ -265,10 +265,16 @@ StrutStyle _line(double size, double height) => StrutStyle(
 
 /// A round letter avatar for the owner.
 class OwnerInitialAvatar extends StatelessWidget {
-  const OwnerInitialAvatar({super.key, required this.name, this.size = 48});
+  const OwnerInitialAvatar({
+    super.key,
+    required this.name,
+    this.size = 48,
+    this.onBar = false,
+  });
 
   final String name;
   final double size;
+  final bool onBar;
 
   @override
   Widget build(BuildContext context) {
@@ -279,14 +285,16 @@ class OwnerInitialAvatar extends StatelessWidget {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: ln.colors.brand,
+          color: onBar
+              ? ln.colors.brand.withValues(alpha: 0.18)
+              : ln.colors.brand,
           shape: BoxShape.circle,
         ),
         child: Text(
           ownerInitial(name),
           style: ln.text.headline.copyWith(
-            color: ln.colors.onAccent,
-            fontSize: size * 0.42,
+            color: onBar ? ln.colors.brand : ln.colors.onAccent,
+            fontSize: onBar ? ln.text.headline.fontSize : size * 0.42,
             height: 1,
           ),
         ),

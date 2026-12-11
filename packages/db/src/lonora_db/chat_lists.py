@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .events import emit
 from .schema import ChatListMemberRow, ChatListRow, ThreadRow
+from .transactions import owned_thread
 
 
 def list_data(row: ChatListRow, thread_ids: list[str]) -> dict[str, Any]:
@@ -135,3 +136,34 @@ async def set_members(
     await session.flush()
     emit(session, owner_id, "chat_list.updated", payload={"id": row.id})
     return list_data(row, list(body.thread_ids))
+
+
+async def move_thread_to_section(
+    session: AsyncSession, owner_id: str, thread_id: str, list_id: str | None
+) -> list[dict[str, Any]]:
+    await owned_thread(session, owner_id, thread_id)
+    rows = list(
+        await session.scalars(
+            select(ChatListRow)
+            .where(ChatListRow.owner_id == owner_id)
+            .order_by(ChatListRow.id)
+            .with_for_update()
+        )
+    )
+    members = await members_of(session, [row.id for row in rows])
+    if list_id is not None and list_id not in members:
+        raise LonoraError("chat_list_not_found", 404)
+    for row in rows:
+        ids = members[row.id]
+        if row.id == list_id and thread_id not in ids:
+            await set_members(
+                session, owner_id, row.id, ChatListMembers(thread_ids=[*ids, thread_id])
+            )
+        elif row.id != list_id and thread_id in ids:
+            await set_members(
+                session,
+                owner_id,
+                row.id,
+                ChatListMembers(thread_ids=[tid for tid in ids if tid != thread_id]),
+            )
+    return await list_chat_lists(session, owner_id)

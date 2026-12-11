@@ -31,7 +31,9 @@ String? homeThreadId(AppState state, {String? requested}) {
 /// Unread messages in every conversation but [threadId] (archived and muted ones do not count,
 /// as on the tab's badge): the drawer button's count.
 int unreadElsewhere(ShellState shell, String? threadId) => shell.inbox
-    .where((e) => !e.archived && !e.muted && e.threadId != threadId)
+    .where(
+      (e) => !e.archived && !e.muted && !e.snoozed && e.threadId != threadId,
+    )
     .fold(0, (sum, e) => sum + inboxUnread(e));
 
 class ChatsHome extends StatefulWidget {

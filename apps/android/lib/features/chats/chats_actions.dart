@@ -100,6 +100,43 @@ abstract class ChatsAction extends AppAction {
   }
 }
 
+class SnoozeChatAction extends ChatsAction {
+  SnoozeChatAction(this.row, this.until);
+  final ChatRow row;
+  final DateTime? until;
+
+  @override
+  Future<AppState?> run() async {
+    final id = await ensureThread(row);
+    if (id.isEmpty) return null;
+    final value = until?.toUtc().toIso8601String();
+    await apiClient.post('/threads/${Uri.encodeComponent(id)}/snooze', {
+      'until': value,
+    });
+    return mergePrefs([
+      {'thread_id': id, 'snoozed_until': value},
+    ]);
+  }
+}
+
+class MoveToSectionAction extends ChatsAction {
+  MoveToSectionAction(this.row, this.listId);
+  final ChatRow row;
+  final String? listId;
+
+  @override
+  Future<AppState?> run() async {
+    final id = await ensureThread(row);
+    if (id.isEmpty) return null;
+    final lists = asJsonList(
+      await apiClient.put('/chat-lists/sections/${Uri.encodeComponent(id)}', {
+        'list_id': listId,
+      }),
+    ).map(ChatList.fromJson).toList();
+    return state.copyWith(shell: state.shell.copyWith(chatLists: lists));
+  }
+}
+
 /// Opens a row: the id of its canonical conversation in [threadId].
 class OpenRowAction extends ChatsAction {
   OpenRowAction(this.row);

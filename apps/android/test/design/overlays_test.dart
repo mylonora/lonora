@@ -389,6 +389,7 @@ void main() {
         ),
       ),
     );
+    expect(find.text('Market'), findsNothing);
     await tester.tap(find.bySemanticsLabel('Market'));
     await tester.pumpAndSettle();
     expect(selected, 1);

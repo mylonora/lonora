@@ -235,6 +235,7 @@ class InboxEntry {
     this.archived = false,
     this.favourite = false,
     this.pinnedOrder,
+    this.snoozedUntil,
     this.hiddenBeforeSeq = 0,
     this.raw = const {},
   });
@@ -251,10 +252,12 @@ class InboxEntry {
   final bool archived;
   final bool favourite;
   final int? pinnedOrder;
+  final DateTime? snoozedUntil;
   final int hiddenBeforeSeq;
   final Json raw;
 
   bool get pinned => pinnedOrder != null;
+  bool get snoozed => snoozedUntil?.isAfter(DateTime.now()) ?? false;
 
   static InboxEntry fromJson(Json j) => InboxEntry(
     threadId: asStr(j['thread_id']),
@@ -269,6 +272,7 @@ class InboxEntry {
     archived: asBool(j['archived']),
     favourite: asBool(j['favourite']),
     pinnedOrder: asInt(j['pinned_order']),
+    snoozedUntil: asDate(j['snoozed_until']),
     hiddenBeforeSeq: asInt(j['hidden_before_seq']) ?? 0,
     raw: j,
   );
@@ -283,6 +287,7 @@ class InboxEntry {
       'archived',
       'favourite',
       'pinned_order',
+      'snoozed_until',
       'hidden_before_seq',
     ]) {
       if (prefs.containsKey(key)) merged[key] = prefs[key];

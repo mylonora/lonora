@@ -11,8 +11,9 @@ import 'base.dart';
 /// own (apps/mobile/lib/shell-data.tsx): agents, groups, inbox, chat lists, thread settings,
 /// recent runs. Called after every realtime `ready`, on foreground, on pull-to-refresh.
 class RefreshShellAction extends AppAction {
-  RefreshShellAction({this.silent = true});
+  RefreshShellAction({this.silent = true, this.afterChange = false});
   final bool silent;
+  final bool afterChange;
 
   static Future<void>? _inFlight;
 
@@ -22,7 +23,7 @@ class RefreshShellAction extends AppAction {
     final running = _inFlight;
     if (running != null) {
       await running;
-      return null;
+      if (!afterChange || !signedIn || _inFlight != null) return null;
     }
     final completer = Completer<void>();
     _inFlight = completer.future;
@@ -117,6 +118,24 @@ class RefreshShellAction extends AppAction {
       'chat_lists': [for (final l in shell.chatLists) l.raw],
       'keep_archived': shell.keepArchived,
     });
+  }
+}
+
+class ExpireSnoozesAction extends AppAction {
+  @override
+  AppState? reduce() {
+    final inbox = state.shell.inbox;
+    return state.copyWith(
+      shell: state.shell.copyWith(
+        inbox: [
+          for (final entry in inbox)
+            if (entry.snoozedUntil != null && !entry.snoozed)
+              entry.withPrefs({'snoozed_until': null})
+            else
+              entry,
+        ],
+      ),
+    );
   }
 }
 

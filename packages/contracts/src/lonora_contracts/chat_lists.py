@@ -39,3 +39,7 @@ class ChatListMembers(Contract):
     @classmethod
     def unique(cls, value: list[str]) -> list[str]:
         return list(dict.fromkeys(value))
+
+
+class ChatSection(Contract):
+    list_id: str | None = Field(max_length=36)

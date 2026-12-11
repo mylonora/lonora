@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:async_redux/async_redux.dart';
 import 'package:flutter/material.dart';
 import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import 'app_strings.dart' show registerAppStrings;
 import '../features/tasks/ui/tasks_ui_strings.dart';
 import '../l10n/l10n.dart';
 import '../state/actions/base.dart';
+import '../state/actions/shell_actions.dart';
 import '../state/app_state.dart';
 import 'open_chat.dart';
 import 'routes.dart';
@@ -49,6 +51,20 @@ class _HomeShellState extends State<HomeShell> {
 
   final _drawer = LnDrawerController();
   final _companion = GlassCompanionController();
+  Timer? _snooze;
+  DateTime? _nextSnooze;
+
+  void _wakeAt(DateTime? at) {
+    if (at == _nextSnooze) return;
+    _nextSnooze = at;
+    _snooze?.cancel();
+    _snooze = at == null
+        ? null
+        : Timer(at.difference(DateTime.now()), () {
+            _nextSnooze = null;
+            if (mounted) context.dispatch(ExpireSnoozesAction());
+          });
+  }
 
   StatefulNavigationShell get shell => widget.shell;
 
@@ -86,6 +102,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _snooze?.cancel();
     _drawer.progress.removeListener(_drawerMoved);
     _companion.dispose();
     _drawer.dispose();
@@ -96,6 +113,21 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final ln = context.ln;
     final unread = context.select((AppState s) => s.shell.unreadTotal);
+    _wakeAt(
+      context.select((AppState s) {
+        DateTime? earliest;
+        final now = DateTime.now();
+        for (final entry in s.shell.inbox) {
+          final until = entry.snoozedUntil;
+          if (until != null &&
+              until.isAfter(now) &&
+              (earliest == null || until.isBefore(earliest))) {
+            earliest = until;
+          }
+        }
+        return earliest;
+      }),
+    );
     final owner = context.select((AppState s) => s.session.owner);
     final drawerMode = context.select(
       (AppState s) => s.prefs.homeMode == HomeMode.lastChat,
@@ -255,7 +287,11 @@ class AppTabBar extends StatelessWidget {
           label: context.t('android_market'),
         ),
       ],
-      actionIcon: OwnerInitialAvatar(name: ownerName, size: 40),
+      actionIcon: OwnerInitialAvatar(
+        name: ownerName,
+        size: LnSize.headerCircle,
+        onBar: true,
+      ),
       actionLabel: context.t('android_profile'),
       actionSelected: index == -1,
       onAction: onProfile ?? () {},

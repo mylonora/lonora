@@ -49,6 +49,7 @@ class DemoThread {
   bool muted;
   bool markedUnread = false;
   bool archived = false;
+  String? snoozedUntil;
   bool favourite = false;
   int hiddenBeforeSeq = 0;
   bool webSearch = false;
@@ -70,6 +71,7 @@ class DemoThread {
     'marked_unread': markedUnread,
     'muted': muted,
     'archived': archived,
+    'snoozed_until': snoozedUntil,
     'favourite': favourite,
     'pinned_order': pinnedOrder,
     'hidden_before_seq': hiddenBeforeSeq,

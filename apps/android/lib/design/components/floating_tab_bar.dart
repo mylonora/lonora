@@ -467,57 +467,35 @@ class _TabButton extends StatelessWidget {
       child: Semantics(
         inMutuallyExclusiveGroup: true,
         child: ExcludeSemantics(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  IconTheme.merge(
-                    data: IconThemeData(
-                      size: LnSize.chromeIcon,
-                      color: selected ? c.fgStrong : c.fgMuted,
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: LnMotion.fast,
-                      switchInCurve: LnMotion.emphasized,
-                      child: KeyedSubtree(key: ValueKey(selected), child: icon),
-                    ),
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconTheme.merge(
+                  data: IconThemeData(
+                    size: LnSize.tabIcon,
+                    color: selected ? c.fgStrong : c.fgMuted,
                   ),
-                  if (item.badgeCount != null && item.badgeCount! > 0)
-                    PositionedDirectional(
-                      top: -6,
-                      start: 14,
-                      child: UnreadPill(count: item.badgeCount!),
-                    )
-                  else if (item.showDot)
-                    const PositionedDirectional(
-                      top: -2,
-                      end: -3,
-                      child: DotBadge(),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 2),
-              // The tab's name, small, under the icon. Same size selected or not.
-              AnimatedDefaultTextStyle(
-                duration: LnMotion.fast,
-                style: ln.text.micro.copyWith(
-                  fontSize: 11,
-                  color: selected ? c.fgStrong : c.fgMuted,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  height: 14 / 11,
+                  child: AnimatedSwitcher(
+                    duration: LnMotion.fast,
+                    switchInCurve: LnMotion.emphasized,
+                    child: KeyedSubtree(key: ValueKey(selected), child: icon),
+                  ),
                 ),
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  // Big text settings grow it a little, never out of the 54 dp tab.
-                  textScaler: MediaQuery.textScalerOf(context)
-                      .clamp(maxScaleFactor: 1.15),
-                ),
-              ),
-            ],
+                if (item.badgeCount != null && item.badgeCount! > 0)
+                  PositionedDirectional(
+                    top: -6,
+                    start: 14,
+                    child: UnreadPill(count: item.badgeCount!),
+                  )
+                else if (item.showDot)
+                  const PositionedDirectional(
+                    top: -2,
+                    end: -3,
+                    child: DotBadge(),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

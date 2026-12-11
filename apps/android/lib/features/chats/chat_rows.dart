@@ -214,7 +214,7 @@ List<ChatRow> filterRows(
       : (lists.where((l) => l.id == listId).firstOrNull?.threadIds ?? const [])
             .toSet();
   return rows.where((row) {
-    if (isArchived(row)) return false;
+    if (isArchived(row) || row.entry?.snoozed == true) return false;
     return switch (filter) {
       'all' => true,
       'needsYou' => rowNeedsYou(row),

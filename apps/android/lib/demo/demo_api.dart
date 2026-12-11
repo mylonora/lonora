@@ -162,6 +162,28 @@ class DemoApi extends ApiClient {
         for (final t in w.threads.values) ?t.inbox,
       ],
       'GET /chat-lists': (_, _, _) => w.chatLists,
+      'GET /capabilities': (_, _, _) => {'integrations': []},
+      'POST /chat-lists': (_, body, _) {
+        final list = <String, Object?>{
+          'id': 'cl-${w.chatLists.length}',
+          'name': body['name'],
+          'position': w.chatLists.length,
+          'thread_ids': <String>[],
+        };
+        w.chatLists.add(list);
+        feed.change('inbox');
+        return list;
+      },
+      'PUT /chat-lists/sections/([^/]+)': (a, body, _) {
+        final id = thread(a[0]).id;
+        for (final list in w.chatLists) {
+          final ids = asStringList(list['thread_ids'])..remove(id);
+          if (list['id'] == body['list_id']) ids.add(id);
+          list['thread_ids'] = ids;
+        }
+        feed.change('inbox');
+        return w.chatLists;
+      },
       'GET /threads/settings': (_, _, _) => {'keep_archived': true},
       'GET /runs': (_, _, q) => [
         for (final r in w.runs)
@@ -195,6 +217,11 @@ class DemoApi extends ApiClient {
       ],
       'POST /threads/([^/]+)/answer': (a, body, _) =>
           agents.ownerAnswered(thread(a[0]), body),
+      'POST /threads/([^/]+)/snooze': (a, body, _) {
+        thread(a[0]).snoozedUntil = asString(body['until']);
+        feed.change('inbox');
+        return {'ok': true};
+      },
       'POST /threads/([^/]+)/stop': (a, _, _) => agents.stop(thread(a[0])),
       'POST /agents/([^/]+)/conversation': (a, _, _) => w.threads.values
           .firstWhere((t) => t.agentId == a[0] && t.groupId == null)

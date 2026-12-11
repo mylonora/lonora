@@ -27,6 +27,7 @@ abstract final class Routes {
       ? '$chats/all'
       : Uri(path: '$chats/all', queryParameters: {'select': select}).toString();
   static const archived = '$chats/archived';
+  static const snoozed = '$chats/snoozed';
   static const search = '/search';
 
   static const agents = '/agents';

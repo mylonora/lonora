@@ -384,6 +384,7 @@ abstract final class LnRadius {
 
   /// Grouped settings cards: a one-row card (52 dp) is a stadium.
   static const double group = 26;
+  static const double chatFooter = 20;
   static const double iconTile = 8;
 
   /// Anchored menus and popovers.
@@ -403,6 +404,7 @@ abstract final class LnRadius {
 abstract final class LnSize {
   static const double headerCircle = 44;
   static const double chromeIcon = 24;
+  static const double tabIcon = 26;
   static const double composerIcon = 20;
 
   /// Circular composer button (attach, mic) around a [composerIcon].

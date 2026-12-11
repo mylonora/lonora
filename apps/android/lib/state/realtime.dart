@@ -33,7 +33,12 @@ class RealtimeController {
         store.dispatch(RealtimeReadyAction());
       },
       onRejected: () => unawaited(_checkSession()),
-      onChange: _changes.add,
+      onChange: (kind) {
+        if (kind == 'inbox') {
+          store.dispatch(RefreshShellAction(afterChange: true));
+        }
+        _changes.add(kind);
+      },
     );
     _stream.status.addListener(() {
       store.dispatch(_ConnectionAction(_stream.status.value));

@@ -20,6 +20,7 @@ import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/core/storage/secure_store.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/agents/agents_screen.dart';
+import 'package:lonora/features/chats/snoozed_screen.dart';
 import 'package:lonora/features/chats/archived_screen.dart';
 import 'package:lonora/features/chats/chat_text.dart';
 import 'package:lonora/features/chats/chats_screen.dart';
@@ -371,6 +372,7 @@ GoRouter testRouter(
       routes: [
         GoRoute(path: 'thread/:id', builder: (_, s) => _placeholder(s)),
         GoRoute(path: 'archived', builder: (_, _) => const ArchivedScreen()),
+        GoRoute(path: 'snoozed', builder: (_, _) => const SnoozedScreen()),
       ],
     ),
     GoRoute(path: Routes.search, builder: (_, _) => const SearchScreen()),

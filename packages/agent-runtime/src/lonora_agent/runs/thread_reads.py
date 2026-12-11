@@ -154,6 +154,7 @@ async def inbox_state(
     rows = await session.execute(
         text(f"""SELECT t.id,
                 COALESCE(r.unread, false) AS unread,
+                r.snoozed_until,
                 EXISTS (SELECT 1 FROM ln_runs w WHERE w.thread_id = t.id
                     AND w.status IN ('waiting_input', 'waiting_takeover')) AS pending_ask,
                 (SELECT json_build_object('id', a.id, 'status', a.status, 'agent_id', a.agent_id)
@@ -165,7 +166,12 @@ async def inbox_state(
         dict(user=user_id, ids=thread_ids),
     )
     return {
-        row.id: {"unread": row.unread, "pending_ask": row.pending_ask, "active_run": row.active_run}
+        row.id: {
+            "unread": row.unread,
+            "pending_ask": row.pending_ask,
+            "active_run": row.active_run,
+            "snoozed_until": row.snoozed_until,
+        }
         for row in rows
     }
 

@@ -15,6 +15,7 @@ import '../features/auth/server_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/charts/charts_screen.dart';
 import '../features/chats/archived_screen.dart';
+import '../features/chats/snoozed_screen.dart';
 import '../features/chats/chats_home.dart';
 import '../features/chats/chats_screen.dart';
 import '../features/chats/search_screen.dart';
@@ -172,6 +173,10 @@ GoRouter buildRouter(Store<AppState> store) {
                   GoRoute(
                     path: 'archived',
                     builder: (_, _) => const ArchivedScreen(),
+                  ),
+                  GoRoute(
+                    path: 'snoozed',
+                    builder: (_, _) => const SnoozedScreen(),
                   ),
                   GoRoute(
                     path: 'all',

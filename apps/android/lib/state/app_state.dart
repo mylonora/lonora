@@ -108,7 +108,7 @@ class ShellState {
   }
 
   int get unreadTotal => inbox
-      .where((e) => !e.archived && !e.muted)
+      .where((e) => !e.archived && !e.muted && !e.snoozed)
       .fold(
         0,
         (sum, e) =>

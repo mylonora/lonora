@@ -82,6 +82,62 @@ class ChatCommands {
 
   L10n get _l10n => context.l10n;
 
+  Future<void> snooze(ChatRow row) async {
+    final choice = await showLnActionMenu<int>(
+      context,
+      title: _l10n.t('chats_snooze'),
+      actions: [
+        for (final (index, key) in const [
+          'chats_snoozeHour',
+          'chats_snoozeThreeHours',
+          'chats_snoozeTomorrow',
+          'chats_snoozeNextWeek',
+        ].indexed)
+          LnMenuAction(label: _l10n.t(key), value: index),
+      ],
+    );
+    if (choice == null || !context.mounted) return;
+    final now = DateTime.now();
+    final until = switch (choice) {
+      0 => now.add(const Duration(hours: 1)),
+      1 => now.add(const Duration(hours: 3)),
+      2 => DateTime(now.year, now.month, now.day + 1, 9),
+      _ => DateTime(now.year, now.month, now.day + 8 - now.weekday, 9),
+    };
+    await _run(SnoozeChatAction(row, until));
+  }
+
+  Future<void> moveToSection(ChatRow row) async {
+    final lists = context.read().shell.chatLists;
+    final selected = lists
+        .where((l) => l.threadIds.contains(row.threadId))
+        .firstOrNull;
+    final choice = await showLnActionMenu<String>(
+      context,
+      title: _l10n.t('chats_moveSection'),
+      actions: [
+        for (final list in lists)
+          LnMenuAction(
+            label: list.name,
+            icon: selected?.id == list.id ? FIcons.check : FIcons.folder,
+            value: list.id,
+          ),
+        if (selected != null)
+          LnMenuAction(label: _l10n.t('chats_noSection'), value: ''),
+        LnMenuAction(
+          label: _l10n.t('chats_newSection'),
+          icon: FIcons.plus,
+          onSelected: () => showListEditor(
+            context,
+            onSaved: (list) => _run(MoveToSectionAction(row, list.id)),
+          ),
+        ),
+      ],
+    );
+    if (choice == null || !context.mounted) return;
+    await _run(MoveToSectionAction(row, choice.isEmpty ? null : choice));
+  }
+
   Future<bool> _run(ChatsAction action, {String? toast}) async {
     final ok = await runChatsAction(context, action);
     if (!ok || !context.mounted) return false;
@@ -259,6 +315,20 @@ class ChatCommands {
         icon: muted ? FIcons.bell : FIcons.bellOff,
         onSelected: () => mute([row]),
       ),
+      if (!archived &&
+          row.agent?.isPersonal != true &&
+          (row.isAgent || row.threadId != null))
+        LnMenuAction(
+          label: l10n.t('chats_snooze'),
+          icon: FIcons.clock,
+          onSelected: () => snooze(row),
+        ),
+      if (!archived && (row.isAgent || row.threadId != null))
+        LnMenuAction(
+          label: l10n.t('chats_moveSection'),
+          icon: FIcons.folder,
+          onSelected: () => moveToSection(row),
+        ),
       LnMenuAction(
         label: l10n.t(archived ? 'sh_unarchive' : 'sh_archive'),
         icon: archived ? FIcons.archiveRestore : FIcons.archive,

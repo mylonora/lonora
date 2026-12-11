@@ -201,9 +201,9 @@ for every override and §7 for the forui defaults kept.
 **Chrome and navigation**
 - `ScreenHeader`: leading circle, centre slot, trailing circle at the 16 dp gutter; transparent,
   content scrolls under it. `LargeTitleHeader`: a `display` title at the gutter for tab roots.
-- `FloatingTabBar`: a 62 dp stadium (padding 9 × 4, 54 dp items) with a sliding `tabHighlight` pill
-  6 dp wider than its tab, plus a detached Ø62 action circle 8 dp away; 21 dp side gutters, at least
-  12 dp from the bottom. Dark: opaque `barSurface`, no rim; light keeps the hairline. Content pads by
+- `FloatingTabBar`: a 62 dp stadium (padding 9 × 4, 54 dp items) with 26 dp icons and screen-reader labels. The
+  sliding `tabHighlight` pill is 6 dp wider than its tab. The detached Ø62 action circle sits
+  8 dp away. Side gutters are 21 dp and the bar sits at least 12 dp from the bottom. Dark: opaque `barSurface`, no rim; light keeps the hairline. Content pads by
   `FloatingTabBar.totalHeight`, and `BottomChromeFade` fades it under the chrome.
 - `LnDrawerScaffold`: the chat drawer: the conversation card slides aside over `drawerSurface`
   (320 ms); with the drawer open the card is a close button and its content is hidden from screen

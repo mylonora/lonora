@@ -97,35 +97,100 @@ void main() {
     expect(groupDraftName(['A', 'B', 'C', 'D'], 'en'), 'A, B, C');
   });
 
-  testWidgets('shows the rows in order with the archived row, filters hidden', (
+  testWidgets(
+    'shows the rows in order before the archive footer, filters hidden',
+    (tester) async {
+      fakeApi.handlers['GET /capabilities'] = (_, _) => {
+        'integrations': [
+          {'name': 'Telegram', 'enabled': true, 'configured': true},
+          {'name': 'Disabled app', 'enabled': false, 'configured': true},
+        ],
+      };
+      await pumpChats(tester);
+      expect(visibleTitles(tester), [
+        'Lonora',
+        'Gold desk',
+        'Morning news',
+        'Trading desk',
+        'Research',
+        'FX watcher',
+        'Reading club',
+      ]);
+      final first = tester.getTopLeft(find.byType(ChatListRow).first);
+      expect(first.dy, closeTo(111, 0.5));
+      expect(
+        tester.getTopLeft(find.byType(ArchivedRow)).dy,
+        greaterThan(tester.getBottomLeft(find.byType(ChatListRow).last).dy),
+      );
+      // The filter bar rests above the first row, out of view.
+      expect(find.text('الكل', skipOffstage: false), findsOneWidget);
+      expect(find.text('الكل').hitTestable(), findsNothing);
+      // Pulling the list down shows it.
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, 80),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('الكل').hitTestable(), findsOneWidget);
+      expect(find.textContaining('Telegram'), findsOneWidget);
+      expect(find.textContaining('Disabled app'), findsNothing);
+      expect(fakeApi.callsTo('GET', '/capabilities'), hasLength(1));
+    },
+  );
+
+  testWidgets('snooze hides a chat until the owner restores it', (
     tester,
   ) async {
-    await pumpChats(tester);
-    expect(visibleTitles(tester), [
-      'Lonora',
-      'Gold desk',
-      'Morning news',
-      'Trading desk',
-      'Research',
-      'FX watcher',
-      'Reading club',
-    ]);
-    // The list starts at 111 dp (with a 48 dp status inset); the archived row comes first.
-    final first = tester.getTopLeft(find.byType(ChatListRow).first);
-    expect(first.dy, closeTo(111 + ArchivedRow.height, 0.5));
-    expect(find.byType(ArchivedRow), findsOneWidget);
-    // The filter bar rests above the first row, out of view.
-    expect(find.text('الكل', skipOffstage: false), findsOneWidget);
-    expect(find.text('الكل').hitTestable(), findsNothing);
-    // Pulling the list down shows it.
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 80));
+    fakeApi.handlers['POST /threads/t-gold/snooze'] = (_, _) => {'ok': true};
+    final store = await pumpChats(tester, locale: 'en');
+    await tester.longPress(find.text('Gold desk'));
     await tester.pumpAndSettle();
-    expect(find.text('الكل').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Snooze'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('One hour'));
+    await tester.pumpAndSettle();
+    expect(store.state.shell.entryFor('t-gold')!.snoozed, isTrue);
+    expect(find.text('Gold desk'), findsNothing);
+    await tester.ensureVisible(find.text('Snoozed'));
+    await tester.tap(find.text('Snoozed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gold desk'), findsOneWidget);
+    await tester.tap(find.text('Show now'));
+    await tester.pumpAndSettle();
+    expect(store.state.shell.entryFor('t-gold')!.snoozedUntil, isNull);
+    expect(find.text('No snoozed chats'), findsOneWidget);
+  });
+
+  testWidgets('moves a chat into its section below the other rows', (
+    tester,
+  ) async {
+    const list = {'id': 'markets', 'name': 'Markets', 'thread_ids': <String>[]};
+    fakeApi.handlers['PUT /chat-lists/sections/t-gold'] = (_, _) => [
+      {
+        ...list,
+        'thread_ids': ['t-gold'],
+      },
+    ];
+    await pumpChats(
+      tester,
+      locale: 'en',
+      state: fixtureState(chatLists: [list]),
+    );
+    await tester.longPress(find.text('Gold desk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to section'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Markets').last);
+    await tester.pumpAndSettle();
+    expect(visibleTitles(tester).last, 'Gold desk');
+    expect(fakeApi.callsTo('PUT', '/chat-lists/sections/t-gold').single.body, {
+      'list_id': 'markets',
+    });
   });
 
   testWidgets('an unread filter shows only unread chats', (tester) async {
     await pumpChats(tester);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 80));
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 80));
     await tester.pumpAndSettle();
     await tester.tap(find.text('غير مقروءة').first);
     await tester.pumpAndSettle();
@@ -203,7 +268,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pin'));
     await tester.pumpAndSettle();
-    expect(fakeApi.calls, isEmpty);
+    expect(fakeApi.callsTo('POST', '/threads/prefs'), isEmpty);
     expect(find.text('You can pin 3 chats only'), findsOneWidget);
     await settleToasts(tester);
   });
@@ -489,6 +554,31 @@ void main() {
           );
         });
       });
+      testWidgets('golden snoozed ${brightness.name} $locale', (tester) async {
+        await withRealShadows(() async {
+          await pumpChats(
+            tester,
+            brightness: brightness,
+            locale: locale,
+            route: Routes.snoozed,
+            state: fixtureState(
+              inbox: [
+                for (final entry in fixtureInbox())
+                  if (entry['thread_id'] == 't-gold')
+                    {...entry, 'snoozed_until': '2099-12-03T09:00:00'}
+                  else
+                    entry,
+              ],
+            ),
+          );
+          await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+              'goldens/chats_snoozed_${brightness.name}_$locale.png',
+            ),
+          );
+        });
+      });
     }
   }
 
@@ -498,7 +588,10 @@ void main() {
         tester,
         state: fixtureState(inbox: [fixtureInbox().first], working: false),
       );
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, 80));
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, 80),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('غير مقروءة').first);
       await tester.pumpAndSettle();

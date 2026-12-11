@@ -14,7 +14,7 @@ from lonora_agent.runs.thread_reads import (
     thread_snapshot,
 )
 from lonora_auth.identity import OwnerIdentity
-from lonora_bus.v2_events import thread_events
+from lonora_bus.v2_events import publish_change, thread_events
 from lonora_contracts.domain import ThreadCreate, ThreadOptions
 from lonora_contracts.runs import AskAnswer, AskSecretValue
 from lonora_contracts.thread_prefs import (
@@ -29,6 +29,7 @@ from lonora_db.authority_lock import authority_lock
 from lonora_db.inbox import inbox_projection
 from lonora_db.management_task import ensure_management_task
 from lonora_db.obligations import prepare_delete
+from lonora_db.schema import AgentRow
 from lonora_db.thread_prefs import (
     clear_history,
     hidden_floor,
@@ -311,8 +312,13 @@ async def snooze(
 ) -> dict[str, bool]:
     """Holds completion pushes until ``until`` (null clears it); questions still come."""
     async with runtime(request).db.sessions() as session, session.begin():
-        await owned_thread(session, owner.id, thread_id)
+        thread = await owned_thread(session, owner.id, thread_id)
+        if body.until is not None and thread.group_id is None and thread.agent_id is not None:
+            agent = await session.get(AgentRow, thread.agent_id)
+            if agent is not None and agent.role == "personal":
+                raise LonoraError("personal_thread_snooze", 409)
         await snooze_thread(session, thread_id, owner.id, body.until)
+        await publish_change(session, [owner.id], "inbox")
     return {"ok": True}
 
 

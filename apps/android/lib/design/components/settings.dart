@@ -32,6 +32,7 @@ class LnSection extends StatelessWidget {
     this.footer,
     this.padding,
     this.flat = false,
+    this.radius,
   });
 
   final String? title;
@@ -45,6 +46,7 @@ class LnSection extends StatelessWidget {
 
   /// Rows on the page instead of a card.
   final bool flat;
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +80,13 @@ class LnSection extends StatelessWidget {
                   ),
                 ),
               )
-            : null,
+            : radius == null
+            ? null
+            : (s) => s.copyWith(
+                decoration: s.decoration.copyWith(
+                  borderRadius: BorderRadius.circular(radius!),
+                ),
+              ),
         label: title == null ? null : Text(title!),
         description: footer == null ? null : Text(footer!),
         children: children,

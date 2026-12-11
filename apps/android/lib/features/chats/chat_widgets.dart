@@ -112,6 +112,13 @@ class ChatRowAvatar extends StatelessWidget {
           : ChatPreviewKind.normal,
     );
   }
+  if (rowNeedsYou(row)) {
+    return (
+      text: l10n.t('chats_waiting'),
+      prefix: null,
+      kind: ChatPreviewKind.active,
+    );
+  }
   if (working) {
     return (
       text: l10n.t('peerWorking'),
@@ -293,9 +300,8 @@ class _ChatRowTileState extends State<ChatRowTile>
   }
 }
 
-/// «المؤرشفة» at the top of the list (chat-list.tsx:141-182): the archive mark in the avatar
-/// slot, the title, and the unread count (else how many are archived).
-class ArchivedRow extends StatelessWidget {
+/// The archive row of the chat-list footer.
+class ArchivedRow extends StatelessWidget with FTileMixin {
   const ArchivedRow({
     super.key,
     required this.count,
@@ -307,51 +313,18 @@ class ArchivedRow extends StatelessWidget {
   final int unread;
   final VoidCallback? onTap;
 
-  static const double height = 54;
-
   @override
-  Widget build(BuildContext context) {
-    final ln = context.ln;
-    final c = ln.colors;
-    final title = context.t('sh_archived');
-    final figure = '${unread > 0 ? unread : count}';
-    return LnTappable(
+  Widget build(BuildContext context) => Semantics(
+    label: unread == 0
+        ? null
+        : context.t('sh_unreadN', const [], {'count': unread}),
+    child: LnListTile(
+      title: context.t('sh_archived'),
+      icon: FIcons.archive,
+      value: count == 0 ? null : '$count',
       onTap: onTap,
-      semanticLabel: '$title, $figure',
-      excludeChildSemantics: true,
-      child: SizedBox(
-        height: height,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: LnSpace.listInset,
-          ),
-          child: Row(
-            children: [
-              SizedBox.square(
-                dimension: LnSize.avatarList,
-                child: Icon(FIcons.archive, size: 22, color: c.fgMuted),
-              ),
-              const SizedBox(width: LnSpace.listTextGap),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ln.text.title.copyWith(color: c.fg),
-                ),
-              ),
-              Text(
-                figure,
-                style: ln.text.captionStrong.copyWith(
-                  color: unread > 0 ? c.brand : c.fgMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 /// The header of pushed screens (composed): a back circle at the start, the title centred on
