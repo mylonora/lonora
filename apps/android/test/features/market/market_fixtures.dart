@@ -310,6 +310,23 @@ final chartsFixture = <Json>[
   },
 ];
 
+Json marketRoutine(Json watch) {
+  final market = {...asJson(watch['payload'])};
+  final active = market.remove('enabled') != false;
+  final endsAt = market.remove('expires_at');
+  final prompt = market.remove('prompt');
+  return {
+    'id': watch['id'],
+    'agent_id': watch['agent_id'],
+    'thread_id': watch['thread_id'],
+    'active': active,
+    'ends_at': endsAt,
+    'prompt': prompt,
+    'watch': {'kind': 'market', 'market': market},
+    'watch_state': watch['state'],
+  };
+}
+
 /// Scripts the whole Market tab on [fakeApi].
 void scriptMarket({bool noAccounts = false}) {
   fakeApi
@@ -318,7 +335,7 @@ void scriptMarket({bool noAccounts = false}) {
       (_, _) => noAccounts ? [] : connectionsFixture,
     )
     ..on('GET /trading/accounts/acct-1', (_, _) => accountFixture)
-    ..on('GET /watches', (_, _) => watchesFixture)
+    ..on('GET /routines', (_, _) => watchesFixture.map(marketRoutine).toList())
     ..on('GET /market/calendar', (_, _) => calendarFixture)
     ..on('GET /trading/opportunities', (_, _) => opportunitiesFixture)
     ..on('GET /trading/journal', (_, _) => journalFixture)
@@ -331,8 +348,12 @@ void scriptMarket({bool noAccounts = false}) {
           : hourlyCandles('${q?['symbol']}', 48),
     )
     ..on(
-      'GET /market/symbols',
-      (_, _) => ['XAUUSD', 'XAGUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'US30'],
+      'GET /market/instruments',
+      (_, _) => [
+        {'symbol': 'XAUUSD', 'description': 'Gold vs US Dollar'},
+        for (final symbol in ['XAGUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'US30'])
+          {'symbol': symbol},
+      ],
     )
     ..on(
       'GET /market/instrument',

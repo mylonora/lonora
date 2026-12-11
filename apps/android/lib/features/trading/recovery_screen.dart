@@ -13,7 +13,6 @@ import 'package:go_router/go_router.dart';
 import '../../app/routes.dart';
 import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
-import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/realtime.dart';
@@ -39,14 +38,14 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
   Object? _error;
   bool _busy = false;
   Timer? _debounce;
-  StreamSubscription<LonoraEvent>? _events;
+  StreamSubscription<String>? _signals;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
     try {
-      _events = realtime.events.listen(_onEvent);
+      _signals = realtime.changes.listen(_onChange);
     } catch (_) {
       // No realtime controller (previews): pull-to-refresh keeps it fresh.
     }
@@ -55,15 +54,12 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
-    unawaited(_events?.cancel());
+    unawaited(_signals?.cancel());
     super.dispose();
   }
 
-  void _onEvent(LonoraEvent e) {
-    if (!e.kind.startsWith('broker') &&
-        !e.kind.startsWith('trading_connections.')) {
-      return;
-    }
+  void _onChange(String kind) {
+    if (kind != 'market_connections' && kind != 'ready') return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 800), () {
       if (mounted) unawaited(_load());

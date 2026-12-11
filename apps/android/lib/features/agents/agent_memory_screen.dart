@@ -44,7 +44,7 @@ class AgentMemoryScreen extends StatefulWidget {
   State<AgentMemoryScreen> createState() => _AgentMemoryScreenState();
 }
 
-enum MemoryTab { memory, knowledge, goals }
+enum MemoryTab { memory, knowledge }
 
 class _AgentMemoryScreenState extends State<AgentMemoryScreen> {
   MemoryTab _tab = MemoryTab.memory;
@@ -54,8 +54,6 @@ class _AgentMemoryScreenState extends State<AgentMemoryScreen> {
   Object? _revisionsError;
   List<KnowledgeItem>? _knowledge;
   Object? _knowledgeError;
-  List<AgentResource>? _goals;
-  Object? _goalsError;
   List<AgentResource>? _scratchpad;
   Object? _scratchpadError;
   bool _editing = false;
@@ -89,18 +87,12 @@ class _AgentMemoryScreenState extends State<AgentMemoryScreen> {
       (v, e) => (_revisions = v ?? _revisions, _revisionsError = e),
     ),
     _loadKnowledge(),
-    _loadGoals(),
     _loadScratchpad(),
   ]);
 
   Future<void> _loadKnowledge() => _read(
     fetchKnowledge(_id),
     (v, e) => (_knowledge = v ?? _knowledge, _knowledgeError = e),
-  );
-
-  Future<void> _loadGoals() => _read(
-    fetchAgentResources(goalsKind, _id),
-    (v, e) => (_goals = v ?? _goals, _goalsError = e),
   );
 
   Future<void> _loadScratchpad() => _read(
@@ -363,10 +355,6 @@ class _AgentMemoryScreenState extends State<AgentMemoryScreen> {
                     value: MemoryTab.knowledge,
                     label: l10n.t('ag_knowledgeTab'),
                   ),
-                  LnSegment(
-                    value: MemoryTab.goals,
-                    label: l10n.t('ag_goalsTab'),
-                  ),
                 ],
                 selected: _tab,
                 onChanged: (v) => setState(() => _tab = v),
@@ -401,15 +389,6 @@ class _AgentMemoryScreenState extends State<AgentMemoryScreen> {
                     ),
                   ),
                 ],
-              ),
-              MemoryTab.goals => _part(
-                _goals,
-                _goalsError,
-                (rows) => GoalsSection(
-                  agentId: _id,
-                  rows: rows,
-                  onChanged: _loadGoals,
-                ),
               ),
             },
           ],

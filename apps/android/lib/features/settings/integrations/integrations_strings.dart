@@ -28,12 +28,6 @@ const Map<String, List<String>> _integrationsStrings = {
   'ix_simulation': ['محاكاة', 'Simulation'],
   'ix_simulationAgents': ['محاكاة · {0}', 'Simulation · {0}'],
   'ix_noAgents': ['دون وكلاء', 'No agents'],
-  // Lonora Cloud: accounts connect in chat, through the operator's MetaApi account.
-  'ix_linkInChat': ['ربط حساب من المحادثة', 'Connect an account in chat'],
-  'ix_linkInChatHint': [
-    'أرسل إلى Lonora رقم الحساب واسم الخادم كما يظهران في تطبيق MT5، ثم اكتب كلمة المرور في البطاقة التي تظهر.',
-    'Send Lonora the account number and the server name as your MT5 app shows them, then type the password on the card that appears.',
-  ],
   'ix_cloudRecord': ['سجل Lonora Cloud', 'Lonora Cloud record'],
   // The owner's own Telegram account (VISION Amendment 6).
   'ix_tgAccount': ['حساب Telegram', 'Telegram account'],
@@ -120,7 +114,6 @@ const Map<String, List<String>> _integrationsStrings = {
   'ix_accountType': ['نوع الحساب', 'Account type'],
   'ix_accountNumber': ['رقم الحساب', 'Account number'],
   'ix_accountHint': ['مثل: 7310', 'e.g. 7310'],
-  'ix_region': ['المنطقة', 'Region'],
   'ix_accessTokenField': [
     'رمز الوصول — يُحفظ مشفّرًا ولا يُعرض مرة أخرى',
     'Access token — stored encrypted, never shown again',
@@ -133,8 +126,6 @@ const Map<String, List<String>> _integrationsStrings = {
     'The fields are valid, and this account is not linked yet.',
   ],
   'ix_testConnection': ['اختبار الاتصال', 'Test the connection'],
-  'ix_connectionWorks': ['الاتصال يعمل', 'The connection works'],
-  'ix_connectionWorksWho': ['الاتصال يعمل · {0}', 'The connection works · {0}'],
   'ix_symbolsAfterLink': [
     'بعد الربط تُجلب رموز التداول المتاحة من الحساب تلقائيًا، وتظهر في قوائم اختيار الزوج.',
     "After linking, the account's trading symbols are fetched from the broker and appear in the pair pickers.",

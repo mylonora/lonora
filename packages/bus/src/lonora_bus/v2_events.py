@@ -19,7 +19,23 @@ EVENT_BATCH = 200
 CATCH_UP_SECONDS = 30
 DISCONNECTED_SECONDS = 0.4
 CHANGE_KINDS = frozenset(
-    {"pages", "routines", "memory", "preferences", "artifacts", "billing", "tickets", "inbox"}
+    {
+        "pages",
+        "routines",
+        "memory",
+        "preferences",
+        "artifacts",
+        "billing",
+        "tickets",
+        "inbox",
+        "market_quotes",
+        "charts",
+        "chart_scene",
+        "market_opportunities",
+        "market_connections",
+        "market_account",
+        "workspace_running",
+    }
 )
 _TERMINAL_EVENTS = {
     "run.completed",

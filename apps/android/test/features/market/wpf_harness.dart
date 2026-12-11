@@ -189,10 +189,16 @@ class FakeRealtime extends RealtimeController {
   FakeRealtime(super.store);
 
   final _feed = StreamController<LonoraEvent>.broadcast();
+  final _signals = StreamController<String>.broadcast();
   int _cursor = 0;
 
   @override
   Stream<LonoraEvent> get events => _feed.stream;
+
+  @override
+  Stream<String> get changes => _signals.stream;
+
+  void change(String kind) => _signals.add(kind);
 
   void emit(String kind, [Json payload = const {}]) =>
       _feed.add(LonoraEvent(cursor: ++_cursor, kind: kind, payload: payload));
@@ -468,17 +474,20 @@ class TabFrame extends StatelessWidget {
   final int index;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned.fill(child: child),
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        child: AppTabBar(index: index, ownerName: 'Owner'),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    TabTrack.main.reset(index.toDouble());
+    return Stack(
+      children: [
+        Positioned.fill(child: child),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: AppTabBar(index: index, ownerName: 'Owner'),
+        ),
+      ],
+    );
+  }
 }
 
 const goldenVariants = [

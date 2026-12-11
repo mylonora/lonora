@@ -24,6 +24,7 @@ import 'package:forui/forui.dart' show FIcons;
 
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
+import '../charts/sparkline.dart' show PriceSparkline;
 import 'market_data.dart';
 import 'market_kit.dart';
 
@@ -293,13 +294,13 @@ class MarketWatchGrid extends StatelessWidget {
     super.key,
     required this.symbols,
     required this.quotes,
-    required this.changes,
+    required this.candles,
     required this.onOpen,
   });
 
   final List<String> symbols;
   final Map<String, MarketQuote> quotes;
-  final Map<String, double> changes;
+  final Map<String, List<MarketCandle>> candles;
   final ValueChanged<String> onOpen;
 
   @override
@@ -330,7 +331,8 @@ class MarketWatchGrid extends StatelessWidget {
     final ln = context.ln;
     final c = ln.colors;
     final q = quotes[s];
-    final ch = changes[s];
+    final closes = candles[s] ?? const <MarketCandle>[];
+    final ch = closeChange(closes);
     final up = ch != null && ch >= 0;
     final tone = ch == null ? c.fgMuted : (up ? c.positiveText : c.negative);
     return LnTappable(
@@ -345,13 +347,14 @@ class MarketWatchGrid extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: ln.opaque(c.fill2),
-          borderRadius: const BorderRadius.all(Radius.circular(20)),
+          color: c.agentBubble,
+          borderRadius: const BorderRadius.all(Radius.circular(18)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              textDirection: TextDirection.ltr,
               children: [
                 Expanded(
                   child: Text(
@@ -362,31 +365,40 @@ class MarketWatchGrid extends StatelessWidget {
                     style: ln.text.captionStrong.copyWith(color: c.fg),
                   ),
                 ),
-                Icon(
-                  ch == null
-                      ? FIcons.chartLine
-                      : (up ? FIcons.trendingUp : FIcons.trendingDown),
-                  size: 16,
-                  color: tone,
-                ),
+                if (ch != null)
+                  Flexible(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: tone.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        signedPercent(ch),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.ltr,
+                        style: ln.text.footnoteStrong.copyWith(color: tone),
+                      ),
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              q == null ? '—' : marketNumber(q.bid),
-              maxLines: 1,
-              textDirection: TextDirection.ltr,
-              style: ln.text.headline.copyWith(
-                color: c.fg,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            const SizedBox(height: 2),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                q == null ? '—' : marketNumber(q.bid),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                style: ln.text.headline.copyWith(
+                  color: c.fg,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-            Text(
-              ch == null ? ' ' : signedPercent(ch),
-              maxLines: 1,
-              textDirection: TextDirection.ltr,
-              style: ln.text.footnoteStrong.copyWith(color: tone),
-            ),
+            const SizedBox(height: 4),
+            PriceSparkline(candles: closes, height: 30, shadeUnder: false),
           ],
         ),
       ),

@@ -111,13 +111,13 @@ class AddThreadArtifactAction extends AppAction {
   }
 }
 
-/// `POST /runs/{id}/cancel|resume` for one run; a retry is `POST /threads/{id}/retry` and
+/// `POST /runs/{id}/cancel` for one run; a retry is `POST /threads/{id}/retry` and
 /// the run arrives through the event feed.
 class ConversationRunControlAction extends ConversationWriteAction {
   ConversationRunControlAction(this.runId, this.control, {this.threadId});
   final String runId;
 
-  /// cancel | resume | retry
+  /// cancel | retry
   final String control;
   final String? threadId;
 
@@ -128,7 +128,8 @@ class ConversationRunControlAction extends ConversationWriteAction {
         await apiClient.post('/threads/$threadId/retry', {'run_id': runId});
         return null;
       }
-      final data = asJson(await apiClient.post('/runs/$runId/$control', {}));
+      if (control != 'cancel') return null;
+      final data = asJson(await apiClient.post('/runs/$runId/cancel', {}));
       if (data.isEmpty) return null;
       final run = Run.fromJson(data);
       final t = state.thread(run.threadId);
@@ -235,7 +236,7 @@ class AnswerSecretAction extends ConversationWriteAction {
   }
 }
 
-/// «تحويل إلى مهمة»: `POST /tasks?agent_id=&thread_id=` with the message as the task.
+/// «تحويل إلى مهمة»: assign a v2 board ticket with the message as its description.
 class CreateTaskFromMessageAction extends ConversationWriteAction {
   CreateTaskFromMessageAction({
     required this.threadId,
@@ -250,14 +251,12 @@ class CreateTaskFromMessageAction extends ConversationWriteAction {
   Future<AppState?> reduce() async {
     final content = message.content;
     try {
-      await apiClient.post(
-        '/tasks?agent_id=${Uri.encodeQueryComponent(agentId)}'
-        '&thread_id=${Uri.encodeQueryComponent(threadId)}',
-        {
-          'title': content.length > 160 ? content.substring(0, 160) : content,
-          'description': content,
-        },
-      );
+      await apiClient.post('/board/tickets', {
+        'title': String.fromCharCodes(content.runes.take(200)),
+        'description': String.fromCharCodes(content.runes.take(20000)),
+        'origin_thread_id': threadId,
+        'agent_id': agentId,
+      });
     } on ApiError catch (e) {
       fail(e);
     } on SessionRequestCancelled {

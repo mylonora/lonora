@@ -296,10 +296,6 @@
       "name": "Avatar editor",
       "description": "The avatar studio."
     },
-    "apps/android/lib/features/agents/settings/delivery_section.dart": {
-      "name": "Delivery section",
-      "description": "One agent's delivery rules."
-    },
     "apps/android/lib/features/agents/settings/market_section.dart": {
       "name": "Market section",
       "description": "The agent's market scope."
@@ -1270,7 +1266,7 @@
     },
     "apps/android/lib/features/market/market_redesign.dart": {
       "name": "Market redesign parts",
-      "description": "The account chip, the account card and the link row of the Market tab."
+      "description": "Account card, Market shortcuts and followed symbols with real closing-price sparklines."
     },
     "apps/android/lib/features/conversation/blocks/helper_card.dart": {
       "name": "HelperCard",

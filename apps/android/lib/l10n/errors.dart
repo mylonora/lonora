@@ -57,11 +57,15 @@ const Map<String, List<String>> serverErrorTexts = {
     'يجري تحديث Lonora. حاول مجددًا بعد دقائق.',
     'Lonora is being updated. Try again in a few minutes.',
   ],
-  // POST /runs/{id}/resume on the work of a paused task (apps/api routes/runs.py).
-  'task_resume_required': [
-    'هذا العمل جزء من مهمة متوقفة مؤقتًا. استأنف المهمة أولًا.',
-    'This work is part of a paused task. Resume the task first.',
+  'secret_entry_unavailable': [
+    'ربط MT5 غير متاح حاليًا.',
+    'MT5 connection is currently unavailable.',
   ],
+  'watch_already_scheduled': [
+    'تعذرت الجدولة. راجع مراقبات الوكيل.',
+    'The watch could not be scheduled. Check this agent’s watches.',
+  ],
+  'watch_expired': ['انتهت المراقبة.', 'The watch has expired.'],
   // The workspace is not seen or not reachable now (routes/workspace_running.py,
   // packages/workspace client.py).
   'workspace_unavailable': [

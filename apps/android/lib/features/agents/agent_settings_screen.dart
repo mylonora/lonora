@@ -31,7 +31,6 @@ import 'profile/agent_data.dart';
 import 'profile/agent_page.dart';
 import 'profile/agent_strings.dart';
 import 'settings/avatar_editor.dart';
-import 'settings/delivery_section.dart';
 import 'settings/market_section.dart';
 
 class AgentSettingsScreen extends StatefulWidget {
@@ -49,7 +48,7 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
   final _instructions = TextEditingController();
 
   /// Unsaved drafts of the delivery rules and the market scope (their sections report them).
-  final _deliveryDirty = ValueNotifier(false);
+  bool _savingNotifications = false;
   final _marketDirty = ValueNotifier(false);
 
   /// The agent the drafts started from (identity and instructions are compared with it).
@@ -113,7 +112,6 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
     for (final c in [_name, _title, _description, _instructions]) {
       c.addListener(_changed);
     }
-    _deliveryDirty.addListener(_changed);
     _marketDirty.addListener(_changed);
     unawaited(_load());
   }
@@ -123,7 +121,6 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
     for (final c in [_name, _title, _description, _instructions]) {
       c.dispose();
     }
-    _deliveryDirty.dispose();
     _marketDirty.dispose();
     super.dispose();
   }
@@ -179,11 +176,7 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
   }
 
   /// Anything the owner changed and has not saved.
-  bool get _dirty =>
-      _identityDirty ||
-      _instructionsDirty ||
-      _deliveryDirty.value ||
-      _marketDirty.value;
+  bool get _dirty => _identityDirty || _instructionsDirty || _marketDirty.value;
 
   Future<void> _patch(Json body, String done, void Function(bool) busy) async {
     busy(true);
@@ -449,7 +442,22 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
         ),
       ],
       const SectionGap(),
-      DeliverySection(agentId: agent.id, dirty: _deliveryDirty),
+      LnSection(
+        children: [
+          SwitchTile(
+            icon: FIcons.bell,
+            title: l10n.t('ag_notifications'),
+            value: agent.raw['notifications_enabled'] != false,
+            onChanged: _savingNotifications
+                ? null
+                : (enabled) => _patch(
+                    {'notifications_enabled': enabled},
+                    'saved',
+                    (value) => setState(() => _savingNotifications = value),
+                  ),
+          ),
+        ],
+      ),
       const SectionGap(),
       LnSection(
         children: [

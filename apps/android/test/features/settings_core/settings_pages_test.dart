@@ -633,20 +633,16 @@ void main() {
         const NotificationsScreen(),
         shell: const ShellState(
           agents: {
-            'agent-1': Agent(id: 'agent-1', name: 'Atlas'),
+            'agent-1': Agent(
+              id: 'agent-1',
+              name: 'Atlas',
+              raw: {'notifications_enabled': false},
+            ),
             'agent-2': Agent(id: 'agent-2', name: 'Nora'),
           },
           agentOrder: ['agent-1', 'agent-2'],
         ),
-        routes: (api) {
-          routes(api);
-          api.on(
-            'GET /agents/notifications',
-            (_) => {
-              'agent-1': {'in_app': false, 'calls': true, 'daily_limit': null},
-            },
-          );
-        },
+        routes: routes,
       );
       await scrollTo(tester, find.text('Per agent'));
       await scrollTo(tester, find.textContaining('Nora'));
@@ -659,9 +655,7 @@ void main() {
       );
     });
 
-    testWidgets('per agent: a row without its state is still 48 dp', (
-      tester,
-    ) async {
+    testWidgets('per agent: a row is at least 48 dp', (tester) async {
       await pumpPage(
         tester,
         const NotificationsScreen(),
@@ -669,16 +663,10 @@ void main() {
           agents: {'agent-1': Agent(id: 'agent-1', name: 'Atlas')},
           agentOrder: ['agent-1'],
         ),
-        routes: (api) {
-          routes(api);
-          api.on(
-            'GET /agents/notifications',
-            (_) => throw ApiError(status: 500, code: 'request_failed'),
-          );
-        },
+        routes: routes,
       );
       await scrollTo(tester, find.textContaining('Atlas'));
-      expect(find.text('Notifications on'), findsNothing);
+      expect(find.text('Notifications on'), findsOneWidget);
       expect(
         tester
             .getSize(

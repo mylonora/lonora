@@ -1,7 +1,7 @@
 // A new watch on one market (apps/web components/market/MarketWatch.tsx and the shell's
 // conditional schedule, SchedulesPages.tsx): its source (price · indicator · position · account
 // changes · economic calendar) with that source's fields, the agent it wakes, the condition, the
-// level and the task it is woken with; `POST /watches {payload, agent_id}`. A watch carries no
+// level and the task it is woken with. A watch carries no
 // authority: it only wakes the agent (apps/web shell/domain/api.ts `createWatch`). The server's
 // Watch contract decides; its refusal codes are shown through `errorText`.
 import 'dart:async';
@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 
-import '../../app/services.dart';
 import '../../avatar/avatar.dart';
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
@@ -80,7 +79,7 @@ String _metricKey(String m) => switch (m) {
   _ => 'receiptVolume',
 };
 
-/// The `POST /watches` payload of one source: only that source's fields, the level only for
+/// The inputs of one market watch: only that source's fields, the level only for
 /// a level condition (the server's defaults fill the rest).
 Json watchPayload({
   required String kind,
@@ -112,20 +111,10 @@ Json watchPayload({
   if (kind == 'calendar') 'integration_id': integrationId,
 };
 
-/// `POST /watches`: a watch of [payload] for [agentId] (outside any conversation, so the
-/// server files it in the agent's hidden work thread).
 Future<MarketWatch> createWatch({
   required String agentId,
   required Json payload,
-}) async => MarketWatch(
-  asJson(
-    await api.post('/watches', {
-      'payload': payload,
-      'agent_id': agentId,
-      'thread_id': null,
-    }),
-  ),
-);
+}) => createMarketWatch(agentId, payload);
 
 /// Opens the sheet; completes with the created watch.
 Future<MarketWatch?> showCreateWatchSheet(

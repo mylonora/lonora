@@ -1,5 +1,4 @@
-// The symbol sheet's price sparkline on fl_chart, and the readout time it and the charts screen
-// print. The market chart itself is KLineChart (kline_chart.dart).
+// Closing-price sparklines and the timestamp shown by the symbol sheet and charts.
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -22,11 +21,13 @@ class PriceSparkline extends StatelessWidget {
     required this.candles,
     this.height = 96,
     this.semanticLabel,
+    this.shadeUnder = true,
   });
 
   final List<MarketCandle> candles;
   final double height;
   final String? semanticLabel;
+  final bool shadeUnder;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +64,7 @@ class PriceSparkline extends StatelessWidget {
                   curveSmoothness: 0.2,
                   dotData: const FlDotData(show: false),
                   belowBarData: BarAreaData(
-                    show: true,
+                    show: shadeUnder,
                     color: color.withValues(alpha: 0.12),
                   ),
                 ),

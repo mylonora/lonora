@@ -103,20 +103,21 @@ void main() {
     expect(fresh.raw['notifications_enabled'], isA<bool>());
   }, skip: skip);
 
-  test('delivery rules: save, read back, restore', () async {
-    final before = await fetchDeliveryRules(agent.id);
+  test('agent notification preference saves and can be restored', () async {
+    final enabled =
+        (await fetchAgent(agent.id)).raw['notifications_enabled'] != false;
     try {
-      final changed = await saveDeliveryRules(
-        agent.id,
-        before.copyWith(calls: !before.calls, dailyLimit: 7),
+      final agentWithPreference = await patchAgent(agent.id, {
+        'notifications_enabled': !enabled,
+      });
+      expect(agentWithPreference.raw['notifications_enabled'], !enabled);
+      expect(
+        (await fetchAgent(agent.id)).raw['notifications_enabled'],
+        !enabled,
       );
-      expect(changed.calls, !before.calls);
-      expect(changed.dailyLimit, 7);
-      expect(await fetchDeliveryRules(agent.id), changed);
     } finally {
-      await saveDeliveryRules(agent.id, before);
+      await patchAgent(agent.id, {'notifications_enabled': enabled});
     }
-    expect(await fetchDeliveryRules(agent.id), before);
   }, skip: skip);
 
   test('identity: a title change is restored', () async {
@@ -141,8 +142,6 @@ void main() {
     final lines = asJson(await api.get('/owner/profile/lines'));
     expect(lines['version'], isA<int>());
     expect(lines['lines'], isA<List<Object?>>());
-    final habit = asJson(await api.get('/app-opens'));
-    expect(habit, contains('brief'));
     final profile = asJson(await api.get('/owner/profile'));
     expect(profile['version'], isA<int>());
   }, skip: skip);
@@ -181,58 +180,49 @@ void main() {
     expect(left.where((i) => i.title.endsWith('$stamp')), isEmpty);
   }, skip: skip);
 
-  test(
-    'goals and scratchpad: created, edited with their version, removed',
-    () async {
-      final stamp = DateTime.now().millisecondsSinceEpoch;
-      for (final (kind, payload, edited) in [
-        (
-          goalsKind,
-          {'title': 'Android goal $stamp', 'description': '', 'done': false},
-          {'title': 'Android goal $stamp', 'description': 'd', 'done': true},
-        ),
-        (
-          scratchpadKind,
-          {'title': 'Android pad $stamp', 'content': 'x'},
-          {'title': 'Android pad $stamp', 'content': 'y'},
-        ),
-      ]) {
-        await createAgentResource(kind, agent.id, payload);
-        try {
-          final row = (await fetchAgentResources(
-            kind,
-            agent.id,
-          )).firstWhere((r) => r.text('title') == payload['title']);
-          await saveAgentResource(kind, row, edited);
-          final saved = (await fetchAgentResources(
-            kind,
-            agent.id,
-          )).firstWhere((r) => r.id == row.id);
-          expect(saved.payload, edited);
-          expect(saved.version, row.version + 1);
-          // The row's old version is refused, never applied.
-          await expectLater(
-            saveAgentResource(kind, row, payload),
-            throwsA(
-              isA<ApiError>().having((e) => e.code, 'code', 'version_conflict'),
-            ),
-          );
-        } finally {
-          for (final r in await fetchAgentResources(kind, agent.id)) {
-            if (r.text('title') == payload['title']) {
-              await deleteAgentResource(kind, r.id);
-            }
+  test('scratchpad: created, edited with its version, removed', () async {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    for (final (kind, payload, edited) in [
+      (
+        scratchpadKind,
+        {'title': 'Android pad $stamp', 'content': 'x'},
+        {'title': 'Android pad $stamp', 'content': 'y'},
+      ),
+    ]) {
+      await createAgentResource(kind, agent.id, payload);
+      try {
+        final row = (await fetchAgentResources(
+          kind,
+          agent.id,
+        )).firstWhere((r) => r.text('title') == payload['title']);
+        await saveAgentResource(kind, row, edited);
+        final saved = (await fetchAgentResources(
+          kind,
+          agent.id,
+        )).firstWhere((r) => r.id == row.id);
+        expect(saved.payload, edited);
+        expect(saved.version, row.version + 1);
+        // The row's old version is refused, never applied.
+        await expectLater(
+          saveAgentResource(kind, row, payload),
+          throwsA(
+            isA<ApiError>().having((e) => e.code, 'code', 'version_conflict'),
+          ),
+        );
+      } finally {
+        for (final r in await fetchAgentResources(kind, agent.id)) {
+          if (r.text('title') == payload['title']) {
+            await deleteAgentResource(kind, r.id);
           }
         }
-        final left = await fetchAgentResources(kind, agent.id);
-        expect(left.where((r) => r.text('title') == payload['title']), isEmpty);
       }
-      // The semantic setting is the owner's, read only here.
-      final semantic = await fetchSemanticConfig();
-      expect(semantic, isA<SemanticConfig>());
-    },
-    skip: skip,
-  );
+      final left = await fetchAgentResources(kind, agent.id);
+      expect(left.where((r) => r.text('title') == payload['title']), isEmpty);
+    }
+    // The semantic setting is the owner's, read only here.
+    final semantic = await fetchSemanticConfig();
+    expect(semantic, isA<SemanticConfig>());
+  }, skip: skip);
 
   test('routines: a disabled routine is created, edited and deleted', () async {
     final draft = RoutineSchedule.initial(DateTime.now())

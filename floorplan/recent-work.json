@@ -2,6 +2,38 @@
   "updatedAt": "2026-12-11",
   "tasks": [
     {
+      "title": "Market and v2 routes (UI plan stage 4)",
+      "request": "Match the Market preview, wire existing server features and remove calls to retired routes.",
+      "summary": "Symbol search reads broker instruments. The Market desk uses the v2 routine for a watch. Market, chart and workspace reads follow committed changes.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/market/market_screen.dart",
+          "change": "modified",
+          "note": "Quotes update on market signals and feed the followed cards."
+        },
+        {
+          "ref": "apps/api/src/lonora_api/routes/routines.py",
+          "change": "modified",
+          "note": "The existing routines API handles market watches."
+        },
+        {
+          "ref": "packages/db/migrations/versions/0223_market_signals.py",
+          "change": "added",
+          "note": "PostgreSQL sends content-free signals when the writing transaction commits."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/settings/delivery_section.dart",
+          "change": "deleted",
+          "note": "The retained agent switch changes the v2 notification preference."
+        },
+        {
+          "ref": "apps/android/test/features/agent_settings/goldens/goals_light_ar.png",
+          "change": "deleted",
+          "note": "The retired goals tab was removed."
+        }
+      ]
+    },
+    {
       "title": "Conversation header, agent page and call (UI plan stage 3)",
       "request": "Open the agent page from the chat capsule or a full pull-up, show live group faces and match the voice transition.",
       "summary": "The agent page reuses the companion and adds the agent’s work, task scope and notification switch. The Android model and provider screens and their tests were removed.",

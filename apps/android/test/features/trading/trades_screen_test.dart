@@ -762,7 +762,7 @@ void main() {
     scriptTrades();
     await _pump(tester);
     final before = tradeApi.callsTo('GET', '/trading/journal').length;
-    fakeRealtime.emit('trading.operation_updated', {'operation_id': 'op-1'});
+    fakeRealtime.change('market_account');
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(tradeApi.callsTo('GET', '/trading/journal').length, before + 1);

@@ -80,28 +80,6 @@ Future<BrokerProvisioning> fetchProvisioning() async {
   return (hosted: asBool(j['hosted']), audit: asJsonList(j['audit']));
 }
 
-/// The fields each trading adapter takes (apps/web ConnectionPages.tsx `brokerProviders`).
-typedef BrokerField = ({String name, bool secret, bool required});
-
-const Map<String, List<BrokerField>> brokerFields = {
-  'metaapi': [
-    (name: 'account_id', secret: false, required: true),
-    (name: 'api_key', secret: true, required: true),
-    (name: 'region', secret: false, required: false),
-  ],
-  'simulation': [(name: 'account_id', secret: false, required: true)],
-};
-
-/// The body of a link or a dry run: the adapter, `enabled`, and every field (empty → null).
-Json brokerBody(String provider, Map<String, String> values) => {
-  'provider': provider,
-  'enabled': true,
-  for (final f in brokerFields[provider] ?? const <BrokerField>[])
-    f.name: (values[f.name] ?? '').trim().isEmpty
-        ? null
-        : values[f.name]!.trim(),
-};
-
 /// `POST /trading/connections/test`: a read-only round trip that stores nothing.
 Future<Json> testBroker(Json body) async =>
     asJson(await api.post('/trading/connections/test', body));

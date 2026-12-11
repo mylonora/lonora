@@ -18,6 +18,7 @@ import 'package:lonora/features/settings/integrations/ext_common.dart'
 import 'package:lonora/features/settings/running_screen.dart';
 import 'package:lonora/l10n/l10n.dart' show formatDate;
 import 'package:lonora/state/app_state.dart';
+import 'package:lonora/state/realtime.dart';
 
 import '../../design/harness.dart';
 import 'ext_harness.dart';
@@ -62,6 +63,7 @@ void main() {
         agents: agents,
         runs: activeRuns(),
       );
+      realtime = ScriptedRealtime(store);
       await pumpExt(tester, store, const RunningScreen());
       return (api, store);
     }
@@ -241,30 +243,28 @@ void main() {
       expect(blockButton(tester, 'Stop all').onPressed, isNull);
     });
 
-    testWidgets('the list is read every 4 s only while the page is on top', (
+    testWidgets('workspace signals are read once when the page is uncovered', (
       tester,
     ) async {
       final (api, _) = await pumpRunning(tester);
+      final feed = realtime as ScriptedRealtime;
       int reads() => api.callsTo('GET', '/workspace/running').length;
       final first = reads();
-      await tester.pump(RunningScreen.refreshEvery);
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 12));
+      expect(reads(), first);
+      feed.change('workspace_running');
+      await tester.pumpAndSettle();
       expect(reads(), first + 1);
-      // Another page over this one: the polling pauses.
       unawaited(tester.element(find.byType(RunningScreen)).push(Routes.agents));
       await tester.pumpAndSettle();
       expect(find.text('stub:${Routes.agents}'), findsOneWidget);
       final covered = reads();
-      await tester.pump(RunningScreen.refreshEvery * 3);
-      await tester.pump();
+      feed.change('workspace_running');
+      await tester.pumpAndSettle();
       expect(reads(), covered);
-      // Back on the page: read at once, then every 4 s again.
       Navigator.of(tester.element(find.byType(StubPage))).pop();
       await tester.pumpAndSettle();
       expect(reads(), covered + 1);
-      await tester.pump(RunningScreen.refreshEvery);
-      await tester.pump();
-      expect(reads(), covered + 2);
     });
 
     testWidgets('a failed pull keeps the list and says so', (tester) async {

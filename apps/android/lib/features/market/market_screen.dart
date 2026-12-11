@@ -23,7 +23,6 @@ import '../../avatar/avatar.dart';
 import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
 import '../../core/models/models.dart';
-import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
@@ -51,9 +50,6 @@ import 'watch_sheet.dart';
 
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key});
-
-  /// How often the followed quotes are read again while the tab is in front.
-  static const quoteEvery = Duration(seconds: 15);
 
   @override
   State<MarketScreen> createState() => _MarketScreenState();
@@ -87,7 +83,7 @@ class _MarketScreenState extends State<MarketScreen>
   List<JournalEntry> _journal = const [];
   List<ChartRef> _charts = const [];
   final Map<String, MarketQuote> _quotes = {};
-  final Map<String, double> _changes = {};
+  final Map<String, List<MarketCandle>> _dailyCandles = {};
   List<String> _symbols = const [];
 
   /// Symbols whose quote and day change were read for the current account.
@@ -99,10 +95,9 @@ class _MarketScreenState extends State<MarketScreen>
 
   /// Paused or hidden by the system (the notification shade only makes it inactive).
   bool _background = false;
-  bool _polling = false;
-  Timer? _timer;
+  bool _flushing = false;
   Timer? _debounce;
-  StreamSubscription<LonoraEvent>? _events;
+  StreamSubscription<String>? _signals;
   ValueListenable<TickerModeData>? _ticker;
 
   /// Parts an event made stale; read when the tab is in front again.
@@ -118,13 +113,10 @@ class _MarketScreenState extends State<MarketScreen>
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
     OrderDesk.instance.addListener(_onDesk);
-    _timer = Timer.periodic(MarketScreen.quoteEvery, (_) {
-      if (_visible) unawaited(_pollQuotes());
-    });
     try {
-      _events = realtime.events.listen(_onEvent);
-    } catch (_) {
-      // No realtime controller (previews): pull-to-refresh and the timer keep it fresh.
+      _signals = realtime.changes.listen(_onChange);
+    } on Error {
+      // The design preview has no realtime controller.
     }
   }
 
@@ -145,9 +137,8 @@ class _MarketScreenState extends State<MarketScreen>
     WidgetsBinding.instance.removeObserver(this);
     OrderDesk.instance.removeListener(_onDesk);
     _ticker?.removeListener(_scheduleFlush);
-    _timer?.cancel();
     _debounce?.cancel();
-    unawaited(_events?.cancel());
+    unawaited(_signals?.cancel());
     super.dispose();
   }
 
@@ -170,8 +161,6 @@ class _MarketScreenState extends State<MarketScreen>
       case AppLifecycleState.resumed:
         if (!_background) return;
         _background = false;
-        // Events may have gone by meanwhile: read the live parts again (not the calendar).
-        _stale.addAll(MarketPart.values);
         _scheduleFlush();
       case AppLifecycleState.inactive:
         // The notification shade or the app switcher's peek: nothing was missed.
@@ -179,35 +168,25 @@ class _MarketScreenState extends State<MarketScreen>
     }
   }
 
-  void _onEvent(LonoraEvent e) {
-    if (e.kind == 'market.quote_updated') {
-      final p = e.payload;
-      final quote = MarketQuote.fromJson(asQuote(p['quote']));
-      if (p['connection_id'] != _account || !_symbols.contains(quote.symbol)) {
-        return;
-      }
-      if (mounted && quote.supersedes(_quotes[quote.symbol])) {
-        setState(() => _quotes[quote.symbol] = quote);
-      }
-      return;
-    }
-    final parts = marketPartsOf(e.kind);
-    if (parts.isEmpty) return;
-    _stale.addAll(parts);
+  void _onChange(String kind) {
+    _stale.addAll(marketPartsOf(kind));
     _scheduleFlush();
   }
 
-  /// Reads the stale parts shortly, once the tab is in front.
+  /// Combine a burst of committed changes without delaying continuously updated quotes.
   void _scheduleFlush() {
-    if (!_visible || _stale.isEmpty) return;
-    _debounce?.cancel();
+    if (!_visible ||
+        !_loaded ||
+        _stale.isEmpty ||
+        _flushing ||
+        _debounce != null) {
+      return;
+    }
     _debounce = Timer(const Duration(milliseconds: 800), () {
-      if (mounted) unawaited(_flush());
+      _debounce = null;
+      unawaited(_flush());
     });
   }
-
-  static Map<String, dynamic> asQuote(Object? v) =>
-      v is Map ? v.cast<String, dynamic>() : const {};
 
   Iterable<Agent> get _agents =>
       StoreProvider.state<AppState>(context).shell.orderedAgents;
@@ -253,6 +232,7 @@ class _MarketScreenState extends State<MarketScreen>
       _keepAccount();
     });
     await _loadAccount(gen);
+    _scheduleFlush();
   }
 
   /// Keeps the chosen account while it is listed and enabled, else picks the default one.
@@ -266,14 +246,23 @@ class _MarketScreenState extends State<MarketScreen>
     _snapshot = null;
     _snapshotError = null;
     _quotes.clear();
-    _changes.clear();
+    _dailyCandles.clear();
     _marketsRead.clear();
     return true;
   }
 
-  /// Only the parts events made stale, never the calendar.
   Future<void> _flush() async {
-    if (!_visible || !_loaded || _stale.isEmpty) return;
+    if (!_visible || _stale.isEmpty || _flushing) return;
+    _flushing = true;
+    try {
+      await _readChanges();
+    } finally {
+      _flushing = false;
+      _scheduleFlush();
+    }
+  }
+
+  Future<void> _readChanges() async {
     final parts = {..._stale};
     _stale.clear();
     final gen = _generation;
@@ -305,7 +294,7 @@ class _MarketScreenState extends State<MarketScreen>
       setState(() => _symbols = _followed());
       await _loadMarkets(gen, all: false);
     }
-    if (parts.contains(MarketPart.quotes)) await _pollQuotes();
+    if (parts.contains(MarketPart.quotes)) await _readQuotes(gen);
   }
 
   /// The account's snapshot and order log, then its markets ([all]: every followed market's
@@ -491,7 +480,7 @@ class _MarketScreenState extends State<MarketScreen>
     );
   }
 
-  /// The quote and the day's change (two daily candles) of the followed markets: all of
+  /// The quote and recent daily candles of the followed markets: all of
   /// them once per load, or ([all] false) those not read yet for this account.
   Future<void> _loadMarkets(int gen, {required bool all}) async {
     final account = _account;
@@ -509,39 +498,30 @@ class _MarketScreenState extends State<MarketScreen>
             _showQuote(symbol, q);
           }
         }),
-        _attempt(() => fetchCandles(account, symbol, timeframe: '1d', limit: 2))
+        _attempt(() => fetchCandles(account, symbol, timeframe: '1d', limit: 8))
             .then((k) {
               if (k is List<MarketCandle> && mounted && gen == _generation) {
-                final change = closeChange(k);
-                if (change != null) setState(() => _changes[symbol] = change);
+                setState(() => _dailyCandles[symbol] = k);
               }
             }),
       ],
     ]);
   }
 
-  /// Reads the followed quotes again; a tick is skipped while the previous one still runs.
-  Future<void> _pollQuotes() async {
+  Future<void> _readQuotes(int gen) async {
     final account = _account;
-    if (account == null || _symbols.isEmpty || _polling) return;
-    _polling = true;
-    final gen = _generation;
-    try {
-      await Future.wait([
-        for (final symbol in _symbols)
-          _attempt(() => fetchQuote(account, symbol)).then((q) {
-            if (q is MarketQuote && mounted && gen == _generation) {
-              _showQuote(symbol, q);
-            }
-          }),
-      ]);
-    } finally {
-      _polling = false;
-    }
+    if (account == null) return;
+    await Future.wait([
+      for (final symbol in _symbols)
+        _attempt(() => fetchQuote(account, symbol)).then((quote) {
+          if (quote is MarketQuote && mounted && gen == _generation) {
+            _showQuote(symbol, quote);
+          }
+        }),
+    ]);
   }
 
-  /// A read quote replaces the shown one unless that one was observed later (a streamed
-  /// quote may have overtaken the read).
+  /// Keep the newest observation when two reads complete out of order.
   void _showQuote(String symbol, MarketQuote q) {
     if (q.supersedes(_quotes[symbol], orSame: true)) {
       setState(() => _quotes[symbol] = q);
@@ -577,7 +557,7 @@ class _MarketScreenState extends State<MarketScreen>
       _snapshot = null;
       _snapshotError = null;
       _quotes.clear();
-      _changes.clear();
+      _dailyCandles.clear();
       _marketsRead.clear();
     });
     await _loadAccount(++_generation);
@@ -611,7 +591,7 @@ class _MarketScreenState extends State<MarketScreen>
           if (a.tradingAccountId == account && a.tradingSymbol == symbol) a,
       ],
       quote: _quotes[symbol],
-      change: _changes[symbol],
+      change: closeChange(_dailyCandles[symbol] ?? const []),
     );
     if (!mounted || result == null) return;
     switch (result) {
@@ -694,7 +674,7 @@ class _MarketScreenState extends State<MarketScreen>
       context,
       title: watchCondition(w.summary, l10n.lang),
       actions: [
-        if (w.threadId != null)
+        if (w.threadId != null || w.agentId != null)
           LnMenuAction(
             label: l10n.t('openConversation'),
             icon: FIcons.messageCircle,
@@ -728,7 +708,11 @@ class _MarketScreenState extends State<MarketScreen>
       ],
     );
     if (action == null || !mounted) return;
-    if (action == 'open') return _openThread(w.threadId);
+    if (action == 'open') {
+      if (w.threadId case final id?) return _openThread(id);
+      if (w.agentId case final agent?) return _openAgent(agent);
+      return;
+    }
     if (action == 'cancel') {
       final ok = await showLnConfirm(
         context,
@@ -743,19 +727,30 @@ class _MarketScreenState extends State<MarketScreen>
     await _controlWatch(w, action);
   }
 
-  /// Posts the owner's brake and shows the watch as the server returns it. A cancel can be
-  /// undone from its toast: resuming a cancelled watch undoes the cancel (control_watch).
-  Future<void> _controlWatch(MarketWatch w, String action) async {
+  Future<void> _controlWatch(MarketWatch watch, String action) async {
     final l10n = context.l10n;
     try {
-      final updated = await controlWatch(
-        w.id,
-        action,
-        hours: action == 'extend' ? 2 : null,
-      );
+      final MarketWatch? updated;
+      if (action == 'cancel') {
+        await cancelMarketWatch(watch.id);
+        updated = null;
+      } else {
+        updated = await updateMarketWatch(watch.id, {
+          if (action == 'extend')
+            'ends_at': watch.expiresAt!
+                .add(const Duration(hours: 2))
+                .toUtc()
+                .toIso8601String()
+          else
+            'enabled': action == 'resume',
+        });
+      }
       if (!mounted) return;
       setState(() {
-        _watches = [for (final x in _watches) x.id == w.id ? updated : x];
+        _watches = [
+          for (final item in _watches)
+            if (item.id != watch.id) item else ?updated,
+        ];
       });
       final done = switch (action) {
         'cancel' => 'mk_watchCancelled',
@@ -763,17 +758,7 @@ class _MarketScreenState extends State<MarketScreen>
         'resume' => 'mk_watchResumed',
         _ => 'mk_watchPaused',
       };
-      LnToast.show(
-        context,
-        l10n.t(done),
-        kind: LnToastKind.positive,
-        action: action == 'cancel'
-            ? (l10n.t('sh_undo'), () => unawaited(_controlWatch(w, 'resume')))
-            : null,
-        duration: action == 'cancel'
-            ? const Duration(seconds: 5)
-            : LnToast.defaultDuration,
-      );
+      LnToast.show(context, l10n.t(done), kind: LnToastKind.positive);
     } catch (e) {
       if (mounted) showErrorToast(context, e);
     }
@@ -1046,7 +1031,7 @@ class _MarketScreenState extends State<MarketScreen>
               MarketWatchGrid(
                 symbols: _symbols,
                 quotes: _quotes,
-                changes: _changes,
+                candles: _dailyCandles,
                 onOpen: _openSymbol,
               ),
           ],
@@ -1162,9 +1147,6 @@ class _MarketScreenState extends State<MarketScreen>
           ]),
         );
       }
-      children.add(
-        Footnote(context.t('tr_confirmNote'), icon: FIcons.shieldCheck),
-      );
     }
 
     // The desk: pending orders, live opportunities, watches and the calendar, one page at a
@@ -1235,9 +1217,11 @@ class _MarketScreenState extends State<MarketScreen>
                             status: context.t('mk_opp_${o.status}'),
                             agentFace: face(o.agentId),
                             agentName: agentName(o.agentId),
-                            onTap: o.threadId == null
-                                ? null
-                                : () => _openThread(o.threadId),
+                            onTap: switch ((o.threadId, o.agentId)) {
+                              (final thread?, _) => () => _openThread(thread),
+                              (null, final agent?) => () => _openAgent(agent),
+                              _ => null,
+                            },
                           ),
                       ],
                     ),
@@ -1286,6 +1270,12 @@ class _MarketScreenState extends State<MarketScreen>
         ),
       ),
     );
+
+    if (snapshot != null) {
+      children.add(
+        Footnote(context.t('tr_confirmNote'), icon: FIcons.shieldCheck),
+      );
+    }
 
     // Order log (read-only).
     if (_journal.isNotEmpty) {

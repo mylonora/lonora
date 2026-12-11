@@ -217,7 +217,7 @@ void main() {
       'GET /trading/connections',
       (_, _) => [_connection('1', 'connected')],
     );
-    fakeRealtime.emit('broker.recovered', {'connection_id': '1'});
+    fakeRealtime.change('market_connections');
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('الاتصال بالوسيط سليم'), findsOneWidget);

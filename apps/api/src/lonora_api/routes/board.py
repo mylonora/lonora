@@ -40,6 +40,7 @@ class NewTicket(BaseModel):
     description: str = Field(default="", max_length=DESCRIPTION_MAX)
     priority: Priority | None = None
     agent_id: str | None = Field(default=None, max_length=36)
+    origin_thread_id: str | None = Field(default=None, min_length=1, max_length=36)
 
 
 class TicketChange(BaseModel):
@@ -106,13 +107,23 @@ async def board(
 async def add(
     request: Request, body: NewTicket, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, Any]:
+    person = await _person(request, owner)
+    if body.origin_thread_id is not None:
+        async with person.db.sessions() as session:
+            thread = await session.scalar(
+                text("SELECT id FROM ln_threads WHERE id = :id AND space_id = :space"),
+                {"id": body.origin_thread_id, "space": person.space_id},
+            )
+        if thread is None:
+            raise LonoraError("thread_not_found", 404)
     try:
         row = await create_ticket(
-            await _person(request, owner),
+            person,
             body.title,
             description=body.description,
             priority=body.priority,
             owner_agent_id=body.agent_id,
+            origin_thread_id=body.origin_thread_id,
         )
     except TicketError as error:
         raise _refused(error) from None

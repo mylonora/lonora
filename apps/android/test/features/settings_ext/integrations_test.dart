@@ -85,25 +85,17 @@ void main() {
     });
 
     testWidgets(
-      'on Lonora Cloud an account is connected in chat, with no token form',
+      'MT5 shows the current availability without asking for secrets',
       (tester) async {
-        await pumpPage(
-          tester,
-          const IntegrationsScreen(),
-          routes: (api) => api.on(
-            'GET /trading/provisioning',
-            (_) => {'hosted': true, 'audit': <Object?>[]},
-          ),
-        );
-        expect(find.text('Add a trading account'), findsNothing);
-        await tapAndSettle(tester, find.text('Connect an account in chat'));
-        expect(find.byType(BrokerFormPage), findsNothing);
-        expect(find.text('stub:/chats'), findsOneWidget);
+        final api = await pumpPage(tester, const IntegrationsScreen());
+        await tapAndSettle(tester, find.text('Add a trading account'));
+        expect(find.byType(BrokerFormPage), findsOneWidget);
         expect(
-          find.textContaining('the server name as your MT5 app'),
+          find.text('MT5 connection is currently unavailable.'),
           findsOneWidget,
         );
-        await flushToasts(tester);
+        expect(find.byType(EditableText), findsNothing);
+        expect(api.callsTo('POST', '/trading/connections'), isEmpty);
       },
     );
 
@@ -1245,52 +1237,15 @@ void main() {
       expect(f.enableIMEPersonalizedLearning, isFalse, reason: 'field $index');
     }
 
-    testWidgets('broker account and region read left to right; the key is '
-        'write-only input', (tester) async {
+    testWidgets('a simulation account uses LTR input and its Arabic hint', (
+      tester,
+    ) async {
       await pumpPage(tester, const BrokerFormPage(), locale: 'ar');
-      // MetaApi: account number, API key, region.
-      expect(find.byType(EditableText), findsNWidgets(3));
+      await tapAndSettle(tester, find.text('محاكاة باستخدام بيانات مستوردة'));
       expectLtrUncorrected(tester, 0);
-      expectSecretInput(tester, 1);
-      expectLtrUncorrected(tester, 2);
-    });
-
-    testWidgets('K11 an Arabic hint stays under its label, the text reads '
-        'left to right', (tester) async {
-      await pumpPage(tester, const BrokerFormPage(), locale: 'ar');
       final account = fieldAt(tester, 0).field;
       expect(account.decoration!.hintText, 'مثل: 7310');
       expect(account.decoration!.hintTextDirection, TextDirection.rtl);
-      expect(account.textDirection, TextDirection.ltr);
-      expect(
-        fieldAt(tester, 1).field.decoration!.hintTextDirection,
-        TextDirection.rtl,
-      );
-    });
-
-    testWidgets('the key\'s eye is a button with the tap action', (
-      tester,
-    ) async {
-      await pumpPage(tester, const BrokerFormPage());
-      final semantics = tester.ensureSemantics();
-      expect(
-        tester.getSemantics(find.byIcon(FIcons.eye)),
-        isSemantics(
-          label: 'Show the key',
-          isButton: true,
-          hasTapAction: true,
-          hasToggledState: true,
-          isToggled: false,
-        ),
-      );
-      tester.semantics.tap(find.semantics.byLabel('Show the key'));
-      await tester.pumpAndSettle();
-      expect(fieldAt(tester, 1).field.obscureText, isFalse);
-      expect(
-        tester.getSemantics(find.byIcon(FIcons.eyeOff)),
-        isSemantics(label: 'Hide the key', hasTapAction: true, isToggled: true),
-      );
-      semantics.dispose();
     });
 
     testWidgets('the MCP address reads left to right; the token is '

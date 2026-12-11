@@ -161,10 +161,8 @@ void main() {
       });
       expect(zoneBack.timeZone, profile.timeZone);
 
-      // «Per agent»: delivery rules keyed by agent id.
-      final rules = await fetchAgentAlertRules();
-      for (final rule in rules.values) {
-        expect(asJson(rule).containsKey('in_app'), isTrue);
+      for (final agent in asJsonList(await api.get('/agents'))) {
+        expect(agent['notifications_enabled'], isA<bool>());
       }
 
       // Sign-out revokes the session on the server.

@@ -264,17 +264,15 @@ void main() {
       expect(task.errorCode, isNull);
       // Leave nothing running behind: cancel the task while it can still be cancelled (the
       // scripted model usually completes it at once; a finished task stays as a record).
-      final created = asJsonList(
-        await api.get('/tasks', query: {'agent_id': agent.id}),
-      ).where((t) => t['title'] == mine.content).firstOrNull;
+      final board = asJson(
+        await api.get('/board/tickets', query: {'agent_id': agent.id}),
+      );
+      final created = asJsonList(board['tickets'])
+          .where((ticket) => ticket['title'] == mine.content)
+          .firstOrNull;
       expect(created, isNotNull);
-      if (created!['can_cancel'] == true) {
-        await api.post('/tasks/control', {
-          'task_id': created['id'],
-          'action': 'cancel',
-          'expected_version': created['version'],
-        });
-      }
+      expect(created!['origin_thread_id'], threadId);
+      await api.patch('/board/tickets/${created['id']}', {'status': 'closed'});
 
       // A finished run cannot be retried: the refusal is recorded, never thrown.
       final finished = store.state

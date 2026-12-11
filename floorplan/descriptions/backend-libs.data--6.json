@@ -115,6 +115,10 @@
     "packages/db/migrations/versions/0222_ticket_pins.py": {
       "name": "Ticket pins",
       "description": "Adds ln_tickets.pinned_outputs: the outputs the owner pinned on a ticket, shared across his devices."
+    },
+    "packages/db/migrations/versions/0223_market_signals.py": {
+      "name": "Market and workspace signals",
+      "description": "Publishes owner-scoped change notifications when market and workspace snapshots are committed."
     }
   }
 }

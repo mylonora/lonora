@@ -20,7 +20,6 @@ import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
 import '../../core/json.dart';
 import '../../core/models/models.dart';
-import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/app_state.dart';
@@ -50,28 +49,20 @@ class ChartsScreen extends StatefulWidget {
   /// The chart page's WebView (a fake in tests); the app's WebView by default.
   final ChartSurface Function()? chartSurface;
 
-  /// How often the open scene and the list are read again while in front (the Expo app polls
-  /// every 5 s; events make most reads immediate).
-  static const sceneEvery = Duration(seconds: 5);
-
   @override
   State<ChartsScreen> createState() => _ChartsScreenState();
 }
 
-class _ChartsScreenState extends State<ChartsScreen>
-    with WidgetsBindingObserver {
+class _ChartsScreenState extends State<ChartsScreen> {
   List<ChartRow>? _charts;
   Object? _listError;
   String? _selected;
   ChartScene? _scene;
   Object? _sceneError;
   bool _requesting = false;
-  bool _foreground = true;
   bool _sceneBusy = false;
   bool _sceneDirty = false;
-  Timer? _timer;
-  int _ticks = 0;
-  StreamSubscription<LonoraEvent>? _events;
+  StreamSubscription<String>? _signals;
 
   /// The chart page, kept while its view moves between the page and full screen.
   late final ChartPageController _page;
@@ -90,27 +81,17 @@ class _ChartsScreenState extends State<ChartsScreen>
     _page = ChartPageController(surface: widget.chartSurface)
       ..onDrawn = _onDrawn
       ..onUnplaced = _onUnplaced;
-    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadList());
-    _timer = Timer.periodic(ChartsScreen.sceneEvery, (_) {
-      if (!_foreground || !mounted) return;
-      if (!TickerMode.getValuesNotifier(context).value.enabled) return;
-      _ticks++;
-      unawaited(_loadScene());
-      if (_ticks % 3 == 0) unawaited(_loadList());
-    });
     try {
-      _events = realtime.events.listen(_onEvent);
-    } catch (_) {
-      // No realtime controller (previews): the timer keeps the scene fresh.
+      _signals = realtime.changes.listen(_onChange);
+    } on Error {
+      // The design preview has no realtime controller.
     }
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
-    unawaited(_events?.cancel());
+    unawaited(_signals?.cancel());
     _page.dispose();
     if (_fullscreen) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
@@ -118,18 +99,14 @@ class _ChartsScreenState extends State<ChartsScreen>
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final front = state == AppLifecycleState.resumed;
-    if (front && !_foreground) unawaited(_loadScene());
-    _foreground = front;
-  }
-
-  void _onEvent(LonoraEvent e) {
-    if (e.kind == 'cloud_charts.scene_updated') {
-      if (e.payload['id'] == _selected) unawaited(_loadScene());
-    } else if (e.kind.startsWith('cloud_charts.')) {
-      unawaited(_loadList());
+  void _onChange(String kind) {
+    switch (kind) {
+      case 'chart_scene':
+        unawaited(_loadScene());
+      case 'charts':
+        unawaited(_loadList());
+      case 'ready':
+        unawaited(_refreshAll());
     }
   }
 

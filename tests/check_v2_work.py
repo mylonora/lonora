@@ -263,18 +263,24 @@ async def main() -> None:
         # The person's board (the Tasks tab): a ticket given to an agent wakes it, the comment
         # names the person, closing sets the completion time, and refusals are client errors.
         board = fixture.client
-        answer = await board.post(
-            "/api/board/tickets", json={"title": "Check the hedge", "agent_id": builder["id"]}
+        ticket = {
+            "title": "Check the hedge",
+            "agent_id": builder["id"],
+            "origin_thread_id": threads[lead["id"]],
+        }
+        refused = await board.post(
+            "/api/board/tickets", json={**ticket, "origin_thread_id": "unavailable-thread"}
         )
+        assert refused.status_code == 404, refused.text
+        answer = await board.post("/api/board/tickets", json=ticket)
         assert answer.status_code == 201, answer.text
         added = answer.json()
         assert (added["ref"], added["created_by_user_id"]) == ("LON-3", user), added
         assert await scalar(fixture, wakes) == 2
         mine = await board.get("/api/board/tickets", params={"agent_id": builder["id"]})
         assert [row["ref"] for row in mine.json()["tickets"]] == ["LON-3", "LON-1"], mine.text
-        # The agent's ticket keeps the conversation and run it came from; the person's has none.
         origins = [(r["origin_thread_id"], r["origin_run_id"]) for r in mine.json()["tickets"]]
-        assert origins == [(None, None), (threads[lead["id"]], "none")], origins
+        assert origins == [(threads[lead["id"]], None), (threads[lead["id"]], "none")], origins
         note = await board.post("/api/board/tickets/LON-3/comments", json={"body": "Demo only"})
         assert note.status_code == 201, note.text
         author = "SELECT author_user_id FROM ln_ticket_comments WHERE body = 'Demo only'"

@@ -220,18 +220,25 @@ void main() {
         expect(watch.paused, isFalse);
         expect(watch.extendable, isTrue);
         expect((await fetchWatches()).map((w) => w.id), contains(watch.id));
-        expect((await controlWatch(watch.id, 'pause')).paused, isTrue);
-        expect((await controlWatch(watch.id, 'resume')).paused, isFalse);
-        final cancelled = await controlWatch(watch.id, 'cancel');
-        expect(cancelled.cancelled, isTrue);
-        expect(cancelled.ended, isTrue);
-        final undone = await controlWatch(watch.id, 'resume');
-        expect((undone.cancelled, undone.paused), (false, false));
-        final extended = await controlWatch(watch.id, 'extend', hours: 2);
+        expect(
+          (await updateMarketWatch(watch.id, {'enabled': false})).paused,
+          isTrue,
+        );
+        expect(
+          (await updateMarketWatch(watch.id, {'enabled': true})).paused,
+          isFalse,
+        );
+        final expiry = watch.expiresAt!.add(const Duration(hours: 2));
+        final extended = await updateMarketWatch(watch.id, {
+          'ends_at': expiry.toIso8601String(),
+        });
         expect(extended.expiresAt!.difference(watch.expiresAt!).inMinutes, 120);
-        expect((await controlWatch(watch.id, 'cancel')).ended, isTrue);
-        // The watch works in a hidden thread of its agent: its files read by conversation.
-        expect(await fetchArtifacts(threadId: watch.threadId), isA<List>());
+        await cancelMarketWatch(watch.id);
+        watchIds.remove(watch.id);
+        expect(
+          (await fetchWatches()).map((value) => value.id),
+          isNot(contains(watch.id)),
+        );
 
         // The other sources the sheet offers are taken by the Watch contract.
         final indicator = await createWatch(

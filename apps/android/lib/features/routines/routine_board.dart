@@ -5,7 +5,7 @@
 // posts `/runs` (lonora-api-contract §19). A fired one-shot is scheduled again instead. One agent's
 // list also holds its conditional schedules, the price watches that wake it (apps/web
 // SchedulesPages.tsx `ScheduleList`): pause/resume and «إلغاء المراقبة» (confirmed) through
-// `POST /watches/{id}/control`; a watch carries no trading authority.
+// the routines API. A watch carries no trading authority.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';

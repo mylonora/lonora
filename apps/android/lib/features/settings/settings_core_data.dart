@@ -6,11 +6,6 @@ import '../../app/services.dart';
 import '../../core/json.dart';
 import '../../state/actions/prefs_actions.dart' show platformChannel;
 
-/// `GET /agents/notifications`: each agent's delivery rules by agent id (`in_app`, `calls`,
-/// `daily_limit`); an agent without saved rules is absent and alerts.
-Future<Json> fetchAgentAlertRules() async =>
-    asJson(await api.get('/agents/notifications'));
-
 /// `GET /version`: the server's version and web build id, the oldest app it accepts and the
 /// event protocol it speaks (11 §10.4; a server that does not say is on protocol 1).
 @immutable

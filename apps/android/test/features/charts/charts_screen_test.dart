@@ -495,17 +495,14 @@ void main() {
     scriptCharts();
     await pumpWpf(tester, screen(), locale: 'en');
     final reads = fakeApi.callsTo('GET', '/charts/c-1/scene').length;
-    fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-2'});
-    await tester.pump();
-    expect(fakeApi.callsTo('GET', '/charts/c-1/scene'), hasLength(reads));
     fakeApi.on('GET /charts/c-1/scene', (_, _) => sceneFixture(version: 8));
-    fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-1'});
+    fakeRealtime.change('chart_scene');
     await tester.pumpAndSettle();
     expect(fakeApi.callsTo('GET', '/charts/c-1/scene'), hasLength(reads + 1));
     expect(page.scene['scene_version'], 8);
     // The same scene read again is not sent again.
     final sent = page.of('lonora.chart.scene').length;
-    fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-1'});
+    fakeRealtime.change('chart_scene');
     await tester.pumpAndSettle();
     expect(page.of('lonora.chart.scene'), hasLength(sent));
     await unmount(tester);
@@ -560,14 +557,14 @@ void main() {
         'candle_observed_at': '2026-11-27T09:40:04Z',
       },
     );
-    fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-1'});
+    fakeRealtime.change('chart_scene');
     await tester.pumpAndSettle();
     expect(page.of('lonora.chart.scene'), hasLength(sent));
     // The screen reads the new quote; the chart, and the owner's crosshair on it, stay.
     expect(find.text('2402.50'), findsWidgets);
     // New candles are sent.
     fakeApi.on('GET /charts/c-1/scene', (_, _) => sceneFixture(version: 9));
-    fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-1'});
+    fakeRealtime.change('chart_scene');
     await tester.pumpAndSettle();
     expect(page.of('lonora.chart.scene'), hasLength(sent + 1));
     expect(page.scene['scene_version'], 9);
@@ -583,7 +580,7 @@ void main() {
       'GET /charts/c-1/scene',
       (_, _) => throw ApiError(status: 409, code: 'chart_data_unavailable'),
     );
-    fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-1'});
+    fakeRealtime.change('chart_scene');
     await tester.pumpAndSettle();
     expect(find.byType(KLineChartView), findsOneWidget);
     expect(
@@ -759,7 +756,7 @@ void main() {
         'drawing': {'type': 'horizontal_line', 'price': 2390},
       });
       await tester.pumpAndSettle();
-      fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-1'});
+      fakeRealtime.change('chart_scene');
       await tester.pumpAndSettle();
       expect(fakeApi.callsTo('PUT', '/charts/c-1'), hasLength(1));
       // The level is drawn already: nothing to wait for.
@@ -782,7 +779,7 @@ void main() {
       'GET /charts/c-1/scene',
       (_, _) => throw ApiError(status: 409, code: 'chart_initializing'),
     );
-    fakeRealtime.emit('cloud_charts.scene_updated', {'id': 'c-1'});
+    fakeRealtime.change('chart_scene');
     await tester.pumpAndSettle();
     expect(find.byType(KLineChartView), findsOneWidget);
     expect(find.text('Preparing chart'), findsOneWidget);

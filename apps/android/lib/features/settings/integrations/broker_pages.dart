@@ -85,8 +85,7 @@ class ConnectionKindChip extends StatelessWidget {
   );
 }
 
-/// «ربط الوسيط»: MetaApi (preselected) or the simulation; test, then link. Pops the new
-/// connection id once linked (the caller says so).
+/// «ربط الوسيط»: reports the current MT5 availability and allows linking a simulation.
 class BrokerFormPage extends StatefulWidget {
   const BrokerFormPage({super.key});
 
@@ -96,11 +95,7 @@ class BrokerFormPage extends StatefulWidget {
 
 class _BrokerFormPageState extends State<BrokerFormPage> {
   String _provider = 'metaapi';
-  final Map<String, TextEditingController> _fields = {
-    'account_id': TextEditingController(),
-    'api_key': TextEditingController(),
-    'region': TextEditingController(),
-  };
+  final _account = TextEditingController();
   ({bool ok, String text})? _test;
   FormAction? _running;
 
@@ -108,33 +103,24 @@ class _BrokerFormPageState extends State<BrokerFormPage> {
 
   @override
   void dispose() {
-    for (final c in _fields.values) {
-      c
-        ..clear()
-        ..dispose();
-    }
+    _account.dispose();
     super.dispose();
   }
 
   bool get _simulation => _provider == 'simulation';
 
   Json? _body() {
-    final fields = brokerFields[_provider]!;
-    for (final f in fields) {
-      if (f.required && _fields[f.name]!.text.trim().isEmpty) {
-        LnToast.show(
-          context,
-          context.t(
-            f.name == 'account_id' ? 'ix_enterAccount' : 'ix_enterToken',
-          ),
-          kind: LnToastKind.notice,
-        );
-        return null;
-      }
+    if (!_simulation) return null;
+    final id = _account.text.trim();
+    if (id.isEmpty) {
+      LnToast.show(
+        context,
+        context.t('ix_enterAccount'),
+        kind: LnToastKind.notice,
+      );
+      return null;
     }
-    return brokerBody(_provider, {
-      for (final f in fields) f.name: _fields[f.name]!.text,
-    });
+    return {'provider': 'simulation', 'enabled': true, 'account_id': id};
   }
 
   Future<void> _runTest() async {
@@ -145,24 +131,10 @@ class _BrokerFormPageState extends State<BrokerFormPage> {
       _test = null;
     });
     try {
-      final result = await testBroker(body);
-      if (!mounted) return;
-      final identity = asJson(result['identity']);
-      final who = [
-        asString(identity['broker']),
-        asString(identity['server']),
-        asString(identity['login']),
-      ].whereType<String>().where((s) => s.isNotEmpty).join(dotSeparator);
-      setState(
-        () => _test = (
-          ok: true,
-          text: result['provider'] == 'simulation'
-              ? context.t('ix_fieldsValid')
-              : who.isNotEmpty
-              ? context.t('ix_connectionWorksWho', [isolate(who)])
-              : context.t('ix_connectionWorks'),
-        ),
-      );
+      await testBroker(body);
+      if (mounted) {
+        setState(() => _test = (ok: true, text: context.t('ix_fieldsValid')));
+      }
     } catch (e) {
       final text = mounted ? errorMessage(context, e) : null;
       if (mounted && text != null) {
@@ -179,7 +151,6 @@ class _BrokerFormPageState extends State<BrokerFormPage> {
     setState(() => _running = FormAction.save);
     try {
       final row = await linkBroker(body);
-      _fields['api_key']!.clear();
       if (!mounted) return;
       // The shell's agents and accounts follow the new link (as the Web's data refresh).
       context.dispatch(RefreshShellAction());
@@ -194,7 +165,6 @@ class _BrokerFormPageState extends State<BrokerFormPage> {
   @override
   Widget build(BuildContext context) {
     ensureExtStrings(context);
-    final fields = brokerFields[_provider]!;
     final test = _test;
     return SettingsPageScaffold(
       title: context.t('ix_linkBroker'),
@@ -202,9 +172,9 @@ class _BrokerFormPageState extends State<BrokerFormPage> {
         LnSection(
           title: context.t('ix_broker'),
           children: [
-            for (final p in brokerFields.keys)
+            for (final p in ['metaapi', 'simulation'])
               ChoiceTile(
-                title: brokerName(context, p),
+                title: p == 'metaapi' ? 'MetaTrader 5' : brokerName(context, p),
                 icon: p == 'simulation'
                     ? FIcons.flaskConical
                     : FIcons.trendingUp,
@@ -229,57 +199,46 @@ class _BrokerFormPageState extends State<BrokerFormPage> {
           ),
           const SectionGap(),
         ],
-        for (final f in fields)
-          Gutter(
-            key: ValueKey('$_provider:${f.name}'),
-            bottom: LnSpace.md,
-            child: f.secret
-                ? SecretField(
-                    controller: _fields[f.name]!,
-                    label: context.t('ix_accessTokenField'),
-                    enabled: !_busy,
-                  )
-                : LnTextField(
-                    controller: _fields[f.name]!,
-                    label: context.t(
-                      f.name == 'account_id' ? 'ix_accountNumber' : 'ix_region',
-                    ),
-                    hint: f.name == 'account_id'
-                        ? context.t('ix_accountHint')
-                        : null,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.visiblePassword,
-                    autocorrect: false,
-                    textDirection: TextDirection.ltr,
-                    // The Arabic hint stays under its label.
-                    hintTextDirection: Directionality.of(context),
-                  ),
-          ),
-        if (test != null)
+        if (!_simulation)
+          SettingsNote(context.l10n.errorText('secret_entry_unavailable')),
+        if (_simulation) ...[
           Gutter(
             bottom: LnSpace.md,
-            child: TestResultLine(ok: test.ok, text: test.text),
-          ),
-        Gutter(
-          bottom: LnSpace.sm,
-          child: BlockButton(
-            label: context.t(
-              _simulation ? 'ix_checkFields' : 'ix_testConnection',
+            child: LnTextField(
+              controller: _account,
+              label: context.t('ix_accountNumber'),
+              hint: context.t('ix_accountHint'),
+              enabled: !_busy,
+              keyboardType: TextInputType.visiblePassword,
+              autocorrect: false,
+              textDirection: TextDirection.ltr,
+              hintTextDirection: Directionality.of(context),
             ),
-            variant: BlockButtonVariant.secondary,
-            loading: _running == FormAction.test,
-            onPressed: _busy ? null : _runTest,
           ),
-        ),
-        Gutter(
-          bottom: LnSpace.lg,
-          child: BlockButton(
-            label: context.t('ix_linkTheAccount'),
-            loading: _running == FormAction.save,
-            onPressed: _busy ? null : _link,
+          if (test != null)
+            Gutter(
+              bottom: LnSpace.md,
+              child: TestResultLine(ok: test.ok, text: test.text),
+            ),
+          Gutter(
+            bottom: LnSpace.sm,
+            child: BlockButton(
+              label: context.t('ix_checkFields'),
+              variant: BlockButtonVariant.secondary,
+              loading: _running == FormAction.test,
+              onPressed: _busy ? null : _runTest,
+            ),
           ),
-        ),
-        SettingsNote(context.t('ix_symbolsAfterLink')),
+          Gutter(
+            bottom: LnSpace.lg,
+            child: BlockButton(
+              label: context.t('ix_linkTheAccount'),
+              loading: _running == FormAction.save,
+              onPressed: _busy ? null : _link,
+            ),
+          ),
+          SettingsNote(context.t('ix_symbolsAfterLink')),
+        ],
       ],
     );
   }

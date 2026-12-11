@@ -24,10 +24,6 @@ void scriptSettings() {
       },
     )
     ..on(
-      'GET /agents/a-gold/notifications',
-      (_, _) => {'in_app': true, 'calls': false, 'daily_limit': 20},
-    )
-    ..on(
       'GET /agents/a-research/notifications',
       (_, _) => {'in_app': true, 'calls': true, 'daily_limit': null},
     )
@@ -127,30 +123,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('delivery rules save the typed limit', (tester) async {
+  testWidgets('the notification switch saves the agent preference', (
+    tester,
+  ) async {
     scriptSettings();
-    fakeApi.on('PUT /agents/a-gold/notifications', (body, _) => body);
+    fakeApi.on(
+      'PATCH /agents/a-gold',
+      (body, _) => {...fixtureAgents[1], ...(body as Map<String, dynamic>)},
+    );
     await pumpScreen(
       tester,
       const AgentSettingsScreen(agentId: 'a-gold'),
       locale: 'en',
     );
-    final limit = find.byWidgetPredicate(
-      (w) => w is EditableText && w.controller.text == '20',
-    );
-    await tester.scrollUntilVisible(
-      limit,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.enterText(limit, '5');
-    await tester.pump();
-    await tester.ensureVisible(find.text('Save').last);
-    await tapAndSettle(tester, find.text('Save').last);
-    expect(fakeApi.callsTo('PUT', '/agents/a-gold/notifications').single.body, {
-      'in_app': true,
-      'calls': false,
-      'daily_limit': 5,
+    final toggle = find.text('Notifications');
+    await reveal(tester, toggle);
+    await tapAndSettle(tester, toggle);
+    expect(fakeApi.callsTo('PATCH', '/agents/a-gold').single.body, {
+      'notifications_enabled': false,
     });
     await settleToasts(tester);
   });
@@ -180,57 +170,6 @@ void main() {
       findsOneWidget,
     );
     await settleToasts(tester);
-  });
-
-  testWidgets('a delivery draft survives scrolling away and back', (
-    tester,
-  ) async {
-    scriptSettings();
-    fakeApi.on('PUT /agents/a-gold/notifications', (body, _) => body);
-    await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    final inApp = find.text('In-app messages');
-    await reveal(tester, inApp);
-    await tapAndSettle(tester, inApp);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 4000));
-    await tester.pumpAndSettle();
-    expect(inApp, findsNothing);
-    final limit = find.byWidgetPredicate(
-      (w) => w is EditableText && w.controller.text == '20',
-    );
-    await reveal(tester, limit);
-    final save = find.text('Save').last;
-    await tester.ensureVisible(save);
-    await tester.pumpAndSettle();
-    await tapAndSettle(tester, save);
-    expect(fakeApi.callsTo('PUT', '/agents/a-gold/notifications').single.body, {
-      'in_app': false,
-      'calls': false,
-      'daily_limit': 20,
-    });
-    await settleToasts(tester);
-  });
-
-  testWidgets('leaving with an unsaved delivery change asks first', (
-    tester,
-  ) async {
-    scriptSettings();
-    await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    final inApp = find.text('In-app messages');
-    await reveal(tester, inApp);
-    await tapAndSettle(tester, inApp);
-    await tapAndSettle(tester, find.bySemanticsLabel('Back'));
-    expect(find.text('Discard the changes?'), findsOneWidget);
-    await tapAndSettle(tester, find.text('Keep editing'));
-    expect(find.text('In-app messages'), findsOneWidget);
-    expect(fakeApi.callsTo('PUT', '/agents/a-gold/notifications'), isEmpty);
   });
 
   testWidgets(

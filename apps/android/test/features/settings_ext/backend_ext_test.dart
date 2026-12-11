@@ -151,7 +151,7 @@ void main() {
   test('a simulation account is checked, linked and unlinked', () async {
     final before = await fetchConnections();
     final id = 'a2-sim-${DateTime.now().millisecondsSinceEpoch}';
-    final body = brokerBody('simulation', {'account_id': id});
+    final body = {'provider': 'simulation', 'enabled': true, 'account_id': id};
     final check = await testBroker(body);
     expect(check['provider'], 'simulation');
     final row = await linkBroker(body);

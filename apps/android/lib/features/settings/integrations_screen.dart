@@ -8,9 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
-import 'package:go_router/go_router.dart';
 
-import '../../app/routes.dart';
 import '../../core/api/api_error.dart';
 import '../../core/json.dart';
 import '../../core/models/models.dart';
@@ -43,9 +41,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
   List<BrokerConnection>? _connections;
   List<Json>? _secrets;
 
-  /// Lonora Cloud connects accounts in chat (`GET /trading/provisioning`); unknown reads as
-  /// not, and the form's request then answers why.
-  bool _hostedBroker = false;
   Object? _error;
 
   /// Why each read failed on its last attempt (null once it answers): a section that has
@@ -124,11 +119,9 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
       attempt(fetchCapabilities),
       attempt(fetchConnections),
       attempt(fetchSecrets),
-      attempt(fetchProvisioning),
     ]);
     if (!mounted || mine != _serial) return;
-    // The provisioning read never fails the page: it only chooses the add-account tile.
-    final failures = results.take(3).whereType<_Failed>().toList();
+    final failures = results.whereType<_Failed>().toList();
     Object? failed(int i) =>
         results[i] is _Failed ? (results[i]! as _Failed).error : null;
     final stale = [
@@ -140,7 +133,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
       if (results[0] case final CapabilityReport r) _report = r;
       if (results[1] case final List<BrokerConnection> c) _connections = c;
       if (results[2] case final List<Json> s) _secrets = s;
-      if (results[3] case final BrokerProvisioning p) _hostedBroker = p.hosted;
       _reportError = failed(0);
       _connectionsError = failed(1);
       _error = failures.length == 3 ? failures.first.error : null;
@@ -175,13 +167,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
   }
 
   Future<void> _linkBroker() async {
-    if (_hostedBroker) {
-      // Lonora Cloud: the account is connected in chat, where Lonora asks for its number and
-      // server and shows the password card.
-      LnToast.show(context, context.t('ix_linkInChatHint'));
-      context.go(Routes.chats);
-      return;
-    }
     final id = await pushSettingsPage<String>(context, const BrokerFormPage());
     if (id == null || !mounted) return;
     LnToast.show(
@@ -332,13 +317,9 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
               (row) => _openBroker(row.id),
             ),
             LnListTile(
-              icon: _hostedBroker ? FIcons.messageCircle : FIcons.plus,
+              icon: FIcons.plus,
               title: context.t(
-                _hostedBroker
-                    ? 'ix_linkInChat'
-                    : connections.isEmpty
-                    ? 'ix_linkAccount'
-                    : 'ix_addAccount',
+                connections.isEmpty ? 'ix_linkAccount' : 'ix_addAccount',
               ),
               enabled: _connections != null,
               onTap: _linkBroker,

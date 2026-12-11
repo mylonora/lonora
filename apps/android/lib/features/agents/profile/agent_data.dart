@@ -7,6 +7,7 @@ import '../../../app/services.dart';
 import '../../../core/json.dart';
 import '../../../core/models/models.dart';
 import '../../../l10n/l10n.dart';
+import '../../market/market_data.dart' as market;
 
 String _enc(String value) => Uri.encodeComponent(value);
 
@@ -74,9 +75,9 @@ String agentRoleLine(L10n l10n, Agent agent) => agent.title.isNotEmpty
     ? l10n.t('sh_personalRole')
     : '';
 
-// Watches (`/watches`, generic resources) ----------------------------------------------------
+// Market routines ----------------------------------------------------
 
-/// One market watch as `GET /watches?agent_id=` lists it.
+/// One market routine shown in the agent's profile.
 @immutable
 class Watch {
   const Watch({
@@ -121,8 +122,8 @@ class Watch {
 }
 
 Future<List<Watch>> fetchWatches(String agentId) async =>
-    asJsonList(await api.get('/watches', query: {'agent_id': agentId}))
-        .map(Watch.fromJson)
+    (await market.fetchWatches(agentId: agentId))
+        .map((watch) => Watch.fromJson(watch.raw))
         .toList();
 
 /// «الشرط»: a price level and its side, e.g. «تحت 2330» or "above 2350" (above by default);
@@ -152,87 +153,30 @@ bool canWatchPrice(Agent agent) =>
     (agent.tradingAccountId ?? '').isNotEmpty &&
     (agent.tradingSymbol ?? '').isNotEmpty;
 
-/// «عند تحقق شرط»: a market watch that wakes the agent with [prompt]. It carries no trading
-/// authority (`POST /watches`, apps/web domain/api.ts `createWatch`).
+/// A price watch wakes the agent without granting trading authority.
 Future<void> createPriceWatch(
   Agent agent, {
   required String level,
   required bool below,
   required String prompt,
-}) => api.post('/watches', {
-  'agent_id': agent.id,
-  'payload': {
+}) async {
+  await market.createMarketWatch(agent.id, {
     'kind': 'price',
     'account_id': agent.tradingAccountId,
     'symbol': agent.tradingSymbol,
     'condition': below ? 'below' : 'above',
     'level': level,
     'prompt': prompt,
-  },
-});
-
-/// `POST /watches/{id}/control {action: pause|resume|cancel}`.
-Future<void> controlWatch(String id, String action) =>
-    api.post('/watches/${_enc(id)}/control', {'action': action});
-
-// Delivery rules ----------------------------------------------------------------------------------
-
-/// `AgentDeliveryRules`: in-app messages, agent calls and a daily limit (null = none).
-@immutable
-class DeliveryRules {
-  const DeliveryRules({
-    required this.inApp,
-    required this.calls,
-    this.dailyLimit,
   });
-
-  factory DeliveryRules.fromJson(Json j) => DeliveryRules(
-    inApp: asBool(j['in_app'], true),
-    calls: asBool(j['calls'], true),
-    dailyLimit: asInt(j['daily_limit']),
-  );
-
-  final bool inApp;
-  final bool calls;
-  final int? dailyLimit;
-
-  Json toJson() => {'in_app': inApp, 'calls': calls, 'daily_limit': dailyLimit};
-
-  DeliveryRules copyWith({bool? inApp, bool? calls, Object? dailyLimit = _k}) =>
-      DeliveryRules(
-        inApp: inApp ?? this.inApp,
-        calls: calls ?? this.calls,
-        dailyLimit: identical(dailyLimit, _k)
-            ? this.dailyLimit
-            : dailyLimit as int?,
-      );
-
-  @override
-  bool operator ==(Object other) =>
-      other is DeliveryRules &&
-      other.inApp == inApp &&
-      other.calls == calls &&
-      other.dailyLimit == dailyLimit;
-
-  @override
-  int get hashCode => Object.hash(inApp, calls, dailyLimit);
 }
 
-const _k = Object();
-
-Future<DeliveryRules> fetchDeliveryRules(String agentId) async =>
-    DeliveryRules.fromJson(
-      asJson(await api.get('/agents/${_enc(agentId)}/notifications')),
-    );
-
-Future<DeliveryRules> saveDeliveryRules(
-  String agentId,
-  DeliveryRules rules,
-) async => DeliveryRules.fromJson(
-  asJson(
-    await api.put('/agents/${_enc(agentId)}/notifications', rules.toJson()),
-  ),
-);
+Future<void> controlWatch(String id, String action) async {
+  if (action == 'cancel') {
+    await market.cancelMarketWatch(id);
+  } else {
+    await market.updateMarketWatch(id, {'enabled': action == 'resume'});
+  }
+}
 
 // Memory -------------------------------------------------------------------------------------
 
@@ -341,14 +285,10 @@ Future<List<MemoryRevision>> fetchProfileRevisions() async =>
 Future<void> revertRevision(String id, int? version) =>
     api.post('/memory/revisions/${_enc(id)}/revert', {'version': version});
 
-// Scratchpad and light goals (generic agent-bound resources) ---------------------------------
+// Scratchpad (generic agent-bound resources) ---------------------------------
 
 /// `/scratchpad` (`ScratchpadItem {title ≤ 160, content ≤ 30000}`).
 const scratchpadKind = 'scratchpad';
-
-/// `/agent-goals` (`AgentGoal {title ≤ 160, description ≤ 2000, done}`); a light goal
-/// schedules nothing and grants no authority.
-const goalsKind = 'agent-goals';
 
 /// One versioned row of an agent-bound resource router (`Resource`).
 @immutable

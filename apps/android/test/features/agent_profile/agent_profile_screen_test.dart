@@ -11,6 +11,7 @@ import 'package:lonora/design/design.dart';
 import 'package:lonora/features/agents/agent_profile_screen.dart';
 import 'package:lonora/state/app_state.dart';
 
+import '../market/market_fixtures.dart' show marketRoutine;
 import 'wpe_harness.dart';
 
 const goldState = {
@@ -39,60 +40,58 @@ void scriptGold() {
     ..on('GET /agents/a-gold/state', (_, _) => goldState)
     ..on(
       'GET /routines',
-      (_, _) => [
-        {
-          'id': 'r-1',
-          'agent_id': 'a-gold',
-          'title': 'Morning gold brief',
-          'prompt': 'Summarize overnight gold moves before London opens.',
-          'cron': '30 7 * * 1-5',
-          'timezone': 'Asia/Riyadh',
-          'enabled': true,
-          'next_run_at': '2026-11-30T04:30:00+00:00',
-        },
-        {
-          'id': 'r-2',
-          'agent_id': 'a-gold',
-          'title': 'Weekly review',
-          'prompt': 'Review the week of trades.',
-          'cron': '0 18 * * 5',
-          'timezone': 'Asia/Riyadh',
-          'enabled': false,
-          'next_run_at': '2026-11-27T15:00:00+00:00',
-        },
-      ],
-    )
-    ..on(
-      'GET /watches',
-      (_, _) => [
-        {
-          'id': 'w-1',
-          'agent_id': 'a-gold',
-          'version': 1,
-          'payload': {
-            'kind': 'price',
-            'symbol': 'XAUUSD',
-            'condition': 'above',
-            'level': '2400',
-            'enabled': true,
-            'expires_at': null,
-          },
-          'state': {'code': 'watch_active'},
-        },
-        {
-          'id': 'w-2',
-          'agent_id': 'a-gold',
-          'version': 2,
-          'payload': {
-            'kind': 'price',
-            'symbol': 'XAUUSD',
-            'condition': 'below',
-            'level': '2300',
-            'enabled': false,
-          },
-          'state': {'code': 'watch_paused'},
-        },
-      ],
+      (_, query) => query?['kind'] == 'market'
+          ? [
+              {
+                'id': 'w-1',
+                'agent_id': 'a-gold',
+                'version': 1,
+                'payload': {
+                  'kind': 'price',
+                  'symbol': 'XAUUSD',
+                  'condition': 'above',
+                  'level': '2400',
+                  'enabled': true,
+                  'expires_at': null,
+                },
+                'state': {'code': 'watch_active'},
+              },
+              {
+                'id': 'w-2',
+                'agent_id': 'a-gold',
+                'version': 2,
+                'payload': {
+                  'kind': 'price',
+                  'symbol': 'XAUUSD',
+                  'condition': 'below',
+                  'level': '2300',
+                  'enabled': false,
+                },
+                'state': {'code': 'watch_paused'},
+              },
+            ].map(marketRoutine).toList()
+          : [
+              {
+                'id': 'r-1',
+                'agent_id': 'a-gold',
+                'title': 'Morning gold brief',
+                'prompt': 'Summarize overnight gold moves before London opens.',
+                'cron': '30 7 * * 1-5',
+                'timezone': 'Asia/Riyadh',
+                'enabled': true,
+                'next_run_at': '2026-11-30T04:30:00+00:00',
+              },
+              {
+                'id': 'r-2',
+                'agent_id': 'a-gold',
+                'title': 'Weekly review',
+                'prompt': 'Review the week of trades.',
+                'cron': '0 18 * * 5',
+                'timezone': 'Asia/Riyadh',
+                'enabled': false,
+                'next_run_at': '2026-11-27T15:00:00+00:00',
+              },
+            ],
     );
 }
 
@@ -293,7 +292,7 @@ void main() {
 
   testWidgets('cancelling a watch is confirmed', (tester) async {
     scriptGold();
-    fakeApi.on('POST /watches/w-1/control', (_, _) => {});
+    fakeApi.on('DELETE /routines/w-1', (_, _) => {});
     await pumpScreen(
       tester,
       const AgentProfileScreen(agentId: 'a-gold'),
@@ -310,9 +309,7 @@ void main() {
     await tapAndSettle(tester, find.text('Stop the watch'));
     expect(find.text('Stop this watch?'), findsOneWidget);
     await tapAndSettle(tester, find.text('Stop'));
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control').single.body, {
-      'action': 'cancel',
-    });
+    expect(fakeApi.callsTo('DELETE', '/routines/w-1'), hasLength(1));
     await settleToasts(tester);
   });
 
@@ -384,30 +381,34 @@ void main() {
         },
       )
       ..on(
-        'GET /watches',
-        (_, _) => [
-          {
-            'id': 'w-9',
-            'agent_id': 'a-lonora',
-            'version': 1,
-            'payload': {
-              'kind': 'price',
-              'symbol': 'EURUSD',
-              'condition': 'below',
-              'level': '1.05',
-              'enabled': true,
-            },
-            'state': {'code': 'watch_active'},
-          },
-        ],
+        'GET /routines',
+        (_, query) => query?['kind'] == 'market'
+            ? [
+                {
+                  'id': 'w-9',
+                  'agent_id': 'a-lonora',
+                  'version': 1,
+                  'payload': {
+                    'kind': 'price',
+                    'symbol': 'EURUSD',
+                    'condition': 'below',
+                    'level': '1.05',
+                    'enabled': true,
+                  },
+                  'state': {'code': 'watch_active'},
+                },
+              ].map(marketRoutine).toList()
+            : [],
       );
     await pumpScreen(
       tester,
       const AgentProfileScreen(agentId: 'a-lonora'),
       locale: 'en',
     );
-    final calls = fakeApi.callsTo('GET', '/watches');
-    expect(calls.single.query, {'agent_id': 'a-lonora'});
+    final calls = fakeApi
+        .callsTo('GET', '/routines')
+        .where((call) => call.query?['kind'] == 'market');
+    expect(calls.single.query, {'agent_id': 'a-lonora', 'kind': 'market'});
     await tester.scrollUntilVisible(
       find.text('Watches'),
       200,

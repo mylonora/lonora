@@ -1,4 +1,4 @@
-// The non-trivial rules of the WP-A2 pages: broker bodies and identities, domain and feed checks, MCP
+// The non-trivial rules of the WP-A2 pages: broker identities, domain and feed checks, MCP
 // tool counts, runs in progress.
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
@@ -16,24 +16,6 @@ void main() {
   });
 
   group('integrations', () {
-    test('broker bodies carry every field, empty ones as null', () {
-      expect(
-        brokerBody('metaapi', {'account_id': ' 7310 ', 'api_key': 'x' * 10}),
-        {
-          'provider': 'metaapi',
-          'enabled': true,
-          'account_id': '7310',
-          'api_key': 'x' * 10,
-          'region': null,
-        },
-      );
-      expect(brokerBody('simulation', {'account_id': 'p1', 'api_key': 'k'}), {
-        'provider': 'simulation',
-        'enabled': true,
-        'account_id': 'p1',
-      });
-    });
-
     test('a broker identity counts only for its connection version', () {
       final row = BrokerConnection.fromJson(connectionsJson.first);
       expect(row.identity?.login, '7310455');

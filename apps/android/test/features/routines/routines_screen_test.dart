@@ -12,6 +12,7 @@ import 'package:lonora/features/routines/routine_editor.dart';
 import 'package:lonora/features/routines/routines_screen.dart';
 
 import '../agent_profile/wpe_harness.dart';
+import '../market/market_fixtures.dart' show marketRoutine;
 
 List<Map<String, Object?>> routinesFixture() => [
   {
@@ -50,7 +51,10 @@ List<Map<String, Object?>> routinesFixture() => [
 
 void scriptRoutines() {
   fakeApi
-    ..on('GET /routines', (_, _) => routinesFixture())
+    ..on(
+      'GET /routines',
+      (_, query) => query?['kind'] == 'market' ? [] : routinesFixture(),
+    )
     ..on(
       'GET /routines/r-1/history',
       (_, _) => [
@@ -359,12 +363,22 @@ void main() {
   ) async {
     scriptRoutines();
     fakeApi
-      ..on('GET /watches', (_, _) => watchesFixture())
-      ..on('POST /watches/w-1/control', (_, _) => {});
+      ..on(
+        'GET /routines',
+        (_, query) => query?['kind'] == 'market'
+            ? watchesFixture().map(marketRoutine).toList()
+            : routinesFixture(),
+      )
+      ..on('PUT /routines/w-1', (_, _) => {})
+      ..on('DELETE /routines/w-1', (_, _) => {});
     await pumpRoutines(tester);
-    expect(fakeApi.callsTo('GET', '/watches').single.query, {
-      'agent_id': 'a-gold',
-    });
+    expect(
+      fakeApi
+          .callsTo('GET', '/routines')
+          .singleWhere((call) => call.query?['kind'] == 'market')
+          .query,
+      {'agent_id': 'a-gold', 'kind': 'market'},
+    );
     final card = find.textContaining('Alert me when gold breaks out');
     await tester.scrollUntilVisible(
       card,
@@ -379,24 +393,22 @@ void main() {
     await tester.pumpAndSettle();
     await tapAndSettle(tester, card);
     await tapAndSettle(tester, find.text('Pause'));
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control').single.body, {
-      'action': 'pause',
+    expect(fakeApi.callsTo('PUT', '/routines/w-1').single.body, {
+      'market_watch': {'enabled': false},
     });
     await settleToasts(tester);
     await tapAndSettle(tester, card);
     await tapAndSettle(tester, find.text('Stop the watch'));
     expect(find.text('Stop this watch?'), findsOneWidget);
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control'), hasLength(1));
+    expect(fakeApi.callsTo('PUT', '/routines/w-1'), hasLength(1));
     await tapAndSettle(tester, find.text('Stop the watch').last);
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control').last.body, {
-      'action': 'cancel',
-    });
+    expect(fakeApi.callsTo('DELETE', '/routines/w-1'), hasLength(1));
     await settleToasts(tester);
   });
 
   testWidgets('creates a price condition for a trading agent', (tester) async {
     scriptRoutines();
-    fakeApi.on('POST /watches', (_, _) => {'id': 'w-5'});
+    fakeApi.on('POST /routines/a-gold', (_, _) => {'id': 'w-5'});
     await pumpRoutines(tester);
     await tapAndSettle(tester, find.bySemanticsLabel('Create routine'));
     await tapAndSettle(tester, find.text('On a condition'));
@@ -411,18 +423,16 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await tapAndSettle(tester, save);
-    expect(fakeApi.callsTo('POST', '/watches').single.body, {
-      'agent_id': 'a-gold',
-      'payload': {
+    expect(fakeApi.callsTo('POST', '/routines/a-gold').single.body, {
+      'prompt': 'Tell me how gold trades below.',
+      'market': {
         'kind': 'price',
         'account_id': 'acct-1',
         'symbol': 'XAUUSD',
         'condition': 'below',
         'level': '2330',
-        'prompt': 'Tell me how gold trades below.',
       },
     });
-    expect(fakeApi.callsTo('POST', '/routines/a-gold'), isEmpty);
     await settleToasts(tester);
   });
 
@@ -445,7 +455,12 @@ void main() {
         scriptRoutines();
         // The test VM runs in UTC: the device says so too, so each time reads true.
         deviceZone('UTC');
-        fakeApi.on('GET /watches', (_, _) => watchesFixture());
+        fakeApi.on(
+          'GET /routines',
+          (_, query) => query?['kind'] == 'market'
+              ? watchesFixture().map(marketRoutine).toList()
+              : routinesFixture(),
+        );
         await pumpScreen(
           tester,
           const RoutinesScreen(agentId: 'a-gold'),
@@ -464,7 +479,12 @@ void main() {
     await withRealShadows(() async {
       scriptRoutines();
       deviceZone('UTC');
-      fakeApi.on('GET /watches', (_, _) => watchesFixture());
+      fakeApi.on(
+        'GET /routines',
+        (_, query) => query?['kind'] == 'market'
+            ? watchesFixture().map(marketRoutine).toList()
+            : routinesFixture(),
+      );
       await pumpRoutines(tester);
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
       await tester.pumpAndSettle();

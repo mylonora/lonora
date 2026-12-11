@@ -1,5 +1,5 @@
 // Sheets of the Market tab: the broker account picker, the symbol search over the account's
-// exact broker symbols (`GET /market/symbols`), and one market's sheet: its quote, the last two
+// broker instruments (`GET /market/instruments`), and one market's sheet: its quote, the last two
 // days of hourly closes, the instrument facts (Web MarketQuote/MarketOverview), the owner's open
 // positions on it, «فتح أمر» (the order ticket, lib/features/trading) and links into its chart
 // and the agents that trade it.
@@ -11,7 +11,6 @@ import 'package:forui/forui.dart' show FIcons;
 
 import '../../core/api/api_error.dart';
 import '../../core/models/models.dart';
-import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/realtime.dart';
@@ -76,7 +75,7 @@ class _SymbolSearch extends StatefulWidget {
 }
 
 class _SymbolSearchState extends State<_SymbolSearch> {
-  List<String>? _symbols;
+  List<MarketInstrument>? _instruments;
   Object? _error;
   String _query = '';
 
@@ -89,8 +88,8 @@ class _SymbolSearchState extends State<_SymbolSearch> {
   Future<void> _load() async {
     setState(() => _error = null);
     try {
-      final symbols = await fetchMarketSymbols(widget.accountId);
-      if (mounted) setState(() => _symbols = symbols);
+      final instruments = await fetchMarketInstruments(widget.accountId);
+      if (mounted) setState(() => _instruments = instruments);
     } on SessionRequestCancelled {
       return;
     } catch (e) {
@@ -103,12 +102,14 @@ class _SymbolSearchState extends State<_SymbolSearch> {
     final ln = context.ln;
     final c = ln.colors;
     final needle = _query.trim().toUpperCase();
-    final all = _symbols;
+    final all = _instruments;
     final hits = all == null
-        ? const <String>[]
+        ? const <MarketInstrument>[]
         : [
-            for (final s in all)
-              if (needle.isEmpty || s.toUpperCase().contains(needle)) s,
+            for (final item in all)
+              if (item.symbol.toUpperCase().contains(needle) ||
+                  item.description.toUpperCase().contains(needle))
+                item,
           ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -136,8 +137,11 @@ class _SymbolSearchState extends State<_SymbolSearch> {
                   shrinkWrap: true,
                   itemCount: hits.length,
                   itemBuilder: (context, i) => LnTappable(
-                    onTap: () => Navigator.of(context).pop(hits[i]),
-                    semanticLabel: hits[i],
+                    onTap: () => Navigator.of(context).pop(hits[i].symbol),
+                    semanticLabel: [
+                      hits[i].symbol,
+                      if (hits[i].description.isNotEmpty) hits[i].description,
+                    ].join(' · '),
                     excludeChildSemantics: true,
                     child: SizedBox(
                       height: 52,
@@ -147,11 +151,27 @@ class _SymbolSearchState extends State<_SymbolSearch> {
                           Icon(FIcons.chartLine, size: 18, color: c.fgMuted),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              hits[i],
-                              textDirection: TextDirection.ltr,
-                              textAlign: TextAlign.start,
-                              style: ln.text.title.copyWith(color: c.fg),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  hits[i].symbol,
+                                  textDirection: TextDirection.ltr,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ln.text.title.copyWith(color: c.fg),
+                                ),
+                                if (hits[i].description.isNotEmpty)
+                                  Text(
+                                    hits[i].description,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ln.text.footnote.copyWith(
+                                      color: c.fgMuted,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ],
@@ -222,10 +242,6 @@ Future<SymbolSheetResult?> showSymbolSheet(
 );
 
 class SymbolSheet extends StatefulWidget {
-  /// How often the quote is read again while the sheet is open (apps/web useMarket: 5 s,
-  /// one read at a time).
-  static const quoteEvery = Duration(seconds: 5);
-
   const SymbolSheet({
     super.key,
     required this.accountId,
@@ -254,71 +270,58 @@ class _SymbolSheetState extends State<SymbolSheet> {
   Object? _quoteError;
   MarketInstrument? _instrument;
   List<MarketCandle>? _candles;
-  Timer? _poll;
-  StreamSubscription<LonoraEvent>? _events;
+  StreamSubscription<String>? _signals;
+  bool _reading = false;
+  bool _quoteStale = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
     try {
-      _events = realtime.events.listen(_onEvent);
-    } catch (_) {
-      // No realtime controller (previews): the poll keeps the quote fresh.
+      _signals = realtime.changes.listen((kind) {
+        if (kind == 'market_quotes' || kind == 'ready') {
+          _quoteStale = true;
+          if (!_reading) unawaited(_readQuote());
+        }
+      });
+    } on Error {
+      // The design preview has no realtime controller.
     }
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
-    unawaited(_events?.cancel());
+    unawaited(_signals?.cancel());
     super.dispose();
   }
 
-  void _onEvent(LonoraEvent e) {
-    final p = e.payload;
-    if (e.kind != 'market.quote_updated' ||
-        p['connection_id'] != widget.accountId ||
-        p['symbol'] != widget.symbol) {
+  Future<void> _readQuote() async {
+    if (_reading) {
+      _quoteStale = true;
       return;
     }
-    final quote = MarketQuote.fromJson(
-      p['quote'] is Map ? (p['quote']! as Map).cast<String, dynamic>() : {},
-    );
-    if (quote.symbol == widget.symbol && quote.supersedes(_quote) && mounted) {
-      setState(() {
-        _quote = quote;
-        _quoteError = null;
-      });
+    _reading = true;
+    _quoteStale = false;
+    try {
+      await _quiet(() async {
+        final q = await fetchQuote(widget.accountId, widget.symbol);
+        if (mounted && q.supersedes(_quote, orSame: true)) {
+          setState(() {
+            _quote = q;
+            _quoteError = null;
+          });
+        }
+      }, onError: (e) => _quoteError = e);
+    } finally {
+      _reading = false;
+      if (mounted && _quoteStale) unawaited(_readQuote());
     }
   }
-
-  /// The next quote read, [SymbolSheet.quoteEvery] after the last one ended.
-  void _schedulePoll() {
-    _poll?.cancel();
-    if (!mounted) return;
-    _poll = Timer(SymbolSheet.quoteEvery, () async {
-      if (!mounted) return;
-      if (TickerMode.getValuesNotifier(context).value.enabled) {
-        await _readQuote();
-      }
-      _schedulePoll();
-    });
-  }
-
-  Future<void> _readQuote() => _quiet(() async {
-    final q = await fetchQuote(widget.accountId, widget.symbol);
-    if (mounted && q.supersedes(_quote, orSame: true)) {
-      setState(() {
-        _quote = q;
-        _quoteError = null;
-      });
-    }
-  }, onError: (e) => _quoteError = e);
 
   Future<void> _load() async {
     await Future.wait([
-      _readQuote().whenComplete(_schedulePoll),
+      _readQuote(),
       _quiet(() async {
         final i = await fetchInstrument(widget.accountId, widget.symbol);
         if (mounted) setState(() => _instrument = i);

@@ -542,7 +542,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     );
   }
 
-  /// Cancel, Resume or Retry of one run; its buttons wait while the request runs, and a
+  /// Cancel or Retry of one run; its buttons wait while the request runs, and a
   /// Retry the provider refuses for now waits for its Retry-After.
   Future<void> _runControl(Run run, String control) async {
     if (_busyRuns.contains(run.id)) return;
@@ -1846,12 +1846,6 @@ class _ConversationScreenState extends State<ConversationScreen>
         view.connection != StreamStatus.idle;
     final busy = _busyRuns.contains(run.id);
     final actions = <Widget>[
-      if (run.status == 'waiting_takeover')
-        RowTextButton(
-          label: l10n.t('resume'),
-          enabled: !busy,
-          onTap: () => _runControl(run, 'resume'),
-        ),
       if (waiting)
         RowTextButton(
           label: l10n.t('cancel'),
@@ -2001,12 +1995,6 @@ class _ConversationScreenState extends State<ConversationScreen>
                 label: l10n.t('cancel'),
                 enabled: !busy,
                 onTap: () => _runControl(run, 'cancel'),
-              ),
-            if (run.status == 'waiting_takeover')
-              RowTextButton(
-                label: l10n.t('resume'),
-                enabled: !busy,
-                onTap: () => _runControl(run, 'resume'),
               ),
             if (retry?.run.id == run.id)
               _RetryButton(

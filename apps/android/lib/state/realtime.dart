@@ -31,6 +31,7 @@ class RealtimeController {
       },
       onReady: () async {
         store.dispatch(RealtimeReadyAction());
+        _changes.add('ready');
       },
       onRejected: () => unawaited(_checkSession()),
       onChange: (kind) {

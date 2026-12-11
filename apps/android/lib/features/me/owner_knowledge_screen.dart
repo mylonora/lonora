@@ -1,8 +1,7 @@
 // «ما أعرفه عنك» (/me/knowledge): what Lonora knows about the owner, and where each line came
 // from (apps/mobile/app/owner.tsx, apps/web OwnerPage.tsx): every profile line with its origin
 // («قلتَه», «لاحظه {name}», «من قبل»), corrected or deleted as the owner's own word
-// (`POST /owner/profile/lines`); the learned waking habit with «انسَ هذه العادة»
-// (`GET/DELETE /app-opens`); the whole profile as text (`PUT /owner/profile`); and the change log
+// (`POST /owner/profile/lines`); the whole profile as text (`PUT /owner/profile`); and the change log
 // with a one-change undo (`GET /owner/profile/revisions`, `/memory/revisions/{id}/revert`).
 // Each part loads on its own (apps/mobile/app/owner.tsx): a failed one shows its error where it
 // would be, the others stay. Composed from the kit.
@@ -71,10 +70,6 @@ class _OwnerKnowledgeScreenState extends State<OwnerKnowledgeScreen> {
   int? _linesVersion;
   List<ProfileLine>? _lines;
   Object? _linesError;
-  bool _habitRead = false;
-  String? _firstOpen;
-  String _brief = '07:00';
-  Object? _habitError;
   Json? _profile;
   Object? _profileError;
   List<MemoryRevision>? _revisions;
@@ -94,14 +89,6 @@ class _OwnerKnowledgeScreenState extends State<OwnerKnowledgeScreen> {
       final lines = asJson(v);
       _linesVersion = asInt(lines['version']);
       _lines = asJsonList(lines['lines']).map(ProfileLine.fromJson).toList();
-    }),
-    _read<Object?>(api.get('/app-opens'), (v, e) {
-      _habitError = e;
-      if (v == null) return;
-      final habit = asJson(v);
-      _habitRead = true;
-      _firstOpen = asString(habit['first_open']);
-      _brief = asStr(habit['brief'], '07:00');
     }),
     _read<Object?>(api.get('/owner/profile'), (v, e) {
       _profileError = e;
@@ -203,34 +190,6 @@ class _OwnerKnowledgeScreenState extends State<OwnerKnowledgeScreen> {
     }
   }
 
-  Future<void> _forgetHabit() async {
-    final l10n = context.l10n;
-    final ok = await showLnConfirm(
-      context,
-      title: l10n.t('ag_forgetHabitQ'),
-      message: l10n.t('ag_forgetHabitBody'),
-      confirmLabel: l10n.t('ag_forget'),
-      cancelLabel: l10n.t('cancelAction'),
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-    try {
-      final habit = asJson(await api.delete('/app-opens'));
-      if (!mounted) return;
-      setState(() {
-        _firstOpen = asString(habit['first_open']);
-        _brief = asStr(habit['brief'], '07:00');
-      });
-      LnToast.show(
-        context,
-        l10n.t('ag_habitForgotten'),
-        kind: LnToastKind.positive,
-      );
-    } catch (error) {
-      if (mounted) showErrorToast(context, error);
-    }
-  }
-
   Future<void> _editText() async {
     final profile = _profile;
     if (profile == null) return;
@@ -279,28 +238,21 @@ class _OwnerKnowledgeScreenState extends State<OwnerKnowledgeScreen> {
     final ln = context.ln;
     final lines = _lines;
     final linesError = _linesError;
-    final habitError = _habitError;
     final revisions = _revisions;
     final revisionsError = _revisionsError;
     Widget body;
     if (linesError != null &&
-        habitError != null &&
         _profileError != null &&
         revisionsError != null &&
         lines == null &&
-        !_habitRead &&
         _profile == null &&
         revisions == null) {
       // Nothing at all could be read (offline, the server down).
       body = LoadFailure(error: linesError, onRetry: _load);
-    } else if ((lines == null && linesError == null) ||
-        (!_habitRead && habitError == null)) {
-      // The profile lines and the habit come first.
+    } else if (lines == null && linesError == null) {
       body = const SettingsSkeleton(groups: [4, 2]);
     } else {
-      final habit = _firstOpen;
-      final nothing =
-          lines != null && lines.isEmpty && habit == null && habitError == null;
+      final nothing = lines != null && lines.isEmpty;
       body = LnRefresh(
         onRefresh: _load,
         child: ListView(
@@ -314,21 +266,6 @@ class _OwnerKnowledgeScreenState extends State<OwnerKnowledgeScreen> {
               LnSection(
                 title: ownerProfileLabel('profile', l10n.lang),
                 children: [
-                  if (habitError != null && !_habitRead)
-                    _failed(FIcons.sunrise, habitError),
-                  if (habit != null)
-                    FullTile(
-                      icon: FIcons.sunrise,
-                      // Times of day: in the date digits of the interface language.
-                      title: l10n.t('habitLine', const [], {
-                        'firstOpen': ltr(dateDigits(habit, l10n.lang)),
-                        'brief': ltr(dateDigits(_brief, l10n.lang)),
-                      }),
-                      subtitle: l10n.t('habitOrigin'),
-                      trailing: Icon(FIcons.x, color: ln.colors.fgMuted),
-                      enabled: !_busy,
-                      onTap: _forgetHabit,
-                    ),
                   if (lines == null && linesError != null)
                     _failed(FIcons.eye, linesError),
                   for (final line in lines ?? const <ProfileLine>[])

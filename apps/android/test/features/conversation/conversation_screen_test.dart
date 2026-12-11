@@ -995,9 +995,7 @@ void main() {
       expect(find.textContaining('Tap to call back'), findsOneWidget);
     });
 
-    testWidgets('the run banner resumes a waiting background run once', (
-      tester,
-    ) async {
+    testWidgets('a waiting background run offers cancellation', (tester) async {
       final base = mixedState('en');
       final routine = run(
         'rt',
@@ -1012,23 +1010,10 @@ void main() {
             .copyWith(runs: {...base.thread(threadId).runs, 'rt': routine}),
       );
       final store = Store<AppState>(initialState: state);
-      final answer = Completer<Object?>();
-      fake.answers['POST /runs/rt/resume'] = (_) => answer.future;
       await pumpScreen(tester, store);
       expect(find.textContaining('Atlas · Waiting to resume'), findsOneWidget);
-      await tester.tap(tappable('Resume'));
-      await tester.pump(const Duration(milliseconds: 50));
-      // The request is on its way: the buttons wait.
-      await tester.tap(tappable('Resume'));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        fake.calls.where((c) => c.path == '/runs/rt/resume'),
-        hasLength(1),
-      );
-      answer.complete({...routine.raw, 'status': 'queued'});
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.textContaining('Waiting to resume'), findsNothing);
-      expect(store.state.thread(threadId).runs['rt']!.status, 'queued');
+      expect(tappable('Resume'), findsNothing);
+      expect(tappable(L10n.instance.t('cancel')), findsWidgets);
     });
 
     testWidgets('Retry waits for the provider Retry-After', (tester) async {

@@ -235,61 +235,6 @@ void main() {
     await settleToasts(tester);
   });
 
-  testWidgets('adds a goal and marks one completed with its version', (
-    tester,
-  ) async {
-    scriptMemory();
-    fakeApi
-      ..on(
-        'GET /agent-goals',
-        (_, _) => [
-          {
-            'id': 'g-1',
-            'agent_id': 'a-gold',
-            'version': 3,
-            'payload': {
-              'title': 'Keep drawdown under 2%',
-              'description': '',
-              'done': false,
-            },
-          },
-        ],
-      )
-      ..on('POST /agent-goals', (_, _) => {'id': 'g-2'})
-      ..on('PUT /agent-goals/g-1', (_, _) => {});
-    await pumpScreen(
-      tester,
-      const AgentMemoryScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    await tapAndSettle(tester, find.text('Goals'));
-    expect(fakeApi.callsTo('GET', '/agent-goals').single.query, {
-      'agent_id': 'a-gold',
-    });
-    expect(find.textContaining('Keep drawdown'), findsOneWidget);
-    await tapAndSettle(tester, find.text('Add a goal'));
-    await tester.enterText(find.byType(EditableText).first, 'Weekly report');
-    await tester.pump();
-    await tapAndSettle(tester, find.text('Save'));
-    expect(fakeApi.callsTo('POST', '/agent-goals').single.body, {
-      'agent_id': 'a-gold',
-      'payload': {'title': 'Weekly report', 'description': '', 'done': false},
-    });
-    await settleToasts(tester);
-    await tapAndSettle(tester, find.textContaining('Keep drawdown'));
-    await tapAndSettle(tester, find.text('Completed').last);
-    await tapAndSettle(tester, find.text('Save'));
-    expect(fakeApi.callsTo('PUT', '/agent-goals/g-1').single.body, {
-      'version': 3,
-      'payload': {
-        'title': 'Keep drawdown under 2%',
-        'description': '',
-        'done': true,
-      },
-    });
-    await settleToasts(tester);
-  });
-
   testWidgets('scratchpad: add, edit with its version, delete confirmed', (
     tester,
   ) async {
@@ -669,51 +614,23 @@ void main() {
     });
   }
 
-  for (final (v, tab) in [
-    (goldenVariants[0], 'goals'),
-    (goldenVariants[3], 'scratchpad'),
-  ]) {
+  for (final (v, tab) in [(goldenVariants[3], 'scratchpad')]) {
     testWidgets('golden $tab ${v.name}', (tester) async {
       await withRealShadows(() async {
         scriptMemory();
-        fakeApi
-          ..on(
-            'GET /agent-goals',
-            (_, _) => [
-              {
-                'id': 'g-1',
-                'version': 3,
-                'payload': {
-                  'title': 'إبقاء التراجع تحت 2%',
-                  'description':
-                      'Close the day flat when the drawdown nears the limit.',
-                  'done': false,
-                },
+        fakeApi.on(
+          'GET /scratchpad',
+          (_, _) => [
+            {
+              'id': 's-1',
+              'version': 5,
+              'payload': {
+                'title': 'Levels',
+                'content': '2330 support · 2350 resistance 📈',
               },
-              {
-                'id': 'g-2',
-                'version': 1,
-                'payload': {
-                  'title': 'Weekly report every Friday',
-                  'description': '',
-                  'done': true,
-                },
-              },
-            ],
-          )
-          ..on(
-            'GET /scratchpad',
-            (_, _) => [
-              {
-                'id': 's-1',
-                'version': 5,
-                'payload': {
-                  'title': 'Levels',
-                  'content': '2330 support · 2350 resistance 📈',
-                },
-              },
-            ],
-          );
+            },
+          ],
+        );
         await pumpScreen(
           tester,
           const AgentMemoryScreen(agentId: 'a-gold'),
@@ -721,8 +638,6 @@ void main() {
           locale: v.locale,
         );
         final label = switch ((tab, v.locale)) {
-          ('goals', 'ar') => 'الأهداف',
-          ('goals', _) => 'Goals',
           (_, 'ar') => 'المعرفة',
           _ => 'Knowledge',
         };

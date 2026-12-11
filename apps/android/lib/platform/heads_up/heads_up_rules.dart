@@ -93,7 +93,7 @@ bool headsUpAllowed(InboxEntry? entry) =>
     entry != null && !entry.muted && !entry.archived;
 
 /// The owner's delivery rules: quiet hours and the agents whose in-app rule is off
-/// (`GET /owner/profile` `reach_me`, `GET /agents/notifications`).
+/// (`GET /owner/profile` `reach_me`).
 class DeliveryRules {
   const DeliveryRules({this.quiet, this.off = const {}});
 

@@ -73,7 +73,7 @@ class HeadsUpController {
     current.value = null;
   }
 
-  /// `GET /owner/profile` (quiet hours) and `GET /agents/notifications` (in-app rules), at
+  /// `GET /owner/profile` (quiet hours), at
   /// start, on foreground ([force]) and at most once a minute with the shell's refreshes.
   Future<void> refreshRules({bool force = false}) async {
     final now = _clock();
@@ -81,19 +81,13 @@ class HeadsUpController {
     if (!force && last != null && now.difference(last).inSeconds < 60) return;
     _rulesReadAt = now;
     QuietHours? quiet = rules.quiet;
-    Set<String> off = rules.off;
     try {
       final profile = asJson(await api.get('/owner/profile'));
       quiet = await _withZoneOffset(QuietHours.fromJson(profile['reach_me']));
     } on SessionRequestCancelled {
       return;
     } catch (_) {}
-    try {
-      off = DeliveryRules.offFrom(await api.get('/agents/notifications'));
-    } on SessionRequestCancelled {
-      return;
-    } catch (_) {}
-    rules = DeliveryRules(quiet: quiet, off: off);
+    rules = DeliveryRules(quiet: quiet, off: rules.off);
   }
 
   /// The phone's IANA zone and another zone's UTC offset (MainActivity; replaced in tests).

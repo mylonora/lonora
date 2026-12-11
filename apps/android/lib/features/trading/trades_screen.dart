@@ -14,7 +14,6 @@ import '../../app/routes.dart';
 import '../../core/api/api_error.dart';
 import '../../core/broker_identity.dart';
 import '../../core/models/models.dart';
-import '../../core/realtime/lonora_event.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../../state/actions/base.dart';
@@ -47,14 +46,14 @@ class _TradesScreenState extends State<TradesScreen> {
   Object? _journalError;
   int _generation = 0;
   Timer? _debounce;
-  StreamSubscription<LonoraEvent>? _events;
+  StreamSubscription<String>? _signals;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_load()));
     try {
-      _events = realtime.events.listen(_onEvent);
+      _signals = realtime.changes.listen(_onChange);
     } catch (_) {
       // No realtime controller (previews): pull-to-refresh keeps it fresh.
     }
@@ -63,7 +62,7 @@ class _TradesScreenState extends State<TradesScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
-    unawaited(_events?.cancel());
+    unawaited(_signals?.cancel());
     super.dispose();
   }
 
@@ -73,9 +72,8 @@ class _TradesScreenState extends State<TradesScreen> {
 
   String? get _scope => orderScope(_state.session);
 
-  /// A trading, operation, receipt or broker event: the account and the journal again.
-  void _onEvent(LonoraEvent e) {
-    final parts = marketPartsOf(e.kind);
+  void _onChange(String kind) {
+    final parts = marketPartsOf(kind);
     if (!parts.contains(MarketPart.account) &&
         !parts.contains(MarketPart.connections)) {
       return;

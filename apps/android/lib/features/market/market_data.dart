@@ -261,10 +261,29 @@ class AccountSnapshot {
   }
 }
 
-/// A watch resource (`GET /watches`) in the shape `watchCondition`/`watchUntil` read.
+/// A market routine in the shape `watchCondition`/`watchUntil` read.
 @immutable
 class MarketWatch {
   const MarketWatch(this.raw);
+
+  factory MarketWatch.fromRoutine(Json routine) {
+    final active = asBool(routine['active']);
+    final state = asJson(routine['watch_state']);
+    return MarketWatch({
+      ...routine,
+      'payload': {
+        ...asJson(asJson(routine['watch'])['market']),
+        'enabled': active,
+        'prompt': routine['prompt'],
+        'expires_at': routine['ends_at'],
+      },
+      'state': {
+        ...state,
+        if (!active && state['code'] != 'watch_cancelled')
+          'code': 'watch_paused',
+      },
+    });
+  }
 
   final Json raw;
 
@@ -485,33 +504,17 @@ double? closeChange(List<MarketCandle> candles) {
 /// A part of the Market tab an event makes stale; each one is read again on its own.
 enum MarketPart { connections, watches, opportunities, charts, account, quotes }
 
-/// The parts an owner event makes stale. A chart's scene update is that chart's own business
-/// (its screen reads it): only a chart that appears, moves or goes changes the markets
-/// followed here. Nothing re-reads the economic calendar (the server fetches the owner's
-/// feed on each read): first load, pull-to-refresh and retry do.
-Set<MarketPart> marketPartsOf(String kind) {
-  bool has(String prefix) => kind.startsWith(prefix);
-  if (has('market_watches.') || has('watch.')) return {MarketPart.watches};
-  if (has('opportunity.')) return {MarketPart.opportunities};
-  if (const {
-    'cloud_charts.created',
-    'cloud_charts.updated',
-    'cloud_charts.deleted',
-  }.contains(kind)) {
-    return {MarketPart.charts};
-  }
-  if (has('broker_sessions.')) {
-    return {MarketPart.connections, MarketPart.account};
-  }
-  if (has('trading.') ||
-      has('broker') ||
-      has('operation.') ||
-      has('execution_receipt')) {
-    return {MarketPart.account};
-  }
-  if (has('market_data.')) return {MarketPart.quotes};
-  return const {};
-}
+/// Parts invalidated by the server's committed change signals.
+Set<MarketPart> marketPartsOf(String change) => switch (change) {
+  'routines' => {MarketPart.watches},
+  'market_opportunities' => {MarketPart.opportunities},
+  'charts' => {MarketPart.charts},
+  'market_connections' => {MarketPart.connections, MarketPart.account},
+  'market_account' => {MarketPart.account},
+  'market_quotes' => {MarketPart.quotes},
+  'ready' => MarketPart.values.toSet(),
+  _ => const {},
+};
 
 /// The default account: the first enabled connection that agents trade, else the first
 /// enabled one, else none.
@@ -545,6 +548,17 @@ Future<AccountSnapshot> fetchAccountSnapshot(String accountId) async =>
 Future<List<String>> fetchMarketSymbols(String accountId) async => asStringList(
   await api.get('/market/symbols', query: {'account_id': accountId}),
 );
+
+Future<List<MarketInstrument>> fetchMarketInstruments(String accountId) async =>
+    asJsonList(
+          await api.get(
+            '/market/instruments',
+            query: {'account_id': accountId},
+          ),
+        )
+        .map(MarketInstrument.new)
+        .where((item) => item.symbol.isNotEmpty)
+        .toList();
 
 Future<MarketQuote> fetchQuote(String accountId, String symbol) async =>
     MarketQuote.fromJson(
@@ -585,23 +599,36 @@ Future<List<MarketCandle>> fetchCandles(
   ),
 );
 
-Future<List<MarketWatch>> fetchWatches() async =>
-    asJsonList(await api.get('/watches')).map(MarketWatch.new).toList();
+Future<List<MarketWatch>> fetchWatches({String? agentId}) async => asJsonList(
+  await api.get('/routines', query: {'kind': 'market', 'agent_id': ?agentId}),
+).map(MarketWatch.fromRoutine).toList();
 
-/// The owner's brake on a watch: `cancel`, `pause`, `resume`, or `extend` by [hours]
-/// (`POST /watches/{id}/control`; resuming a cancelled watch undoes the cancel).
-Future<MarketWatch> controlWatch(
-  String id,
-  String action, {
-  int? hours,
-}) async => MarketWatch(
-  asJson(
-    await api.post('/watches/${Uri.encodeComponent(id)}/control', {
-      'action': action,
-      'hours': ?hours,
-    }),
-  ),
-);
+Future<MarketWatch> createMarketWatch(String agentId, Json payload) async {
+  final market = {...payload};
+  final prompt = market.remove('prompt');
+  final endsAt = market.remove('expires_at');
+  return MarketWatch.fromRoutine(
+    asJson(
+      await api.post('/routines/${Uri.encodeComponent(agentId)}', {
+        'prompt': prompt,
+        'market': market,
+        'ends_at': ?endsAt,
+      }),
+    ),
+  );
+}
+
+Future<MarketWatch> updateMarketWatch(String id, Json changes) async =>
+    MarketWatch.fromRoutine(
+      asJson(
+        await api.put('/routines/${Uri.encodeComponent(id)}', {
+          'market_watch': changes,
+        }),
+      ),
+    );
+
+Future<void> cancelMarketWatch(String id) =>
+    api.delete('/routines/${Uri.encodeComponent(id)}');
 
 /// The owner's economic calendar feeds (`GET /integrations`, type `economic_calendar`), for
 /// a calendar watch: id → name.

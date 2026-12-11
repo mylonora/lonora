@@ -1,7 +1,6 @@
 // «ما يعمل الآن»: tile groups, chips, pill buttons and the kit's states. Lonora's counterpart of
 // apps/mobile app/(settings)/running.tsx and apps/web RunningPage.tsx (every workspace process with
-// the agent that started it, Stop per process and Stop all, the stale/unknown banners, a 4 s
-// refresh while open and on top) with the agents' runs in progress on top, live from the event feed
+// the agent that started it, Stop per process and Stop all, the stale/unknown banners) with the agents' runs in progress on top, live from the event feed
 // and stopped with `POST /runs/{id}/cancel` (the conversation's Stop). Nothing here starts a run.
 import 'dart:async';
 
@@ -27,9 +26,6 @@ import 'settings_common.dart';
 class RunningScreen extends StatefulWidget {
   const RunningScreen({super.key});
 
-  /// How often the open screen asks again (the Gateway lists the workspace every 10 s).
-  static const refreshEvery = Duration(seconds: 4);
-
   @override
   State<RunningScreen> createState() => _RunningScreenState();
 }
@@ -42,14 +38,14 @@ class _RunningScreenState extends State<RunningScreen>
   /// Taps not yet seen in a server answer (each answer says what is being stopped).
   Set<String> _asked = {};
   final Set<String> _stoppingRuns = {};
-  Timer? _timer;
+  StreamSubscription<String>? _signals;
   Timer? _runsDebounce;
   StreamSubscription<LonoraEvent>? _events;
   bool _foreground = true;
 
-  /// Only the latest workspace answer is shown; a tick waits for the one in flight.
+  /// Only the latest workspace answer is shown.
   int _serial = 0;
-  int _reading = 0;
+  bool _workspaceStale = false;
 
   /// A run event arrived while the page was covered: the runs are read once it is back.
   bool _runsStale = false;
@@ -59,11 +55,12 @@ class _RunningScreenState extends State<RunningScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadWorkspace());
-    _timer = Timer.periodic(RunningScreen.refreshEvery, (_) {
-      // Paused while the app is in the background or another page covers this one.
-      if (_foreground && onTop && _reading == 0) unawaited(_loadWorkspace());
-    });
     try {
+      _signals = realtime.changes.listen((kind) {
+        if (kind != 'workspace_running' && kind != 'ready') return;
+        _workspaceStale = true;
+        if (_foreground && onTop) _refreshChangedWorkspace();
+      });
       _events = realtime.events.listen((e) {
         if (!e.kind.startsWith('run.') || e.isStreamChunk) return;
         _runsDebounce?.cancel();
@@ -84,7 +81,7 @@ class _RunningScreenState extends State<RunningScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
+    unawaited(_signals?.cancel());
     _runsDebounce?.cancel();
     unawaited(_events?.cancel());
     super.dispose();
@@ -93,24 +90,26 @@ class _RunningScreenState extends State<RunningScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (_foreground && onTop) unawaited(_loadWorkspace());
+    if (_foreground && onTop) _refreshChangedWorkspace();
   }
 
   @override
   void onUncovered() {
-    unawaited(_loadWorkspace());
+    _refreshChangedWorkspace();
     if (_runsStale) {
       _runsStale = false;
       unawaited(_refreshRuns());
     }
   }
 
-  /// Reads the workspace. [pulled]: the owner pulled to refresh, so a failure with the last
-  /// list still on screen is said in a toast (a tick that fails stays quiet; the next one
-  /// asks again).
+  void _refreshChangedWorkspace() {
+    if (!_workspaceStale) return;
+    _workspaceStale = false;
+    unawaited(_loadWorkspace());
+  }
+
   Future<void> _loadWorkspace({bool pulled = false}) async {
     final mine = ++_serial;
-    _reading++;
     try {
       final view = await fetchWorkspaceRunning();
       if (!mounted || mine != _serial) return;
@@ -128,8 +127,6 @@ class _RunningScreenState extends State<RunningScreen>
       } else if (pulled) {
         showErrorToast(context, e);
       }
-    } finally {
-      _reading--;
     }
   }
 

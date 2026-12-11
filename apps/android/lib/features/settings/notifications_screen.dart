@@ -1,8 +1,7 @@
 // Notifications and contact, built from forui tile groups; option sets from Lonora:
 // apps/mobile/components/incoming-call-settings.tsx and apps/web NotifyPages.tsx (reach-me
 // channel, the device a call rings, call switches, this phone's in-app banner and text
-// preview, quiet hours to the minute, "urgent always arrives") and the Web's «Per agent» list, which opens each agent's own delivery rules
-// (`GET /agents/notifications`). Each choice saves at once, as the Web does. The Web's «Sounds»
+// preview, quiet hours to the minute, "urgent always arrives") and per-agent settings. The Web's «Sounds»
 // has no switch here: Android sets a notification's sound per channel, in the phone's settings.
 //
 // Android specifics: the phone's own notification permission (permission_handler, the platform
@@ -50,8 +49,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     with WidgetsBindingObserver {
   OwnerProfileData? _profile;
 
-  /// Agent id → its delivery rules (`in_app` false: its messages raise no alert).
-  Json? _agentRules;
   Object? _error;
   PermissionStatus? _permission;
   bool _saving = false;
@@ -77,16 +74,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   }
 
   Future<void> _load() async {
-    final agentRules = fetchAgentAlertRules()
-        .then<Json?>((v) => v)
-        .catchError((Object _) => null);
     try {
       final profile = await fetchOwnerProfile();
-      final rules = await agentRules;
       if (mounted) {
         setState(() {
           _profile = profile;
-          _agentRules = rules ?? _agentRules;
           _error = null;
         });
       }
@@ -237,7 +229,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         (permission.isGranted || permission.isProvisional);
     final hasDevices = profile.devices.isNotEmpty;
     final call = profile.channel == 'call';
-    final agentRules = _agentRules;
     final (order, byId) = context.select(
       (AppState s) => (s.shell.agentOrder, s.shell.agents),
     );
@@ -411,10 +402,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             for (final agent in agents)
               _AgentRulesTile(
                 agent: agent,
-                // Unknown rules show no state; an agent without saved rules alerts.
-                alerts: agentRules == null
-                    ? null
-                    : asJson(agentRules[agent.id])['in_app'] != false,
+                alerts: agent.raw['notifications_enabled'] != false,
                 onTap: () => context.push(Routes.agentSettings(agent.id)),
               ),
           ],
@@ -434,7 +422,7 @@ class _AgentRulesTile extends StatelessWidget with FTileMixin {
   });
 
   final Agent agent;
-  final bool? alerts;
+  final bool alerts;
   final VoidCallback onTap;
 
   @override
@@ -448,9 +436,7 @@ class _AgentRulesTile extends StatelessWidget with FTileMixin {
       animate: false,
     ),
     title: Text(isolate(agent.name), maxLines: 1),
-    subtitle: alerts == null
-        ? null
-        : Text(context.t(alerts! ? 'set_notifOn' : 'set_notifOff')),
+    subtitle: Text(context.t(alerts ? 'set_notifOn' : 'set_notifOff')),
     suffix: const Icon(FIcons.chevronRight),
   );
 }

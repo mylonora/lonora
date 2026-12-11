@@ -1,5 +1,5 @@
 // «ما أعرفه عنك»: profile lines with their origin, correct (bullet kept) and delete (confirmed),
-// the learned habit and forgetting it (confirmed), the profile as text, the change log; goldens.
+// the profile as text and the change log.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/knowledge
 import 'package:flutter/material.dart';
@@ -34,10 +34,6 @@ void scriptKnowledge({bool empty = false}) {
                 {'text': 'Lives in Riyadh.', 'origin': 'earlier'},
               ],
       },
-    )
-    ..on(
-      'GET /app-opens',
-      (_, _) => {'first_open': empty ? null : '06:40', 'brief': '06:30'},
     )
     ..on(
       'GET /owner/profile',
@@ -103,18 +99,6 @@ void main() {
     expect(find.text('You said'), findsOneWidget);
     expect(find.textContaining('Observed by'), findsOneWidget);
     expect(find.text('Earlier'), findsOneWidget);
-    expect(find.textContaining('06:40'), findsOneWidget);
-  });
-
-  testWidgets('the waking habit\'s times read in Arabic-Indic digits in '
-      'Arabic', (tester) async {
-    scriptKnowledge();
-    await pumpScreen(tester, const OwnerKnowledgeScreen(), locale: 'ar');
-    final line = find.textContaining('٠٦:٤٠');
-    expect(line, findsOneWidget);
-    final text = tester.widget<Text>(line).data!;
-    expect(text, contains('٠٦:٣٠'));
-    expect(RegExp('[0-9]').hasMatch(text), isFalse, reason: text);
   });
 
   testWidgets('corrects a line, keeping its bullet', (tester) async {
@@ -162,21 +146,6 @@ void main() {
     await settleToasts(tester);
   });
 
-  testWidgets('forgets the habit after confirming', (tester) async {
-    scriptKnowledge();
-    fakeApi.on(
-      'DELETE /app-opens',
-      (_, _) => {'first_open': null, 'brief': '07:00'},
-    );
-    await pumpScreen(tester, const OwnerKnowledgeScreen(), locale: 'en');
-    await tapAndSettle(tester, find.textContaining('06:40'));
-    expect(find.text('Forget this habit?'), findsOneWidget);
-    await tapAndSettle(tester, find.text('Forget'));
-    expect(fakeApi.callsTo('DELETE', '/app-opens'), hasLength(1));
-    expect(find.textContaining('06:40'), findsNothing);
-    await settleToasts(tester);
-  });
-
   testWidgets('undoes a settings change with no version', (tester) async {
     scriptKnowledge();
     fakeApi.on('POST /memory/revisions/pr-2/revert', (_, _) => {});
@@ -214,27 +183,9 @@ void main() {
     await settleToasts(tester);
   });
 
-  testWidgets('a failed habit read keeps the profile lines', (tester) async {
-    scriptKnowledge();
-    fakeApi.on(
-      'GET /app-opens',
-      (_, _) => throw ApiError(status: 500, code: 'request_failed'),
-    );
-    await pumpScreen(tester, const OwnerKnowledgeScreen(), locale: 'en');
-    expect(find.text('You said'), findsOneWidget);
-    expect(find.text('The request failed. Try again.'), findsOneWidget);
-    fakeApi.on(
-      'GET /app-opens',
-      (_, _) => {'first_open': '06:40', 'brief': '06:30'},
-    );
-    await tapAndSettle(tester, find.text('The request failed. Try again.'));
-    expect(find.textContaining('06:40'), findsOneWidget);
-  });
-
   testWidgets('nothing readable at all shows the page failure', (tester) async {
     for (final path in [
       '/owner/profile/lines',
-      '/app-opens',
       '/owner/profile',
       '/owner/profile/revisions',
     ]) {

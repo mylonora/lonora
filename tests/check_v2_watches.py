@@ -31,7 +31,9 @@ from lonora_agent.runs.host import create_run_host
 from lonora_agent.runtime.pi_runtime import PiAgentRuntime
 from lonora_agent.tools.run import ToolRun
 from lonora_bus.signals import PostgresSignals
+from lonora_bus.v2_events import CHANGE_CHANNEL
 from lonora_contracts.domain import new_id
+from lonora_db.events import emit
 from lonora_db.schema import ClosedTradeRow, MarketWatchRow
 from lonora_security.envelope import RecordCipher
 from lonora_trading.broker_events import BrokerEvent, install_broker_event_sink
@@ -73,6 +75,59 @@ async def lines(fixture: V2Fixture, thread_id: str, nonce_prefix: str) -> list[s
             {"thread": thread_id, "prefix": nonce_prefix + "%"},
         )
         return [row.content for row in rows]
+
+
+async def check_market_api(fixture: V2Fixture, signals: PostgresSignals, agent_id: str) -> None:
+    client = fixture.client
+    connected = await fixture.request(
+        "POST", "/trading/connections", {"provider": "simulation", "account_id": "watch-api"}
+    )
+    expiry = datetime.now(UTC) + timedelta(hours=2)
+    config = {
+        "prompt": "Describe the observation.",
+        "ends_at": expiry.isoformat(),
+        "market": {
+            "kind": "price",
+            "account_id": connected["id"],
+            "symbol": "EURUSD",
+            "condition": "above",
+            "level": "1.5",
+        },
+    }
+    db = fixture.runtime.db
+    async with signals.subscribe(CHANGE_CHANNEL) as notices:
+        watch = await fixture.request("POST", f"/routines/{agent_id}", config)
+        notice = await asyncio.wait_for(notices.get(), 5)
+        assert notice is not None
+        assert json.loads(notice) == {"topic": f"user:{fixture.owner}", "change": "routines"}
+        async with db.sessions.begin() as session:
+            emit(
+                session,
+                fixture.owner,
+                "market.quote_updated",
+                payload={"symbol": "EURUSD", "connection_id": connected["id"]},
+            )
+            await session.flush()
+            assert notices.empty()
+        notice = await asyncio.wait_for(notices.get(), 5)
+        assert notice is not None
+        assert json.loads(notice) == {"topic": f"user:{fixture.owner}", "change": "market_quotes"}
+    routine_id = watch["id"]
+    assert watch["active"] is True and watch["watch"]["kind"] == "market"
+    all_watches = await client.get("/api/routines", params={"kind": "market", "agent_id": agent_id})
+    assert any(row["id"] == routine_id for row in all_watches.json()), all_watches.text
+    regular = await client.get("/api/routines", params={"agent_id": agent_id})
+    assert all(row["id"] != routine_id for row in regular.json()), regular.text
+    path = f"/routines/{routine_id}"
+    paused = await fixture.request("PUT", path, {"market_watch": {"enabled": False}})
+    assert paused["active"] is False
+    ends_at = expiry + timedelta(hours=2)
+    resumed = await fixture.request(
+        "PUT", path, {"market_watch": {"enabled": True, "ends_at": ends_at.isoformat()}}
+    )
+    assert resumed["active"] is True and datetime.fromisoformat(resumed["ends_at"]) == ends_at
+    assert (await fixture.request("DELETE", path))["deleted"] is True
+    assert await scalar(fixture, "SELECT id FROM ln_routines WHERE id = :id", id=routine_id) is None
 
 
 async def main() -> None:
@@ -118,6 +173,8 @@ async def main() -> None:
             helper=False,
             thread_id=thread["id"],
         )
+        market_agent = await fixture.agent("Market watcher")
+        await check_market_api(fixture, signals, market_agent["id"])
 
         # Guards: a watch carries no timer, unavailable kinds and bad market specs refuse.
         async def refused(watch: dict[str, Any], **extra: Any) -> str:

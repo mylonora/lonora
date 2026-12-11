@@ -105,24 +105,18 @@ void main() {
       expect(w[0].summary['indicator'], isNull);
     });
 
-    test('events map onto the parts they make stale', () {
-      expect(marketPartsOf('cloud_charts.scene_updated'), isEmpty);
-      expect(marketPartsOf('cloud_charts.refresh_requested'), isEmpty);
-      expect(marketPartsOf('cloud_charts.created'), {MarketPart.charts});
-      expect(marketPartsOf('market_watches.updated'), {MarketPart.watches});
-      expect(marketPartsOf('watch.confirmed'), {MarketPart.watches});
-      expect(marketPartsOf('opportunity.transition'), {
-        MarketPart.opportunities,
-      });
-      expect(marketPartsOf('trading.operation_updated'), {MarketPart.account});
-      expect(marketPartsOf('broker.external_activity'), {MarketPart.account});
-      expect(marketPartsOf('broker_sessions.updated'), {
+    test('changes map to the data they invalidate', () {
+      expect(marketPartsOf('chart_scene'), isEmpty);
+      expect(marketPartsOf('charts'), {MarketPart.charts});
+      expect(marketPartsOf('routines'), {MarketPart.watches});
+      expect(marketPartsOf('market_opportunities'), {MarketPart.opportunities});
+      expect(marketPartsOf('market_account'), {MarketPart.account});
+      expect(marketPartsOf('market_connections'), {
         MarketPart.connections,
         MarketPart.account,
       });
-      expect(marketPartsOf('market_data.recovered'), {MarketPart.quotes});
-      expect(marketPartsOf('message.created'), isEmpty);
-      expect(marketPartsOf('market.quote_updated'), isEmpty);
+      expect(marketPartsOf('market_quotes'), {MarketPart.quotes});
+      expect(marketPartsOf('ready'), MarketPart.values.toSet());
     });
 
     test('quotes never go back in time', () {
@@ -241,12 +235,11 @@ void main() {
     expect(find.text('Simulation · imported snapshot'), findsOneWidget);
     await scrollTo(tester, find.text('Positions'));
     expect(find.textContaining('Open price'), findsWidgets);
-    expect(
-      find.text(
-        'Every order from here is your own and is sent only after you review and confirm it.',
-      ),
-      findsOneWidget,
+    final reviewNote = find.text(
+      'Every order from here is your own and is sent only after you review and confirm it.',
     );
+    await scrollTo(tester, reviewNote);
+    expect(reviewNote, findsOneWidget);
     // Nothing on this screen reaches the order executor by itself.
     expect(fakeApi.calls.where((c) => c.path.contains('execute')), isEmpty);
     expect(fakeApi.calls.where((c) => c.method != 'GET'), isEmpty);
@@ -257,17 +250,7 @@ void main() {
     tester,
   ) async {
     scriptMarket();
-    fakeApi.on(
-      'POST /watches/w-1/control',
-      (_, _) => {
-        ...watchesFixture[0],
-        'payload': {
-          ...(watchesFixture[0]['payload']! as Map),
-          'enabled': false,
-        },
-        'state': {'lifecycle': 'pending', 'code': 'watch_cancelled'},
-      },
-    );
+    fakeApi.on('DELETE /routines/w-1', (_, _) => {'deleted': true});
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
     await openDesk(tester, 'Watches');
     final watch = find.textContaining('crosses above');
@@ -276,14 +259,12 @@ void main() {
     await tapAndSettle(tester, find.text('Cancel watch'));
     expect(find.text('Cancel this watch?'), findsOneWidget);
     await tapAndSettle(tester, find.text('Keep'));
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control'), isEmpty);
+    expect(fakeApi.callsTo('DELETE', '/routines/w-1'), isEmpty);
 
     await tapAndSettle(tester, watch);
     await tapAndSettle(tester, find.text('Cancel watch'));
     await tapAndSettle(tester, find.text('Cancel watch').last);
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control').single.body, {
-      'action': 'cancel',
-    });
+    expect(fakeApi.callsTo('DELETE', '/routines/w-1'), hasLength(1));
     expect(find.textContaining('crosses above'), findsNothing);
     await settleToasts(tester);
     await unmount(tester);
@@ -308,18 +289,16 @@ void main() {
     fakeApi.calls.clear();
     // A live chart updates its scene all the time: the Market tab reads nothing for it.
     for (var i = 0; i < 5; i++) {
-      fakeRealtime
-        ..emit('cloud_charts.scene_updated', {'id': 'c-1'})
-        ..emit('cloud_charts.refresh_requested', {'id': 'c-1'});
+      fakeRealtime.change('chart_scene');
       await tester.pump(const Duration(milliseconds: 300));
     }
     await settleEvents(tester);
     expect(reads(), isEmpty);
-    fakeRealtime.emit('market_watches.updated', {'id': 'w-1'});
+    fakeRealtime.change('routines');
     await settleEvents(tester);
-    expect(reads(), ['GET /watches']);
+    expect(reads(), ['GET /routines']);
     fakeApi.calls.clear();
-    fakeRealtime.emit('trading.operation_updated');
+    fakeRealtime.change('market_account');
     await settleEvents(tester);
     expect(reads().toSet(), {
       'GET /trading/accounts/acct-1',
@@ -341,7 +320,7 @@ void main() {
         },
       ],
     );
-    fakeRealtime.emit('cloud_charts.created', {'id': 'c-9'});
+    fakeRealtime.change('charts');
     await settleEvents(tester);
     expect(reads().toSet(), {
       'GET /charts',
@@ -376,26 +355,27 @@ void main() {
     shown.value = false;
     await tester.pump();
     fakeRealtime
-      ..emit('market_watches.updated', {'id': 'w-1'})
-      ..emit('opportunity.transition');
+      ..change('routines')
+      ..change('market_opportunities');
     await tester.pump(const Duration(seconds: 2));
-    // The quote tick is skipped too.
-    await tester.pump(MarketScreen.quoteEvery);
+    await tester.pump(const Duration(seconds: 15));
     expect(reads(), isEmpty);
     shown.value = true;
     await settleEvents(tester);
-    expect(reads().toSet(), {'GET /watches', 'GET /trading/opportunities'});
+    expect(reads().toSet(), {'GET /routines', 'GET /trading/opportunities'});
     await unmount(tester);
   });
 
-  testWidgets('the quote tick reads quotes only; resume reads the live parts', (
+  testWidgets('quotes wait for a signal and reconnect reads the live parts', (
     tester,
   ) async {
     scriptMarket();
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
     fakeApi.calls.clear();
-    await tester.pump(MarketScreen.quoteEvery);
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 15));
+    expect(reads(), isEmpty);
+    fakeRealtime.change('market_quotes');
+    await settleEvents(tester);
     expect(reads().toSet(), {'GET /market/quote'});
     expect(fakeApi.callsTo('GET', '/market/quote'), hasLength(2));
     fakeApi.calls.clear();
@@ -414,9 +394,12 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settleEvents(tester);
+    expect(reads(), isEmpty);
+    fakeRealtime.change('ready');
+    await settleEvents(tester);
     expect(reads().toSet(), {
       'GET /trading/connections',
-      'GET /watches',
+      'GET /routines',
       'GET /trading/opportunities',
       'GET /charts',
       'GET /trading/accounts/acct-1',
@@ -426,70 +409,51 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('streamed and read quotes never go back in time', (tester) async {
-    scriptMarket();
-    await pumpWpf(tester, const MarketScreen(), locale: 'en');
-    Json quote(String bid, String at) => {
-      'connection_id': 'acct-1',
-      'symbol': 'XAUUSD',
-      'quote': {...quoteFor('XAUUSD'), 'bid': bid, 'observed_at': at},
-    };
-    fakeRealtime.emit(
-      'market.quote_updated',
-      quote('2410.00', '2026-11-27T09:59:45Z'),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('2410.00'), findsOneWidget);
-    fakeRealtime.emit(
-      'market.quote_updated',
-      quote('2300.00', '2026-11-27T09:00:00Z'),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('2300.00'), findsNothing);
-    // The next read returns an older observation (09:59:30): the newer stays.
-    fakeApi.calls.clear();
-    await tester.pump(MarketScreen.quoteEvery);
-    await tester.pumpAndSettle();
-    expect(fakeApi.callsTo('GET', '/market/quote'), isNotEmpty);
-    expect(find.text('2410.00'), findsOneWidget);
-    expect(find.text('2401.74'), findsNothing);
-    await unmount(tester);
-  });
+  testWidgets(
+    'a quote signal reads data without showing an older observation',
+    (tester) async {
+      scriptMarket();
+      await pumpWpf(tester, const MarketScreen(), locale: 'en');
+      void quote(String bid, String at) =>
+          fakeApi.on('GET /market/quote', (_, q) {
+            final symbol = '${q?['symbol']}';
+            return {
+              ...quoteFor(symbol),
+              if (symbol == 'XAUUSD') ...{'bid': bid, 'observed_at': at},
+            };
+          });
+      quote('2410.00', '2026-11-27T09:59:45Z');
+      fakeRealtime.change('market_quotes');
+      await settleEvents(tester);
+      expect(find.text('2410.00'), findsOneWidget);
+      quote('2300.00', '2026-11-27T09:00:00Z');
+      fakeRealtime.change('market_quotes');
+      await settleEvents(tester);
+      expect(find.text('2300.00'), findsNothing);
+      expect(find.text('2410.00'), findsOneWidget);
+      await unmount(tester);
+    },
+  );
 
-  testWidgets('extend, and a cancel undone from its toast', (tester) async {
+  testWidgets('an expiring watch can extend and an expired watch is hidden', (
+    tester,
+  ) async {
     scriptMarket();
-    Json expiring(Json w, {String? state}) => {
-      ...w,
-      'payload': {
-        ...(w['payload']! as Map),
-        'expires_at': '2099-01-01T00:00:00Z',
-      },
-      'state': {'lifecycle': 'pending', 'code': ?state},
-    };
+    final live = marketRoutine(watchesFixture[0]);
     fakeApi
       ..on(
-        'GET /watches',
+        'GET /routines',
         (_, _) => [
-          expiring(watchesFixture[0]),
-          // Past its expiry: no longer listed, even before the server marks it.
+          {...live, 'ends_at': '2099-01-01T00:00:00Z'},
           {
-            ...watchesFixture[1],
-            'payload': {
-              ...(watchesFixture[1]['payload']! as Map),
-              'enabled': true,
-              'expires_at': '2020-01-01T00:00:00Z',
-            },
+            ...marketRoutine(watchesFixture[1]),
+            'ends_at': '2020-01-01T00:00:00Z',
           },
         ],
       )
       ..on(
-        'POST /watches/w-1/control',
-        (body, _) => expiring(
-          watchesFixture[0],
-          state: (body! as Map)['action'] == 'cancel'
-              ? 'watch_cancelled'
-              : null,
-        ),
+        'PUT /routines/w-1',
+        (_, _) => {...live, 'ends_at': '2099-01-01T02:00:00Z'},
       );
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
     await openDesk(tester, 'Watches');
@@ -498,39 +462,28 @@ void main() {
     expect(find.textContaining('RSI'), findsNothing);
     await tapAndSettle(tester, watch);
     await tapAndSettle(tester, find.text('Extend two hours'));
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control').single.body, {
-      'action': 'extend',
-      'hours': 2,
+    expect(fakeApi.callsTo('PUT', '/routines/w-1').single.body, {
+      'market_watch': {'ends_at': '2099-01-01T02:00:00.000Z'},
     });
     expect(find.text('Extended by two hours'), findsOneWidget);
-    await settleToasts(tester);
-    await tapAndSettle(tester, watch);
-    await tapAndSettle(tester, find.text('Cancel watch'));
-    await tapAndSettle(tester, find.text('Cancel watch').last);
-    expect(find.text('Watch cancelled'), findsOneWidget);
-    expect(find.textContaining('crosses above'), findsNothing);
-    await tapAndSettle(tester, find.text('Undo'));
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control').map((c) => c.body), [
-      {'action': 'extend', 'hours': 2},
-      {'action': 'cancel'},
-      {'action': 'resume'},
-    ]);
-    expect(find.textContaining('crosses above'), findsOneWidget);
     await settleToasts(tester);
     await unmount(tester);
   });
 
   testWidgets('pausing a watch posts pause', (tester) async {
     scriptMarket();
-    fakeApi.on('POST /watches/w-1/control', (_, _) => watchesFixture[1]);
+    fakeApi.on(
+      'PUT /routines/w-1',
+      (_, _) => {...marketRoutine(watchesFixture[0]), 'active': false},
+    );
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
     await openDesk(tester, 'Watches');
     final watch = find.textContaining('crosses above');
     await scrollTo(tester, watch);
     await tapAndSettle(tester, watch);
     await tapAndSettle(tester, find.text('Pause'));
-    expect(fakeApi.callsTo('POST', '/watches/w-1/control').single.body, {
-      'action': 'pause',
+    expect(fakeApi.callsTo('PUT', '/routines/w-1').single.body, {
+      'market_watch': {'enabled': false},
     });
     await unmount(tester);
   });
@@ -542,7 +495,7 @@ void main() {
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
     await tapAndSettle(tester, find.text('Search broker symbols'));
     expect(find.text('USDJPY'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'xau');
+    await tester.enterText(find.byType(TextField), 'gold vs');
     await tester.pumpAndSettle();
     expect(find.text('USDJPY'), findsNothing);
     await tapAndSettle(tester, find.text('XAUUSD').last);
@@ -560,17 +513,21 @@ void main() {
     await unmount(tester);
   });
 
+  void echoWatch() => fakeApi.on(
+    'POST /routines/a-gold',
+    (body, _) => {
+      'id': 'w-new',
+      'agent_id': 'a-gold',
+      'prompt': (body! as Map)['prompt'],
+      'active': true,
+      'watch': {'kind': 'market', 'market': (body as Map)['market']},
+      'watch_state': {'lifecycle': 'pending'},
+    },
+  );
+
   testWidgets('creates a price watch from a market sheet', (tester) async {
     scriptMarket();
-    fakeApi.on(
-      'POST /watches',
-      (body, _) => {
-        'id': 'w-new',
-        'agent_id': (body! as Map)['agent_id'],
-        'payload': {...((body as Map)['payload'] as Map), 'enabled': true},
-        'state': {'lifecycle': 'pending'},
-      },
-    );
+    echoWatch();
     await pumpWpf(tester, const MarketScreen(), locale: 'en');
     await tapAndSettle(tester, find.text('XAUUSD').first);
     final create = find.text('Create watch');
@@ -586,17 +543,15 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Review the stop');
     await tester.pumpAndSettle();
     await tapAndSettle(tester, find.text('Create watch').last);
-    expect(fakeApi.callsTo('POST', '/watches').single.body, {
-      'payload': {
+    expect(fakeApi.callsTo('POST', '/routines/a-gold').single.body, {
+      'market': {
         'kind': 'price',
         'account_id': 'acct-1',
         'symbol': 'XAUUSD',
         'condition': 'below',
         'level': '2350',
-        'prompt': 'Review the stop',
       },
-      'agent_id': 'a-gold',
-      'thread_id': null,
+      'prompt': 'Review the stop',
     });
     expect(find.text('Watch created'), findsOneWidget);
     await settleToasts(tester);
@@ -628,16 +583,6 @@ void main() {
     await tapAndSettle(tester, f);
   }
 
-  void echoWatch() => fakeApi.on(
-    'POST /watches',
-    (body, _) => {
-      'id': 'w-new',
-      'agent_id': (body! as Map)['agent_id'],
-      'payload': {...((body as Map)['payload'] as Map), 'enabled': true},
-      'state': {'lifecycle': 'pending'},
-    },
-  );
-
   testWidgets('creates an indicator watch', (tester) async {
     scriptMarket();
     echoWatch();
@@ -660,20 +605,18 @@ void main() {
     await tester.enterText(fields.at(2), 'Momentum turned');
     await tester.pumpAndSettle();
     await tapAndSettle(tester, find.text('Create watch').last);
-    expect(fakeApi.callsTo('POST', '/watches').single.body, {
-      'payload': {
+    expect(fakeApi.callsTo('POST', '/routines/a-gold').single.body, {
+      'market': {
         'kind': 'indicator',
         'account_id': 'acct-1',
         'symbol': 'XAUUSD',
         'condition': 'cross_above',
         'level': '-0.5',
-        'prompt': 'Momentum turned',
         'indicator': 'macd',
         'period': 26,
         'timeframe': '4h',
       },
-      'agent_id': 'a-gold',
-      'thread_id': null,
+      'prompt': 'Momentum turned',
     });
     await settleToasts(tester);
     await unmount(tester);
@@ -714,13 +657,13 @@ void main() {
     await tester.pumpAndSettle();
     await tapAndSettle(tester, find.text('Create watch').last);
     expect(
-      (fakeApi.callsTo('POST', '/watches').single.body! as Map)['payload'],
+      (fakeApi.callsTo('POST', '/routines/a-gold').single.body!
+          as Map)['market'],
       {
         'kind': 'calendar',
         'account_id': 'acct-1',
         'symbol': 'XAUUSD',
         'condition': 'due',
-        'prompt': 'Prepare for the release',
         'integration_id': 'feed-1',
       },
     );
@@ -748,13 +691,13 @@ void main() {
     await tester.pumpAndSettle();
     await tapAndSettle(tester, find.text('Create watch').last);
     expect(
-      (fakeApi.callsTo('POST', '/watches').single.body! as Map)['payload'],
+      (fakeApi.callsTo('POST', '/routines/a-gold').single.body!
+          as Map)['market'],
       {
         'kind': 'position',
         'account_id': 'acct-1',
         'symbol': 'XAUUSD',
         'condition': 'closed',
-        'prompt': 'Review the trade',
         'metric': 'profit',
         'position_id': 'p-1',
       },
@@ -816,21 +759,22 @@ void main() {
         'observed_at': '2026-11-27T10:00:05Z',
       },
     );
-    await tester.pump(SymbolSheet.quoteEvery);
+    await tester.pump(const Duration(seconds: 5));
+    fakeRealtime.change('market_quotes');
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: sheet, matching: find.text('2403.10')),
       findsWidgets,
     );
-    fakeRealtime.emit('market.quote_updated', {
-      'connection_id': 'acct-1',
-      'symbol': 'XAUUSD',
-      'quote': {
-        ...quoteFor('XAUUSD'),
+    fakeApi.on(
+      'GET /market/quote',
+      (_, q) => {
+        ...quoteFor('${q?['symbol']}'),
         'bid': '2404.20',
         'observed_at': '2026-11-27T10:00:09Z',
       },
-    });
+    );
+    fakeRealtime.change('market_quotes');
     await tester.pumpAndSettle();
     expect(
       find.descendant(of: sheet, matching: find.text('2404.20')),
@@ -898,7 +842,7 @@ void main() {
   testWidgets('offline first load shows the retry state', (tester) async {
     for (final r in [
       '/trading/connections',
-      '/watches',
+      '/routines',
       '/market/calendar',
       '/trading/opportunities',
       '/charts',
@@ -1003,7 +947,7 @@ void main() {
   testWidgets('golden empty', (tester) async {
     scriptMarket(noAccounts: true);
     fakeApi
-      ..on('GET /watches', (_, _) => [])
+      ..on('GET /routines', (_, _) => [])
       ..on('GET /market/calendar', (_, _) => [])
       ..on('GET /trading/opportunities', (_, _) => []);
     await pumpWpf(
@@ -1107,7 +1051,7 @@ void main() {
     testWidgets('ma:C11 an empty desk page says so', (tester) async {
       scriptMarket();
       fakeApi
-        ..on('GET /watches', (_, _) => [])
+        ..on('GET /routines', (_, _) => [])
         ..on('GET /market/calendar', (_, _) => []);
       await pumpWpf(tester, const MarketScreen(), locale: 'ar');
       await openDesk(tester, 'المراقبات');

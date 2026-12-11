@@ -210,10 +210,16 @@ class FakeFilePicker extends FilePickerPlatform {
 class ScriptedRealtime extends RealtimeController {
   ScriptedRealtime(super.store);
 
+  final _signals = StreamController<String>.broadcast();
   final StreamController<LonoraEvent> _feed = StreamController.broadcast();
 
   @override
   Stream<LonoraEvent> get events => _feed.stream;
+
+  @override
+  Stream<String> get changes => _signals.stream;
+
+  void change(String kind) => _signals.add(kind);
 
   void emit(String kind) =>
       _feed.add(LonoraEvent(cursor: 1, kind: kind, payload: const {}));
