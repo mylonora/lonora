@@ -2,7 +2,7 @@ from typing import Any
 
 from lonora_contracts.domain import AgentCreate, AgentUpdate
 from lonora_core.user_error import LonoraError
-from sqlalchemy import case, select
+from sqlalchemy import case, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .agent_binding import scope_data
@@ -10,7 +10,9 @@ from .schema import AgentRow, MemoryRow
 from .transactions import owned_agent
 
 
-def agent_data(row: AgentRow, *, trades_on_its_own: bool = False) -> dict[str, Any]:
+def agent_data(
+    row: AgentRow, *, trades_on_its_own: bool = False, notifications_enabled: bool = True
+) -> dict[str, Any]:
     return {
         "scope_mode": row.scope_mode,
         "scope_revision": row.scope_revision,
@@ -22,7 +24,7 @@ def agent_data(row: AgentRow, *, trades_on_its_own: bool = False) -> dict[str, A
         "color": row.color,
         "instructions": row.instructions,
         "paused": row.paused,
-        "notifications_enabled": (row.settings or {}).get("notifications_enabled") is not False,
+        "notifications_enabled": notifications_enabled,
         # The agent's one trading switch (mandate 4.1), as stored: Full or Ask.
         "trading_mode": "full" if row.trading_mode == "full" else "ask",
         "trades_on_its_own": trades_on_its_own,
@@ -85,6 +87,31 @@ async def list_agents(session: AsyncSession, owner_id: str) -> list[AgentRow]:
     )
 
 
+async def agents_with_notifications_disabled(
+    session: AsyncSession, owner_id: str, agent_id: str | None = None
+) -> set[str]:
+    # The settings column belongs to the v2 schema expansion.
+    return set(
+        await session.scalars(
+            text("""SELECT id FROM ln_agents WHERE owner_id = :owner
+                AND (CAST(:agent AS varchar) IS NULL OR id = :agent)
+                AND settings -> 'notifications_enabled' = 'false'::jsonb"""),
+            {"owner": owner_id, "agent": agent_id},
+        )
+    )
+
+
+async def set_agent_notifications(
+    session: AsyncSession, owner_id: str, agent_id: str, enabled: bool
+) -> None:
+    await session.execute(
+        text("""UPDATE ln_agents SET settings = jsonb_set(
+                settings, '{notifications_enabled}', to_jsonb(CAST(:enabled AS boolean)))
+            WHERE id = :agent AND owner_id = :owner"""),
+        {"owner": owner_id, "agent": agent_id, "enabled": enabled},
+    )
+
+
 async def update_agent(
     session: AsyncSession, owner_id: str, agent_id: str, request: AgentUpdate
 ) -> AgentRow:
@@ -115,11 +142,6 @@ async def update_agent(
         row.trading_symbol = request.trading_symbol
         row.role = "specialist" if request.trading_account_id else "general"
         row.scope_revision += 1
-    if request.notifications_enabled is not None:
-        row.settings = {
-            **(row.settings or {}),
-            "notifications_enabled": request.notifications_enabled,
-        }
     for key, value in request.model_dump(
         exclude_none=True,
         exclude={

@@ -261,9 +261,6 @@ class AgentRow(Base):
     color: Mapped[str] = mapped_column(String(7), default="#7c83fd")
     instructions: Mapped[str] = mapped_column(Text, default="")
     paused: Mapped[bool] = mapped_column(default=False)
-    settings: Mapped[dict[str, Any]] = mapped_column(
-        JSON, default=dict, server_default=text("'{}'")
-    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

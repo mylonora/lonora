@@ -9,7 +9,14 @@ from lonora_contracts.domain import AgentCreate, AgentUpdate
 from lonora_core.user_error import LonoraError
 from lonora_db.agent_creation import record_owner_creation
 from lonora_db.agent_on_its_own import agents_on_their_own
-from lonora_db.agents import agent_data, create_agent, list_agents, update_agent
+from lonora_db.agents import (
+    agent_data,
+    agents_with_notifications_disabled,
+    create_agent,
+    list_agents,
+    set_agent_notifications,
+    update_agent,
+)
 from lonora_db.authority_lock import authority_lock
 from lonora_db.broker_sessions import BrokerSessionRepository
 from lonora_db.events import emit
@@ -49,10 +56,23 @@ async def recheck_market(
 async def agents(
     request: Request, owner: OwnerIdentity = Depends(require_owner)
 ) -> list[dict[str, Any]]:
-    async with runtime(request).db.sessions() as session:
+    rt = runtime(request)
+    async with rt.db.sessions() as session:
         rows = await list_agents(session, owner.id)
         active = await agents_on_their_own(session, owner.id)
-        return [agent_data(row, trades_on_its_own=row.id in active) for row in rows]
+        disabled: set[str] = (
+            await agents_with_notifications_disabled(session, owner.id)
+            if rt.settings.engine == "v2"
+            else set()
+        )
+        return [
+            agent_data(
+                row,
+                trades_on_its_own=row.id in active,
+                notifications_enabled=row.id not in disabled,
+            )
+            for row in rows
+        ]
 
 
 @router.post("", status_code=201)
@@ -79,10 +99,16 @@ async def create(
 async def read(
     request: Request, agent_id: str, owner: OwnerIdentity = Depends(require_owner)
 ) -> dict[str, Any]:
-    async with runtime(request).db.sessions() as session:
+    rt = runtime(request)
+    async with rt.db.sessions() as session:
         row = await owned_agent(session, owner.id, agent_id)
         active = await agents_on_their_own(session, owner.id)
-        return agent_data(row, trades_on_its_own=agent_id in active)
+        disabled = rt.settings.engine == "v2" and bool(
+            await agents_with_notifications_disabled(session, owner.id, agent_id)
+        )
+        return agent_data(
+            row, trades_on_its_own=agent_id in active, notifications_enabled=not disabled
+        )
 
 
 @router.post("/{agent_id}/conversation")
@@ -101,6 +127,8 @@ async def configure(
     owner: OwnerIdentity = Depends(require_owner),
 ) -> dict[str, Any]:
     rt = runtime(request)
+    if body.notifications_enabled is not None and rt.settings.engine != "v2":
+        raise LonoraError("endpoint_retired", 410)
     async with rt.db.sessions() as session:
         await owned_agent(session, owner.id, agent_id)
     version = None
@@ -112,9 +140,15 @@ async def configure(
             await recheck_market(session, owner.id, body.trading_account_id, version)
         row = await update_agent(session, owner.id, agent_id, body)
         active = await agents_on_their_own(session, owner.id)
-        data = agent_data(row, trades_on_its_own=agent_id in active)
         if body.notifications_enabled is not None:
+            await set_agent_notifications(session, owner.id, agent_id, body.notifications_enabled)
             await publish_change(session, [owner.id], "inbox")
+        disabled = rt.settings.engine == "v2" and bool(
+            await agents_with_notifications_disabled(session, owner.id, agent_id)
+        )
+        data = agent_data(
+            row, trades_on_its_own=agent_id in active, notifications_enabled=not disabled
+        )
         emit(session, owner.id, "agent.updated", agent_id=agent_id, payload=data)
         return data
 

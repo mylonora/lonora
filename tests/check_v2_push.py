@@ -7,7 +7,7 @@ import asyncio
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from alembic.config import Config
@@ -180,6 +180,12 @@ async def main() -> None:
         assert (await fixture.request("PATCH", path, {"notifications_enabled": False}))[
             "notifications_enabled"
         ] is False
+        assert (await fixture.request("GET", path))["notifications_enabled"] is False
+        listed = cast(list[dict[str, Any]], (await fixture.client.get("/api/agents")).json())
+        assert (
+            next(row for row in listed if row["id"] == agent["id"])["notifications_enabled"]
+            is False
+        )
         assert await pushed(fixture, run, "completion") == []
         assert await pushed(fixture, run, "help") == []
         assert phones(await pushed(fixture, run, "takeover")) == [phone]
