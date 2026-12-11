@@ -304,10 +304,6 @@
       "name": "Market section",
       "description": "The agent's market scope."
     },
-    "apps/android/lib/features/agents/settings/model_section.dart": {
-      "name": "Model section",
-      "description": "One agent's model."
-    },
     "apps/android/lib/features/auth/auth_strings.dart": {
       "name": "Auth strings",
       "description": "Android-only labels of the sign-in, server and connect screens."
@@ -680,10 +676,6 @@
       "name": "Mcp pages",
       "description": "MCP servers."
     },
-    "apps/android/lib/features/settings/integrations/providers_page.dart": {
-      "name": "Providers page",
-      "description": "«مزوّدو النماذج» and a provider's key, built from the kit."
-    },
     "apps/android/lib/features/settings/integrations/sources_sheet.dart": {
       "name": "Sources sheet",
       "description": "«المصادر الموثوقة»."
@@ -848,10 +840,6 @@
       "name": "Bidi",
       "description": "Reading direction and bidi isolation, as the Expo app and Web do it."
     },
-    "apps/android/lib/l10n/core/agent_model.dart": {
-      "name": "Agent model",
-      "description": "Port of packages/core/src/agent-model.ts."
-    },
     "apps/android/lib/l10n/core/agent_permission_errors.dart": {
       "name": "Agent permission errors",
       "description": "Port of packages/core/src/agent-permission-errors.ts."
@@ -867,10 +855,6 @@
     "apps/android/lib/l10n/core/capabilities.dart": {
       "name": "Capabilities",
       "description": "Port of packages/core/src/capabilities.ts."
-    },
-    "apps/android/lib/l10n/core/chatgpt_plan.dart": {
-      "name": "Chatgpt plan",
-      "description": "Port of the text of packages/core/src/chatgpt-plan.ts (Sign in with ChatGPT)."
     },
     "apps/android/lib/l10n/core/core.dart": {
       "name": "Core",
@@ -1035,18 +1019,6 @@
     "apps/android/lib/l10n/languages.dart": {
       "name": "The fifteen languages",
       "description": "Lonora's fifteen languages, each in its own name, which read right to left, and how any phone or saved language maps onto one of them."
-    },
-    "apps/android/lib/features/settings/integrations/provider_accounts_page.dart": {
-      "name": "Provider accounts",
-      "description": "Connect named model accounts, show the provider’s official sign-in prompt, check the installed program and disconnect."
-    },
-    "apps/android/lib/features/settings/integrations/provider_usage_view.dart": {
-      "name": "Provider usage",
-      "description": "Show an account’s reported windows and API-key totals. The conversation ring draws from the window with the least allowance."
-    },
-    "apps/android/test/features/settings_ext/subscription_providers_test.dart": {
-      "name": "Subscription settings tests",
-      "description": "Checks the named settings screens and subscription allowance in both themes and reading directions."
     },
     "apps/android/lib/core/models/blocks.dart": {
       "name": "Message blocks",
@@ -1332,9 +1304,9 @@
       "name": "Glass companion",
       "description": "The one living avatar: GlassCompanionController holds its dock ('top', 'composer', 'pull', 'none' or a surface's own place) and its engines (one per agent), GlassAnchor marks each place and draws the avatar with the shared engine while it sits there, and GlassCompanionLayer (in the home shell) flies it between places on the design's short arc, kicking at take-off and landing, and fades it off the lists."
     },
-    "apps/android/lib/features/conversation/agent_info_sheet.dart": {
-      "name": "Agent info sheet",
-      "description": "Pulled up past a direct chat's last message (120 dp, with a filling ring that holds the companion): the agent's face and name, message, call and settings, and rows to charts, scheduled tasks, files and the chat experience."
+    "apps/android/lib/features/conversation/agent_pull.dart": {
+      "name": "Agent pull-up",
+      "description": "The pull-up indicator and companion anchor above the chat composer."
     },
     "apps/android/lib/features/conversation/companion_face.dart": {
       "name": "Companion face",
@@ -1383,6 +1355,10 @@
     "apps/android/web/flutter_bootstrap.js": {
       "name": "Demo loader",
       "description": "Loads the web demo into the phone frame with fonts from its own folder and no service worker."
+    },
+    "apps/android/test/features/conversation/goldens/conversation_group_light_ar.png": {
+      "name": "Right-to-left group conversation golden",
+      "description": "The three 34 dp member faces share the conversation header."
     }
   }
 }

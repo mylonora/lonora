@@ -22,6 +22,7 @@ def agent_data(row: AgentRow, *, trades_on_its_own: bool = False) -> dict[str, A
         "color": row.color,
         "instructions": row.instructions,
         "paused": row.paused,
+        "notifications_enabled": (row.settings or {}).get("notifications_enabled") is not False,
         # The agent's one trading switch (mandate 4.1), as stored: Full or Ask.
         "trading_mode": "full" if row.trading_mode == "full" else "ask",
         "trades_on_its_own": trades_on_its_own,
@@ -114,9 +115,20 @@ async def update_agent(
         row.trading_symbol = request.trading_symbol
         row.role = "specialist" if request.trading_account_id else "general"
         row.scope_revision += 1
+    if request.notifications_enabled is not None:
+        row.settings = {
+            **(row.settings or {}),
+            "notifications_enabled": request.notifications_enabled,
+        }
     for key, value in request.model_dump(
         exclude_none=True,
-        exclude={"scope_mode", "trading_account_id", "trading_symbol", "expected_scope_revision"},
+        exclude={
+            "scope_mode",
+            "trading_account_id",
+            "trading_symbol",
+            "expected_scope_revision",
+            "notifications_enabled",
+        },
     ).items():
         setattr(row, key, value)
     if request.paused is not None and request.paused != was_paused:

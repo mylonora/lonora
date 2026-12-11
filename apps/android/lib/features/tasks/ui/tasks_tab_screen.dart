@@ -56,7 +56,9 @@ import 'tasks_cache.dart';
 import 'tasks_ui_strings.dart';
 
 class TasksTabScreen extends StatefulWidget {
-  const TasksTabScreen({super.key});
+  const TasksTabScreen({super.key, this.agentId});
+
+  final String? agentId;
 
   @override
   State<TasksTabScreen> createState() => _TasksTabScreenState();
@@ -121,6 +123,8 @@ class _TasksTabScreenState extends State<TasksTabScreen> {
   String? get _scope {
     final open = OpenChat.instance.value;
     final agents = context.read().shell.agents;
+    final explicit = widget.agentId;
+    if (explicit != null && agents.containsKey(explicit)) return explicit;
     final everyone =
         open == null || open == _mainId || !agents.containsKey(open);
     return everyone ? null : open;

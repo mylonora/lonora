@@ -194,7 +194,10 @@ GoRouter buildRouter(Store<AppState> store) {
             routes: [
               GoRoute(
                 path: Routes.tasksTab,
-                builder: (_, _) => const TasksTabScreen(),
+                builder: (_, s) {
+                  final agent = s.uri.queryParameters['agent'];
+                  return TasksTabScreen(key: ValueKey(agent), agentId: agent);
+                },
               ),
             ],
           ),
@@ -228,7 +231,14 @@ GoRouter buildRouter(Store<AppState> store) {
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
         path: '/agent/:id',
-        builder: (_, s) => AgentProfileScreen(agentId: s.pathParameters['id']!),
+        pageBuilder: (_, s) {
+          final page = AgentProfileScreen(agentId: s.pathParameters['id']!);
+          final share = s.extra;
+          return CupertinoPage<void>(
+            key: s.pageKey,
+            child: share is Widget Function(Widget) ? share(page) : page,
+          );
+        },
         routes: [
           GoRoute(
             path: 'settings',

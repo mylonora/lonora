@@ -1,5 +1,5 @@
 // «التكاملات»: tile groups, chips and sheets from the kit. Lonora's counterpart of apps/web
-// IntegrationsPage.tsx (its order: trading accounts → AI → servers and repositories → news and
+// IntegrationsPage.tsx (its order: trading accounts → servers and repositories → news and
 // channels → skills) with the Expo app's trusted sources (remove / restore), built-in capabilities
 // and other integrations (apps/mobile app/(settings)/integrations.tsx), plus the saved workspace
 // secrets by name. Nothing here carries money authority: there is no global trading switch; each
@@ -26,7 +26,6 @@ import 'integrations/channel_sheets.dart';
 import 'integrations/ext_common.dart';
 import 'integrations/integrations_data.dart';
 import 'integrations/mcp_pages.dart';
-import 'integrations/providers_page.dart';
 import 'integrations/sources_sheet.dart';
 import 'integrations/telegram_account_page.dart';
 import 'settings_common.dart';
@@ -42,7 +41,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
     with CoverAware {
   CapabilityReport? _report;
   List<BrokerConnection>? _connections;
-  List<ProviderStatus>? _providers;
   List<Json>? _secrets;
 
   /// Lonora Cloud connects accounts in chat (`GET /trading/provisioning`); unknown reads as
@@ -54,7 +52,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
   /// nothing to show says so with a retry instead of looking empty.
   Object? _reportError;
   Object? _connectionsError;
-  Object? _providersError;
   bool _busy = false;
   StreamSubscription<LonoraEvent>? _events;
   Timer? _debounce;
@@ -126,31 +123,27 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
     final results = await Future.wait([
       attempt(fetchCapabilities),
       attempt(fetchConnections),
-      attempt(fetchProviders),
       attempt(fetchSecrets),
       attempt(fetchProvisioning),
     ]);
     if (!mounted || mine != _serial) return;
     // The provisioning read never fails the page: it only chooses the add-account tile.
-    final failures = results.take(4).whereType<_Failed>().toList();
+    final failures = results.take(3).whereType<_Failed>().toList();
     Object? failed(int i) =>
         results[i] is _Failed ? (results[i]! as _Failed).error : null;
     final stale = [
       if (failed(0) != null && _report != null) failed(0),
       if (failed(1) != null && _connections != null) failed(1),
-      if (failed(2) != null && _providers != null) failed(2),
-      if (failed(3) != null && _secrets != null) failed(3),
+      if (failed(2) != null && _secrets != null) failed(2),
     ];
     setState(() {
       if (results[0] case final CapabilityReport r) _report = r;
       if (results[1] case final List<BrokerConnection> c) _connections = c;
-      if (results[2] case final List<ProviderStatus> p) _providers = p;
-      if (results[3] case final List<Json> s) _secrets = s;
-      if (results[4] case final BrokerProvisioning p) _hostedBroker = p.hosted;
+      if (results[2] case final List<Json> s) _secrets = s;
+      if (results[3] case final BrokerProvisioning p) _hostedBroker = p.hosted;
       _reportError = failed(0);
       _connectionsError = failed(1);
-      _providersError = failed(2);
-      _error = failures.length == 4 ? failures.first.error : null;
+      _error = failures.length == 3 ? failures.first.error : null;
     });
     if (pulled && stale.isNotEmpty) showErrorToast(context, stale.first!);
   }
@@ -295,7 +288,7 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
     ensureExtStrings(context);
     final title = context.t('integrations');
     final report = _report;
-    if (report == null && _connections == null && _providers == null) {
+    if (report == null && _connections == null) {
       return SettingsPageScaffold(
         title: title,
         body: _error == null
@@ -309,9 +302,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
     final agents = context.select((AppState s) => s.shell.agents);
     final orderedAgents = context.select((AppState s) => s.shell.orderedAgents);
     final connections = _connections ?? const <BrokerConnection>[];
-    final configured = (_providers ?? const <ProviderStatus>[])
-        .where((p) => p.configured)
-        .length;
     final chevron = Icon(FIcons.chevronRight, color: c.chevron);
     final domains = report?.feedDomains ?? const <Json>[];
     final feeds = report?.feeds ?? const <Json>[];
@@ -353,28 +343,6 @@ class _IntegrationsScreenState extends State<IntegrationsScreen>
               enabled: _connections != null,
               onTap: _linkBroker,
             ),
-          ],
-        ),
-        const SectionGap(),
-        // Artificial intelligence.
-        LnSection(
-          title: context.t('ix_ai'),
-          children: [
-            LnListTile(
-              icon: FIcons.cpu,
-              title: context.t('ix_modelProviders'),
-              value: _providers == null
-                  ? null
-                  : configured > 0
-                  ? '$configured'
-                  : context.t('ix_notAddedYet'),
-              onTap: () async {
-                await pushSettingsPage<void>(context, const ProvidersPage());
-                if (mounted) await _load();
-              },
-            ),
-            if (_providers == null && _providersError != null)
-              _failureTile(context, _providersError!),
           ],
         ),
         const SectionGap(),

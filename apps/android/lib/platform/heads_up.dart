@@ -262,14 +262,14 @@ abstract final class PlatformServices {
   }
 
   /// The app is closing: the call ends (a microphone never outlives the app).
-  static void _detached() => unawaited(VoiceCalls.end());
+  static void _detached() => unawaited(VoiceCalls.end(showEnding: false));
 
   static Future<void> _signOut() async {
     // SignOutAction drops the token before its hooks run, so here the call closes on this
     // phone only. On an owner sign-out the server-side close ran alongside `POST /auth/logout`
     // (the beforeSignOutHooks entry in lib/app/teardown.dart); this one stays the fallback for
     // an expired session.
-    await VoiceCalls.end(finalize: api.token != null);
+    await VoiceCalls.end(finalize: api.token != null, showEnding: false);
     HeadsUpController.instance.stop();
     PlatformNavigation.clear();
     await LnNotifications.cancelAll();

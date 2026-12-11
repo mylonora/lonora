@@ -95,14 +95,29 @@ void main() {
       await tester.tap(find.byType(CallPill));
       await settle(tester);
       expect(find.byType(VoiceCallView), findsOneWidget);
+      final route = ModalRoute.of(tester.element(find.byType(VoiceCallView)))!;
+      expect(route.transitionDuration, const Duration(milliseconds: 550));
+      expect(
+        route.reverseTransitionDuration,
+        const Duration(milliseconds: 500),
+      );
 
       await tester.tap(find.bySemanticsLabel(platformL10n.t('endCall')));
       await tester.pump();
       await tester.pump();
-      expect(find.text('Call ended'), findsOneWidget);
+      expect(find.text('Ending call'), findsOneWidget);
       expect(transport.closed, isTrue);
-      await tester.pump(const Duration(milliseconds: 600));
-      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 519));
+      expect(controller.state.phase, CallPhase.ending);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(controller.state.phase, CallPhase.idle);
+      expect(find.text('Ending call'), findsOneWidget);
+      await tester.pump();
+      expect(route.animation!.status, AnimationStatus.reverse);
+      await tester.pump(const Duration(milliseconds: 499));
+      expect(find.byType(VoiceCallView), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 2));
+      await tester.pump();
       expect(find.byType(VoiceCallView), findsNothing);
       expect(find.byType(CallPill), findsNothing);
       expect(controller.state.phase, CallPhase.idle);

@@ -373,7 +373,7 @@ class RowTextButton extends StatelessWidget {
 Color? agentInk(Agent? agent) =>
     agent == null ? null : resolveAvatarColor(agent.id, agent.color).color;
 
-/// Group conversations name each agent above its first bubble: 16 dp avatar + grey name.
+/// Group conversations name each agent above its first bubble.
 class SenderRow extends StatelessWidget {
   const SenderRow({super.key, required this.agent, this.fallbackName = ''});
 
@@ -383,31 +383,17 @@ class SenderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ln = context.ln;
-    final a = agent;
+    final ink = agentInk(agent);
+    final color = ink == null
+        ? ln.colors.fgMuted
+        : Color.lerp(ink, ln.colors.fg, ln.isDark ? 0.25 : 0.55);
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 4, bottom: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (a != null) ...[
-            LonoraAvatar(
-              agentId: a.id,
-              face: a.avatar,
-              color: a.color,
-              size: 16,
-              animate: false,
-            ),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: Text(
-              a?.name ?? fallbackName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ln.text.footnote.copyWith(color: ln.colors.fgMuted),
-            ),
-          ),
-        ],
+      child: Text(
+        agent?.name ?? fallbackName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: ln.text.footnote.copyWith(color: color),
       ),
     );
   }

@@ -109,6 +109,9 @@ async def notify_run(
     ).one_or_none()
     if agent is None:
         return
+    settings = cast(dict[str, Any], agent.settings or {})
+    if kind in ("completion", "failure", "help") and settings.get("notifications_enabled") is False:
+        return
     thread_id = run.thread_id
     if run.trigger in ("helper", "helper_result") and run.parent_run_id:
         # A helper's question is asked where its parent's person is.

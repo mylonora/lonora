@@ -75,27 +75,11 @@ void main() {
     'replyLanguageLabel': (a) => replyLanguageLabel(a[0], a[1]),
     'preferenceFieldLabel': (a) => preferenceFieldLabel(a[0], a[1]),
     'preferenceValueText': (a) => preferenceValueText(a[0], a[1], a[2]),
-    // chatgpt-plan
-    'chatgptError': (a) => chatgptError(a[0], a[1]),
-    'continuingAsLine': (a) => continuingAsLine(a[0], a[1]),
-    'chatgptRow': (a) {
-      final row = chatgptRow(mOrNull(a[0]), a[1]);
-      return row == null ? null : {'line': row.line, 'signOut': row.signOut};
-    },
-    'signOutLine': (a) => signOutLine(m(a[0]), a[1]),
-    'planLimitReached': (a) => planLimitReached(mOrNull(a[0])),
     // agent-status
     'watchCondition': (a) => watchCondition(m(a[0]), a[1]),
     'watchUntil': (a) => watchUntil(m(a[0]), a[1], at(a[2])),
     'agentStatusLine': (a) => agentStatusLine(m(a[0]), a[1], at(a[2])),
     'liveAvatarState': (a) => liveAvatarState(mOrNull(a[0])),
-    // agent-model
-    'tokenCount': (a) => tokenCount(a[0], a[1]),
-    'usageLine': (a) => usageLine(m(a[0]), a[1], a[2]),
-    'agentModelLines': (a) => agentModelLines(m(a[0]), a[1]),
-    'modelName': (a) => modelName(mOrNull(a[0])),
-    'offersDefaultModel': (a) => offersDefaultModel(m(a[0])),
-    'usesChatGptPlan': (a) => usesChatGptPlan(m(a[0])),
     // capabilities
     'sourceLine': (a) => sourceLine(m(a[0]), a[1]),
     'skillLine': (a) => skillLine(m(a[0]), a[1]),

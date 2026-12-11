@@ -28,7 +28,7 @@ void main() {
 
   group('load', () {
     test('reads both catalogs from the assets, Arabic first', () {
-      expect(l10n.keys.length, 807);
+      expect(l10n.keys.length, 753);
       expect(L10n.instance, same(l10n));
       expect(l10n.locale, const Locale('ar'));
       expect(l10n.isRtl, isTrue);
@@ -190,10 +190,6 @@ void main() {
         financialBoundaryError('broker_state_changed', 'ar'),
       );
       expect(
-        l10n.errorText('chatgpt_state_mismatch'),
-        chatgptErrors['chatgpt_state_mismatch']!.ar,
-      );
-      expect(
         l10n.errorText('invalid_timezone'),
         ownerProfileErrors['invalid_timezone']!.ar,
       );
@@ -217,7 +213,6 @@ void main() {
       final tables = [
         'agent_analysis_only',
         'broker_state_changed',
-        'chatgpt_state_mismatch',
         'invalid_timezone',
       ];
       for (final code in tables) {

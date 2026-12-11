@@ -95,6 +95,7 @@ class GlassCompanionController extends ChangeNotifier {
     'reply',
     'empty',
     'task',
+    'hero',
   };
 
   /// Whether the anchor [id] holds the companion now.

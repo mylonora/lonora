@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:forui/forui.dart' show FIcons;
 import 'package:lonora/app/deep_links.dart';
 import 'package:lonora/app/services.dart';
@@ -331,9 +332,31 @@ void main() {
       expect(find.text('👍'), findsOneWidget);
     });
 
-    testWidgets('pulling up past the last message opens the agent info at '
+    testWidgets('pulling up past the last message opens the agent page at '
         '120 dp; a shorter pull does not', (tester) async {
-      await pumpScreen(tester, Store<AppState>(initialState: mixedState('en')));
+      setGoldenViewport(tester);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const ConversationScreen(threadId: threadId),
+          ),
+          GoRoute(
+            path: '/agent/:id',
+            builder: (_, state) =>
+                Text('Agent page ${state.pathParameters['id']}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        conversationApp(
+          store: Store<AppState>(initialState: mixedState('en')),
+          l10n: l10n,
+          child: Router.withConfig(config: router),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
       Future<void> pullUp(double dy) async {
         final g = await tester.startGesture(
           tester.getCenter(find.byType(ListView)),
@@ -348,11 +371,9 @@ void main() {
       }
 
       await pullUp(100);
-      expect(find.text('Charts'), findsNothing);
+      expect(find.text('Agent page $agentId'), findsNothing);
       await pullUp(200);
-      expect(find.text('Charts'), findsOneWidget);
-      expect(find.text('Message'), findsOneWidget);
-      expect(find.text('Chat experience'), findsOneWidget);
+      expect(find.text('Agent page $agentId'), findsOneWidget);
     });
 
     testWidgets('sends the typed text with a client nonce', (tester) async {

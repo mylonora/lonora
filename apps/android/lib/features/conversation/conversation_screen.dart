@@ -15,7 +15,6 @@ import 'package:forui/forui.dart' show FIcons;
 import 'package:go_router/go_router.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/deep_links.dart';
 import '../../app/open_chat.dart';
@@ -37,7 +36,7 @@ import '../tasks/ui/task_strip.dart';
 import '../tasks/ui/tasks_cache.dart';
 import '../voice/voice_api.dart';
 import 'agent_discussion.dart';
-import 'agent_info_sheet.dart';
+import 'agent_pull.dart';
 import 'conversation_actions.dart';
 import 'conversation_composer.dart';
 import 'conversation_header.dart';
@@ -805,6 +804,8 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (_companion != null) {
       _watchMoments(view, threadRuns, running);
       WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
+    } else if (group != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _followCaret());
     }
     final unavailable = view.error == 'thread_not_found';
     final agentGone =
@@ -924,14 +925,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                           child: agent == null || rows.isEmpty
                               ? body
                               : NotificationListener<ScrollNotification>(
-                                  onNotification: (n) => _pulled(
-                                    n,
-                                    agent,
-                                    threadRuns,
-                                    t,
-                                    view.connection,
-                                    callable: !agent.paused && !unavailable,
-                                  ),
+                                  onNotification: (n) => _pulled(n, agent),
                                   child: ValueListenableBuilder<double>(
                                     valueListenable: _pull,
                                     builder: (context, v, child) =>
@@ -992,6 +986,15 @@ class _ConversationScreenState extends State<ConversationScreen>
                               agent: agent,
                               group: group,
                               members: members,
+                              memberStates: {
+                                for (final member in members)
+                                  member.id: _memberState(
+                                    member,
+                                    view.runs.values,
+                                    t,
+                                    events,
+                                  ),
+                              },
                               avatarState: _avatarState(
                                 agent,
                                 threadRuns,
@@ -1160,14 +1163,14 @@ class _ConversationScreenState extends State<ConversationScreen>
   void _followCaret() {
     final c = _companion;
     final composer = _composer.currentState;
-    if (!mounted || c == null || composer == null) return;
+    if (!mounted || composer == null) return;
     if (_caretSource != composer) {
       _unwatchComposer();
       _caretSource = composer;
       composer.controller.addListener(_composerChanged);
       composer.focusNode.addListener(_composerChanged);
     }
-    if (c.dock != 'composer') return;
+    if (c == null || c.dock != 'composer') return;
     final at = GlassCompanionLayer.companionRect(context);
     final caret = composer.caretRect();
     if (at == null || caret == null) return;
@@ -1267,16 +1270,8 @@ class _ConversationScreenState extends State<ConversationScreen>
     ),
   );
 
-  /// Pulling up past the last message (the list's bottom) opens the agent's info at
-  /// [agentInfoPullFull]; a light tick marks the moment it would.
-  bool _pulled(
-    ScrollNotification n,
-    Agent agent,
-    List<Run> runs,
-    ThreadState t,
-    StreamStatus connection, {
-    required bool callable,
-  }) {
+  /// Pulling up past the last message opens the agent's page at [agentInfoPullFull].
+  bool _pulled(ScrollNotification n, Agent agent) {
     if (n.depth != 0 || _find != null) return false;
     final before = _pull.value;
     if (n is OverscrollNotification &&
@@ -1292,16 +1287,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     } else if (n is ScrollEndNotification && before > 0) {
       _pull.value = 0;
       if (before >= agentInfoPullFull) {
-        unawaited(
-          showAgentInfoSheet(
-            context,
-            agent: agent,
-            threadId: _threadId,
-            callable: callable,
-            state: _avatarState(agent, runs, t, connection, _events.value),
-            onMessage: () => _composer.currentState?.focusNode.requestFocus(),
-          ),
-        );
+        openConversationAgent(context, agent.id);
       }
     }
     if (before < agentInfoPullFull && _pull.value >= agentInfoPullFull) {
@@ -1313,6 +1299,36 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
     if ((before > 12) != (_pull.value > 12)) _placeCompanion();
     return false;
+  }
+
+  LonoraAvatarState _memberState(
+    Agent member,
+    Iterable<Run> runs,
+    ThreadState thread,
+    List<Json> events,
+  ) {
+    if (member.paused) return LonoraAvatarState.sleeping;
+    final current =
+        runs
+            .where((r) => r.agentId == member.id && (r.isActive || r.waiting))
+            .toList()
+          ..sort(
+            (a, b) => (b.createdAt ?? DateTime(0)).compareTo(
+              a.createdAt ?? DateTime(0),
+            ),
+          );
+    if (current.firstOrNull case final run?) {
+      if (run.waiting) return LonoraAvatarState.listening;
+      if (run.trigger == 'helper' || run.trigger == 'agent_message') {
+        return LonoraAvatarState.thinking;
+      }
+      final phase = turnActivity(
+        runJsonFor(run, thread.liveRows[run.id]),
+        events,
+      ).phase;
+      return activityPhaseAvatar[phase] ?? LonoraAvatarState.working;
+    }
+    return _companionTyping ? LonoraAvatarState.typing : LonoraAvatarState.idle;
   }
 
   LonoraAvatarState _avatarState(
@@ -1897,7 +1913,8 @@ class _ConversationScreenState extends State<ConversationScreen>
         // No words yet: the agent's avatar at work, saying the phase unless the line above
         // already does.
         final phaseLabel = l10n.t('activity_${activity.phase}');
-        final typing = reply == null && run.isActive
+        final group = view.model?.groupId ?? view.entry?.groupId;
+        final typing = group == null && reply == null && run.isActive
             ? WorkingRow(
                 agent: view.agents[run.agentId],
                 agentId: run.agentId,
@@ -1949,7 +1966,6 @@ class _ConversationScreenState extends State<ConversationScreen>
     final failed = run.status == 'failed';
     final waiting =
         run.status == 'waiting_input' || run.status == 'waiting_takeover';
-    final plan = failed && planLimitReached(run.failure);
     final name = view.agents[run.agentId]?.name;
     final status = runStatusText(run.status, l10n.lang);
     final retry = retryableFailure(
@@ -1972,9 +1988,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                     ? Icon(FIcons.circleAlert, color: c.error)
                     : Icon(FIcons.hourglass, color: c.pending),
                 label: name == null ? status : '$name · $status',
-                detail: plan
-                    ? chatgptText(l10n.lang).planLimitTitle
-                    : run.errorCode != null
+                detail: run.errorCode != null
                     ? l10n.errorText(run.errorCode)
                     : null,
                 alignment: InlineEventAlignment.start,
@@ -1982,14 +1996,6 @@ class _ConversationScreenState extends State<ConversationScreen>
                 maxLines: 2,
               ),
             ),
-            if (plan)
-              RowTextButton(
-                label: chatgptText(l10n.lang).manageUsage,
-                onTap: () => launchUrl(
-                  Uri.parse(manageUsageUrl),
-                  mode: LaunchMode.externalApplication,
-                ),
-              ),
             if (waiting)
               RowTextButton(
                 label: l10n.t('cancel'),

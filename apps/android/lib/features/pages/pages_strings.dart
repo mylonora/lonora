@@ -18,6 +18,7 @@ const Map<String, List<String>> _pagesStrings = {
   'pg_openLinkQ': ['فتح هذا الرابط؟', 'Open this link?'],
   'pg_openLink': ['فتح', 'Open'],
   'pg_pages': ['الصفحات', 'Pages'],
+  'pg_agentWorks': ['الأعمال', 'Work'],
   'pg_pinned': ['مثبّتة', 'Pinned'],
   'pg_showMore': ['عرض المزيد', 'Show more'],
   'pg_private': ['أنت فقط', 'Only you'],

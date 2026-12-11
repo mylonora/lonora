@@ -175,6 +175,18 @@ async def main() -> None:
         async with db.sessions.begin() as session:
             await session.execute(text("DELETE FROM ln_thread_reads"))
 
+        path = f"/agents/{agent['id']}"
+        assert (await fixture.request("GET", path))["notifications_enabled"] is True
+        assert (await fixture.request("PATCH", path, {"notifications_enabled": False}))[
+            "notifications_enabled"
+        ] is False
+        assert await pushed(fixture, run, "completion") == []
+        assert await pushed(fixture, run, "help") == []
+        assert phones(await pushed(fixture, run, "takeover")) == [phone]
+        assert (await fixture.request("PATCH", path, {"notifications_enabled": True}))[
+            "notifications_enabled"
+        ] is True
+
         # test_fcm_payload_limits_and_collapse_key / test_no_reasoning_in_push_body
         await clear(fixture)
         async with db.sessions.begin() as session:

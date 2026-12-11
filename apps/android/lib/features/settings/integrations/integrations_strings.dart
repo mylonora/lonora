@@ -1,6 +1,6 @@
 import '../../../l10n/l10n.dart';
 
-/// Android-only labels of the integrations pages (integrations, model providers, trading
+/// Android-only labels of the integrations pages (integrations, trading
 /// accounts, MCP servers, news and channels). The Web's own wording and its ar catalog are
 /// reused (apps/web IntegrationsPage.tsx, ConnectionPages.tsx, lib/user_error.ts); the few
 /// labels the Web never needed (confirmations, the saved-secrets list) are marked «Android».
@@ -195,36 +195,8 @@ const Map<String, List<String>> _integrationsStrings = {
     'The simulation data is imported',
   ],
   'ix_notJson': ['الملف ليس JSON صالحًا.', 'The file is not valid JSON.'],
-  // Artificial intelligence.
-  'ix_ai': ['الذكاء الاصطناعي', 'Artificial intelligence'],
-  'ix_modelProviders': ['مزوّدو النماذج', 'Model providers'],
-  'ix_notAddedYet': ['لم يُضف بعد', 'Not added yet'],
-  'ix_keySaved': [
-    'المفتاح محفوظ · لا يُعرض مرة أخرى',
-    'Key saved · never shown again',
-  ],
-  'ix_credentialConfigured': ['تم إعداد مفتاح الوصول', 'Credential configured'],
-  'ix_addCredential': ['أضف مفتاح المزود', 'Add a provider credential'],
-  'ix_apiKey': ['مفتاح API', 'API key'],
   'ix_showKey': ['إظهار المفتاح', 'Show the key'],
   'ix_hideKey': ['إخفاء المفتاح', 'Hide the key'],
-  'ix_keyEncrypted': [
-    'يُحفظ المفتاح مشفّرًا ولا يُعرض مرة أخرى.',
-    'The key is stored encrypted and is never shown again.',
-  ],
-  'ix_enterKey': ['أدخل مفتاح API', 'Enter the API key'],
-  'ix_saveKey': ['حفظ المفتاح', 'Save the key'],
-  'ix_saved': ['تم الحفظ', 'Saved'],
-  'ix_catalogNote': [
-    'نماذج كل مزوّد هي قائمة لونورا نفسها، وتُحدَّث مع لونورا.',
-    "Each provider's models are Lonora's own list, updated with Lonora.",
-  ],
-  // Android: Lonora has no route that removes a provider key.
-  'ix_replaceKeyNote': [
-    'لا يُقرأ المفتاح بعد حفظه؛ احفظ مفتاحًا جديدًا لاستبداله.',
-    'A saved key is never read back; save a new one to replace it.',
-  ],
-  'ix_signOutChatGptQ': ['تسجيل الخروج من ChatGPT؟', 'Sign out of ChatGPT?'],
   // Servers and repositories.
   'ix_servers': ['الخوادم والمستودعات', 'Servers and repositories'],
   'ix_addedOn': ['أُضيف {0}', 'added {0}'],

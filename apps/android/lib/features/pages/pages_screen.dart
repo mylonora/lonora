@@ -210,12 +210,13 @@ class _PagesScreenState extends State<PagesScreen> {
     registerPagesStrings(context.l10n);
     final l10n = context.l10n;
     final pages = _pages;
+    final title = l10n.t(widget.agentId == null ? 'pg_pages' : 'pg_agentWorks');
     final fallback = widget.agentId != null
         ? Routes.agent(widget.agentId!)
         : Routes.groupSettings(widget.groupId!);
     if (pages == null) {
       return SettingsPageScaffold(
-        title: l10n.t('pg_pages'),
+        title: title,
         fallback: fallback,
         body: _error == null
             ? const Center(child: LnSpinner(size: 28))
@@ -228,7 +229,7 @@ class _PagesScreenState extends State<PagesScreen> {
     }
     if (pages.isEmpty) {
       return SettingsPageScaffold(
-        title: l10n.t('pg_pages'),
+        title: title,
         fallback: fallback,
         onRefresh: _load,
         body: EmptyState(icon: FIcons.fileText, title: l10n.t('pg_empty')),
@@ -243,7 +244,7 @@ class _PagesScreenState extends State<PagesScreen> {
         if (p.pinnedAt == null) p,
     ];
     return SettingsPageScaffold(
-      title: l10n.t('pg_pages'),
+      title: title,
       fallback: fallback,
       onRefresh: _load,
       children: [

@@ -40,6 +40,7 @@ void main() {
     const retiredAttentionKeys = 31 + nativeAttentionLabels;
     // The status line under the agent's name is gone, with its setting and its limit line.
     const retiredStatusLine = 3;
+    const retiredProviderAndModelLabels = 54;
     for (final lang in [ar, en]) {
       final keys = lang.keys;
       expect(keys.length, manifest['total']);
@@ -55,7 +56,8 @@ void main() {
             retired -
             retiredAttentionLabels -
             retiredAttentionKeys -
-            retiredStatusLine,
+            retiredStatusLine -
+            retiredProviderAndModelLabels,
       );
       expect(keys.where((k) => k.startsWith('sh_')).length, 176 + 2);
       expect(keys.where((k) => k.startsWith('incoming.')).length, 16);
@@ -69,7 +71,8 @@ void main() {
             nativeLabels -
             retired -
             retiredAttentionLabels -
-            retiredStatusLine,
+            retiredStatusLine -
+            retiredProviderAndModelLabels,
       );
     }
   });

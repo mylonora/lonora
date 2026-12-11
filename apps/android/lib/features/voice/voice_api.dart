@@ -205,7 +205,10 @@ class VoiceCallController extends ChangeNotifier {
   void _set(VoiceCallState next) {
     _state = next;
     VoiceCalls.active.value = next.active;
-    final near = next.active && !next.speaker;
+    final near =
+        (next.phase == CallPhase.calling ||
+            next.phase == CallPhase.connected) &&
+        !next.speaker;
     if (near != _screenOffNear) {
       _screenOffNear = near;
       unawaited(_proximity(near));
@@ -338,22 +341,30 @@ class VoiceCallController extends ChangeNotifier {
 
   /// Hangs up (the call's «End call», the notification's, sign-out, app closed). Without
   /// [finalize] the server is not told (the session's token is already gone).
-  Future<void> end({bool finalize = true}) async {
-    _generation++;
-    final join = _join;
-    if (join == null) {
-      if (_state.phase == CallPhase.calling) _finish();
+  Future<void> end({bool finalize = true, bool showEnding = true}) async {
+    if (!_state.active || _state.phase == CallPhase.ending) {
+      if (!showEnding && _state.visible) {
+        _linger?.cancel();
+        _set(const VoiceCallState());
+      }
       return;
     }
-    _set(_state.copyWith(phase: CallPhase.ending));
-    try {
-      await join.close(finalize: finalize);
-    } catch (_) {}
-    if (_join == join) {
-      _join = null;
-      _released();
+    _generation++;
+    final join = _join;
+    _join = null;
+    _linger?.cancel();
+    if (showEnding) {
+      _set(_state.copyWith(phase: CallPhase.ending, speaking: false, level: 0));
+      _linger = Timer(const Duration(milliseconds: 520), () {
+        if (_state.phase == CallPhase.ending) _set(const VoiceCallState());
+      });
+    } else {
+      _set(const VoiceCallState());
     }
-    if (_state.phase == CallPhase.ending) _finish();
+    _released();
+    try {
+      await join?.close(finalize: finalize);
+    } catch (_) {}
   }
 
   void _finish() {
@@ -531,6 +542,6 @@ abstract final class VoiceCalls {
       );
 
   /// Hangs up whatever runs (sign-out, app closed, the notification's «End call»).
-  static Future<void> end({bool finalize = true}) =>
-      controller.end(finalize: finalize);
+  static Future<void> end({bool finalize = true, bool showEnding = true}) =>
+      controller.end(finalize: finalize, showEnding: showEnding);
 }

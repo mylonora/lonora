@@ -17,7 +17,7 @@ void registerSignOutHooks() {
   signOutHooks.add(_clearOwnerMemory);
 }
 
-Future<void> _endVoiceCall() => VoiceCalls.end();
+Future<void> _endVoiceCall() => VoiceCalls.end(showEnding: false);
 
 Future<void> _clearOwnerMemory() async {
   // Not awaited: the wipe finishes in the background; writes started before it are dropped.

@@ -1,4 +1,4 @@
-// The WP-A2 data layer against a REAL Lonora server (no API mocks): providers, capabilities,
+// The WP-A2 data layer against a REAL Lonora server (no API mocks): capabilities,
 // trading connections, usage (series, rank, summary, CSV), what is running and the owner's
 // runs. Writes are only reversible ones, undone in the same test: an RSS feed is added then
 // deleted, a removed trusted source is
@@ -95,13 +95,6 @@ void main() {
   });
 
   final skip = creds == null ? 'LONORA_TEST_CREDS is not set' : false;
-
-  test('providers: status only, never a key', () async {
-    final providers = await fetchProviders();
-    expect(providers.map((p) => p.id), containsAll(['openai', 'anthropic']));
-    final raw = jsonEncode(await api.get('/providers'));
-    expect(raw, isNot(contains('api_key')));
-  }, skip: skip);
 
   test(
     'capabilities, secrets by name, an RSS feed added and removed',

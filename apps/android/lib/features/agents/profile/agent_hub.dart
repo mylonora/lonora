@@ -2,33 +2,13 @@
 // actions, composed from the kit. It has no surface of its own: it sits on the profile page's
 // screen-fixed gradient ([LnPalette.profileTop] → [LnPalette.profileBottom]).
 import 'package:flutter/widgets.dart';
-import 'package:forui/forui.dart' show FIcons;
 
 import '../../../avatar/avatar.dart';
-import '../../../core/json.dart';
 import '../../../core/models/models.dart';
 import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 
-/// The agent's one status for the hub: running, paused or needing the owner.
-enum HubStatus { active, working, paused, attention, degraded }
-
-/// The status from the agent row and its live state (`GET /agents/{id}/state`).
-HubStatus hubStatusOf(Agent agent, Json? live, {bool running = false}) {
-  final state = live?['state'];
-  if (agent.paused || state == 'paused') return HubStatus.paused;
-  if (state == 'degraded') return HubStatus.degraded;
-  if (state == 'action_required' ||
-      live?['pending_card_id'] != null ||
-      ((live?['pending_approval_count'] as num?) ?? 0) > 0 ||
-      live?['phase'] == 'uncertain') {
-    return HubStatus.attention;
-  }
-  if (running || state == 'working') return HubStatus.working;
-  return HubStatus.active;
-}
-
-/// One of the hero's primary actions (Message · Call · Settings).
+/// One of the hero's primary actions (Message · Call · Tasks).
 @immutable
 class HubAction {
   const HubAction({
@@ -51,29 +31,30 @@ class AgentHero extends StatelessWidget {
     super.key,
     required this.agent,
     required this.avatarState,
-    required this.status,
+    required this.statusKind,
     required this.statusLabel,
     required this.role,
     required this.actions,
     required this.topPadding,
-    this.onEditAvatar,
+    required this.onEdit,
+    this.avatarKey,
     this.animate = true,
   });
 
   final Agent agent;
   final LonoraAvatarState avatarState;
-  final HubStatus status;
+  final StatusChipKind statusKind;
   final String statusLabel;
   final String role;
   final List<HubAction> actions;
 
   /// Room for the floating header row above the avatar.
   final double topPadding;
-  final VoidCallback? onEditAvatar;
+  final VoidCallback onEdit;
+  final GlobalKey? avatarKey;
   final bool animate;
 
-  /// The avatar's size (80 dp, the profile's identity size).
-  static const double avatarSize = 80;
+  static const double avatarSize = 96;
 
   @override
   Widget build(BuildContext context) {
@@ -81,18 +62,27 @@ class AgentHero extends StatelessWidget {
     final c = ln.colors;
     final l10n = context.l10n;
 
-    final avatar = Semantics(
+    final face = Semantics(
       image: true,
       label: agent.name,
-      child: LonoraAvatar(
-        agentId: agent.id,
-        face: agent.avatar,
-        color: agent.color,
-        state: avatarState,
+      child: GlassAnchor(
+        key: avatarKey,
+        id: 'hero',
         size: avatarSize,
-        animate: animate,
+        child: LonoraAvatar(
+          agentId: agent.id,
+          face: agent.avatar,
+          color: agent.color,
+          state: avatarState,
+          size: avatarSize,
+          animate: animate,
+        ),
       ),
     );
+    final cover = ModalRoute.of(context)?.secondaryAnimation;
+    final avatar = cover == null
+        ? face
+        : FadeTransition(opacity: ReverseAnimation(cover), child: face);
 
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
@@ -103,29 +93,7 @@ class AgentHero extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // The pencil's 48 dp touch box sits on the avatar's bottom-end edge.
-          SizedBox(
-            width: avatarSize + 24,
-            height: avatarSize + 12,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                avatar,
-                if (onEditAvatar != null)
-                  PositionedDirectional(
-                    end: 0,
-                    bottom: 0,
-                    child: CircleIconButton(
-                      icon: const Icon(FIcons.pencil),
-                      iconSize: 16,
-                      size: 32,
-                      semanticLabel: l10n.t('avatarEdit'),
-                      onTap: onEditAvatar,
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          avatar,
           const SizedBox(height: LnSpace.sm),
           Semantics(
             header: true,
@@ -136,6 +104,11 @@ class AgentHero extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: ln.text.display.copyWith(color: c.fg),
             ),
+          ),
+          const SizedBox(height: LnSpace.sm),
+          Semantics(
+            liveRegion: true,
+            child: StatusChip(label: statusLabel, kind: statusKind),
           ),
           if (role.isNotEmpty) ...[
             const SizedBox(height: LnSpace.xxs),
@@ -148,7 +121,12 @@ class AgentHero extends StatelessWidget {
             ),
           ],
           const SizedBox(height: LnSpace.sm),
-          _StatusPill(status: status, label: statusLabel),
+          BlockButton(
+            label: l10n.t('edit'),
+            variant: BlockButtonVariant.secondary,
+            expand: false,
+            onPressed: onEdit,
+          ),
           const SizedBox(height: LnSpace.lg),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -159,28 +137,6 @@ class AgentHero extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status, required this.label});
-
-  final HubStatus status;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final kind = switch (status) {
-      HubStatus.active => StatusChipKind.success,
-      HubStatus.working => StatusChipKind.running,
-      HubStatus.paused => StatusChipKind.neutral,
-      HubStatus.attention => StatusChipKind.waiting,
-      HubStatus.degraded => StatusChipKind.error,
-    };
-    return Semantics(
-      liveRegion: true,
-      child: StatusChip(label: label, kind: kind),
     );
   }
 }

@@ -79,6 +79,7 @@ class DemoThread {
 
   bool get pendingAsk => messages.any(
     (m) =>
+        asInt(m['seq'])! > hiddenBeforeSeq &&
         asJsonList(m['blocks'])
             .any((b) => b['kind'] == 'ask' && b['status'] == 'pending'),
   );

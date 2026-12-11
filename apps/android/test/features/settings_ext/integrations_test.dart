@@ -1,4 +1,4 @@
-// Integrations, model providers, trading accounts, MCP servers, news and channels: what they
+// Integrations, trading accounts, MCP servers, news and channels: what they
 // read, what they write (and never echo), the confirmations, and the goldens.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/settings_ext
@@ -19,7 +19,6 @@ import 'package:lonora/features/settings/integrations/broker_pages.dart'
     show BrokerAccountPage, BrokerFormPage;
 import 'package:lonora/features/settings/integrations/mcp_pages.dart'
     show McpFormPage;
-import 'package:lonora/features/settings/integrations/providers_page.dart';
 import 'package:lonora/features/settings/integrations_screen.dart';
 import 'package:lonora/state/app_state.dart';
 import 'package:lonora/state/realtime.dart' show realtime;
@@ -52,11 +51,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The toast's kind, by its badge icon (13 dp).
-  Finder toastIcon(IconData icon) => find.byWidgetPredicate(
-    (w) => w is Icon && w.icon == icon && w.size == 13,
-  );
-
   /// The position of the first call to [method] [path] in the order sent.
   int order(ScriptedApi api, String method, String path) =>
       api.calls.indexWhere((c) => c.method == method && c.path == path);
@@ -70,9 +64,7 @@ void main() {
   ].join('\n');
 
   group('integrations page', () {
-    testWidgets('lists accounts, providers, servers, channels and skills', (
-      tester,
-    ) async {
+    testWidgets('lists accounts, servers, channels and skills', (tester) async {
       await pumpPage(tester, const IntegrationsScreen());
       expect(find.textContaining('Exness'), findsOneWidget);
       expect(find.textContaining('7310455'), findsOneWidget);
@@ -80,7 +72,6 @@ void main() {
       expect(find.text('Simulation'), findsOneWidget);
       expect(find.text('Broker account'), findsOneWidget);
       expect(find.text('Add a trading account'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget); // configured providers
       await scrollTo(tester, find.textContaining('Research tools'));
       expect(find.text('Trusted'), findsWidgets);
       expect(find.text('Not approved'), findsOneWidget);
@@ -238,7 +229,6 @@ void main() {
           for (final r in [
             'GET /capabilities',
             'GET /trading/connections',
-            'GET /providers',
             'GET /secrets',
           ]) {
             api.on(r, (_) => throw ApiError.network());
@@ -329,107 +319,6 @@ void main() {
         find.byType(WidgetsApp),
         matchesGoldenFile('goldens/integrations_bottom_dark_en.png'),
       );
-    });
-  });
-
-  group('model providers', () {
-    testWidgets('lists key providers and the ChatGPT plan', (tester) async {
-      await pumpPage(tester, const ProvidersPage());
-      expect(find.text('OpenAI'), findsOneWidget);
-      expect(find.text('Anthropic'), findsOneWidget);
-      expect(find.text('Not configured'), findsNWidgets(3));
-      expect(find.text('This provider does not report usage.'), findsOneWidget);
-      expect(find.text('Manage usage'), findsOneWidget);
-      expect(find.textContaining('owner@example.com'), findsOneWidget);
-      // It opens the browser: the up-right arrow, never the chevron.
-      final row = find.ancestor(
-        of: find.text('Manage usage'),
-        matching: find.byType(FTile),
-      );
-      expect(
-        find.descendant(of: row, matching: find.byIcon(FIcons.arrowUpRight)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: row, matching: find.byIcon(FIcons.chevronRight)),
-        findsNothing,
-      );
-    });
-
-    testWidgets('a key is tested, saved, cleared and never shown', (
-      tester,
-    ) async {
-      const key = 'sk-test-0123456789abcdef';
-      final api = await pumpPage(
-        tester,
-        const ProvidersPage(),
-        routes: (api) => api
-          ..on('POST /providers/deepseek/test', (_) => {'ok': true})
-          ..on(
-            'PUT /providers/deepseek/credential',
-            (_) => {'configured': true},
-          ),
-      );
-      await tapAndSettle(tester, find.text('DeepSeek'));
-      expect(find.text('Add a provider credential'), findsOneWidget);
-      final field = find.byType(EditableText);
-      expect(tester.widget<EditableText>(field).obscureText, isTrue);
-      await tester.enterText(field, key);
-      await tapAndSettle(tester, find.text('Test the connection'));
-      expect(find.text('The connection works'), findsOneWidget);
-      expect(api.callsTo('POST', '/providers/deepseek/test').single.body, {
-        'api_key': key,
-      });
-      await tapAndSettle(tester, find.text('Save the key'));
-      expect(api.callsTo('PUT', '/providers/deepseek/credential').single.body, {
-        'api_key': key,
-      });
-      expect(find.byType(ProviderKeyPage), findsNothing);
-      expect(find.text('Saved'), findsOneWidget);
-      // The providers are read again; the key itself appears nowhere.
-      expect(api.callsTo('GET', '/providers'), hasLength(2));
-      expect(find.textContaining(key), findsNothing);
-      await flushToasts(tester);
-    });
-
-    testWidgets('a rejected key shows the server reason', (tester) async {
-      await pumpPage(
-        tester,
-        const ProviderKeyPage(provider: 'openai', configured: true),
-        routes: (api) => api.on(
-          'POST /providers/openai/test',
-          (_) =>
-              throw ApiError(status: 422, code: 'model_credentials_rejected'),
-        ),
-      );
-      expect(find.text('Credential configured'), findsOneWidget);
-      await tester.enterText(find.byType(EditableText), 'sk-wrong-key-123');
-      await tapAndSettle(tester, find.text('Test the connection'));
-      expect(find.text('The provider rejected this API key.'), findsOneWidget);
-    });
-
-    testWidgets('golden providers light_ar', (tester) async {
-      await withRealShadows(() async {
-        await pumpPage(tester, const ProvidersPage(), locale: 'ar');
-        await expectLater(
-          find.byType(WidgetsApp),
-          matchesGoldenFile('goldens/providers_light_ar.png'),
-        );
-      });
-    });
-
-    testWidgets('golden provider key dark_en', (tester) async {
-      await withRealShadows(() async {
-        await pumpPage(
-          tester,
-          const ProviderKeyPage(provider: 'openai', configured: true),
-          theme: AppThemeMode.dark,
-        );
-        await expectLater(
-          find.byType(WidgetsApp),
-          matchesGoldenFile('goldens/provider_key_dark_en.png'),
-        );
-      });
     });
   });
 
@@ -1207,7 +1096,10 @@ void main() {
       expect(find.textContaining('Could not connect'), findsOneWidget);
       expect(find.textContaining('Exness'), findsNothing);
       // The page still shows the rest.
-      expect(find.text('Model providers'), findsOneWidget);
+      await scrollTo(tester, find.textContaining('Research tools'));
+      expect(find.textContaining('Research tools'), findsOneWidget);
+      tester.state<ScrollableState>(pageScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
       fail = false;
       await tapAndSettle(tester, find.text('Retry'));
       expect(api.callsTo('GET', '/trading/connections'), hasLength(2));
@@ -1233,47 +1125,6 @@ void main() {
       expect(find.textContaining('Research tools'), findsOneWidget);
       await flushToasts(tester);
     });
-  });
-
-  group('ChatGPT plan', () {
-    for (final revoked in [true, false]) {
-      testWidgets('signing out asks first (revoked: $revoked)', (tester) async {
-        final api = await pumpPage(
-          tester,
-          const ProvidersPage(),
-          routes: (api) => api.on(
-            'POST /providers/openai_chatgpt/sign-out',
-            (_) => {'signed_out': true, 'revoked': revoked},
-          ),
-        );
-        await tapAndSettle(tester, find.text('Sign out'));
-        expect(find.text('Sign out of ChatGPT?'), findsOneWidget);
-        await tapAndSettle(tester, find.text('Cancel'));
-        expect(
-          api.callsTo('POST', '/providers/openai_chatgpt/sign-out'),
-          isEmpty,
-        );
-        await tapAndSettle(tester, find.text('Sign out'));
-        await tapAndSettle(tester, find.text('Sign out').last);
-        expect(
-          api.callsTo('POST', '/providers/openai_chatgpt/sign-out'),
-          hasLength(1),
-        );
-        if (revoked) {
-          expect(
-            find.text('Signed out. Lonora no longer uses your ChatGPT plan.'),
-            findsOneWidget,
-          );
-          expect(toastIcon(FIcons.check), findsOneWidget);
-        } else {
-          // Not confirmed revoked: a notice, not a success.
-          expect(toastIcon(FIcons.info), findsOneWidget);
-          expect(toastIcon(FIcons.check), findsNothing);
-        }
-        expect(api.callsTo('GET', '/providers'), hasLength(2));
-        await flushToasts(tester);
-      });
-    }
   });
 
   group('simulation snapshot', () {
@@ -1474,11 +1325,7 @@ void main() {
       tester,
     ) async {
       await pumpPage(tester, const IntegrationsScreen());
-      for (final title in [
-        'Add a trading account',
-        'Model providers',
-        'Add an MCP server',
-      ]) {
+      for (final title in ['Add a trading account', 'Add an MCP server']) {
         await scrollTo(tester, find.text(title));
         final row = find.ancestor(
           of: find.text(title),

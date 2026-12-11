@@ -256,6 +256,7 @@ GoRouter wpeRouter(Widget home, {Map<String, Widget> pages = const {}}) {
     Routes.notifications,
     Routes.agents,
     Routes.tasks,
+    Routes.tasksTab,
     Routes.me,
     Routes.chats,
   ];

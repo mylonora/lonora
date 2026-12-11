@@ -49,15 +49,18 @@ String callStatus(L10n l10n, VoiceCallState s) => switch (s.phase) {
   CallPhase.ended || CallPhase.idle => l10n.t('vc_callEnded'),
 };
 
-LonoraAvatarState callAvatarState(VoiceCallState s) => avatarStateFor(
-  error: s.phase == CallPhase.failed,
-  voice: AvatarVoice(
-    connected: s.phase == CallPhase.connected,
-    speaking: s.speaking,
-    muted: s.muted,
-    ending: s.phase == CallPhase.ending || s.phase == CallPhase.ended,
-  ),
-);
+LonoraAvatarState callAvatarState(VoiceCallState s) =>
+    s.phase == CallPhase.calling
+    ? LonoraAvatarState.thinking
+    : avatarStateFor(
+        error: s.phase == CallPhase.failed,
+        voice: AvatarVoice(
+          connected: s.phase == CallPhase.connected,
+          speaking: s.speaking,
+          muted: s.muted,
+          ending: s.phase == CallPhase.ending || s.phase == CallPhase.ended,
+        ),
+      );
 
 /// The call page's content for [state] (pure: goldens render it directly).
 class VoiceCallView extends StatelessWidget {
@@ -797,6 +800,7 @@ class _CallPage extends StatefulWidget {
 
 class _CallPageState extends State<_CallPage> {
   bool _transcriptOpen = false;
+  VoiceCallState? _visibleState;
 
   @override
   void dispose() {
@@ -811,12 +815,14 @@ class _CallPageState extends State<_CallPage> {
     return PopScope(
       canPop: true,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) controller.leavePage();
+        if (didPop && controller.state.visible) controller.leavePage();
       },
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
-          final s = controller.state;
+          final state = controller.state;
+          if (state.visible) _visibleState = state;
+          final s = _visibleState ?? state;
           final agent = context.getSelect<AppState, Agent?>(
             (st) => st.shell.agents[s.agentId],
           );
@@ -898,14 +904,15 @@ class _CallPresenterState extends State<CallPresenter> {
 
       page = PageRouteBuilder<void>(
         opaque: true,
-        transitionDuration: LnMotion.slow,
-        reverseTransitionDuration: LnMotion.medium,
+        transitionDuration: const Duration(milliseconds: 550),
+        reverseTransitionDuration: const Duration(milliseconds: 500),
         pageBuilder: (_, _, _) =>
             _CallPage(controller: widget.controller, onGone: gone),
         transitionsBuilder: (_, animation, _, child) {
           final curved = CurvedAnimation(
             parent: animation,
-            curve: LnMotion.emphasized,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInOutCubic,
           );
           // Out of the avatar: the page opens as a circle growing from it.
           if (origin != null) {
@@ -924,7 +931,11 @@ class _CallPresenterState extends State<CallPresenter> {
       unawaited(navigator.push(page).whenComplete(gone));
     } else if (!wantPage && route != null) {
       _route = null;
-      if (route.isActive) route.navigator?.removeRoute(route);
+      if (route.isCurrent) {
+        route.navigator?.pop();
+      } else if (route.isActive) {
+        route.navigator?.removeRoute(route);
+      }
     }
     setState(() {});
   }

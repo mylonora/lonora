@@ -3,8 +3,7 @@
 // last-conversation home (with the unread count of the other chats), else back. At the end: a
 // call circle when the agent can take a call now. A tap on the capsule opens the conversation's
 // actions, Lonora's thread menu (apps/mobile/app/thread.tsx ActionMenu) led by the agent's
-// profile or the group's settings: charts, routines, files, chat experience, agent/group
-// settings.
+// page or the group's settings, with scheduled tasks, files and charts.
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
@@ -53,6 +52,7 @@ class ConversationHeader extends StatelessWidget {
     this.agent,
     this.group,
     this.members = const [],
+    this.memberStates = const {},
     this.avatarState = LonoraAvatarState.idle,
     this.callable = false,
     this.home = false,
@@ -68,6 +68,7 @@ class ConversationHeader extends StatelessWidget {
 
   /// The group's member agents (group avatar).
   final List<Agent> members;
+  final Map<String, LonoraAvatarState> memberStates;
   final LonoraAvatarState avatarState;
 
   /// The agent can take a voice call now (a direct conversation with an active agent).
@@ -103,12 +104,30 @@ class ConversationHeader extends StatelessWidget {
         size: LnSize.avatarHeader,
       );
     } else if (g != null && members.isNotEmpty) {
-      avatar = LonoraGroupAvatar(
-        members: [
-          for (final m in members)
-            LonoraAvatarMember(agentId: m.id, face: m.avatar, color: m.color),
+      final lead =
+          members.where((m) => m.id == g.leadAgentId).firstOrNull ??
+          members.first;
+      final peers = members.where((m) => m.id != lead.id).take(2).toList();
+      final visible = switch (peers.length) {
+        0 => [lead],
+        1 => [lead, peers.first],
+        _ => [peers.first, lead, peers.last],
+      };
+      avatar = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (index, member) in visible.indexed) ...[
+            if (index > 0) const SizedBox(width: 8),
+            LonoraAvatar(
+              key: ValueKey(member.id),
+              agentId: member.id,
+              face: member.avatar,
+              color: member.color,
+              state: memberStates[member.id] ?? LonoraAvatarState.idle,
+              size: 34,
+            ),
+          ],
         ],
-        size: LnSize.avatarHeader,
       );
     } else {
       avatar = Container(
@@ -186,6 +205,7 @@ class ConversationHeader extends StatelessWidget {
                                 child: avatar,
                               ),
                       ),
+                      avatarWidth: g != null && members.isNotEmpty ? 118 : null,
                       title: title,
                       lifted: _lifted,
                       semanticHint: _actionsLabel(l10n),
@@ -276,7 +296,7 @@ class ConversationHeader extends StatelessWidget {
           LnMenuAction(
             icon: FIcons.userRound,
             label: l10n.t('conv_agentProfile'),
-            onSelected: () => capsule.push(Routes.agent(a.id)),
+            onSelected: () => openConversationAgent(capsule, a.id),
           )
         else if (g != null)
           LnMenuAction(
@@ -284,12 +304,6 @@ class ConversationHeader extends StatelessWidget {
             label: l10n.t('groupSettings'),
             onSelected: () => capsule.push(Routes.groupSettings(g.id)),
           ),
-        LnMenuAction(
-          icon: FIcons.chartCandlestick,
-          label: l10n.t('charts'),
-          onSelected: () =>
-              capsule.push(Routes.charts(threadId: threadId, agentId: a?.id)),
-        ),
         if (a != null)
           LnMenuAction(
             icon: FIcons.clock,
@@ -298,23 +312,25 @@ class ConversationHeader extends StatelessWidget {
           ),
         LnMenuAction(
           icon: FIcons.folder,
-          label: l10n.t('artifacts'),
+          label: l10n.t('sh_sFiles'),
           onSelected: () => capsule.push(Routes.artifacts(threadId: threadId)),
         ),
         LnMenuAction(
-          icon: FIcons.slidersHorizontal,
-          label: l10n.t('chatPrefs'),
-          onSelected: () => showChatPrefsSheet(capsule),
+          icon: FIcons.chartCandlestick,
+          label: l10n.t('charts'),
+          onSelected: () =>
+              capsule.push(Routes.charts(threadId: threadId, agentId: a?.id)),
         ),
-        if (a != null)
-          LnMenuAction(
-            icon: FIcons.settings,
-            label: l10n.t('agentSettings'),
-            onSelected: () => capsule.push(Routes.agentSettings(a.id)),
-          ),
       ],
     );
   }
+}
+
+void openConversationAgent(BuildContext context, String agentId) {
+  context.push(
+    Routes.agent(agentId),
+    extra: GlassCompanionLayer.share(context),
+  );
 }
 
 /// «تجربة المحادثة»: the per-device conversation preferences (apps/mobile/lib/chat-prefs.ts).

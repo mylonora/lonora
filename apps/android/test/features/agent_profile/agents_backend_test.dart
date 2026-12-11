@@ -100,9 +100,7 @@ void main() {
     expect(live['agent_id'], agent.id);
     expect(live, contains('trading_readiness'));
     expect(await fetchWatches(agent.id), isA<List<Watch>>());
-    final summary = await fetchModelSummary(agent.id);
-    expect(asJson(summary['record'])['revision'], isA<int>());
-    expect(asJson(summary['usage'])['days'], isA<int>());
+    expect(fresh.raw['notifications_enabled'], isA<bool>());
   }, skip: skip);
 
   test('delivery rules: save, read back, restore', () async {

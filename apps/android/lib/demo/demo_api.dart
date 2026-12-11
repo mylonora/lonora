@@ -150,6 +150,8 @@ class DemoApi extends ApiClient {
     final w = world;
     DemoThread thread(String id) =>
         w.threads[id] ?? (throw ApiError(status: 404, code: 'not_found'));
+    Json agent(String id) =>
+        w.agent(id) ?? (throw ApiError(status: 404, code: 'not_found'));
     final routes = <String, _Handler>{
       // Session and shell.
       'GET /auth/session': (_, _, _) => {
@@ -157,6 +159,24 @@ class DemoApi extends ApiClient {
       },
       'POST /auth/logout': (_, _, _) => const <String, Object?>{},
       'GET /agents': (_, _, _) => w.agents,
+      'GET /agents/([^/]+)/state': (a, _, _) => {
+        'state': agent(a[0])['paused'] == true
+            ? 'paused'
+            : w.runs.any(
+                (r) => r['agent_id'] == a[0] && r['status'] == 'running',
+              )
+            ? 'working'
+            : 'idle',
+      },
+      'PATCH /agents/([^/]+)': (a, body, _) {
+        final row = agent(a[0]);
+        if (body['notifications_enabled'] case final bool enabled) {
+          row['notifications_enabled'] = enabled;
+          feed.change('inbox');
+        }
+        return row;
+      },
+      'GET /routines': (_, _, _) => const [],
       'GET /groups': (_, _, _) => w.groups,
       'GET /threads/inbox': (_, _, _) => [
         for (final t in w.threads.values) ?t.inbox,
@@ -211,6 +231,14 @@ class DemoApi extends ApiClient {
                   ..markedUnread = false)
                 .prefs,
       ],
+      'POST /threads/([^/]+)/clear': (a, _, _) {
+        final t = thread(a[0]);
+        t.hiddenBeforeSeq = t.nextSeq - 1;
+        t.lastReadSeq = t.hiddenBeforeSeq;
+        t.markedUnread = false;
+        feed.change('inbox');
+        return t.prefs;
+      },
       'POST /threads/prefs': (_, body, _) => [
         for (final id in asStringList(body['thread_ids']))
           if (w.threads[id] case final t?) _prefs(t, body).prefs,

@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from lonora_agent.collaboration.agent_create import delete_created_agent
 from lonora_auth.identity import OwnerIdentity
+from lonora_bus.v2_events import publish_change
 from lonora_contracts.broker import BrokerConnection
 from lonora_contracts.domain import AgentCreate, AgentUpdate
 from lonora_core.user_error import LonoraError
@@ -112,6 +113,8 @@ async def configure(
         row = await update_agent(session, owner.id, agent_id, body)
         active = await agents_on_their_own(session, owner.id)
         data = agent_data(row, trades_on_its_own=agent_id in active)
+        if body.notifications_enabled is not None:
+            await publish_change(session, [owner.id], "inbox")
         emit(session, owner.id, "agent.updated", agent_id=agent_id, payload=data)
         return data
 

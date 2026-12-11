@@ -8,6 +8,8 @@ abstract final class Routes {
   // Tab branches (floating tab bar): Chats · Tasks · Market, plus the profile circle (Me).
   static const chats = '/chats';
   static const tasksTab = '/my-tasks';
+  static String agentTasks(String id) =>
+      Uri(path: tasksTab, queryParameters: {'agent': id}).toString();
   static const market = '/market';
   static const me = '/me';
 

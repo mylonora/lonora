@@ -3,12 +3,10 @@
 /// a `locale` argument is the app locale (`ar` / `en`), and server objects are their JSON.
 library;
 
-export 'agent_model.dart';
 export 'agent_permission_errors.dart';
 export 'agent_status.dart';
 export 'attachments.dart';
 export 'capabilities.dart';
-export 'chatgpt_plan.dart';
 export 'core_tables.g.dart';
 export 'financial_boundary.dart';
 export 'order_line.dart';

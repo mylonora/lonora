@@ -51,11 +51,11 @@ Future<ApiClient> setUpRealClient() async {
 
 /// Records how the voice call was ended and whether the session was still valid then.
 class RecordingCalls extends VoiceCallController {
-  final ended = <({bool finalize, String? token})>[];
+  final ended = <({bool finalize, bool showEnding, String? token})>[];
 
   @override
-  Future<void> end({bool finalize = true}) async =>
-      ended.add((finalize: finalize, token: api.token));
+  Future<void> end({bool finalize = true, bool showEnding = true}) async =>
+      ended.add((finalize: finalize, showEnding: showEnding, token: api.token));
 }
 
 /// The test binding's HTTP mock (an empty 400 for everything), except that `/held` is
@@ -379,7 +379,9 @@ void main() {
       expect(signOutHooks, hasLength(after.length + 1));
 
       await store.dispatchAndWait(SignOutAction());
-      expect(calls.ended, [(finalize: true, token: 'live-token')]);
+      expect(calls.ended, [
+        (finalize: true, showEnding: false, token: 'live-token'),
+      ]);
       expect(store.state.session.signedIn, isFalse);
     });
   });

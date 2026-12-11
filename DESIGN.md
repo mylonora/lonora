@@ -167,8 +167,9 @@ for every override and §7 for the forui defaults kept.
   a trailing mic (36 dp buttons, 20 dp icons) or the 36 dp send disc. Laid out at the 20 dp chrome gutter. An empty, unfocused composer can be a
   press-to-talk surface.
 - `JumpToLatestButton`: Ø36 circle with a 20 dp arrow down in `fgWarm` and an unread count above it.
-- `TitleCapsule`: the chat header's identity: 48 dp avatar over a 31 dp name pill in `chromeCircle`
-  with a narrow chevron.
+- `TitleCapsule`: a 31 dp name pill in `chromeCircle` with a narrow chevron. Direct chats have a
+  48 dp avatar above it. Group chats have up to three live 34 dp faces, with 42 dp between their
+  centres. The companion visits the 96 dp hero on its agent's page.
 
 **Cards**
 - `ActionCard` and `LnCardSurface`: the bordered conversation card for ask blocks

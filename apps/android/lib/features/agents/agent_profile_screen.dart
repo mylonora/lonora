@@ -1,11 +1,4 @@
-// «ملف الوكيل» (/agent/:id): the agent's hub: hero, Configuration rows, Schedules and a manage
-// menu, composed from the kit. The whole page sits on one screen-fixed vertical gradient
-// ([LnPalette.profileTop] → [LnPalette.profileBottom]) and its lists are flat rows on it.
-// Capabilities follow Lonora's other clients (apps/web/src/shell/agent/AgentPage.tsx,
-// apps/mobile/app/bot-settings.tsx): Message, Call (only when GPT-Live is set up, otherwise it
-// explains), Settings; memory, skills, routines, files, charts; for a trading agent its Mandate
-// (read-only here, changed in settings through the Mandate card) and its watches (pause, resume,
-// cancel); stop / turn on; delete (confirmed, the server's refusal shown).
+// The agent's page: a shared companion hero and flat rows on a screen-fixed gradient.
 import '../billing/hold_banner.dart';
 
 import 'dart:async';
@@ -42,12 +35,15 @@ import '../settings/settings_common.dart'
         WrapTile,
         errorMessage,
         showErrorToast;
+import '../voice/call_overlay.dart' show CallPresenter;
 import '../voice/voice_api.dart';
+import '../chats/chat_commands.dart';
+import '../chats/chat_rows.dart';
+import '../chats/chats_strings.dart';
 import 'profile/agent_data.dart';
 import 'profile/agent_hub.dart';
 import 'profile/agent_page.dart';
 import 'profile/agent_strings.dart';
-import 'settings/avatar_editor.dart';
 
 class AgentProfileScreen extends StatefulWidget {
   const AgentProfileScreen({super.key, required this.agentId});
@@ -65,6 +61,10 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
   Object? _watchError;
   Object? _agentError;
   bool _busy = false;
+  bool _savingNotifications = false;
+  final _heroAvatar = GlobalKey();
+  GlassCompanionController? _companion;
+  Animation<double>? _route;
 
   StreamSubscription<LonoraEvent>? _events;
   Timer? _debounce;
@@ -87,7 +87,26 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_route != null) return;
+    _companion = GlassCompanionLayer.maybeOf(context);
+    if (_companion == null) return;
+    _route = ModalRoute.of(context)?.animation?..addStatusListener(_moved);
+    if (_route == null || _route!.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _moved(AnimationStatus.completed);
+      });
+    }
+  }
+
+  void _moved(AnimationStatus status) =>
+      _companion?.visit(status == AnimationStatus.completed ? 'hero' : null);
+
+  @override
   void dispose() {
+    _route?.removeStatusListener(_moved);
+    _companion?.visit(null);
     _debounce?.cancel();
     _events?.cancel();
     super.dispose();
@@ -180,8 +199,33 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
       showErrorToast(context, ensure.status.originalError ?? 'request_failed');
       return;
     }
+    final face = _heroAvatar.currentContext?.findRenderObject() as RenderBox?;
+    if (face != null && face.hasSize) {
+      CallPresenter.origin = face.localToGlobal(Offset.zero) & face.size;
+    }
     await VoiceCalls.start(context, agentId: agent.id, threadId: id);
   }
+
+  Future<void> _setNotifications(Agent agent, bool enabled) async {
+    if (_savingNotifications) return;
+    setState(() => _savingNotifications = true);
+    try {
+      final saved = await patchAgent(agent.id, {
+        'notifications_enabled': enabled,
+      });
+      if (mounted) context.dispatch(UpsertAgentAction(saved));
+    } catch (error) {
+      if (mounted) showErrorToast(context, error);
+    } finally {
+      if (mounted) setState(() => _savingNotifications = false);
+    }
+  }
+
+  Future<void> _clearChat(ChatRow row) => ChatCommands(
+    context,
+    all: [row],
+    onDone: () {},
+  ).clear([row], delete: false);
 
   Future<void> _togglePause(Agent agent) async {
     if (_busy) return;
@@ -292,14 +336,19 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
 
   Future<void> _menu(Agent agent) async {
     final l10n = context.l10n;
+    final chat = chatRowsOf(context.read())
+        .where((row) => row.agent?.id == agent.id && row.threadId != null)
+        .firstOrNull;
     await showLnActionMenu<void>(
       context,
       actions: [
-        LnMenuAction(
-          label: l10n.t('agentSettings'),
-          icon: FIcons.settings,
-          onSelected: () => context.push(Routes.agentSettings(agent.id)),
-        ),
+        if (chat != null)
+          LnMenuAction(
+            label: l10n.t('ag_clearChat'),
+            icon: FIcons.trash2,
+            destructive: true,
+            onSelected: () => _clearChat(chat),
+          ),
         if (!agent.isPersonal) ...[
           LnMenuAction(
             label: l10n.t(agent.paused ? 'ag_resumeAgent' : 'ag_pauseAgent'),
@@ -321,6 +370,7 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     registerAgentStrings(l10n);
+    registerChatsStrings();
     registerRoutinesStrings(l10n);
     registerTradingStrings(l10n);
     registerPagesStrings(l10n);
@@ -347,6 +397,9 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
       );
     }
 
+    final hasConversation = context.select(
+      (AppState s) => s.shell.inbox.any((entry) => entry.agentId == _id),
+    );
     // On the dark profile gradient the circles take the translucent fill the hub's own circles
     // use; light keeps the white circles.
     final circleFill = ln.colors.isDark ? ln.colors.fill4 : null;
@@ -357,29 +410,34 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
         fill: circleFill,
         onTap: () => leaveTo(context, Routes.agents),
       ),
-      trailing: CircleIconButton(
-        icon: const Icon(FIcons.ellipsis),
-        fill: circleFill,
-        semanticLabel: l10n.t('actions'),
-        onTap: _busy ? null : () => _menu(agent),
-      ),
+      trailing: agent.isPersonal && !hasConversation
+          ? null
+          : CircleIconButton(
+              icon: const Icon(FIcons.ellipsis),
+              fill: circleFill,
+              semanticLabel: l10n.t('actions'),
+              onTap: _busy ? null : () => _menu(agent),
+            ),
     );
 
     final live = _live;
     final readiness = asJson(live?['trading_readiness']);
     final trader = isTrader(agent) || _connected(agent, live);
-    final status = hubStatusOf(agent, live, running: running);
-    final words = agentStatusText(l10n.lang);
-    final line = live == null || agent.paused
-        ? ''
-        : agentStatusLine(live, l10n.lang, DateTime.now());
-    final statusLabel = switch (status) {
-      HubStatus.paused => l10n.t('paused'),
-      HubStatus.working when line.isEmpty || line == words.idle =>
-        words.working,
-      _ => line.isEmpty ? words.idle : line,
-    };
-    final avatarState = agent.paused
+    final paused = agent.paused || live?['state'] == 'paused';
+    final working = !paused && (running || live?['state'] == 'working');
+    final statusLabel = l10n.t(
+      paused
+          ? 'ag_stopped'
+          : working
+          ? 'ag_working'
+          : 'ag_asleep',
+    );
+    final role = [
+      agentRoleLine(l10n, agent),
+      if (agent.isPersonal) l10n.t('ag_primary'),
+    ].where((part) => part.isNotEmpty).join(dotSeparator);
+    final asleep = !working && (live == null || live['state'] == 'idle');
+    final avatarState = paused || asleep
         ? LonoraAvatarState.sleeping
         : running
         ? LonoraAvatarState.working
@@ -392,12 +450,13 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
     final hero = AgentHero(
       agent: agent,
       avatarState: avatarState,
-      status: status,
+      statusKind: working ? StatusChipKind.running : StatusChipKind.neutral,
       statusLabel: statusLabel,
-      role: agentRoleLine(l10n, agent),
+      role: role,
       topPadding: ScreenHeader.heightOf(context) + LnSpace.xs,
       animate: animate,
-      onEditAvatar: () => showAvatarEditor(context, agent),
+      onEdit: () => context.push(Routes.agentSettings(agent.id)),
+      avatarKey: _heroAvatar,
       actions: [
         HubAction(
           icon: FIcons.messageCircle,
@@ -411,9 +470,9 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
           onTap: () => _call(agent),
         ),
         HubAction(
-          icon: FIcons.settings,
-          label: l10n.t('ag_settings'),
-          onTap: () => context.push(Routes.agentSettings(agent.id)),
+          icon: FIcons.listTodo,
+          label: l10n.t('ag_tasks'),
+          onTap: () => context.go(Routes.agentTasks(agent.id)),
         ),
       ],
     );
@@ -465,15 +524,9 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
           ),
           WrapTile(
             icon: FIcons.fileText,
-            title: l10n.t('pg_pages'),
+            title: l10n.t('pg_agentWorks'),
             trailing: const TileChevron(),
             onTap: () => context.push(Routes.agentPages(agent.id)),
-          ),
-          WrapTile(
-            icon: FIcons.chartCandlestick,
-            title: l10n.t('charts'),
-            trailing: const TileChevron(),
-            onTap: () => context.push(Routes.charts(agentId: agent.id)),
           ),
           // «الصفقات» (apps/web AgentPage.tsx: `trader || agent.trading_symbol`).
           if (trader || (agent.tradingSymbol ?? '').isNotEmpty)
@@ -520,6 +573,24 @@ class _AgentProfileScreenState extends State<AgentProfileScreen> {
                 : null,
             trailing: const TileChevron(),
             onTap: () => context.push(Routes.routines(agentId: agent.id)),
+          ),
+        ],
+      ),
+      const SizedBox(height: LnSpace.lg),
+      LnSection(
+        flat: true,
+        footer: l10n.t('ag_notificationsHint', [isolate(agent.name)]),
+        children: [
+          LnListTile(
+            icon: FIcons.bell,
+            title: l10n.t('ag_notifications'),
+            trailing: LnSwitch(
+              value: agent.raw['notifications_enabled'] != false,
+              semanticLabel: l10n.t('ag_notifications'),
+              onChanged: _savingNotifications
+                  ? null
+                  : (enabled) => _setNotifications(agent, enabled),
+            ),
           ),
         ],
       ),

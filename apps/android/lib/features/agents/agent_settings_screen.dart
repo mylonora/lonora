@@ -33,7 +33,6 @@ import 'profile/agent_strings.dart';
 import 'settings/avatar_editor.dart';
 import 'settings/delivery_section.dart';
 import 'settings/market_section.dart';
-import 'settings/model_section.dart';
 
 class AgentSettingsScreen extends StatefulWidget {
   const AgentSettingsScreen({super.key, required this.agentId});
@@ -420,8 +419,6 @@ class _AgentSettingsScreenState extends State<AgentSettingsScreen> {
         _instructionsDirty ? _saveInstructions : null,
         loading: _savingInstructions,
       ),
-      const SectionGap(),
-      ModelSection(agentId: agent.id),
       if (_live?['device_connector'] == true) ...[
         const SectionGap(),
         LnSection(

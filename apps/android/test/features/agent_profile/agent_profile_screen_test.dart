@@ -118,7 +118,8 @@ void main() {
     expect(find.text('Gold trader · XAUUSD'), findsOneWidget);
     expect(find.text('Message'), findsOneWidget);
     expect(find.text('Call'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Tasks'), findsOneWidget);
     expect(find.textContaining('Trade only XAUUSD.'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.textContaining('Morning gold brief'),
@@ -161,6 +162,48 @@ void main() {
     );
     await tapAndSettle(tester, find.text('Message'));
     expect(shownRoute(tester), '/chats/thread/t-gold');
+  });
+
+  testWidgets('the notification switch saves the agent preference', (
+    tester,
+  ) async {
+    scriptGold();
+    fakeApi.on(
+      'PATCH /agents/a-gold',
+      (body, _) => {...fixtureAgents[1], ...(body as Map<String, Object?>)},
+    );
+    final store = await pumpScreen(
+      tester,
+      const AgentProfileScreen(agentId: 'a-gold'),
+      locale: 'en',
+    );
+    final toggle = find.byType(LnSwitch);
+    await tester.scrollUntilVisible(
+      toggle,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<LnSwitch>(toggle).value, isTrue);
+    await tapAndSettle(tester, toggle);
+    expect(fakeApi.callsTo('PATCH', '/agents/a-gold').single.body, {
+      'notifications_enabled': false,
+    });
+    expect(
+      store.state.shell.agents['a-gold']!.raw['notifications_enabled'],
+      false,
+    );
+    expect(tester.widget<LnSwitch>(toggle).value, isFalse);
+  });
+
+  testWidgets('Tasks opens this agent’s scope', (tester) async {
+    scriptGold();
+    await pumpScreen(
+      tester,
+      const AgentProfileScreen(agentId: 'a-gold'),
+      locale: 'en',
+    );
+    await tapAndSettle(tester, find.text('Tasks'));
+    expect(shownRoute(tester), '/my-tasks?agent=a-gold');
   });
 
   testWidgets('stopping the agent patches paused', (tester) async {
@@ -232,10 +275,19 @@ void main() {
       tester,
       const AgentProfileScreen(agentId: 'a-lonora'),
       locale: 'en',
+      store: wpeStore(
+        inbox: const [
+          {'thread_id': 't-lonora', 'agent_id': 'a-lonora'},
+        ],
+      ),
     );
-    expect(find.text('Your personal assistant'), findsOneWidget);
+    expect(
+      find.text('Your personal assistant\u00a0· Main agent'),
+      findsOneWidget,
+    );
     expect(find.text('Stop the agent'), findsNothing);
     await tapAndSettle(tester, find.bySemanticsLabel('Agent actions'));
+    expect(find.text('Clear conversation'), findsOneWidget);
     expect(find.text('Delete agent'), findsNothing);
   });
 
@@ -447,7 +499,7 @@ void main() {
     expect(tester.getRect(gradient), Offset.zero & screen);
   });
 
-  testWidgets('the hero: an 80 dp avatar, the name in the display style, and '
+  testWidgets('the hero: a 96 dp avatar, the name in the display style, and '
       'the lists flat on the page', (tester) async {
     scriptGold();
     await pumpScreen(
@@ -458,7 +510,7 @@ void main() {
     final avatar = find.byWidgetPredicate(
       (w) => w is LonoraAvatar && w.agentId == 'a-gold',
     );
-    expect(tester.getSize(avatar), const Size.square(80));
+    expect(tester.getSize(avatar), const Size.square(96));
     final name = tester.widget<Text>(find.text('Gold desk'));
     expect(name.style!.fontSize, 20);
     expect(name.style!.fontWeight, FontWeight.w700);

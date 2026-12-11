@@ -1,4 +1,4 @@
-// Agent settings: identity and instructions saves, the model choice, market scope, delivery
+// Agent settings: identity and instructions saves, market scope, delivery
 // rules, pause and delete; goldens.
 //
 // Regenerate goldens with: flutter test --update-goldens test/features/agent_settings
@@ -10,32 +10,6 @@ import 'package:lonora/features/agents/settings/market_section.dart';
 import 'package:lonora/core/models/models.dart';
 
 import '../agent_profile/wpe_harness.dart';
-
-const modelSummary = {
-  'record': {
-    'revision': 3,
-    'preference': {'primary': null, 'fallbacks': []},
-    'chosen_by': null,
-  },
-  'current': {'provider': 'openai', 'model': 'gpt-5.2', 'name': 'GPT-5.2'},
-  'available': [
-    {'provider': 'openai', 'model': 'gpt-5.2', 'name': 'GPT-5.2'},
-    {
-      'provider': 'anthropic',
-      'model': 'claude-sonnet',
-      'name': 'Claude Sonnet',
-    },
-  ],
-  'connected_providers': ['openai', 'anthropic'],
-  'usage': {
-    'days': 30,
-    'requests': 412,
-    'input_tokens': 1830000,
-    'output_tokens': 240000,
-    'cached_tokens': 0,
-    'models': [],
-  },
-};
 
 void scriptSettings() {
   fakeApi
@@ -49,8 +23,6 @@ void scriptSettings() {
         },
       },
     )
-    ..on('GET /agents/a-gold/model/summary', (_, _) => modelSummary)
-    ..on('GET /agents/a-research/model/summary', (_, _) => modelSummary)
     ..on(
       'GET /agents/a-gold/notifications',
       (_, _) => {'in_app': true, 'calls': false, 'daily_limit': 20},
@@ -289,58 +261,6 @@ void main() {
       await settleToasts(tester);
     },
   );
-
-  testWidgets('chooses the agent model with the summary revision', (
-    tester,
-  ) async {
-    scriptSettings();
-    fakeApi.on('PUT /agents/a-gold/model', (_, _) => {});
-    await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    final choose = find.text('Choose a model');
-    await reveal(tester, choose);
-    await tapAndSettle(tester, choose);
-    await tapAndSettle(tester, find.textContaining('Claude Sonnet'));
-    expect(fakeApi.callsTo('PUT', '/agents/a-gold/model').single.body, {
-      'primary': {'provider': 'anthropic', 'model': 'claude-sonnet'},
-      'expected_revision': 3,
-    });
-  });
-
-  testWidgets('goes back to the default model', (tester) async {
-    scriptSettings();
-    fakeApi
-      ..on(
-        'GET /agents/a-gold/model/summary',
-        (_, _) => {
-          ...modelSummary,
-          'record': {
-            'revision': 4,
-            'preference': {
-              'primary': {'provider': 'anthropic', 'model': 'claude-sonnet'},
-              'fallbacks': [],
-            },
-            'chosen_by': 'owner',
-          },
-        },
-      )
-      ..on('PUT /agents/a-gold/model', (_, _) => {});
-    await pumpScreen(
-      tester,
-      const AgentSettingsScreen(agentId: 'a-gold'),
-      locale: 'en',
-    );
-    final back = find.text('Back to your default model');
-    await reveal(tester, back);
-    await tapAndSettle(tester, back);
-    expect(fakeApi.callsTo('PUT', '/agents/a-gold/model').single.body, {
-      'primary': null,
-      'expected_revision': 4,
-    });
-  });
 
   testWidgets('a market scope change saves with its revision', (tester) async {
     scriptSettings();

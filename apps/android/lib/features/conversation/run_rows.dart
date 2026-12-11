@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:forui/forui.dart' show FIcons;
 import 'package:shimmer/shimmer.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../avatar/avatar.dart';
 
@@ -319,12 +318,7 @@ class _RunEndRowState extends State<RunEndRow> {
     final l10n = context.l10n;
     final run = widget.run;
     final failed = run.status == 'failed';
-    final plan = failed && planLimitReached(run.failure);
-    final detail = !failed
-        ? null
-        : plan
-        ? chatgptText(l10n.lang).planLimitTitle
-        : run.errorCode != null
+    final detail = failed && run.errorCode != null
         ? l10n.errorText(run.errorCode)
         : null;
     final ready =
@@ -354,26 +348,13 @@ class _RunEndRowState extends State<RunEndRow> {
               style: ln.text.footnote.copyWith(color: c.fgMuted),
             ),
           ),
-        if (plan || widget.retryable)
+        if (widget.retryable && widget.onRetry != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(start: _textColumn - 8),
-            child: Wrap(
-              children: [
-                if (plan)
-                  RowTextButton(
-                    label: chatgptText(l10n.lang).manageUsage,
-                    onTap: () => launchUrl(
-                      Uri.parse(manageUsageUrl),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                if (widget.retryable && widget.onRetry != null)
-                  RowTextButton(
-                    label: l10n.t('retry'),
-                    enabled: ready && !widget.busy,
-                    onTap: widget.onRetry!,
-                  ),
-              ],
+            child: RowTextButton(
+              label: l10n.t('retry'),
+              enabled: ready && !widget.busy,
+              onTap: widget.onRetry!,
             ),
           ),
       ],

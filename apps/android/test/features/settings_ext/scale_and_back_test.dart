@@ -2,11 +2,9 @@
 // pushed sub-page goes back with its header circle.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forui/forui.dart' show FIcons;
 import 'package:lonora/core/json.dart';
 import 'package:lonora/features/settings/integrations/broker_pages.dart';
 import 'package:lonora/features/settings/integrations/mcp_pages.dart';
-import 'package:lonora/features/settings/integrations/providers_page.dart';
 import 'package:lonora/features/settings/integrations_screen.dart';
 import 'package:lonora/features/settings/running_screen.dart';
 
@@ -64,8 +62,6 @@ void main() {
 
   final pages = <String, Widget>{
     'integrations': const IntegrationsScreen(),
-    'providers': const ProvidersPage(),
-    'provider key': const ProviderKeyPage(provider: 'openai', configured: true),
     'broker form': const BrokerFormPage(),
     'add MCP': const McpFormPage(),
     'broker account': const BrokerAccountPage(connectionId: 'c-exness'),
@@ -176,17 +172,4 @@ void main() {
       });
     }
   }
-
-  testWidgets('a pushed sub-page goes back with its header circle', (
-    tester,
-  ) async {
-    await setUpExtServices(allRoutes);
-    final store = extStore(agents: agents);
-    await pumpExt(tester, store, const ProvidersPage());
-    await tapAndSettle(tester, find.text('DeepSeek'));
-    expect(find.byType(ProviderKeyPage), findsOneWidget);
-    await tapAndSettle(tester, find.byIcon(FIcons.chevronLeft));
-    expect(find.byType(ProviderKeyPage), findsNothing);
-    expect(find.byType(ProvidersPage), findsOneWidget);
-  });
 }

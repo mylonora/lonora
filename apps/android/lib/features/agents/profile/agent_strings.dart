@@ -14,7 +14,16 @@ const Map<String, List<String>> _agentStrings = {
   // Profile hub.
   'ag_message': ['مراسلة', 'Message'],
   'ag_call': ['اتصال', 'Call'],
-  'ag_settings': ['الإعدادات', 'Settings'],
+  'ag_tasks': ['المهام', 'Tasks'],
+  'ag_clearChat': ['مسح المحادثة', 'Clear conversation'],
+  'ag_primary': ['الوكيل الرئيسي', 'Main agent'],
+  'ag_stopped': ['موقوف', 'Stopped'],
+  'ag_working': ['يعمل', 'Working'],
+  'ag_asleep': ['نائم', 'Asleep'],
+  'ag_notificationsHint': [
+    'يُنبّهك حين ينهي {0} عملًا أو يحتاج ردك.',
+    'Notifies you when {0} finishes work or needs a reply.',
+  ],
   'ag_configuration': ['التهيئة', 'Configuration'],
   'ag_viewAll': ['عرض الكل', 'View all'],
   'ag_routinesCount': ['{0} مجدولة', '{0} scheduled'],

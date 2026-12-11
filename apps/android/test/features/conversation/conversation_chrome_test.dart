@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lonora/avatar/avatar.dart';
 import 'package:forui/forui.dart' show FIcons;
 import 'package:lonora/app/services.dart';
 import 'package:lonora/core/api/api_client.dart';
@@ -86,7 +87,7 @@ Future<Store<AppState>> _pump(
   return store;
 }
 
-/// A group conversation ("Desk": Atlas and Nova).
+/// A group conversation with a working, a waiting and a paused member.
 AppState _groupState() {
   final base = _state();
   final nova = Agent.fromJson({
@@ -95,24 +96,40 @@ AppState _groupState() {
     'avatar': 'orb',
     'color': 'red',
   });
+  const lyra = Agent(id: 'agent-3', name: 'Lyra', paused: true);
   final group = Group.fromJson({
     'id': 'group-1',
     'version': 1,
     'payload': {
       'name': 'Desk',
-      'member_ids': [agentId, 'agent-2'],
+      'member_ids': [agentId, 'agent-2', lyra.id],
+      'lead_agent_id': agentId,
     },
   });
   final t = base.thread(threadId);
   return base
       .copyWith(
         shell: base.shell.copyWith(
-          agents: {...base.shell.agents, 'agent-2': nova},
+          agents: {...base.shell.agents, nova.id: nova, lyra.id: lyra},
           groups: {'group-1': group},
         ),
       )
       .withThread(
         t.copyWith(
+          runs: {
+            'work': const Run(
+              id: 'work',
+              threadId: threadId,
+              agentId: agentId,
+              status: 'running',
+            ),
+            'wait': Run(
+              id: 'wait',
+              threadId: threadId,
+              agentId: nova.id,
+              status: 'waiting_input',
+            ),
+          },
           thread: Thread.fromJson({
             'id': threadId,
             'group_id': 'group-1',
@@ -215,12 +232,10 @@ void main() {
           .toList();
       expect(rows, [
         'Search this conversation',
-        'Agent profile',
-        'Charts',
+        'Agent',
         'Routines',
-        'Artifacts',
-        'Chat experience',
-        'Agent settings',
+        'Files',
+        'Charts',
       ]);
       // The menu hangs from the name pill, not over it.
       final pill = tester.getRect(capsule);
@@ -236,6 +251,39 @@ void main() {
   });
 
   group('header (group)', () {
+    testWidgets('the three header faces show their own states', (tester) async {
+      await _pump(tester, state: _groupState());
+      final faces = find.descendant(
+        of: find.byType(TitleCapsule),
+        matching: find.byType(LonoraAvatar),
+      );
+      final avatars = tester.widgetList<LonoraAvatar>(faces).toList();
+      expect(find.byType(LonoraAvatar), findsNWidgets(3));
+      expect(avatars.map((avatar) => avatar.size), [34, 34, 34]);
+      expect(avatars.map((avatar) => avatar.state), [
+        LonoraAvatarState.listening,
+        LonoraAvatarState.thinking,
+        LonoraAvatarState.sleeping,
+      ]);
+      final x = [
+        for (var index = 0; index < 3; index++)
+          tester.getCenter(faces.at(index)).dx,
+      ];
+      expect(x[1] - x[0], 42);
+      expect(x[2] - x[1], 42);
+    });
+    testWidgets('three live group faces in a right-to-left header', (
+      tester,
+    ) async {
+      await withRealShadows(() async {
+        await _pump(tester, state: _groupState(), locale: 'ar');
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/conversation_group_light_ar.png'),
+        );
+      });
+    });
+
     testWidgets('a group\'s capsule names the group\'s actions', (
       tester,
     ) async {

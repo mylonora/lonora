@@ -30,24 +30,6 @@ final agents = [
   }),
 ];
 
-final providersJson = [
-  {'id': 'openai', 'configured': true},
-  {
-    'id': 'openai_chatgpt',
-    'configured': true,
-    'sign_in': {
-      'email': 'owner@example.com',
-      'plan': true,
-      'sign_in_again': false,
-      'signed_in': true,
-    },
-  },
-  {'id': 'anthropic', 'configured': true},
-  {'id': 'deepseek', 'configured': false},
-  {'id': 'zai', 'configured': false},
-  {'id': 'openrouter', 'configured': false},
-];
-
 final connectionsJson = [
   {
     'id': 'c-exness',
@@ -352,6 +334,5 @@ void integrationsRoutes(ScriptedApi api) {
   api
     ..on('GET /capabilities', (_) => capabilitiesJson)
     ..on('GET /trading/connections', (_) => connectionsJson)
-    ..on('GET /providers', (_) => providersJson)
     ..on('GET /secrets', (_) => secretsJson);
 }

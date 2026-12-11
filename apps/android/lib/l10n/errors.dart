@@ -3,12 +3,11 @@ library;
 
 import 'core/agent_permission_errors.dart';
 import 'core/financial_boundary.dart';
-import 'core/chatgpt_plan.dart';
 import 'core/owner_profile.dart';
 import 'core/text.dart';
 
 /// The text for an `ApiError.code` (apps/mobile/lib/session.tsx:192-209 `errorText`):
-/// `agentPermissionError` → `financialBoundaryError` → `chatgptError` → `ownerProfileError` → the app label with the same key → Android's own
+/// `agentPermissionError` → `financialBoundaryError` → `ownerProfileError` → the app label with the same key → Android's own
 /// [serverErrorTexts] → [fallback] → the `request_failed` label. A null [code] means no HTTP
 /// answer arrived: the `network` label. [label] and [hasLabel] read the app catalog in
 /// [locale].
@@ -24,7 +23,6 @@ String errorTextFor(
   if (code == null) return label('network');
   return agentPermissionError(code, locale) ??
       financialBoundaryError(code, locale) ??
-      chatgptError(code, locale) ??
       ownerProfileError(code, locale) ??
       (hasLabel(code)
           ? label(code)

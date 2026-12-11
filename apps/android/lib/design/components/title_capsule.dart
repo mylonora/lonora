@@ -12,6 +12,7 @@ class TitleCapsule extends StatelessWidget {
   const TitleCapsule({
     super.key,
     required this.avatar,
+    this.avatarWidth,
     required this.title,
     this.onTap,
     this.semanticHint,
@@ -19,8 +20,9 @@ class TitleCapsule extends StatelessWidget {
     this.lifted = false,
   });
 
-  /// Avatar widget, laid out in a 48 × 48 box.
+  /// Avatar widget, laid out in a 48 dp high box.
   final Widget avatar;
+  final double? avatarWidth;
   final String title;
   final VoidCallback? onTap;
   final String? semanticHint;
@@ -92,7 +94,11 @@ class TitleCapsule extends StatelessWidget {
                 ),
               ),
             ),
-            SizedBox.square(dimension: LnSize.avatarHeader, child: avatar),
+            SizedBox(
+              width: avatarWidth ?? LnSize.avatarHeader,
+              height: LnSize.avatarHeader,
+              child: Center(child: avatar),
+            ),
           ],
         ),
       ),

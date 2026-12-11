@@ -27,15 +27,13 @@
       "sha256": "657b57a05e77acce44755b9f34e5d4842b200e1a67f5854fc6cce4be2266c2ec"
     }
   },
-  "total": 807,
+  "total": 753,
   "core": {
     "packages/core/src/agent-permission-errors.ts": "2eb4af3d4d0c18e41cdabfa0b8fdd016f7fd2bc5f4780eb9da88aaf7f2c773ac",
     "packages/core/src/financial-boundary.ts": "353e4fbaae6f9c325948ec0546df06a860b4d1583e269d1c6b21f19dc19b1c8f",
     "packages/core/src/owner-actions.ts": "780d4af1ff92d9e92ae446fb093617a1b1e4fbba3216911672905f5eee94a0da",
     "packages/core/src/owner-profile.ts": "28c762cacd8a893d63f9d8ed6134ca4f2352e7de86f8109f5fd58bfc2795769f",
-    "packages/core/src/chatgpt-plan.ts": "218ae328af944a2b2286b3ce9b02302fff0175fa8d241ced79c179ffb48b4a79",
     "packages/core/src/agent-status.ts": "100f6adc77c712baefd839c9c598555a3c16f323fbcc6fb274ed7b86b6ef7101",
-    "packages/core/src/agent-model.ts": "1ab3f0354fae4c29ee23bfb8dc0f953cab45c4bb1e748ccbf7a7fc940c4c50de",
     "packages/core/src/capabilities.ts": "44afdad6bdd2c4e694da593ea47770db88022d62961e33af6afa8519b59a55d4",
     "packages/core/src/trading-readiness.ts": "69ad5b1242aa0087bef9eb6e975f64ef49f6cc5eb96c0ce7ef6fc3143548e45e",
     "packages/core/src/trade-action-labels.ts": "284f1d5afa66e1cec1bbf81ac113130ee2cb8aa23b74dbdcb9b78581b80b31bd",

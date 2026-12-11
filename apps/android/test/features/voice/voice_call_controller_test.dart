@@ -79,13 +79,12 @@ void main() {
         api.calls.map((x) => '${x.method} ${x.path}'),
         contains('DELETE /voice/sessions/s1'),
       );
-      expect(c.state.phase, CallPhase.ended);
-      expect(c.state.endedAfter, isNotNull);
-      expect(VoiceCalls.active.value, isFalse);
+      expect(c.state.phase, CallPhase.ending);
       expect(awake, [true, false]);
       expect(hidden, 1);
-      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await Future<void>.delayed(const Duration(milliseconds: 530));
       expect(c.state.phase, CallPhase.idle);
+      expect(VoiceCalls.active.value, isFalse);
     },
   );
 
@@ -206,7 +205,7 @@ void main() {
     await c.end();
     // The ended call keeps its words until it closes; the next call starts empty.
     expect(c.state.transcript, hasLength(2));
-    await Future<void>.delayed(const Duration(milliseconds: 40));
+    await Future<void>.delayed(const Duration(milliseconds: 530));
     await c.start(agentId: 'a-sara', threadId: 't-sara');
     expect(c.state.transcript, isEmpty);
     await c.end();

@@ -403,155 +403,6 @@ const Map<String, CoreText> ownerProfileErrors = {
   ),
 };
 
-/// packages/core/src/chatgpt-plan.ts:21 `chatgptLabels`
-class ChatGptText {
-  const ChatGptText._(this._v);
-  final Map<String, String> _v;
-
-  /// A label by its source key (for keys that come from server values); null if unknown.
-  String? operator [](String key) => _v[key];
-
-  /// Every source key, in source order.
-  Iterable<String> get keys => _v.keys;
-
-  String get name => _v['name']!;
-  String get title => _v['title']!;
-  String get plan => _v['plan']!;
-  String get stepSignIn => _v['stepSignIn']!;
-  String get stepPaste => _v['stepPaste']!;
-  String get hint => _v['hint']!;
-  String get continue_ => _v['continue']!;
-  String get address => _v['address']!;
-  String get connect => _v['connect']!;
-  String get continuingAs => _v['continuingAs']!;
-  String get otherAccount => _v['otherAccount']!;
-  String get connected => _v['connected']!;
-  String get connectedNoAccount => _v['connectedNoAccount']!;
-  String get usingPlan => _v['usingPlan']!;
-  String get planNotUsed => _v['planNotUsed']!;
-  String get manageUsage => _v['manageUsage']!;
-  String get signOut => _v['signOut']!;
-  String get signedOut => _v['signedOut']!;
-  String get revocationUnconfirmed => _v['revocationUnconfirmed']!;
-  String get signInAgain => _v['signInAgain']!;
-  String get planLimitTitle => _v['planLimitTitle']!;
-  String get planLimitLine => _v['planLimitLine']!;
-}
-
-/// packages/core/src/chatgpt-plan.ts:21 `chatgptLabels`
-const Map<String, ChatGptText> chatgptLabels = {
-  'en': ChatGptText._({
-    'name': 'ChatGPT',
-    'title': 'Use your ChatGPT plan',
-    'plan': 'Eligible requests use your ChatGPT Plus or Pro plan, managed in ChatGPT settings.',
-    'stepSignIn':
-        '1. Continue with ChatGPT, sign in and allow Lonora to use your plan.',
-    'stepPaste': '2. You will reach a page that does not open. Copy its whole address from the address bar and paste it here.',
-    'hint': 'The sign-in is kept encrypted on your Lonora server. It never enters the chat, and no agent sees it.',
-    'continue': 'Continue with ChatGPT',
-    'address': 'The page\'s address',
-    'connect': 'Connect',
-    'continuingAs': 'Signing in as {account}.',
-    'otherAccount': 'Use a different ChatGPT account',
-    'connected': 'Connected: {account}',
-    'connectedNoAccount': 'Connected to your ChatGPT plan.',
-    'usingPlan': 'Using ChatGPT plan',
-    'planNotUsed': 'Signed in, but Lonora is not using your ChatGPT plan.',
-    'manageUsage': 'Manage usage',
-    'signOut': 'Sign out',
-    'signedOut': 'Signed out. Lonora no longer uses your ChatGPT plan.',
-    'revocationUnconfirmed': 'Signed out on your server, but OpenAI did not confirm it. To end Lonora\'s access there, disconnect it in ChatGPT settings.',
-    'signInAgain': 'Sign in with ChatGPT again to keep using your plan.',
-    'planLimitTitle': 'ChatGPT plan limit reached',
-    'planLimitLine': 'Your ChatGPT plan, or its limit for Lonora, is used up for now. Review it in ChatGPT settings, or choose another model.',
-  }),
-  'ar': ChatGptText._({
-    'name': 'ChatGPT',
-    'title': 'استخدم اشتراك ChatGPT',
-    'plan': 'تستخدم الطلبات المؤهلة اشتراك ChatGPT Plus أو Pro الخاص بك، وتُدار من إعدادات ChatGPT.',
-    'stepSignIn': '١. تابع باستخدام ChatGPT، وسجّل الدخول، واسمح للونورا باستخدام اشتراكك.',
-    'stepPaste': '٢. ستصل إلى صفحة لا تفتح. انسخ عنوانها كاملاً من شريط العنوان والصقه هنا.',
-    'hint': 'يُحفظ تسجيل الدخول مشفّرًا على خادم لونورا. لا يدخل المحادثة، ولا يراه أي وكيل.',
-    'continue': 'المتابعة باستخدام ChatGPT',
-    'address': 'عنوان الصفحة',
-    'connect': 'ربط',
-    'continuingAs': 'تسجيل الدخول باسم {account}.',
-    'otherAccount': 'استخدم حساب ChatGPT آخر',
-    'connected': 'متصل: {account}',
-    'connectedNoAccount': 'متصل باشتراك ChatGPT.',
-    'usingPlan': 'يستخدم اشتراك ChatGPT',
-    'planNotUsed': 'مسجّل الدخول، لكن لونورا لا تستخدم اشتراك ChatGPT.',
-    'manageUsage': 'إدارة الاستخدام',
-    'signOut': 'تسجيل الخروج',
-    'signedOut': 'تم تسجيل الخروج. لم تعد لونورا تستخدم اشتراك ChatGPT.',
-    'revocationUnconfirmed': 'سُجّل الخروج على خادمك، لكن OpenAI لم تؤكد ذلك. لإنهاء وصول لونورا هناك، افصلها من إعدادات ChatGPT.',
-    'signInAgain':
-        'سجّل الدخول باستخدام ChatGPT مجددًا لتواصل استخدام اشتراكك.',
-    'planLimitTitle': 'بلغت حد اشتراك ChatGPT',
-    'planLimitLine': 'استُنفد اشتراك ChatGPT أو حدّه المخصص للونورا حاليًا. راجعه من إعدادات ChatGPT، أو اختر نموذجًا آخر.',
-  }),
-};
-
-/// packages/core/src/chatgpt-plan.ts:185 `errors`
-const Map<String, CoreText> chatgptErrors = {
-  'chatgpt_sign_in_unavailable': CoreText(
-    en: 'This Lonora does not offer Sign in with ChatGPT. Connect an OpenAI API key instead.',
-    ar: 'لا تتيح لونورا هذه تسجيل الدخول باستخدام ChatGPT. اربط مفتاح OpenAI API بدلًا منه.',
-  ),
-  'chatgpt_sign_in_required': CoreText(
-    en: 'This card signs in with ChatGPT: tap Continue with ChatGPT.',
-    ar: 'هذه البطاقة تسجّل الدخول باستخدام ChatGPT: اضغط المتابعة باستخدام ChatGPT.',
-  ),
-  'chatgpt_sign_in_expired': CoreText(
-    en: 'This sign-in is no longer waiting. Tap Continue with ChatGPT to start again.',
-    ar: 'لم يعد تسجيل الدخول هذا بانتظارك. اضغط المتابعة باستخدام ChatGPT للبدء من جديد.',
-  ),
-  'chatgpt_address_invalid': CoreText(
-    en: 'This is not the address of that page. Copy the whole address from the address bar, starting with http://127.0.0.1:1455/auth/callback.',
-    ar: 'هذا ليس عنوان تلك الصفحة. انسخ العنوان كاملًا من شريط العنوان، وهو يبدأ بـ http://127.0.0.1:1455/auth/callback.',
-  ),
-  'chatgpt_state_mismatch': CoreText(
-    en: 'This address is from another sign-in. Paste the address of the last one you started.',
-    ar: 'هذا العنوان من تسجيل دخول آخر. الصق عنوان آخر تسجيل دخول بدأته.',
-  ),
-  'chatgpt_sign_in_declined': CoreText(
-    en: 'Lonora was not approved in ChatGPT. Tap Continue with ChatGPT to try again.',
-    ar: 'لم تتم الموافقة على لونورا في ChatGPT. اضغط المتابعة باستخدام ChatGPT للمحاولة مجددًا.',
-  ),
-  'chatgpt_sign_in_failed': CoreText(
-    en: 'ChatGPT could not finish this sign-in. Nothing was saved. Start again.',
-    ar: 'تعذّر على ChatGPT إتمام تسجيل الدخول هذا. لم يُحفظ شيء. ابدأ من جديد.',
-  ),
-  'chatgpt_sign_in_code_expired': CoreText(
-    en: 'This sign-in was already used or took too long. Tap Continue with ChatGPT again.',
-    ar: 'استُخدم تسجيل الدخول هذا من قبل أو طال وقته. اضغط المتابعة باستخدام ChatGPT مجددًا.',
-  ),
-  'chatgpt_client_mismatch': CoreText(
-    en: 'ChatGPT answered for another registration of Lonora. Nothing was saved. Start again.',
-    ar: 'أجاب ChatGPT لتسجيل آخر للونورا. لم يُحفظ شيء. ابدأ من جديد.',
-  ),
-  'chatgpt_identity_invalid': CoreText(
-    en: 'ChatGPT\'s answer could not be verified. Nothing was saved. Start again.',
-    ar: 'تعذّر التحقق من إجابة ChatGPT. لم يُحفظ شيء. ابدأ من جديد.',
-  ),
-  'chatgpt_other_account': CoreText(
-    en: 'You signed in with another ChatGPT account than the one Lonora is registered with. Sign in with that account, or tap Use a different ChatGPT account.',
-    ar: 'سجّلت الدخول بحساب ChatGPT غير الحساب المسجّلة به لونورا. سجّل الدخول بذلك الحساب، أو اضغط استخدم حساب ChatGPT آخر.',
-  ),
-  'chatgpt_plan_use_declined': CoreText(
-    en: 'You signed in, but did not allow Lonora to use your plan. Tap Continue with ChatGPT and allow it, or connect an OpenAI API key.',
-    ar: 'سجّلت الدخول لكنك لم تسمح للونورا باستخدام اشتراكك. اضغط المتابعة باستخدام ChatGPT واسمح بذلك، أو اربط مفتاح OpenAI API.',
-  ),
-  'chatgpt_unreachable': CoreText(
-    en: 'Lonora could not reach ChatGPT. Tap Continue with ChatGPT to start again shortly.',
-    ar: 'تعذّر على لونورا الوصول إلى ChatGPT. اضغط المتابعة باستخدام ChatGPT للبدء من جديد بعد قليل.',
-  ),
-  'owner_action_not_chatgpt': CoreText(
-    en: 'This card does not sign in with ChatGPT.',
-    ar: 'هذه البطاقة لا تسجّل الدخول باستخدام ChatGPT.',
-  ),
-};
-
 /// packages/core/src/agent-status.ts:19 `agentStatusLabels`
 class AgentStatusText {
   const AgentStatusText._(this._v);
@@ -687,81 +538,6 @@ const List<String> agentStatusMetrics = [
   'profit',
   'volume',
 ];
-
-/// packages/core/src/agent-model.ts:18 `agentModelLabels`
-class AgentModelText {
-  const AgentModelText._(this._v);
-  final Map<String, String> _v;
-
-  /// A label by its source key (for keys that come from server values); null if unknown.
-  String? operator [](String key) => _v[key];
-
-  /// Every source key, in source order.
-  Iterable<String> get keys => _v.keys;
-
-  String get title => _v['title']!;
-  String get ownerOnly => _v['ownerOnly']!;
-  String get chooseModel => _v['chooseModel']!;
-  String get backToDefault => _v['backToDefault']!;
-  String get defaultModel => _v['defaultModel']!;
-  String get answering => _v['answering']!;
-  String get chosenByYou => _v['chosenByYou']!;
-  String get inherited => _v['inherited']!;
-  String get save => _v['save']!;
-  String get saved => _v['saved']!;
-  String get noModels => _v['noModels']!;
-  String get usageDays => _v['usageDays']!;
-  String get usageLine => _v['usageLine']!;
-  String get noUsage => _v['noUsage']!;
-  String get usageTitle => _v['usageTitle']!;
-  String get usageHint => _v['usageHint']!;
-  String get agent => _v['agent']!;
-  String get unattributed => _v['unattributed']!;
-}
-
-/// packages/core/src/agent-model.ts:18 `agentModelLabels`
-const Map<String, AgentModelText> agentModelLabels = {
-  'en': AgentModelText._({
-    'title': 'Model',
-    'ownerOnly': 'Only you choose its model: here, or by naming one in chat.',
-    'chooseModel': 'Choose a model',
-    'backToDefault': 'Back to your default model',
-    'defaultModel': 'your default model',
-    'answering': 'Answering now',
-    'chosenByYou': 'Chosen by you',
-    'inherited': 'Lonora\'s model when it was created',
-    'save': 'Save model',
-    'saved': 'Saved',
-    'noModels': 'Connect a model provider first: its models then appear here.',
-    'usageDays': 'Last {days} days',
-    'usageLine': '{input} in · {output} out · {requests} requests',
-    'noUsage': 'No model use in the last {days} days.',
-    'usageTitle': 'Usage per agent',
-    'usageHint': 'Tokens your agents used. There is no spending cap.',
-    'agent': 'Agent',
-    'unattributed': 'Not tied to an agent',
-  }),
-  'ar': AgentModelText._({
-    'title': 'النموذج',
-    'ownerOnly': 'أنت وحدك تختار نموذجه: من هنا، أو بتسمية نموذج في المحادثة.',
-    'chooseModel': 'اختر نموذجًا',
-    'backToDefault': 'العودة إلى نموذجك الافتراضي',
-    'defaultModel': 'نموذجك الافتراضي',
-    'answering': 'يجيب الآن',
-    'chosenByYou': 'اخترته أنت',
-    'inherited': 'نموذج لونورا عند إنشائه',
-    'save': 'حفظ النموذج',
-    'saved': 'حُفظ',
-    'noModels': 'صِل مزوّد نماذج أولًا، فتظهر نماذجه هنا.',
-    'usageDays': 'آخر {days} يومًا',
-    'usageLine': '{input} دخل · {output} خرج · {requests} طلب',
-    'noUsage': 'لا استخدام للنماذج في آخر {days} يومًا.',
-    'usageTitle': 'الاستخدام لكل وكيل',
-    'usageHint': 'الرموز التي استخدمها وكلاؤك. لا يوجد سقف للإنفاق.',
-    'agent': 'الوكيل',
-    'unattributed': 'غير مرتبط بوكيل',
-  }),
-};
 
 /// packages/core/src/capabilities.ts:21 `capabilityLabels`
 class CapabilityText {
@@ -1317,17 +1093,9 @@ T _localized<T extends Object>(
   return made;
 }
 
-/// [chatgptLabels] in [locale]'s language.
-ChatGptText chatgptTextOf(String locale) =>
-    _localized(chatgptLabels, locale, (text) => text._v, ChatGptText._);
-
 /// [agentStatusLabels] in [locale]'s language.
 AgentStatusText agentStatusTextOf(String locale) =>
     _localized(agentStatusLabels, locale, (text) => text._v, AgentStatusText._);
-
-/// [agentModelLabels] in [locale]'s language.
-AgentModelText agentModelTextOf(String locale) =>
-    _localized(agentModelLabels, locale, (text) => text._v, AgentModelText._);
 
 /// [capabilityLabels] in [locale]'s language.
 CapabilityText capabilityTextOf(String locale) =>
@@ -1359,7 +1127,6 @@ Map<String, String> coreTexts() {
     ownerProfileLabels,
     preferenceFieldTexts,
     ownerProfileErrors,
-    chatgptErrors,
     activityToolLabels,
     androidCoreTexts,
     ...activityCallLabels.values,
@@ -1375,9 +1142,7 @@ Map<String, String> coreTexts() {
     }
   }
 
-  pair(chatgptLabels['en']!._v, chatgptLabels['ar']!._v);
   pair(agentStatusLabels['en']!._v, agentStatusLabels['ar']!._v);
-  pair(agentModelLabels['en']!._v, agentModelLabels['ar']!._v);
   pair(capabilityLabels['en']!._v, capabilityLabels['ar']!._v);
   pair(tradeActionLabels['en']!._v, tradeActionLabels['ar']!._v);
   pair(orderLineLabels['en']!._v, orderLineLabels['ar']!._v);

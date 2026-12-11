@@ -2,6 +2,43 @@
   "updatedAt": "2026-12-11",
   "tasks": [
     {
+      "title": "Conversation header, agent page and call (UI plan stage 3)",
+      "request": "Open the agent page from the chat capsule or a full pull-up, show live group faces and match the voice transition.",
+      "summary": "The agent page reuses the companion and adds the agent’s work, task scope and notification switch. The Android model and provider screens and their tests were removed.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/agent_pull.dart",
+          "change": "added",
+          "note": "The pull-up ring remains as the link to the agent page."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/agent_info_sheet.dart",
+          "change": "deleted",
+          "note": "The full agent page replaces the sheet."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/agent_profile_screen.dart",
+          "change": "modified",
+          "note": "Hero anchor, task scope, work, notification switch and clear conversation."
+        },
+        {
+          "ref": "apps/android/lib/features/voice/call_overlay.dart",
+          "change": "modified",
+          "note": "The call uses the specified opening and closing motion."
+        },
+        {
+          "ref": "apps/android/lib/features/agents/settings/model_section.dart",
+          "change": "deleted",
+          "note": "Model selection belongs to the admin panel."
+        },
+        {
+          "ref": "apps/android/lib/features/settings/integrations/providers_page.dart",
+          "change": "deleted",
+          "note": "Provider credentials belong to the admin panel."
+        }
+      ]
+    },
+    {
       "title": "The shell and chat list (UI plan stage 2)",
       "request": "Show the tabs as icons, organise the chat list in sections and snooze conversations.",
       "summary": "The inbox exposes snoozes and signals changes after the transaction commits. The shell uses one local wake timer. Existing chat lists form sections and the list footer opens snoozed, archived and connected-app settings.",

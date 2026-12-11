@@ -68,6 +68,7 @@ class AgentUpdate(Contract):
     avatar: str | None = None
     color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     paused: bool | None = None
+    notifications_enabled: bool | None = None
 
 
 class ThreadCreate(Contract):
