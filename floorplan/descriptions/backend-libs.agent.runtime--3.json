@@ -635,6 +635,10 @@
     "packages/agent-runtime/src/lonora_agent/runs/executor.py": {
       "name": "Run executor",
       "description": "Runs one turn through the engine and finalizes it: writes the reply message, with a 'steps' block (tool names and ok/failed, no arguments, total attempt time) first when the turn used tools."
+    },
+    "packages/agent-runtime/src/lonora_agent/runs/details.py": {
+      "name": "Public run details",
+      "description": "Builds reply details from tool names, status, duration and the progress updates already shared in the conversation."
     }
   }
 }

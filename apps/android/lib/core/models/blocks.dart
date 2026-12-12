@@ -181,11 +181,17 @@ final class StepsBlock extends MessageBlock {
   const StepsBlock(super.raw);
 
   /// Each call in order: its tool's name and `ok` or `failed`.
-  List<({String name, String status})> get steps => [
+  List<({String name, String status, String? note})> get steps => [
     for (final s in asJsonList(raw['steps']))
-      (name: asStr(s['name']), status: asStr(s['status'], 'ok')),
+      (
+        name: asStr(s['name']),
+        status: asStr(s['status'], 'ok'),
+        note: asString(s['note']),
+      ),
   ];
   int get durationMs => asInt(raw['duration_ms']) ?? 0;
+  bool get routine => raw['origin'] == 'routine';
+  String? get routineTitle => asString(raw['routine_title']);
 }
 
 /// A kind this build does not know: renders nothing.

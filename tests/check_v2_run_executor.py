@@ -5,16 +5,24 @@ import json
 from collections.abc import AsyncIterator
 
 from check_streaming import test_settings
-from check_v2_run_creation import OWNER, enqueue, populate
+from check_v2_run_creation import AGENT, OWNER, SPACE, THREAD, enqueue, populate
 from lonora_agent.engine.tools import AgentToolResult, ToolArgs, ToolUpdate
+from lonora_agent.memory.store import MemoryOwner, MemoryStore
 from lonora_agent.runs.checkpoints import load_checkpoint
 from lonora_agent.runs.claim import Claim, claim_run, load_run
+from lonora_agent.runs.details import stopped_details
 from lonora_agent.runs.executor import RunExecutor, finalize_run
 from lonora_agent.runs.pause import answer_run
 from lonora_agent.runs.steering import claim_steering, enqueue_steering
+from lonora_agent.runs.thread_reads import message_page, stop_thread
 from lonora_agent.runtime.pi_runtime import PiAgentRuntime
 from lonora_agent.runtime.port import AgentRunRequest, ToolRoute
+from lonora_agent.tools.conversation import message_user, reaction_handler
+from lonora_agent.tools.run import ToolRun
+from lonora_bus.event_store import append_event
 from lonora_bus.signals import PostgresSignals
+from lonora_bus.v2_events import EVENT_CHANNEL, current_v2_cursor, thread_events
+from lonora_contracts.agent_errors import RunHistoryWriteError
 from lonora_contracts.agent_messages import TextContent, ToolCall, ToolResultMessage
 from lonora_contracts.model_stream import (
     AssistantMessageEvent,
@@ -274,6 +282,83 @@ async def test_steering_and_fence(db: Database, cipher: RecordCipher) -> None:
         assert result == "Current reply"
 
 
+async def test_reply_details(db: Database, signals: PostgresSignals, cipher: RecordCipher) -> None:
+    store = MemoryStore()
+    owner = MemoryOwner(SPACE, "bot", AGENT)
+    async with db.sessions() as session:
+        cursor = await current_v2_cursor(session, OWNER)
+    async with db.sessions.begin() as session:
+        run = await enqueue(session, "reply-details", source="source-1")
+        doc = await store.commit(
+            session, owner, "MEMORY.md", "An old entry", 0,
+            source_run_id=None, source_thread_id=None,
+        )  # fmt: skip
+    claim = await claim_run(db, run.id, "details-worker")
+    assert claim is not None
+    tool_run = ToolRun(
+        db, run.id, AGENT, SPACE, OWNER, False, thread_id=THREAD, call_id="public-update"
+    )
+    react = reaction_handler(claim, "source-1")
+    async with signals.subscribe(EVENT_CHANNEL) as notices:
+        assert not (await react(tool_run, {"emoji": "🎉"})).is_error
+        notice = await asyncio.wait_for(notices.get(), 3)
+        assert notice is not None and json.loads(notice)["topic"] == f"space:{SPACE}"
+        assert not (await react(tool_run, {"emoji": "😂"})).is_error
+        assert notices.empty()
+    await message_user(tool_run, {"message": "I have the report."})
+    async with db.sessions.begin() as session:
+        await store.commit(
+            session, owner, "MEMORY.md", "An old entry\nA new entry", doc.version,
+            source_run_id=run.id, source_thread_id=THREAD,
+        )  # fmt: skip
+        await finalize_run(
+            session,
+            claim=claim,
+            cipher=cipher,
+            reply="Here is the report.",
+            steps=[{"name": "message_user", "status": "ok", "execution_id": "public-update"}],
+        )
+    async with db.sessions() as session:
+        page = await message_page(session, THREAD, floor=0)
+        source = next(m for m in page.messages if m.id == "source-1")
+        assert [(r["reactor"], r["emoji"]) for r in source.reactions] == [(AGENT, "🎉")]
+        answer = next(
+            m
+            for m in page.messages
+            if m.run_id == run.id and m.blocks and m.blocks[0]["kind"] == "steps"
+        )
+        assert answer.blocks[0]["steps"] == [
+            {"name": "message_user", "status": "ok", "note": "I have the report."}
+        ]
+        assert [m.model_dump() for m in answer.memories_saved] == [
+            {"key": "MEMORY.md", "text": "A new entry"}
+        ]
+        assert all(not m.memories_saved for m in page.messages if m.id != answer.id)
+        replay = await thread_events(session, OWNER, THREAD, cursor, 100)
+        changes = [
+            e["payload"] for e in replay["events"] if e["kind"] == "thread.reactions.changed"
+        ]
+        assert changes == [{"message_seq": 1}]
+    try:
+        await react(tool_run, {"emoji": "👍"})
+    except RunHistoryWriteError:
+        pass
+    else:
+        raise AssertionError("A stale run reacted after completion")
+    async with db.sessions.begin() as session:
+        stopped = await enqueue(session, "stopped-details", source="source-2")
+        await append_event(
+            session,
+            thread_id=THREAD,
+            run_id=stopped.id,
+            kind="agent.tool.called",
+            payload={"name": "web_search", "execution_id": "unconfirmed-step"},
+        )
+        assert stopped.id in await stop_thread(session, THREAD)
+        details = await stopped_details(session, THREAD, [stopped.id])
+        assert details[stopped.id]["steps"] == [{"name": "web_search", "status": "called"}]
+
+
 async def main() -> None:
     settings = test_settings()
     db = Database.connect(settings.database_url)
@@ -284,7 +369,9 @@ async def main() -> None:
         await test_pause_resume(db, signals, cipher)
         await test_crash_in_read(db, signals, cipher)
         await test_steering_and_fence(db, cipher)
+        await test_reply_details(db, signals, cipher)
         print("PASS v2 ask resume, sealed tool history, steering recovery and fenced finalization")
+        print("PASS v2 public reply details, memory attribution, reaction and stopped steps")
     finally:
         await signals.close()
         await db.close()

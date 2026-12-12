@@ -46,6 +46,7 @@ import 'message_body.dart';
 import 'chat_find.dart';
 import 'conversation_timeline.dart';
 import 'finished_steps.dart';
+import 'memory_saved_sheet.dart';
 import 'message_menu.dart';
 import 'message_widgets.dart';
 import 'run_rows.dart';
@@ -138,6 +139,9 @@ class _ConversationScreenState extends State<ConversationScreen>
   /// a call for the owner at a message the agent wrote by itself.
   ({LonoraAvatarState state, String messageId})? _glow;
   Timer? _glowTimer;
+  ({String messageId, Reaction reaction, LonoraAvatarState state})? _reaction;
+  Timer? _reactionTimer;
+  List<Message>? _previousMessages;
 
   /// What the last build saw (null before the first loaded one): whether this chat ran, and
   /// its newest message.
@@ -268,6 +272,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     _flashTimer?.cancel();
     _backTimer?.cancel();
     _glowTimer?.cancel();
+    _reactionTimer?.cancel();
     _unwatchComposer();
     _hide();
     for (final feed in _discussionFeeds.values) {
@@ -361,6 +366,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (e.isStreamChunk ||
         kind == 'run.delta' ||
         kind == 'message.reaction_updated' ||
+        kind == 'thread.reactions.changed' ||
         kind == 'thread.read' ||
         kind == 'thread.prefs_updated') {
       return;
@@ -392,7 +398,8 @@ class _ConversationScreenState extends State<ConversationScreen>
       unawaited(_loadOlder());
     }
     // The run's line or reply scrolls in or out of view: the companion follows it.
-    if (_companion != null && (_companionRunning || _glow != null)) {
+    if (_companion != null &&
+        (_companionRunning || _glow != null || _reaction != null)) {
       _placeCompanion();
     }
   }
@@ -801,6 +808,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     _ownSending = view.outbox.any(
       (o) => o.threadId == _threadId && o.delivery == Delivery.sending,
     );
+    _watchReactions(view);
     if (_companion != null) {
       _watchMoments(view, threadRuns, running);
       WidgetsBinding.instance.addPostFrameCallback((_) => _placeCompanion());
@@ -836,7 +844,8 @@ class _ConversationScreenState extends State<ConversationScreen>
       endsWithBubble: (item) =>
           drawsBubble(item) &&
           (item as MessageItem).message.attachmentIds.isEmpty &&
-          item.message.reactions.isEmpty,
+          item.message.reactions.isEmpty &&
+          item.message.memoriesSaved.isEmpty,
     );
     _rows = rows;
     final banner = bannerRun(view.runs.values, {
@@ -1145,6 +1154,8 @@ class _ConversationScreenState extends State<ConversationScreen>
     c.rest(
       _pull.value > 12
           ? 'pull'
+          : _reaction != null && seen('react')
+          ? 'react'
           : (_glow != null || _companionRunning) && seen('reply')
           ? 'reply'
           : _companionRunning && seen('working')
@@ -1207,6 +1218,47 @@ class _ConversationScreenState extends State<ConversationScreen>
       composer.focusNode.removeListener(_composerChanged);
     }
     _caretSource = null;
+  }
+
+  void _watchReactions(_View view) {
+    if (!view.loaded) return;
+    final previous = _previousMessages;
+    _previousMessages = view.messages;
+    if (previous == null ||
+        identical(previous, view.messages) ||
+        _visible == false) {
+      return;
+    }
+    final oldById = {for (final m in previous) m.id: m};
+    for (final message in view.messages.reversed) {
+      final before = oldById[message.id];
+      if (!message.fromOwner || before == null) continue;
+      final fresh = message.reactions
+          .where(
+            (r) =>
+                r.reactor != 'owner' &&
+                view.agents.containsKey(r.reactor) &&
+                !before.reactions.any(
+                  (old) => old.reactor == r.reactor && old.emoji == r.emoji,
+                ),
+          )
+          .lastOrNull;
+      if (fresh == null) continue;
+      _reaction = (
+        messageId: message.id,
+        reaction: fresh,
+        state: switch (fresh.emoji) {
+          '🎉' => LonoraAvatarState.celebrating,
+          '😂' => LonoraAvatarState.laughing,
+          _ => LonoraAvatarState.success,
+        },
+      );
+      _reactionTimer?.cancel();
+      _reactionTimer = Timer(const Duration(milliseconds: 1500), () {
+        if (mounted) setState(() => _reaction = null);
+      });
+      return;
+    }
   }
 
   /// A reply finished (a wink, held 1.8 s at it) or the agent wrote by itself (a call for
@@ -1308,6 +1360,10 @@ class _ConversationScreenState extends State<ConversationScreen>
     List<Json> events,
   ) {
     if (member.paused) return LonoraAvatarState.sleeping;
+    final reaction = _reaction;
+    if (reaction != null && reaction.reaction.reactor == member.id) {
+      return reaction.state;
+    }
     final current =
         runs
             .where((r) => r.agentId == member.id && (r.isActive || r.waiting))
@@ -1344,6 +1400,10 @@ class _ConversationScreenState extends State<ConversationScreen>
             (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
       );
     if (_pull.value >= agentInfoPullFull) return LonoraAvatarState.surprised;
+    final reaction = _reaction;
+    if (reaction != null && reaction.reaction.reactor == agent?.id) {
+      return reaction.state;
+    }
     final glow = _glow;
     if (glow != null) return glow.state;
     if (_ownSending) return LonoraAvatarState.acknowledging;
@@ -1531,6 +1591,12 @@ class _ConversationScreenState extends State<ConversationScreen>
           originKey: _discussionKey(item.key),
           onOpen: () => _openDiscussion(item),
         ),
+        RunStatusItem(:final run) when run.status == 'cancelled' =>
+          FinishedSteps(
+            block: run.steps ?? const StepsBlock({}),
+            stopped: true,
+            agentName: view.agents[run.agentId]?.name,
+          ),
         RunStatusItem(:final run) => RunEndRow(
           run: run,
           retryable: retry?.run.id == run.id,
@@ -1543,16 +1609,26 @@ class _ConversationScreenState extends State<ConversationScreen>
       };
       if (item case MessageItem(:final message) when message.fromAgent) {
         final steps = message.blocks.whereType<StepsBlock>().firstOrNull;
-        if (steps != null) {
+        final memories = message.memoriesSaved;
+        if (steps != null || memories.isNotEmpty) {
           child = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FinishedSteps(block: steps),
-              ),
+              if (steps != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FinishedSteps(
+                    block: steps,
+                    agentName: view.agents[message.agentId]?.name,
+                  ),
+                ),
               child,
+              if (memories.isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MemorySavedLine(entries: memories),
+                ),
             ],
           );
         }
@@ -1755,6 +1831,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (message.role == 'tool') return ToolResultRow(message: message);
     final quoted = byId[message.replyTo];
     final author = quoted == null ? null : _author(quoted, view.agents);
+    final reaction = _reaction;
+    final reacting = reaction?.messageId == message.id ? reaction : null;
+    final reactor = view.agents[reacting?.reaction.reactor];
     // The same bubble, redrawn sharp over the blurred transcript while its menu is open.
     MessageTile tile({GlobalKey? bubbleKey, bool bubbleOnly = false}) =>
         MessageTile(
@@ -1766,6 +1845,21 @@ class _ConversationScreenState extends State<ConversationScreen>
           onCallBack: callBack,
           bubbleKey: bubbleKey,
           bubbleOnly: bubbleOnly,
+          reactingEmoji: reacting?.reaction.emoji,
+          reactionFace:
+              reacting == null || reactor == null || _companion == null
+              ? null
+              : GlassAnchor(
+                  id: 'react',
+                  size: 30,
+                  child: LonoraAvatar(
+                    agentId: reactor.id,
+                    face: reactor.avatar,
+                    color: reactor.color,
+                    state: reacting.state,
+                    size: 30,
+                  ),
+                ),
           joinTop: row.joinTop,
           joinBottom: row.joinBottom,
           onLongPress: bubbleOnly

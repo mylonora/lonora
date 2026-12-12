@@ -33,7 +33,7 @@ CORE_BUILTIN_TOOLS = frozenset(
     {
         "shell", "read_file", "write_file", "list_files", "attach_file", "computer_observe",
         "computer_act", "web_search", "web_fetch", "browser_navigate", "browser_snapshot",
-        "browser_act", "connect_app", "ask_user", "message_user", "request_takeover",
+        "browser_act", "connect_app", "ask_user", "message_user", "message_react", "request_takeover",
         "request_secret", "run_subagent", "message_agent", "skill_read", "update_agent",
         "schedule_create", "schedule_list", "schedule_update", "schedule_cancel",
         "create_child_routine", "remember", "delete_shared_memory", "search_history",

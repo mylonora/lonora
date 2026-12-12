@@ -119,6 +119,10 @@
     "packages/db/migrations/versions/0223_market_signals.py": {
       "name": "Market and workspace signals",
       "description": "Publishes owner-scoped change notifications when market and workspace snapshots are committed."
+    },
+    "packages/db/migrations/versions/0224_reply_memory.py": {
+      "name": "Reply memory index",
+      "description": "Indexes memory revisions by their originating thread and run for the conversation history read."
     }
   }
 }

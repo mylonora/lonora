@@ -6,13 +6,18 @@ interim message in the run's chat; it is not the final reply and sends no push.
 """
 
 import os
+from collections.abc import Awaitable, Callable
 from typing import Any
 
+from lonora_bus.event_store import append_event
 from lonora_contracts.agent_runtime import ConnectorTool
 from lonora_contracts.blocks import MAX_APPROVAL_DETAIL
+from lonora_contracts.reactions import AGENT_REACTION_EMOJIS
+from lonora_db.reactions import first_agent_reaction
 from lonora_security.secrets import SecretScan
 
 from ..engine.tools import AgentToolResult, ToolArgs
+from ..runs.claim import Claim, lock_run_thread, require_active_lease
 from ..runs.messages import create_message
 from .run import ToolRun, tool_error, tool_result
 
@@ -65,6 +70,40 @@ ASK_USER = _tool(
     },
     ["question", "options"],
 )
+
+
+MESSAGE_REACT = _tool(
+    "message_react",
+    "React to the user's message",
+    "Set one emoji on the user's current message when a reaction fits the conversation. "
+    "You may skip it. The reaction does not replace an answer the user needs.",
+    {"emoji": {"type": "string", "enum": list(AGENT_REACTION_EMOJIS)}},
+    ["emoji"],
+)
+
+
+def reaction_handler(
+    claim: Claim, message_id: str
+) -> Callable[[ToolRun, ToolArgs], Awaitable[AgentToolResult]]:
+    async def react(run: ToolRun, args: ToolArgs) -> AgentToolResult:
+        async with run.db.sessions.begin() as session:
+            await lock_run_thread(session, claim.run.id)
+            await require_active_lease(session, claim.lease)
+            seq = await first_agent_reaction(
+                session, claim.run.agent_id, claim.run.thread_id, message_id, str(args["emoji"])
+            )
+            if seq is not None:
+                await append_event(
+                    session,
+                    thread_id=claim.run.thread_id,
+                    agent_id=claim.run.agent_id,
+                    run_id=claim.run.id,
+                    kind="thread.reactions.changed",
+                    payload={"message_seq": seq},
+                )
+        return tool_result({"ok": True})
+
+    return react
 
 
 def message_user_tool() -> ConnectorTool:

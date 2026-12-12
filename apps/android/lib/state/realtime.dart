@@ -178,6 +178,15 @@ class ApplyEventAction extends AppAction {
         if (!message.hidden) next = _bumpInbox(next, threadId, message);
         _scheduleShell();
         return next;
+      case 'thread.reactions.changed':
+        final seq = asInt(p['message_seq']);
+        if (threadId == null || t?.loaded != true || seq == null) return null;
+        if (t!.messages.any((m) => m.seq == seq)) {
+          dispatch(LoadMessageReactionsAction(threadId, seq));
+        } else if (t.messages.isEmpty || seq >= t.messages.last.seq) {
+          _scheduleThread(threadId);
+        }
+        return null;
       case 'thread.message.updated':
         final id = asString(p['message_id']);
         final old = t?.messages.where((m) => m.id == id).firstOrNull;

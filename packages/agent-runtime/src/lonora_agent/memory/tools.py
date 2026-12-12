@@ -4,6 +4,7 @@
 from datetime import UTC, datetime
 from typing import Any, cast
 
+from lonora_security.secrets import SecretScan
 from sqlalchemy import text
 
 from ..engine.tools import AgentToolResult, ToolArgs
@@ -25,14 +26,16 @@ COMMIT_ATTEMPTS = 3
 STORE = MemoryStore()
 
 
-def _operations(args: ToolArgs, today: str) -> list[MemoryOperation]:
+def _operations(args: ToolArgs, today: str, redact: SecretScan) -> list[MemoryOperation]:
     operations: list[MemoryOperation] = []
     for raw in cast(list[dict[str, Any]], args["operations"]):
         action = raw["action"]
-        content = str(raw.get("content") or "")
+        content = redact.text(str(raw.get("content") or ""))
         if action != "remove" and content.strip():
-            content = stamp_entry(content, today, str(raw.get("until") or ""))
-        operations.append(MemoryOperation(action, content, str(raw.get("old_text") or "")))
+            content = stamp_entry(content, today, redact.text(str(raw.get("until") or "")))
+        operations.append(
+            MemoryOperation(action, content, redact.text(str(raw.get("old_text") or "")))
+        )
     return operations
 
 
@@ -51,7 +54,9 @@ async def remember(run: ToolRun, args: ToolArgs, now: datetime | None = None) ->
     shared = bool(args.get("shared"))
     if shared and not await _member(run):
         return tool_error(SHARED_NEEDS_MEMBER)
-    operations = _operations(args, user_memory_date(run.time_zone, now or datetime.now(UTC)))
+    operations = _operations(
+        args, user_memory_date(run.time_zone, now or datetime.now(UTC)), SecretScan(run.secrets)
+    )
     owner = (
         MemoryOwner(run.space_id, "shared", None)
         if shared

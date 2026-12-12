@@ -11,6 +11,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .edits import entries_of
+from .expiry import without_stamp
 from .paths import MEMORY_INDEX_PATH, is_deletable
 
 Scope = Literal["bot", "shared"]
@@ -48,6 +50,39 @@ async def _changed(session: AsyncSession, space_id: str) -> None:
         text("SELECT user_id FROM ln_space_members WHERE space_id = :space"), {"space": space_id}
     )
     await publish_change(session, members, "memory")
+
+
+async def saved_by_run(
+    session: AsyncSession, thread_id: str, run_ids: list[str]
+) -> dict[str, list[dict[str, str]]]:
+    """The entries this run added or replaced and that are still in memory."""
+    if not run_ids:
+        return {}
+    rows = await session.execute(
+        text("""SELECT v.source_run_id, d.id, d.path, d.content AS current_content,
+                       v.content, prior.content AS previous_content
+                 FROM ln_memory_document_revisions v
+                 JOIN ln_memory_documents d ON d.id = v.document_id
+                 JOIN ln_threads t ON t.id = :thread AND t.space_id = d.space_id
+                 JOIN ln_runs r ON r.id = v.source_run_id AND r.thread_id = t.id
+                     AND (d.scope = 'shared' OR d.agent_id = r.agent_id)
+                 LEFT JOIN ln_memory_document_revisions prior ON prior.document_id = d.id
+                     AND prior.version = v.version - 1
+                 WHERE v.source_thread_id = t.id AND v.source_run_id = ANY(:runs)
+                 ORDER BY v.created_at, d.id, v.version"""),
+        dict(thread=thread_id, runs=run_ids),
+    )
+    found: dict[str, dict[tuple[str, str], dict[str, str]]] = {}
+    for row in rows:
+        old = set(entries_of(row.previous_content or ""))
+        current = set(entries_of(row.current_content))
+        for entry in entries_of(row.content):
+            if entry not in old and entry in current:
+                found.setdefault(row.source_run_id, {})[(row.id, entry)] = {
+                    "key": row.path,
+                    "text": without_stamp(entry),
+                }
+    return {run_id: list(entries.values()) for run_id, entries in found.items()}
 
 
 class MemoryStore:

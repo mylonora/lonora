@@ -233,6 +233,7 @@ void main() {
       net = [ConnectivityResult.wifi];
       netChanges.add(net);
       await until(() => downloads.isNotEmpty);
+      await auto.idle;
       expect(apk().existsSync(), isTrue);
     });
 

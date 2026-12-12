@@ -5,14 +5,22 @@ import '../../core/models/blocks.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import 'conversation_strings.dart';
+import 'run_details_sheet.dart';
 
 /// A finished reply's steps, folded above it: «تم · 3 خطوات · 9 ث». A tap opens what the run
 /// did in place (✓ or ✗ for each tool, repeats merged as ×N, the last six); only the tools'
 /// names, never their arguments.
 class FinishedSteps extends StatefulWidget {
-  const FinishedSteps({super.key, required this.block});
+  const FinishedSteps({
+    super.key,
+    required this.block,
+    this.stopped = false,
+    this.agentName,
+  });
 
   final StepsBlock block;
+  final bool stopped;
+  final String? agentName;
 
   @override
   State<FinishedSteps> createState() => _FinishedStepsState();
@@ -29,17 +37,29 @@ class _FinishedStepsState extends State<FinishedSteps> {
     final ln = context.ln;
     final c = ln.colors;
     final l10n = context.l10n;
-    final steps = widget.block.steps;
-    final secs = (widget.block.durationMs / 1000).round();
-    final took = secs < 60
-        ? l10n.t('conv_stepsSeconds', [secs])
-        : l10n.t('conv_stepsMinutes', [(secs / 60).round()]);
+    final block = widget.block;
+    final canOpen = block.steps.isNotEmpty;
+    final steps = block.steps.where((s) => s.note == null).toList();
+    final color = widget.stopped
+        ? c.fgMuted
+        : block.routine
+        ? c.link
+        : c.success;
     final line = [
-      l10n.t('conv_stepsDone'),
+      l10n.t(
+        widget.stopped
+            ? 'conv_stepsStopped'
+            : block.routine
+            ? 'conv_stepsRoutine'
+            : 'conv_stepsDone',
+      ),
+      if (block.routineTitle case final title? when title.isNotEmpty) title,
       if (steps.isNotEmpty) l10n.stepsWord(steps.length),
-      if (widget.block.durationMs > 0) took,
+      if (block.durationMs > 0) stepDuration(l10n, block.durationMs),
     ].join(' · ');
-    final muted = ln.text.footnote.copyWith(color: c.fgMuted);
+    final muted = ln.text.footnote.copyWith(
+      color: block.routine && !widget.stopped ? c.link : c.fgMuted,
+    );
     final groups = groupSteps([
       for (final s in steps) (label: stepLabel(l10n, s.name), status: s.status),
     ]);
@@ -51,30 +71,44 @@ class _FinishedStepsState extends State<FinishedSteps> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
-          button: true,
-          expanded: _open,
+          button: canOpen,
+          expanded: canOpen ? _open : null,
           child: LnTappable(
-            onTap: () => setState(() => _open = !_open),
+            onTap: canOpen ? () => setState(() => _open = !_open) : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(FIcons.check, size: 14, color: c.success),
-                  const SizedBox(width: 6),
-                  Text(line, style: muted),
-                  const SizedBox(width: 2),
-                  AnimatedRotation(
-                    turns: _open ? 0.5 : 0,
-                    duration: LnMotion.medium,
-                    child: Icon(FIcons.chevronDown, size: 14, color: c.fgMuted),
+                  Icon(
+                    widget.stopped
+                        ? FIcons.square
+                        : block.routine
+                        ? FIcons.clock
+                        : FIcons.check,
+                    size: 14,
+                    color: color,
                   ),
+                  const SizedBox(width: 6),
+                  Flexible(child: Text(line, style: muted)),
+                  if (canOpen) ...[
+                    const SizedBox(width: 2),
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: LnMotion.medium,
+                      child: Icon(
+                        FIcons.chevronDown,
+                        size: 14,
+                        color: c.fgMuted,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
         ),
-        if (_open && shown.isNotEmpty)
+        if (_open && canOpen)
           Container(
             margin: const EdgeInsetsDirectional.only(start: 12, bottom: 6),
             padding: const EdgeInsetsDirectional.only(start: 10),
@@ -100,8 +134,8 @@ class _FinishedStepsState extends State<FinishedSteps> {
                 for (final g in shown)
                   _row(
                     ln,
-                    icon: g.status == 'failed' ? FIcons.x : FIcons.check,
-                    iconColor: g.status == 'failed' ? c.error : c.success,
+                    icon: stepIcon(g.status),
+                    iconColor: stepColor(c, g.status),
                     label: g.label,
                     labelColor: c.fgWarm,
                     note: [
@@ -110,6 +144,22 @@ class _FinishedStepsState extends State<FinishedSteps> {
                         '· ${l10n.t('conv_stepFailed')}',
                     ].join(' '),
                   ),
+                LnTappable(
+                  onTap: () => showRunDetailsSheet(
+                    context,
+                    block,
+                    agentName: widget.agentName,
+                    tools: steps.length,
+                    toolLabel: (name) => stepLabel(l10n, name),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: LnSpace.sm),
+                    child: Text(
+                      l10n.t('conv_stepsDetails'),
+                      style: ln.text.caption.copyWith(color: c.link),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

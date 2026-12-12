@@ -9,6 +9,7 @@ import 'package:lonora/core/models/models.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/conversation/conversation_strings.dart';
 import 'package:lonora/features/conversation/finished_steps.dart';
+import 'package:lonora/features/conversation/memory_saved_sheet.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
 
@@ -50,11 +51,40 @@ void main() {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FinishedSteps(block: _block([('web_search', 'ok')], 3000)),
+        FinishedSteps(
+          block: StepsBlock({
+            ..._many.raw,
+            'origin': 'routine',
+            'routine_title': 'ملخص الصباح',
+          }),
+        ),
+        FinishedSteps(
+          block: _block([('web_search', 'called')], 2000),
+          stopped: true,
+        ),
         const SizedBox(height: 16),
-        FinishedSteps(block: _many),
+        FinishedSteps(
+          block: StepsBlock({
+            ..._many.raw,
+            'steps': [
+              {
+                'name': 'message_user',
+                'status': 'ok',
+                'note': 'جمعتُ أسعار الإغلاق اليومية.',
+              },
+              ..._many.raw['steps']! as List<Object?>,
+            ],
+          }),
+          agentName: 'Lonora',
+        ),
         MessageBubble(
           sender: BubbleSender.agent,
           child: const Text('Gold is near 2,350.'),
+        ),
+        const MemorySavedLine(
+          entries: [
+            (key: 'MEMORY.md', text: 'يفضّل المالك تلخيص حركة الذهب يوميًا.'),
+          ],
         ),
       ],
     ),
@@ -80,6 +110,22 @@ void main() {
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/finished_steps_$v.png'),
+        );
+        await tester.tap(
+          find.text(l10n.translate('conv_stepsDetails', locale)),
+        );
+        await settle(tester);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/run_details_$v.png'),
+        );
+        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+        await settle(tester);
+        await tester.tap(find.byType(MemorySavedLine));
+        await settle(tester);
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/memory_saved_$v.png'),
         );
       });
     });

@@ -8,9 +8,10 @@ thread. Call and system notices carry no reactions. Every change emits
 from collections import defaultdict
 from typing import Any
 
-from lonora_contracts.reactions import OWNER_REACTOR, REACTION_EMOJIS
+from lonora_contracts.reactions import AGENT_REACTION_EMOJIS, OWNER_REACTOR, REACTION_EMOJIS
 from lonora_core.user_error import LonoraError
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .events import emit
@@ -116,3 +117,21 @@ async def agent_reaction(
     await owned_thread(session, owner_id, thread_id, lock=True)
     message = await reactable_message(session, thread_id, message_id)
     return await _write(session, owner_id, message, agent_id, emoji)
+
+
+async def first_agent_reaction(
+    session: AsyncSession, agent_id: str, thread_id: str, message_id: str, emoji: str
+) -> int | None:
+    """Attach the first reaction to a user message and return its sequence if it changed."""
+    if emoji not in AGENT_REACTION_EMOJIS:
+        raise LonoraError("reaction_not_allowed", 422)
+    message = await reactable_message(session, thread_id, message_id)
+    if message.role != "user":
+        raise LonoraError("message_not_found", 404)
+    inserted = await session.scalar(
+        insert(MessageReactionRow)
+        .values(message_id=message.id, thread_id=thread_id, reactor=agent_id, emoji=emoji)
+        .on_conflict_do_nothing(constraint="ln_message_reaction_reactor")
+        .returning(MessageReactionRow.id)
+    )
+    return message.seq if inserted is not None else None

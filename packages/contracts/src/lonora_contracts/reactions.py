@@ -12,6 +12,7 @@ from pydantic import Field
 from .domain import Contract
 
 REACTION_EMOJIS: Final = ("👍", "❤️", "😂", "😮", "😢", "🙏")
+AGENT_REACTION_EMOJIS: Final = ("👍", "❤️", "🎉", "🫂", "😂")
 OWNER_REACTOR: Final = "owner"
 
 

@@ -2,6 +2,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
+from lonora_agent.runs.details import stopped_details
 from lonora_auth.identity import OwnerIdentity
 from lonora_contracts.runs import RunRequest
 from lonora_core.user_error import LonoraError
@@ -14,6 +15,7 @@ from lonora_session.continuation import continuation_state
 from sqlalchemy import or_, select
 
 from ..middleware.auth import require_owner, runtime
+from ..protocol import protocol_2
 
 router = APIRouter(prefix="/runs")
 
@@ -40,7 +42,19 @@ async def list_runs(
                 )
             )
         rows = (await session.scalars(query.order_by(RunRow.created_at.desc()).limit(100))).all()
-        return [run_data(row) for row in rows]
+        details = (
+            await stopped_details(
+                session,
+                thread_id,
+                [r.id for r in rows if r.thread_id == thread_id and r.status == "cancelled"],
+            )
+            if thread_id is not None and protocol_2(request)
+            else {}
+        )
+        return [
+            {**run_data(row), "steps": details[row.id]} if row.id in details else run_data(row)
+            for row in rows
+        ]
 
 
 @router.post("", status_code=202)

@@ -1282,7 +1282,7 @@
     },
     "apps/android/lib/features/conversation/finished_steps.dart": {
       "name": "Finished steps",
-      "description": "The folded line above an agent's reply (Done · N steps · time) that opens to the last steps it took, grouped, with failures marked. Reads the reply's 'steps' block."
+      "description": "Shows completed, stopped and routine-started work. Expanded steps link to the run details sheet."
     },
     "apps/android/lib/features/chats/face_flight.dart": {
       "name": "Face flight",
@@ -1355,6 +1355,14 @@
     "apps/android/test/features/conversation/goldens/conversation_group_light_ar.png": {
       "name": "Right-to-left group conversation golden",
       "description": "The three 34 dp member faces share the conversation header."
+    },
+    "apps/android/lib/features/conversation/run_details_sheet.dart": {
+      "name": "Run details sheet",
+      "description": "A timeline of the run's public progress notes and tool steps."
+    },
+    "apps/android/lib/features/conversation/memory_saved_sheet.dart": {
+      "name": "Saved memory sheet",
+      "description": "Shows the facts the run added to memory below its reply."
     }
   }
 }

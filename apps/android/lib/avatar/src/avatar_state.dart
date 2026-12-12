@@ -41,7 +41,10 @@ enum LonoraAvatarState {
   surprised,
 
   /// A message the agent wrote by itself (a routine or a watch) arrived.
-  notifying;
+  notifying,
+
+  /// The agent reacted with laughter.
+  laughing;
 
   /// The resting state (the wire id is `waiting`).
   static const LonoraAvatarState idle = waiting;

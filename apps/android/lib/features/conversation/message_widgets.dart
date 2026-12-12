@@ -46,6 +46,8 @@ class MessageTile extends StatelessWidget {
     this.joinBottom = false,
     this.bubbleKey,
     this.bubbleOnly = false,
+    this.reactingEmoji,
+    this.reactionFace,
   });
 
   /// Keys the bubble (or, for files alone, the files): the long-press menu lifts it from there.
@@ -53,6 +55,8 @@ class MessageTile extends StatelessWidget {
 
   /// Only the bubble (or the files of a files-only message), as the long-press menu redraws it.
   final bool bubbleOnly;
+  final String? reactingEmoji;
+  final Widget? reactionFace;
 
   final Message message;
   final String threadId;
@@ -146,15 +150,123 @@ class MessageTile extends StatelessWidget {
           children: files,
         );
     if (bubbleOnly) return lifted;
+    final agentReaction =
+        owner && message.reactions.any((r) => r.reactor != 'owner');
+    final bubble = KeyedSubtree(key: bubbleKey, child: lifted);
     return Column(
       crossAxisAlignment: align,
       mainAxisSize: MainAxisSize.min,
       children: [
-        KeyedSubtree(key: bubbleKey, child: lifted),
+        if (agentReaction)
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: bubble,
+              ),
+              PositionedDirectional(
+                bottom: 0,
+                start: 0,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _AgentReactionChips(
+                      reactions: message.reactions,
+                      animateEmoji: reactingEmoji,
+                      onTap: onReactionsTap,
+                    ),
+                    ?reactionFace,
+                  ],
+                ),
+              ),
+            ],
+          )
+        else
+          bubble,
         if (main != null) ...files,
-        if (message.reactions.isNotEmpty)
+        if (!agentReaction && message.reactions.isNotEmpty)
           ReactionChips(reactions: message.reactions, onTap: onReactionsTap),
       ],
+    );
+  }
+}
+
+class _AgentReactionChips extends StatelessWidget {
+  const _AgentReactionChips({
+    required this.reactions,
+    required this.animateEmoji,
+    this.onTap,
+  });
+
+  final List<Reaction> reactions;
+  final String? animateEmoji;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ln = context.ln;
+    final c = ln.colors;
+    final counts = <String, int>{};
+    for (final reaction in reactions) {
+      counts[reaction.emoji] = (counts[reaction.emoji] ?? 0) + 1;
+    }
+    Widget chip(String emoji, int count) => Container(
+      constraints: const BoxConstraints(minWidth: 30),
+      height: 26,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: ShapeDecoration(
+        color: c.surface,
+        shape: StadiumBorder(side: BorderSide(color: c.bg, width: 2)),
+        shadows: const [
+          BoxShadow(
+            color: Color(0x24000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Text(
+        count > 1 ? '$emoji ${isolate('$count')}' : emoji,
+        style: ln.text.caption.copyWith(
+          fontSize: 15,
+          color: c.fg,
+          fontFamilyFallback: [
+            'Noto Color Emoji',
+            ...?ln.text.caption.fontFamilyFallback,
+          ],
+        ),
+      ),
+    );
+    return LnTappable(
+      onTap: onTap,
+      semanticLabel: '${context.t('reactionsTitle')}: ${counts.keys.join(' ')}',
+      excludeChildSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final MapEntry(key: emoji, value: count) in counts.entries)
+            if (emoji == animateEmoji &&
+                !MediaQuery.disableAnimationsOf(context))
+              TweenAnimationBuilder<double>(
+                key: ValueKey(emoji),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 420),
+                curve: const Cubic(0.3, 1.6, 0.5, 1),
+                child: chip(emoji, count),
+                builder: (_, progress, child) => Opacity(
+                  opacity: progress.clamp(0, 1),
+                  child: Transform.scale(
+                    scale: 0.2 + progress * 0.8,
+                    child: child,
+                  ),
+                ),
+              )
+            else
+              chip(emoji, count),
+        ],
+      ),
     );
   }
 }

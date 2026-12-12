@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:async_redux/async_redux.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:forui/forui.dart' show FIcons;
@@ -20,6 +21,7 @@ import 'package:lonora/core/api/api_client.dart';
 import 'package:lonora/core/api/api_error.dart';
 import 'package:lonora/core/json.dart';
 import 'package:lonora/core/models/models.dart';
+import 'package:lonora/core/realtime/lonora_event.dart';
 import 'package:lonora/core/storage/local_store.dart';
 import 'package:lonora/design/design.dart';
 import 'package:lonora/features/conversation/conversation_composer.dart';
@@ -31,6 +33,7 @@ import 'package:lonora/features/conversation/message_body.dart';
 import 'package:lonora/features/voice/voice_note_button.dart';
 import 'package:lonora/l10n/l10n.dart';
 import 'package:lonora/state/app_state.dart';
+import 'package:lonora/state/realtime.dart';
 import 'package:permission_handler/permission_handler.dart'
     show PermissionStatus;
 
@@ -172,8 +175,10 @@ Future<void> pumpScreen(
   String locale = 'en',
   int? around,
   bool onScreen = true,
+  GlassCompanionController? companion,
 }) async {
   setGoldenViewport(tester);
+  final screen = ConversationScreen(threadId: threadId, around: around);
   await tester.pumpWidget(
     conversationApp(
       store: store,
@@ -183,7 +188,9 @@ Future<void> pumpScreen(
       // Tickers off: an offstage tab of the home shell, or a page covering the conversation.
       child: TickerMode(
         enabled: onScreen,
-        child: ConversationScreen(threadId: threadId, around: around),
+        child: companion == null
+            ? screen
+            : GlassCompanionLayer(controller: companion, child: screen),
       ),
     ),
   );
@@ -223,6 +230,14 @@ Color? flashOf(WidgetTester tester, String key) {
 void main() {
   setUpAll(() async {
     await loadAppFonts();
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
+    final emoji = File(
+      '$flutterRoot/engine/src/flutter/txt/third_party/fonts/NotoColorEmoji.ttf',
+    );
+    await (FontLoader(
+          'Noto Color Emoji',
+        )..addFont(Future.value(ByteData.sublistView(emoji.readAsBytesSync()))))
+        .load();
     l10n = await L10n.load();
     if (!sl.isRegistered<LocalStore>()) {
       final dir = await Directory.systemTemp.createTemp('lonora_conv_test');
@@ -266,6 +281,55 @@ void main() {
   });
 
   group('behaviour', () {
+    testWidgets('a committed agent reaction reads only its owner message', (
+      tester,
+    ) async {
+      final state = signedIn(mixedState('ar'));
+      serveThread(fake, state);
+      final store = Store<AppState>(initialState: state);
+      final companion = GlassCompanionController();
+      addTearDown(companion.dispose);
+      await withRealShadows(() async {
+        await pumpScreen(tester, store, locale: 'ar', companion: companion);
+        await scrollBack(tester);
+        final path = '/threads/$threadId/messages';
+        final ownerMessage = store.state.thread(threadId).messages.first;
+        fake.answers['GET $path'] = (_) => {
+          'messages': [
+            ownerMessage.withReactions([
+              Reaction(reactor: agentId, emoji: '🎉', createdAt: at(10)),
+            ]).raw,
+          ],
+        };
+        fake.calls.clear();
+        store.dispatch(
+          ApplyEventAction(
+            const LonoraEvent(
+              cursor: 15,
+              kind: 'thread.reactions.changed',
+              threadId: threadId,
+              payload: {'message_seq': 1},
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(fake.calls.where((c) => c.path == path).map((c) => c.body), [
+          {'around': 1, 'limit': 1},
+        ]);
+        expect(find.text('🎉'), findsOneWidget);
+        expect(companion.place, 'react');
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/conversation_reaction_light_ar.png'),
+        );
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('🎉'), findsOneWidget);
+        expect(companion.place, isNot('react'));
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    });
+
     testWidgets('find in the conversation counts its hits and closes', (
       tester,
     ) async {

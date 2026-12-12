@@ -12,6 +12,11 @@ MESSAGE_PAGE_MAX = 100
 PROTOCOL_HEADER = "X-Lonora-Protocol"
 
 
+class SavedMemory(Contract):
+    key: str
+    text: str
+
+
 class ThreadMessage(Contract):
     """A message as a protocol 2 client reads it. It never carries ``tool_history``."""
 
@@ -27,6 +32,7 @@ class ThreadMessage(Contract):
     run_id: str | None = None
     call_id: str | None = None
     automated: bool = False
+    memories_saved: list[SavedMemory] = Field(default_factory=list[SavedMemory])
     created_at: datetime
     reactions: list[dict[str, Any]] = Field(default_factory=list[dict[str, Any]])
 

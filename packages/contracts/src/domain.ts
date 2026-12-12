@@ -46,7 +46,11 @@ export type Thread = {
 export const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
 export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
 /** One reaction: `reactor` is "owner" or the reacting agent's id; one per reactor and message. */
-export type MessageReaction = { reactor: string; emoji: ReactionEmoji; created_at: string };
+export type MessageReaction = {
+  reactor: string;
+  emoji: ReactionEmoji | "🎉" | "🫂";
+  created_at: string;
+};
 /** The answer of PUT/DELETE /api/threads/{t}/messages/{m}/reactions. */
 export type MessageReactions = { message_id: string; reactions: MessageReaction[] };
 export type InputAnswer = { run_id: string; question_id: string; choice_id: string };

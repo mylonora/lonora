@@ -79,7 +79,13 @@ from ..tools.computer_tools import (
     shell_timeout_ms,
 )
 from ..tools.connections import CONNECT_APP, connect_app
-from ..tools.conversation import ASK_USER, message_user, message_user_tool
+from ..tools.conversation import (
+    ASK_USER,
+    MESSAGE_REACT,
+    message_user,
+    message_user_tool,
+    reaction_handler,
+)
 from ..tools.mcp.connector import CONNECTOR as MCP
 from ..tools.mcp.connector import McpConnector, McpRunTools
 from ..tools.mcp.tools import ADD_MCP_SERVER, REMOVE_MCP_SERVER, mcp_server_handlers
@@ -471,6 +477,15 @@ class RunAssembly:
         on_call = call_id_of(run.client_nonce) is not None
         if on_call:
             tools[END_CALL.name] = (END_CALL, end_call)
+        elif (
+            run.trigger in ("user", "follow_up")
+            and source.role == "user"
+            and run.source_message_id is not None
+        ):
+            tools[MESSAGE_REACT.name] = (
+                MESSAGE_REACT,
+                reaction_handler(claim, run.source_message_id),
+            )
         if phone_calls_enabled() and not check_in and run.trigger != "helper":
             tools[CALL_USER.name] = (CALL_USER, call_user)
         computer = (

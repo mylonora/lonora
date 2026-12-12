@@ -106,8 +106,58 @@ class LoadThreadAction extends AppAction {
         : t.messages;
     await localStore.write(scope, 'thread_${t.threadId}', {
       'thread': t.thread?.raw,
-      'messages': [for (final m in tail) m.raw],
+      'messages': [
+        for (final m in tail) {...m.raw}..remove('memories_saved'),
+      ],
     });
+  }
+}
+
+/// Reads the affected message after a committed reaction, including from an older loaded page.
+class LoadMessageReactionsAction extends AppAction {
+  LoadMessageReactionsAction(this.threadId, this.seq);
+
+  final String threadId;
+  final int seq;
+
+  @override
+  Future<AppState?> reduce() async {
+    if (!signedIn) return null;
+    final original = state.threads[threadId]?.messages
+        .where((m) => m.seq == seq)
+        .firstOrNull;
+    if (original == null) return null;
+    try {
+      final result = messagePage(
+        await apiClient.get(
+          '/threads/$threadId/messages',
+          query: {'around': seq, 'limit': 1},
+        ),
+      );
+      final page = result.messages
+          .where((m) => m.id == original.id)
+          .firstOrNull;
+      final thread = state.threads[threadId];
+      final current = thread?.messages
+          .where((m) => m.id == original.id)
+          .firstOrNull;
+      if (page == null || thread == null || current == null) return null;
+      // Reactions by different agents and local owner gestures can arrive in either order.
+      final reactions = {
+        for (final item in current.reactions) item.reactor: item,
+        for (final item in page.reactions)
+          if (item.reactor != 'owner') item.reactor: item,
+      };
+      return state.withThread(
+        thread.mergeMessages([
+          current.withReactions(reactions.values.toList()),
+        ]),
+      );
+    } on ApiError {
+      return null;
+    } on SessionRequestCancelled {
+      return null;
+    }
   }
 }
 

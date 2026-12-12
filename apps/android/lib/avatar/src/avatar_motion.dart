@@ -64,6 +64,7 @@ avatarShows = {
   ),
   LonoraAvatarState.surprised: (show: BloubState.wide, play: AvatarPlay.hold),
   LonoraAvatarState.notifying: (show: BloubState.notify, play: AvatarPlay.once),
+  LonoraAvatarState.laughing: (show: BloubState.spin, play: AvatarPlay.once),
 };
 
 /// What a tap plays, in turn (the design's `REACTIONS`).

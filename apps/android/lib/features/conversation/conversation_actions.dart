@@ -326,8 +326,15 @@ class ConversationReactionAction extends ConversationWriteAction {
     if (_turns[key] != turn) return null;
     final latest = _message(state);
     if (latest == null) return null;
+    final merged = {
+      for (final r in latest.reactions)
+        if (r.reactor != 'owner') r.reactor: r,
+      for (final r in reactions) r.reactor: r,
+    };
     return state.withThread(
-      state.thread(threadId).mergeMessages([latest.withReactions(reactions)]),
+      state.thread(threadId).mergeMessages([
+        latest.withReactions(merged.values.toList()),
+      ]),
     );
   }
 }

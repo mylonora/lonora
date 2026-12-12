@@ -1,6 +1,43 @@
 {
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-12",
   "tasks": [
+    {
+      "title": "Reply details (UI plan stage 5)",
+      "request": "Show completed, stopped and routine-started steps, saved memory and agent reactions on the owner's messages.",
+      "summary": "The reply shows a rail of public progress and tools. Authenticated message reads include memory attributed to the run. The same turn can save one emoji per agent on its source message.",
+      "items": [
+        {
+          "ref": "apps/android/lib/features/conversation/run_details_sheet.dart",
+          "change": "added",
+          "note": "Public progress and tool steps on a rail."
+        },
+        {
+          "ref": "apps/android/lib/features/conversation/memory_saved_sheet.dart",
+          "change": "added",
+          "note": "The run's saved facts under its final reply."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/runs/details.py",
+          "change": "added",
+          "note": "Reply and stopped details from run activity."
+        },
+        {
+          "ref": "packages/db/migrations/versions/0224_reply_memory.py",
+          "change": "added",
+          "note": "Index for run-scoped memory revision reads."
+        },
+        {
+          "ref": "packages/agent-runtime/src/lonora_agent/tools/conversation.py",
+          "change": "modified",
+          "note": "An emoji from the same metered turn, read after the change signal."
+        },
+        {
+          "ref": "apps/android/test/features/conversation/goldens/conversation_reaction_light_ar.png",
+          "change": "added",
+          "note": "Agent reaction on an owner's message in Arabic."
+        }
+      ]
+    },
     {
       "title": "Market and v2 routes (UI plan stage 4)",
       "request": "Match the Market preview, wire existing server features and remove calls to retired routes.",

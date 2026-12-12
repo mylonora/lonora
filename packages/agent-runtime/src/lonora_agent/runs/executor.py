@@ -57,7 +57,6 @@ from ..runtime.port import (
     with_runtime_cleanup,
 )
 from ..runtime.tool_results import ToolResultRecovery
-from ..tools.registry import META_TOOLS
 from .checkpoints import SavedTurn, load_checkpoint, save_checkpoint
 from .claim import (
     DB_ERRORS,
@@ -69,6 +68,7 @@ from .claim import (
     renew_run_lease,
     require_active_lease,
 )
+from .details import HIDDEN_STEPS, steps_block
 from .messages import create_message
 from .pause import pause_run
 from .service import RETURNING_TRIGGERS, LocalRunStart, RunRecord, start_after_commit
@@ -109,9 +109,13 @@ class _Turn:
         failed. Only names: arguments and results stay in the sealed tool history."""
         failed = {audit.execution_id for audit in self.audit if audit.outcome == "failed"}
         return [
-            {"name": tool.name, "status": "failed" if tool.execution_id in failed else "ok"}
+            {
+                "name": tool.name,
+                "execution_id": tool.execution_id,
+                "status": "failed" if tool.execution_id in failed else "ok",
+            }
             for tool in self.tools
-            if tool.name not in META_TOOLS
+            if tool.name not in HIDDEN_STEPS
         ]
 
     def private_history(self) -> dict[str, Any]:
@@ -137,18 +141,6 @@ def _error_code(error: Exception) -> str:
     if isinstance(error, ModelError):
         return "model"
     return "internal"
-
-
-async def _steps_block(
-    session: AsyncSession, run_id: str, steps: Sequence[dict[str, str]]
-) -> dict[str, Any]:
-    """The `steps` block: the calls and the time the run spent working, waits excluded."""
-    seconds = await session.scalar(
-        text("""SELECT COALESCE(sum(extract(epoch FROM coalesce(ended_at, now()) - started_at)), 0)
-                FROM ln_attempts WHERE run_id = :id"""),
-        {"id": run_id},
-    )
-    return {"kind": "steps", "steps": list(steps), "duration_ms": round(float(seconds) * 1000)}
 
 
 async def finalize_run(
@@ -198,7 +190,19 @@ async def finalize_run(
     pages = await run_page_blocks(session, run.id, routine=run.trigger == "routine")
     pages += await run_artifact_blocks(session, run.id)
     if reply or pages:
-        folded = [await _steps_block(session, run.id, steps)] if steps else []
+        folded = (
+            [
+                await steps_block(
+                    session,
+                    run.id,
+                    steps,
+                    routine_id=run.routine_id,
+                    routine=run.trigger == "routine",
+                )
+            ]
+            if steps or run.trigger == "routine"
+            else []
+        )
         await create_message(
             session,
             thread_id=run.thread_id,

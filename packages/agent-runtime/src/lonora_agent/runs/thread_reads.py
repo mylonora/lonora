@@ -10,6 +10,7 @@ from lonora_contracts.threads import (
     MESSAGE_PAGE_MAX,
     MessagePage,
     NotificationPreferences,
+    SavedMemory,
     ThreadMessage,
 )
 from lonora_core.user_error import LonoraError
@@ -19,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..memory.store import saved_by_run
 from ..models.billing.hold import current_billing_hold
 from .claim import cancel_run_locked, load_run
 from .service import create_run
@@ -27,7 +29,7 @@ from .service import create_run
 UPDATE_TO_ANSWER = "(حدّث التطبيق للرد · Update the app to answer.)"
 ACTIVE = "('queued','leased','running','waiting_input','waiting_takeover')"
 _FIELDS = """id, thread_id, seq, role, author_kind, author_agent_id, author_user_id, blocks,
-    content, reply_to, run_id, call_id, automated, created_at"""
+    content, reply_to, run_id, call_id, automated, created_at, client_nonce"""
 
 
 def message_dto(row: Row[Any], reactions: list[dict[str, Any]] | None = None) -> ThreadMessage:
@@ -98,15 +100,24 @@ async def message_page(
         if not any(row.seq == around for row in rows):
             raise LonoraError("message_not_found", 404)
     reactions = await _reactions(session, [row.id for row in rows])
+    reply_runs = {
+        row.id: row.run_id
+        for row in rows
+        if row.run_id is not None and row.client_nonce == f"reply:{row.run_id}"
+    }
+    saved = await saved_by_run(session, thread_id, list(reply_runs.values()))
+    messages = [message_dto(row, reactions.get(row.id)) for row in rows]
+    for message in messages:
+        run_id = reply_runs.get(message.id)
+        if run_id is not None:
+            message.memories_saved = [SavedMemory(**entry) for entry in saved.get(run_id, [])]
     older = None
     if rows and await session.scalar(
         text("SELECT 1 FROM ln_messages WHERE thread_id = :t AND seq > :f AND seq < :s LIMIT 1"),
         dict(t=thread_id, f=floor, s=rows[0].seq),
     ):
         older = rows[0].seq
-    return MessagePage(
-        messages=[message_dto(row, reactions.get(row.id)) for row in rows], older_seq=older
-    )
+    return MessagePage(messages=messages, older_seq=older)
 
 
 async def thread_snapshot(

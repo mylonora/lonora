@@ -408,6 +408,11 @@ class Message {
   final String? callId;
   final Json raw;
 
+  List<({String key, String text})> get memoriesSaved => [
+    for (final row in asJsonList(raw['memories_saved']))
+      (key: asStr(row['key']), text: asStr(row['text'])),
+  ];
+
   bool get fromOwner => role == 'user';
   bool get fromAgent => role == 'assistant' || role == 'agent';
   bool get fromSystem => role == 'system';
@@ -539,6 +544,11 @@ class Run {
     updatedAt: asDate(j['updated_at']),
     raw: j,
   );
+
+  StepsBlock? get steps {
+    final block = asJson(raw['steps']);
+    return block.isEmpty ? null : StepsBlock(block);
+  }
 
   Run withStatus(String value, {Json? extra}) =>
       Run.fromJson({...raw, 'status': value, ...?extra});

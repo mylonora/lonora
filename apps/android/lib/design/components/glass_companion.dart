@@ -11,7 +11,7 @@
 // the eyes come back (the design's `place`).
 //
 // The conversation's places are 'top' (the header), 'composer', 'pull' (the pull-up ring),
-// 'working' (the working line), 'reply' (the reply being written) and 'empty' (an empty chat); a
+// 'working' (the working line), 'reply' (the active reply), 'react' (a reaction) and 'empty'; a
 // page over the chat borrows it at 'task' while open ([GlassCompanionController.visit]). Any other
 // anchor id (market, me, tasks) is a place on a surface of its own and holds the companion
 // whenever that surface is on screen. The hop is drawn on the root overlay, so it also flies over
@@ -93,6 +93,7 @@ class GlassCompanionController extends ChangeNotifier {
     'pull',
     'working',
     'reply',
+    'react',
     'empty',
     'task',
     'hero',
